@@ -35,7 +35,7 @@ class DsButton extends StatelessWidget {
 
     switch (variant) {
       case DsButtonVariant.primary:
-        background = isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
+        background = isDark ? const Color(0xFF10B981) : const Color(0xFF059669);
         foreground = Colors.white;
       case DsButtonVariant.secondary:
         background = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
@@ -57,9 +57,9 @@ class DsButton extends StatelessWidget {
         disabledForegroundColor:
             isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(999),
           side: borderSide ?? BorderSide.none,
         ),
         textStyle: const TextStyle(
