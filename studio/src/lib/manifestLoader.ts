@@ -4,6 +4,8 @@ import type {
   ManifestComponent,
   MorphixManifest,
   UrlState,
+  VisualDiffComponentReport,
+  VisualDiffReport,
 } from '../types/morphix';
 import { resolveBranchBaseUrl } from './iframeBridge';
 
@@ -12,6 +14,7 @@ export interface ComponentWithDiff {
   status: ComponentDiffStatus;
   inBase: boolean;
   inHead: boolean;
+  visualDiff?: VisualDiffComponentReport;
 }
 
 export interface StudioLoadResult {
@@ -19,6 +22,7 @@ export interface StudioLoadResult {
   branchesIndex: BranchesIndex;
   baseManifest: MorphixManifest | null;
   headManifest: MorphixManifest | null;
+  diffReport: VisualDiffReport | null;
   resolvedBaseBranch: string;
   resolvedHeadBranch: string;
 }
@@ -110,6 +114,35 @@ async function fetchManifest(
   return parsed;
 }
 
+async function fetchVisualDiffReport(
+  headBranchSlug: string,
+  headVersion: string,
+  expectedBaseSlug: string,
+  overrideUrl?: string,
+): Promise<VisualDiffReport | null> {
+  const baseUrl = resolveBranchBaseUrl(headBranchSlug, overrideUrl);
+  const reportUrl = new URL(
+    'morphix-diff/report.json',
+    new URL(baseUrl, window.location.href),
+  );
+  if (headVersion && headVersion !== 'latest') {
+    reportUrl.searchParams.set('v', headVersion);
+  }
+  const parsed = await fetchJsonSafe<VisualDiffReport>(reportUrl.toString());
+  if (
+    !parsed ||
+    parsed.schemaVersion !== 1 ||
+    typeof parsed.components !== 'object' ||
+    parsed.components === null
+  ) {
+    return null;
+  }
+  if (parsed.baseSlug && parsed.baseSlug !== expectedBaseSlug) {
+    return null;
+  }
+  return parsed;
+}
+
 export async function loadStudioData(
   state: Pick<
     UrlState,
@@ -144,12 +177,16 @@ export async function loadStudioData(
     resolvedHeadBranch = candidate?.slug ?? resolvedBaseBranch;
   }
 
-  const [baseManifest, headManifest] = await Promise.all([
+  const headOverride = state.headUrlOverride || state.localUrlOverride;
+
+  const [baseManifest, headManifest, diffReport] = await Promise.all([
     fetchManifest(resolvedBaseBranch, state.baseVersion, state.baseUrlOverride),
-    fetchManifest(
+    fetchManifest(resolvedHeadBranch, state.headVersion, headOverride),
+    fetchVisualDiffReport(
       resolvedHeadBranch,
       state.headVersion,
-      state.headUrlOverride || state.localUrlOverride,
+      resolvedBaseBranch,
+      headOverride,
     ),
   ]);
 
@@ -181,6 +218,7 @@ export async function loadStudioData(
       },
       baseManifest: DEMO_BASE_MANIFEST,
       headManifest: DEMO_HEAD_MANIFEST,
+      diffReport: null,
       resolvedBaseBranch: demoBase,
       resolvedHeadBranch: demoHead,
     };
@@ -213,6 +251,7 @@ export async function loadStudioData(
     },
     baseManifest,
     headManifest,
+    diffReport,
     resolvedBaseBranch,
     resolvedHeadBranch,
   };
@@ -222,6 +261,7 @@ export function mergeAndDiffComponents(
   baseManifest: MorphixManifest | null,
   headManifest: MorphixManifest | null,
   changedIds: string[],
+  diffReport?: VisualDiffReport | null,
 ): ComponentWithDiff[] {
   const baseById = new Map<string, ManifestComponent>();
   const headById = new Map<string, ManifestComponent>();
@@ -241,6 +281,7 @@ export function mergeAndDiffComponents(
     const baseComp = baseById.get(id);
     const headComp = headById.get(id);
     const component = headComp ?? baseComp!;
+    const visualDiff = diffReport?.components?.[id];
 
     let status: ComponentDiffStatus = 'unchanged';
     if (baseComp && headComp) {
@@ -248,7 +289,8 @@ export function mergeAndDiffComponents(
         JSON.stringify(baseComp.stories) !== JSON.stringify(headComp.stories) ||
         baseComp.title !== headComp.title ||
         baseComp.description !== headComp.description;
-      if (changedSet.has(id) || storiesChanged) {
+      const visuallyChanged = visualDiff?.status === 'changed';
+      if (changedSet.has(id) || storiesChanged || visuallyChanged) {
         status = 'modified';
       }
     } else if (!baseComp && headComp) {
@@ -262,6 +304,7 @@ export function mergeAndDiffComponents(
       status,
       inBase: Boolean(baseComp),
       inHead: Boolean(headComp),
+      visualDiff,
     });
   }
 

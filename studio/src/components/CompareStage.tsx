@@ -15,13 +15,16 @@ import {
   type KnobValues,
   type ManifestComponent,
   type UrlState,
+  type VisualDiffReport,
 } from '../types/morphix';
+import { PixelDiffView } from './PixelDiffView';
 import { PreviewFrame } from './PreviewFrame';
 
 interface CompareStageProps {
   component: ManifestComponent | null;
   storyId: string;
   urlState: UrlState;
+  diffReport: VisualDiffReport | null;
   reloadKey: number;
   isStandaloneDemo: boolean;
   blinkShowHead: boolean;
@@ -52,10 +55,18 @@ function StatusPill({ info }: { info: FrameLoadInfo }) {
   return <span className="status-pill loading">● Carregando</span>;
 }
 
+function formatDiffBadge(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '0%';
+  if (value >= 10) return `${value.toFixed(0)}%`;
+  if (value >= 1) return `${value.toFixed(1)}%`;
+  return `${value.toFixed(2)}%`;
+}
+
 export const CompareStage: React.FC<CompareStageProps> = ({
   component,
   storyId,
   urlState,
+  diffReport,
   reloadKey,
   isStandaloneDemo,
   blinkShowHead,
@@ -73,6 +84,10 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   const [curtainPercent, setCurtainPercent] = useState(50);
   const [onionOpacity, setOnionOpacity] = useState(50);
   const [autoBlink, setAutoBlink] = useState(false);
+  const [diffSourceByKey, setDiffSourceByKey] = useState<
+    Record<string, 'snapshot' | 'live'>
+  >({});
+  const [liveContrastBoost, setLiveContrastBoost] = useState<1 | 2 | 4>(2);
 
   const [draggingKind, setDraggingKind] = useState<'curtain' | 'resize' | null>(
     null,
@@ -227,6 +242,29 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   const isSplitGridMode =
     urlState.mode === 'side-by-side' || urlState.mode === 'stacked';
 
+  const componentDiff = diffReport?.components?.[component.id];
+  const storyDiff =
+    effectiveStoryId !== ALL_STORIES_ID
+      ? componentDiff?.stories?.[effectiveStoryId]
+      : undefined;
+  const hasSnapshot =
+    effectiveStoryId !== ALL_STORIES_ID &&
+    Boolean(
+      storyDiff &&
+        (storyDiff.diffImage || storyDiff.baseImage || storyDiff.headImage),
+    );
+  const diffKey = `${component.id}::${effectiveStoryId}`;
+  const effectiveDiffSource: 'snapshot' | 'live' =
+    hasSnapshot && (diffSourceByKey[diffKey] ?? 'snapshot') === 'snapshot'
+      ? 'snapshot'
+      : 'live';
+  const isDefaultStageState =
+    urlState.stageTheme === 'light' &&
+    urlState.textScale === 1 &&
+    urlState.zoom === 1 &&
+    urlState.background === 'surface' &&
+    Object.keys(knobValues).length === 0;
+
   return (
     <div className="stage-canvas-area">
       {draggingKind && <div className="drag-shield" />}
@@ -272,6 +310,9 @@ export const CompareStage: React.FC<CompareStageProps> = ({
           <div className="story-chips-inline" role="tablist" aria-label="Stories">
             {component.stories.map((story) => {
               const active = story.id === effectiveStoryId;
+              const chipDiff = componentDiff?.stories?.[story.id];
+              const showChipDiff =
+                chipDiff?.status === 'changed' && chipDiff.diffPercent > 0;
               return (
                 <button
                   key={story.id}
@@ -282,7 +323,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   className={`story-chip-btn ${active ? 'active' : ''}`}
                   onClick={() => onSelectStory(story.id)}
                 >
-                  {story.name}
+                  <span>{story.name}</span>
+                  {showChipDiff && (
+                    <span className="story-diff-chip-pct">
+                      {formatDiffBadge(chipDiff.diffPercent)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -508,124 +554,225 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 </div>
               </>
             )}
-          </div>
-
-          <div className="overlay-stage-well">
-            <div
-              ref={curtainContainerRef}
-              className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
-              style={frameBoxStyle}
-            >
-              <div className="overlay-stack">
-                <div
-                  className="overlay-layer"
-                  style={{
-                    pointerEvents:
-                      urlState.mode === 'blink' && blinkShowHead
-                        ? 'none'
-                        : 'auto',
-                  }}
-                >
-                  <PreviewFrame
-                    role="base"
-                    branchSlug={urlState.baseBranch}
-                    overrideUrl={urlState.baseUrlOverride}
-                    version={urlState.baseVersion}
-                    reloadKey={reloadKey}
-                    isStandaloneDemo={isStandaloneDemo}
-                    componentId={component.id}
-                    storyId={effectiveStoryId}
-                    stageTheme={urlState.stageTheme}
-                    textScale={urlState.textScale}
-                    background={urlState.background}
-                    zoom={urlState.zoom}
-                    knobValues={knobValues}
-                    loadInfo={baseInfo}
-                    onLoadInfoChange={setBaseInfo}
-                    onRetry={onRetryFrames}
-                  />
+            {urlState.mode === 'diff' && (
+              <>
+                <div className="toolbar-group">
+                  <div className="segmented" aria-label="Origem do Diff">
+                    <button
+                      id="diff-source-snapshot"
+                      type="button"
+                      className={`seg-btn ${effectiveDiffSource === 'snapshot' ? 'active' : ''}`}
+                      disabled={!hasSnapshot}
+                      title={
+                        hasSnapshot
+                          ? 'Snapshots capturados e comparados pelo CI'
+                          : 'Nenhum snapshot salvo pelo CI para esta story'
+                      }
+                      onClick={() =>
+                        setDiffSourceByKey((prev) => ({
+                          ...prev,
+                          [diffKey]: 'snapshot',
+                        }))
+                      }
+                    >
+                      Snapshot CI
+                    </button>
+                    <button
+                      id="diff-source-live"
+                      type="button"
+                      className={`seg-btn ${effectiveDiffSource === 'live' ? 'active' : ''}`}
+                      title="Diferença ao vivo via CSS mix-blend-mode sobre Base e Head"
+                      onClick={() =>
+                        setDiffSourceByKey((prev) => ({
+                          ...prev,
+                          [diffKey]: 'live',
+                        }))
+                      }
+                    >
+                      Live Diff
+                    </button>
+                  </div>
                 </div>
 
+                {effectiveDiffSource === 'live' && (
+                  <div className="toolbar-group">
+                    <div className="segmented" aria-label="Contraste do Live Diff">
+                      {([1, 2, 4] as const).map((boost) => (
+                        <button
+                          key={boost}
+                          id={`live-diff-boost-${boost}`}
+                          type="button"
+                          className={`seg-btn ${liveContrastBoost === boost ? 'active' : ''}`}
+                          onClick={() => setLiveContrastBoost(boost)}
+                        >
+                          {boost}x
+                        </button>
+                      ))}
+                    </div>
+                    <span className="live-diff-legend">
+                      Preto = idêntico · Colorido = diferença
+                    </span>
+                    <StatusPill info={baseInfo} />
+                    <StatusPill info={headInfo} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {urlState.mode === 'diff' &&
+          effectiveDiffSource === 'snapshot' &&
+          hasSnapshot ? (
+            <div className="overlay-stage-well">
+              <PixelDiffView
+                component={component}
+                storyId={effectiveStoryId}
+                storyDiff={storyDiff}
+                componentDiff={componentDiff}
+                headBranch={urlState.headBranch}
+                headUrlOverride={urlState.headUrlOverride}
+                headVersion={urlState.headVersion}
+                reportViewport={diffReport?.viewport}
+                reportTheme={diffReport?.theme}
+                isDefaultStageState={isDefaultStageState}
+                onSwitchToLiveDiff={() =>
+                  setDiffSourceByKey((prev) => ({
+                    ...prev,
+                    [diffKey]: 'live',
+                  }))
+                }
+              />
+            </div>
+          ) : (
+            <div className="overlay-stage-well">
+              <div
+                ref={curtainContainerRef}
+                className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
+                style={frameBoxStyle}
+              >
                 <div
-                  className="overlay-layer"
+                  className={`overlay-stack ${urlState.mode === 'diff' ? 'live-diff' : ''}`}
                   style={
-                    urlState.mode === 'curtain'
-                      ? {
-                          clipPath: `inset(0 0 0 ${curtainPercent}%)`,
-                          pointerEvents:
-                            draggingKind === 'curtain' ? 'none' : 'auto',
-                        }
-                      : urlState.mode === 'onion'
-                        ? {
-                            opacity: onionOpacity / 100,
-                            pointerEvents: 'none',
-                          }
-                        : {
-                            opacity: blinkShowHead ? 1 : 0,
-                            visibility: blinkShowHead ? 'visible' : 'hidden',
-                            pointerEvents: blinkShowHead ? 'auto' : 'none',
-                          }
+                    urlState.mode === 'diff' && liveContrastBoost > 1
+                      ? { filter: `contrast(${liveContrastBoost})` }
+                      : undefined
                   }
                 >
-                  <PreviewFrame
-                    role="head"
-                    branchSlug={urlState.headBranch}
-                    overrideUrl={urlState.headUrlOverride}
-                    version={urlState.headVersion}
-                    reloadKey={reloadKey}
-                    isStandaloneDemo={isStandaloneDemo}
-                    componentId={component.id}
-                    storyId={effectiveStoryId}
-                    stageTheme={urlState.stageTheme}
-                    textScale={urlState.textScale}
-                    background={urlState.background}
-                    zoom={urlState.zoom}
-                    knobValues={knobValues}
-                    loadInfo={headInfo}
-                    onLoadInfoChange={setHeadInfo}
-                    onKnobsDiscovered={(knobs) =>
-                      onKnobsDiscovered(component.id, effectiveStoryId, knobs)
-                    }
-                    onRetry={onRetryFrames}
-                  />
-                </div>
+                  <div
+                    className="overlay-layer"
+                    style={{
+                      pointerEvents:
+                        urlState.mode === 'blink' && blinkShowHead
+                          ? 'none'
+                          : 'auto',
+                    }}
+                  >
+                    <PreviewFrame
+                      role="base"
+                      branchSlug={urlState.baseBranch}
+                      overrideUrl={urlState.baseUrlOverride}
+                      version={urlState.baseVersion}
+                      reloadKey={reloadKey}
+                      isStandaloneDemo={isStandaloneDemo}
+                      componentId={component.id}
+                      storyId={effectiveStoryId}
+                      stageTheme={urlState.stageTheme}
+                      textScale={urlState.textScale}
+                      background={urlState.background}
+                      zoom={urlState.zoom}
+                      knobValues={knobValues}
+                      loadInfo={baseInfo}
+                      onLoadInfoChange={setBaseInfo}
+                      onRetry={onRetryFrames}
+                    />
+                  </div>
 
-                {urlState.mode === 'curtain' && (
-                  <>
-                    <span className="overlay-corner-tag base">BASE</span>
-                    <span className="overlay-corner-tag head">HEAD</span>
-                    <div
-                      className="curtain-divider"
-                      style={{ left: `${curtainPercent}%` }}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        setDraggingKind('curtain');
-                      }}
-                    >
-                      <div className="curtain-handle" title="Arraste para comparar">
-                        <MoveHorizontal size={14} />
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {urlState.mode === 'blink' && (
-                  <span
-                    className={`overlay-corner-tag ${blinkShowHead ? 'head' : 'base'}`}
+                  <div
+                    className="overlay-layer"
                     style={
-                      blinkShowHead
-                        ? { right: 10, left: 'auto' }
-                        : { left: 10, right: 'auto' }
+                      urlState.mode === 'curtain'
+                        ? {
+                            clipPath: `inset(0 0 0 ${curtainPercent}%)`,
+                            pointerEvents:
+                              draggingKind === 'curtain' ? 'none' : 'auto',
+                          }
+                        : urlState.mode === 'onion'
+                          ? {
+                              opacity: onionOpacity / 100,
+                              pointerEvents: 'none',
+                            }
+                          : urlState.mode === 'diff'
+                            ? {
+                                mixBlendMode: 'difference',
+                                pointerEvents: 'none',
+                              }
+                            : {
+                                opacity: blinkShowHead ? 1 : 0,
+                                visibility: blinkShowHead ? 'visible' : 'hidden',
+                                pointerEvents: blinkShowHead ? 'auto' : 'none',
+                              }
                     }
                   >
-                    {blinkShowHead
-                      ? `HEAD · ${urlState.headBranch}`
-                      : `BASE · ${urlState.baseBranch}`}
-                  </span>
-                )}
+                    <PreviewFrame
+                      role="head"
+                      branchSlug={urlState.headBranch}
+                      overrideUrl={urlState.headUrlOverride}
+                      version={urlState.headVersion}
+                      reloadKey={reloadKey}
+                      isStandaloneDemo={isStandaloneDemo}
+                      componentId={component.id}
+                      storyId={effectiveStoryId}
+                      stageTheme={urlState.stageTheme}
+                      textScale={urlState.textScale}
+                      background={urlState.background}
+                      zoom={urlState.zoom}
+                      knobValues={knobValues}
+                      loadInfo={headInfo}
+                      onLoadInfoChange={setHeadInfo}
+                      onKnobsDiscovered={(knobs) =>
+                        onKnobsDiscovered(component.id, effectiveStoryId, knobs)
+                      }
+                      onRetry={onRetryFrames}
+                    />
+                  </div>
+
+                  {urlState.mode === 'curtain' && (
+                    <>
+                      <span className="overlay-corner-tag base">BASE</span>
+                      <span className="overlay-corner-tag head">HEAD</span>
+                      <div
+                        className="curtain-divider"
+                        style={{ left: `${curtainPercent}%` }}
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          setDraggingKind('curtain');
+                        }}
+                      >
+                        <div className="curtain-handle" title="Arraste para comparar">
+                          <MoveHorizontal size={14} />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {urlState.mode === 'blink' && (
+                    <span
+                      className={`overlay-corner-tag ${blinkShowHead ? 'head' : 'base'}`}
+                      style={
+                        blinkShowHead
+                          ? { right: 10, left: 'auto' }
+                          : { left: 10, right: 'auto' }
+                      }
+                    >
+                      {blinkShowHead
+                        ? `HEAD · ${urlState.headBranch}`
+                        : `BASE · ${urlState.baseBranch}`}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          )}
         </section>
       )}
     </div>

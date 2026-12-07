@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Blend,
   Columns2,
+  Diff,
   Eye,
   Monitor,
   Moon,
@@ -54,6 +55,7 @@ const COMPARE_MODES: Array<{
   },
   { id: 'onion', label: 'Sobreposição', shortcut: '4', Icon: Blend },
   { id: 'blink', label: 'Alternar A/B', shortcut: '5', Icon: Eye },
+  { id: 'diff', label: 'Diff', shortcut: '6', Icon: Diff },
 ];
 
 export const CompareToolbar: React.FC<CompareToolbarProps> = ({

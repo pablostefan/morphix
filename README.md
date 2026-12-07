@@ -19,13 +19,14 @@ Morphix combines a lightweight Flutter SDK (`packages/morphix`) with `@MorphixPr
    - `MorphixApp` renders an interactive local catalog (`flutter run`) or a chromeless `?embed=1` stage synchronized via `postMessage` (`package:web`).
 2. **Morphix Studio (`studio/`)**
    - Lightweight React + TypeScript UI mounted at the root of GitHub Pages (`<owner>.github.io/<repo>/`).
-   - 5 compare modes: **Side-by-Side**, **Stacked**, **Split Curtain** (draggable slider), **Onion Skin** (opacity), and **A/B Blink** (`Space`).
-   - Live **Knobs** panel synchronizing text/boolean/number/options edits across Base and Head, plus **Todas** story overview grid and optional **Figma** links.
+   - **6 compare modes**: **Side-by-Side (`1`)**, **Stacked (`2`)**, **Split Curtain (`3`)**, **Onion Skin (`4`)**, **A/B Blink (`5` / `Space`)**, and **Diff (`6`)** (with CI Pixel Diff Triptych/Heatmap/Curtain snapshots + live CSS `mix-blend-mode: difference` overlay).
+   - Live **Knobs** panel synchronizing text/boolean/number/options edits across Base and Head, plus **Todas** story overview grid, visual diff `%` badges, and optional **Figma** links.
    - Synchronized **Viewport presets** (`Auto`, `Mobile`, `Tablet`, `Desktop` + drag-resize), **Light/Dark** component theme, **Text Scale** (`1x`–`2x`), **Stage Backdrop** (`Theme`, `Light`, `Dark`, `Grid`), **Zoom**, multi-component PR navigation, and session-persisted review checklist.
-3. **Reusable CI/CD Pipeline (`.github/workflows/reusable-preview.yml`)**
-   - Driven by a minimal `morphix.yaml` in any Flutter repository — caller repos only need a ~12-line trigger workflow.
-   - Downloads prebuilt `morphix-studio-dist.tar.gz` from GitHub Releases (fast-path, no Node build needed in client CI) with automatic source fallback.
-   - Validates `dart run morphix generate --check`, runs `flutter analyze` and `flutter test`, builds Flutter Web, publishes atomically to `gh-pages` (updating `morphix-branches.json`), and posts the PR compare comment **after** deployment succeeds (including `Novo` / `Alterado` / `Removido` status).
+3. **Reusable CI/CD Pipelines (`.github/workflows/reusable-preview.yml` & `reusable-cleanup.yml`)**
+   - Driven by a minimal `morphix.yaml` in any Flutter repository — generated automatically by `dart run morphix init`.
+   - Downloads prebuilt `morphix-studio-dist.tar.gz` and `morphix-visual-diff.tar.gz` from GitHub Releases (no Studio build needed in client CI) with automatic source fallback.
+   - Validates `dart run morphix generate --check`, runs `flutter analyze` and `flutter test`, builds Flutter Web, computes headless **Base vs Head pixel diffs** (`tools/visual-diff`), publishes atomically to `gh-pages`, and posts PR compare comments with **`Status` (`Novo`/`Alterado`/`Removido`)**, **Visual Diff `%`**, and **Base/Heatmap/Head thumbnails**.
+   - Automatically removes closed-PR preview folders via `reusable-cleanup.yml`.
 
 ---
 
@@ -35,15 +36,17 @@ Morphix combines a lightweight Flutter SDK (`packages/morphix`) with `@MorphixPr
 morphix/
 ├── packages/morphix/        # Reusable Flutter SDK (@MorphixPreview, MorphixKnobs, CLI, MorphixApp)
 ├── studio/                  # Morphix Compare Studio (React + TypeScript + Vite)
+├── tools/visual-diff/       # Headless Playwright + pixelmatch Base-vs-Head pixel diff runner
 ├── morphix_design_system/   # Example Flutter DS package (DsButton, DsBadge)
 ├── morphix_ds_catalog/      # Example Flutter catalog wired with @MorphixPreview & Knobs
 ├── scripts/preview-local.sh # Local bundle builder (Studio + Flutter Web)
 ├── morphix.yaml             # Pipeline configuration file
 ├── .github/workflows/
-│   ├── reusable-preview.yml # Central reusable CI/CD pipeline
-│   ├── release-studio.yml   # Publishes prebuilt Studio bundle on v* releases
+│   ├── reusable-preview.yml # Central reusable CI/CD preview & pixel diff pipeline
+│   ├── reusable-cleanup.yml # Reusable PR-closed gh-pages cleanup workflow
+│   ├── release-studio.yml   # Publishes Studio & Visual Diff release bundles on v* tags
 │   ├── ds-preview.yml       # Dogfooding trigger workflow
-│   └── cleanup-preview.yml  # Removes deleted branch previews from gh-pages
+│   └── cleanup-preview.yml  # Fallback cleanup when branches are deleted outside PRs
 └── docs/
     ├── pr-compare.md
     └── morphix-playbook.md
@@ -61,7 +64,7 @@ dependencies:
     git:
       url: https://github.com/pablostefan/morphix.git
       path: packages/morphix
-      ref: v0.1.0
+      ref: v0.2.0
 ```
 
 ### 2. Annotate component previews (with optional `MorphixKnobs` & `figmaUrl`)
@@ -114,32 +117,40 @@ void main() {
 }
 ```
 
-### 4. Add `morphix.yaml` and a 12-line workflow
+### 4. Bootstrap CI with `dart run morphix init`
 
-You can scaffold both with `dart run morphix init`:
-
-```yaml
-# morphix.yaml
-catalog_dir: morphix_ds_catalog
-default_branch: main
-flutter_channel: stable
-widgets_dirs:
-  - morphix_design_system/lib/src/widgets
+```bash
+dart run morphix init
+# Ou com catalogo inicial de exemplo:
+dart run morphix init --with-example
 ```
+
+Auto-detects `widgets_dirs` in your repo and creates `morphix.yaml` + `.github/workflows/morphix.yml`:
 
 ```yaml
 # .github/workflows/morphix.yml
 name: Morphix
 on:
   push:
+    branches:
+      - main
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, closed]
 permissions:
   contents: write
   pull-requests: write
 jobs:
   morphix:
-    uses: pablostefan/morphix/.github/workflows/reusable-preview.yml@main
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    uses: pablostefan/morphix/.github/workflows/reusable-preview.yml@v0.2.0
+    with:
+      config_path: morphix.yaml
+      studio_ref: v0.2.0
+  morphix-cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    uses: pablostefan/morphix/.github/workflows/reusable-cleanup.yml@v0.2.0
+    with:
+      config_path: morphix.yaml
 ```
 
 ---

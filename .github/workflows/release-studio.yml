@@ -51,15 +51,24 @@ jobs:
           cd ..
           tar -czf morphix-studio-dist.tar.gz -C studio/dist .
 
-      - name: Publish Studio bundle to GitHub Release
+      - name: Test and archive Morphix Visual Diff
+        shell: bash
+        run: |
+          cd tools/visual-diff
+          npm ci
+          npm test
+          cd ../..
+          tar --exclude='node_modules' -czf morphix-visual-diff.tar.gz -C tools/visual-diff .
+
+      - name: Publish Studio & Visual Diff bundles to GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
-            gh release upload "${TAG_NAME}" morphix-studio-dist.tar.gz --clobber
+            gh release upload "${TAG_NAME}" morphix-studio-dist.tar.gz morphix-visual-diff.tar.gz --clobber
           else
-            gh release create "${TAG_NAME}" morphix-studio-dist.tar.gz \
+            gh release create "${TAG_NAME}" morphix-studio-dist.tar.gz morphix-visual-diff.tar.gz \
               --title "Morphix ${TAG_NAME}" \
-              --notes "Prebuilt Morphix Studio static bundle for pablostefan/morphix reusable workflows."
+              --notes "Prebuilt Morphix Studio static bundle and Visual Diff runner for pablostefan/morphix reusable workflows."
           fi

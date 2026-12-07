@@ -23,6 +23,16 @@ on:
         required: false
         type: boolean
         default: true
+      enable_visual_diff:
+        description: Whether to capture Base vs Head screenshots and compute pixel diff on PRs
+        required: false
+        type: boolean
+        default: true
+      visual_diff_scope:
+        description: Which components to snapshot on PRs (auto, changed, all)
+        required: false
+        type: string
+        default: auto
 
 jobs:
   preview:
@@ -109,6 +119,9 @@ jobs:
 
           publish_enabled = os.environ.get('INPUT_PUBLISH_PAGES', 'true').lower() == 'true'
           should_publish = 'true' if (publish_enabled and not is_fork_pr) else 'false'
+          enable_visual_diff = os.environ.get('INPUT_ENABLE_VISUAL_DIFF', 'true').lower() == 'true'
+          raw_scope = os.environ.get('INPUT_VISUAL_DIFF_SCOPE', 'auto').strip().lower()
+          visual_diff_scope = raw_scope if raw_scope in ('auto', 'changed', 'all') else 'auto'
 
           env_out = os.environ['GITHUB_ENV']
           with open(env_out, 'a', encoding='utf-8') as out:
@@ -133,11 +146,15 @@ jobs:
               out.write(f"HEAD_VERSION={head_sha[:12]}\n")
               out.write(f"IS_FORK_PR={'true' if is_fork_pr else 'false'}\n")
               out.write(f"SHOULD_PUBLISH={should_publish}\n")
+              out.write(f"ENABLE_VISUAL_DIFF={'true' if enable_visual_diff else 'false'}\n")
+              out.write(f"VISUAL_DIFF_SCOPE={visual_diff_scope}\n")
           PY
         env:
           INPUT_CONFIG_PATH: ${{ inputs.config_path }}
           INPUT_FLUTTER_CHANNEL: ${{ inputs.flutter_channel }}
           INPUT_PUBLISH_PAGES: ${{ inputs.publish_pages }}
+          INPUT_ENABLE_VISUAL_DIFF: ${{ inputs.enable_visual_diff }}
+          INPUT_VISUAL_DIFF_SCOPE: ${{ inputs.visual_diff_scope }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
@@ -227,6 +244,99 @@ jobs:
                   f.write(html)
           PY
 
+      - name: Prepare Base preview & git diff scope
+        if: github.event_name == 'pull_request' && env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          REPO_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rm -rf /tmp/morphix_base_pages /tmp/morphix_base_manifest.json
+
+          if git ls-remote --exit-code --heads "${REPO_URL}" gh-pages >/dev/null 2>&1; then
+            git clone --branch gh-pages --depth 1 "${REPO_URL}" /tmp/morphix_base_pages
+            if [[ -f "/tmp/morphix_base_pages/${BASE_SLUG}/morphix_manifest.json" ]]; then
+              cp "/tmp/morphix_base_pages/${BASE_SLUG}/morphix_manifest.json" /tmp/morphix_base_manifest.json
+            fi
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          catalog_dir = os.environ['CATALOG_DIR']
+          base_sha = os.environ.get('BASE_SHA', '')
+          head_sha = os.environ.get('HEAD_SHA', '')
+          widgets_dirs = json.loads(os.environ.get('WIDGETS_DIRS_JSON', '[]'))
+          head_manifest_path = os.path.join(catalog_dir, 'build', 'web', 'morphix_manifest.json')
+          with open(head_manifest_path, 'r', encoding='utf-8') as f:
+              head_manifest = json.load(f)
+
+          base_by_id = {}
+          if os.path.isfile('/tmp/morphix_base_manifest.json'):
+              try:
+                  with open('/tmp/morphix_base_manifest.json', 'r', encoding='utf-8') as f:
+                      base_by_id = {c['id']: c for c in json.load(f).get('components', [])}
+              except Exception:
+                  base_by_id = {}
+
+          changed_files = []
+          if base_sha and head_sha:
+              diff_out = subprocess.check_output(
+                  ['git', 'diff', '--name-only', '--diff-filter=ACMRD', base_sha, head_sha],
+                  text=True,
+              )
+              changed_files = [line.strip().replace('\\', '/') for line in diff_out.splitlines() if line.strip()]
+
+          matched = set()
+          head_by_id = {c['id']: c for c in head_manifest.get('components', [])}
+          for cid, comp in head_by_id.items():
+              if base_by_id and cid not in base_by_id:
+                  matched.add(cid)
+                  continue
+              candidates = set()
+              for pf in comp.get('previewFiles', []):
+                  pf_norm = pf.replace('\\', '/').lstrip('./')
+                  candidates.add(pf_norm)
+                  candidates.add(f"{catalog_dir}/{pf_norm}")
+              for sp in comp.get('sourcePaths', []):
+                  sp_norm = sp.replace('\\', '/').lstrip('./')
+                  candidates.add(sp_norm)
+                  candidates.add(f"{catalog_dir}/{sp_norm}")
+              candidates.add(f"{catalog_dir}/lib/src/components/{cid}_preview.dart")
+              for wd in widgets_dirs:
+                  wd_norm = wd.replace('\\', '/').strip('/')
+                  candidates.add(f"{wd_norm}/{cid}.dart")
+
+              stories_differ = (
+                  cid in base_by_id and
+                  (
+                      base_by_id[cid].get('stories', []) != comp.get('stories', []) or
+                      base_by_id[cid].get('title') != comp.get('title') or
+                      base_by_id[cid].get('description') != comp.get('description')
+                  )
+              )
+              if stories_differ or any(cf in candidates for cf in changed_files):
+                  matched.add(cid)
+
+          for cid in base_by_id:
+              if cid not in head_by_id:
+                  matched.add(cid)
+
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as out:
+              out.write(f"GIT_CHANGED_IDS_CSV={','.join(sorted(matched))}\n")
+          PY
+
+          if [[ "${ENABLE_VISUAL_DIFF}" == "true" ]] && \
+             [[ -f "/tmp/morphix_base_pages/${BASE_SLUG}/index.html" ]] && \
+             [[ -f "/tmp/morphix_base_pages/${BASE_SLUG}/morphix_manifest.json" ]]; then
+            echo "SHOULD_RUN_VISUAL_DIFF=true" >> "$GITHUB_ENV"
+          else
+            echo "SHOULD_RUN_VISUAL_DIFF=false" >> "$GITHUB_ENV"
+            rm -rf /tmp/morphix_base_pages
+          fi
+
       - name: Resolve Morphix Studio bundle
         if: env.SHOULD_PUBLISH == 'true'
         shell: bash
@@ -263,8 +373,41 @@ jobs:
           echo "STUDIO_NEEDS_BUILD=true" >> "$GITHUB_ENV"
           echo "STUDIO_SOURCE_DIR=/tmp/morphix_studio_repo/studio" >> "$GITHUB_ENV"
 
+      - name: Resolve Morphix Visual Diff runner
+        if: env.SHOULD_RUN_VISUAL_DIFF == 'true'
+        shell: bash
+        run: |
+          STUDIO_REF="${{ inputs.studio_ref }}"
+          if [[ -f "tools/visual-diff/package.json" ]]; then
+            echo "VISUAL_DIFF_DIR=${GITHUB_WORKSPACE}/tools/visual-diff" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          if [[ "${STUDIO_REF}" == "main" || "${STUDIO_REF}" == "latest" ]]; then
+            ASSET_URL="https://github.com/pablostefan/morphix/releases/latest/download/morphix-visual-diff.tar.gz"
+          else
+            ASSET_URL="https://github.com/pablostefan/morphix/releases/download/${STUDIO_REF}/morphix-visual-diff.tar.gz"
+          fi
+
+          rm -rf /tmp/morphix_visual_diff /tmp/morphix-visual-diff.tar.gz
+          if curl -fsSL "${ASSET_URL}" -o /tmp/morphix-visual-diff.tar.gz; then
+            mkdir -p /tmp/morphix_visual_diff
+            tar -xzf /tmp/morphix-visual-diff.tar.gz -C /tmp/morphix_visual_diff
+            if [[ -f "/tmp/morphix_visual_diff/package.json" ]]; then
+              echo "Downloaded prebuilt Morphix Visual Diff runner from ${ASSET_URL}."
+              echo "VISUAL_DIFF_DIR=/tmp/morphix_visual_diff" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          fi
+
+          echo "Visual Diff release asset not found at ${ASSET_URL}; falling back to sparse checkout."
+          rm -rf /tmp/morphix_visual_diff_repo
+          git clone --depth 1 --filter=blob:none --sparse --branch "${STUDIO_REF}" https://github.com/pablostefan/morphix.git /tmp/morphix_visual_diff_repo
+          (cd /tmp/morphix_visual_diff_repo && git sparse-checkout set tools/visual-diff)
+          echo "VISUAL_DIFF_DIR=/tmp/morphix_visual_diff_repo/tools/visual-diff" >> "$GITHUB_ENV"
+
       - name: Setup Node.js
-        if: env.SHOULD_PUBLISH == 'true' && env.STUDIO_NEEDS_BUILD == 'true'
+        if: env.SHOULD_PUBLISH == 'true' && (env.STUDIO_NEEDS_BUILD == 'true' || env.SHOULD_RUN_VISUAL_DIFF == 'true')
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -278,6 +421,29 @@ jobs:
           npm run build
           echo "STUDIO_DIST_DIR=${STUDIO_SOURCE_DIR}/dist" >> "$GITHUB_ENV"
 
+      - name: Run automated visual pixel diff (Base vs Head)
+        if: env.SHOULD_RUN_VISUAL_DIFF == 'true'
+        shell: bash
+        run: |
+          cd "${VISUAL_DIFF_DIR}"
+          npm ci --omit=dev
+          if ! command -v google-chrome >/dev/null 2>&1 && ! command -v chromium >/dev/null 2>&1 && ! command -v chromium-browser >/dev/null 2>&1; then
+            npx playwright-core install chromium --with-deps
+          fi
+          node "${VISUAL_DIFF_DIR}/src/run-diff.mjs" \
+            --base-dir "/tmp/morphix_base_pages/${BASE_SLUG}" \
+            --head-dir "${GITHUB_WORKSPACE}/${CATALOG_DIR}/build/web" \
+            --out-dir "${GITHUB_WORKSPACE}/${CATALOG_DIR}/build/web/morphix-diff" \
+            --components "${GIT_CHANGED_IDS_CSV:-}" \
+            --scope "${VISUAL_DIFF_SCOPE:-auto}" \
+            --base-branch "${BASE_REF}" \
+            --base-slug "${BASE_SLUG}" \
+            --base-sha "${BASE_VERSION}" \
+            --head-branch "${HEAD_REF}" \
+            --head-slug "${HEAD_SLUG}" \
+            --head-sha "${HEAD_VERSION}"
+          rm -rf /tmp/morphix_base_pages
+
       - name: Publish atomic gh-pages bundle (Studio root + branch preview + branches index)
         if: env.SHOULD_PUBLISH == 'true'
         shell: bash
@@ -286,7 +452,6 @@ jobs:
           WORK_DIR: /tmp/morphix_gh_pages
         run: |
           REPO_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          rm -f /tmp/morphix_base_manifest.json
 
           for attempt in 1 2 3; do
             rm -rf "${WORK_DIR}"
@@ -298,7 +463,7 @@ jobs:
               git -C "${WORK_DIR}" checkout --orphan gh-pages
             fi
 
-            if [[ -f "${WORK_DIR}/${BASE_SLUG}/morphix_manifest.json" ]]; then
+            if [[ ! -f /tmp/morphix_base_manifest.json && -f "${WORK_DIR}/${BASE_SLUG}/morphix_manifest.json" ]]; then
               cp "${WORK_DIR}/${BASE_SLUG}/morphix_manifest.json" /tmp/morphix_base_manifest.json
             fi
 
@@ -375,7 +540,7 @@ jobs:
             sleep 2
           done
 
-          rm -rf "${WORK_DIR}" /tmp/morphix_studio_repo /tmp/morphix_studio_dist /tmp/morphix-studio-dist.tar.gz
+          rm -rf "${WORK_DIR}" /tmp/morphix_studio_repo /tmp/morphix_studio_dist /tmp/morphix-studio-dist.tar.gz /tmp/morphix_visual_diff /tmp/morphix-visual-diff.tar.gz /tmp/morphix_visual_diff_repo /tmp/morphix_base_pages
 
       - name: Detect changed components and build PR comment
         if: github.event_name == 'pull_request' && env.SHOULD_PUBLISH == 'true'
@@ -391,6 +556,7 @@ jobs:
           head_sha = os.environ['HEAD_SHA']
           widgets_dirs = json.loads(os.environ.get('WIDGETS_DIRS_JSON', '[]'))
           manifest_path = os.path.join(catalog_dir, 'build', 'web', 'morphix_manifest.json')
+          diff_report_path = os.path.join(catalog_dir, 'build', 'web', 'morphix-diff', 'report.json')
 
           with open(manifest_path, 'r', encoding='utf-8') as f:
               head_manifest = json.load(f)
@@ -407,6 +573,15 @@ jobs:
                   base_by_id = {c['id']: c for c in base_manifest.get('components', [])}
               except Exception:
                   base_by_id = {}
+
+          diff_report = None
+          if os.path.isfile(diff_report_path):
+              try:
+                  with open(diff_report_path, 'r', encoding='utf-8') as f:
+                      diff_report = json.load(f)
+              except Exception:
+                  diff_report = None
+          diff_comps = diff_report.get('components', {}) if isinstance(diff_report, dict) else {}
 
           diff_out = subprocess.check_output(
               ['git', 'diff', '--name-only', '--diff-filter=ACMRD', base_sha, head_sha],
@@ -458,6 +633,11 @@ jobs:
                   matched_ids.add(cid)
                   status_by_id[cid] = 'Removido'
 
+          for cid, cdiff in diff_comps.items():
+              if cdiff.get('status') == 'changed' and cid in head_by_id:
+                  matched_ids.add(cid)
+                  status_by_id.setdefault(cid, 'Alterado')
+
           if not matched_ids:
               for cid in head_by_id:
                   matched_ids.add(cid)
@@ -495,9 +675,11 @@ jobs:
               '',
               f'👉 [**Abrir Morphix Compare Studio**]({studio_url})',
               '',
-              '| Componente | Status | Stories | Studio Compare | Base | Head |',
-              '| --- | :---: | :---: | --- | --- | --- |',
+              '| Componente | Status | Stories | Visual Diff | Studio Compare | Base | Head |',
+              '| --- | :---: | :---: | :---: | --- | --- | --- |',
           ]
+
+          changed_thumbnails = []
 
           for cid in sorted_ids:
               comp = head_by_id.get(cid) or base_by_id.get(cid, {})
@@ -520,11 +702,73 @@ jobs:
                   f"&base={base_slug}&head={head_slug}"
                   f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}"
               )
+              comp_diff_url = f"{comp_studio_url}&mode=diff"
               base_direct = f"{pages_url}/{base_slug}/{cid}?v={vbase}"
               head_direct = f"{pages_url}/{head_slug}/{cid}?v={vhead}"
+
+              comp_diff = diff_comps.get(cid)
+              if isinstance(comp_diff, dict):
+                  cd_status = comp_diff.get('status')
+                  if cd_status == 'changed':
+                      changed_st = comp_diff.get('changedStories', 0)
+                      total_st = comp_diff.get('totalStories', 0)
+                      max_pct = float(comp_diff.get('maxDiffPercent', 0))
+                      visual_diff_cell = f"[🔴 {max_pct:.2f}% ({changed_st}/{total_st})]({comp_diff_url})"
+                  elif cd_status == 'added':
+                      visual_diff_cell = f"[🆕 Novo]({comp_diff_url})"
+                  elif cd_status == 'removed':
+                      visual_diff_cell = f"[🗑️ Removido]({comp_diff_url})"
+                  else:
+                      visual_diff_cell = '🟢 0.00%'
+
+                  story_name_map = {s['id']: s.get('name', s['id']) for s in comp.get('stories', [])}
+                  for sid, sdiff in comp_diff.get('stories', {}).items():
+                      if (
+                          isinstance(sdiff, dict)
+                          and sdiff.get('status') == 'changed'
+                          and sdiff.get('baseImage')
+                          and sdiff.get('diffImage')
+                          and sdiff.get('headImage')
+                      ):
+                          changed_thumbnails.append((
+                              float(sdiff.get('diffPercent', 0)),
+                              title,
+                              cid,
+                              sid,
+                              story_name_map.get(sid, sid),
+                              sdiff['baseImage'],
+                              sdiff['diffImage'],
+                              sdiff['headImage'],
+                          ))
+              else:
+                  visual_diff_cell = '—'
+
               lines.append(
-                  f"| **{title}** (`{cid}`) | `{status}` | {stories_label} | [Comparar]({comp_studio_url}) | [Base]({base_direct}) | [Head]({head_direct}) |"
+                  f"| **{title}** (`{cid}`) | `{status}` | {stories_label} | {visual_diff_cell} | [Comparar]({comp_studio_url}) | [Base]({base_direct}) | [Head]({head_direct}) |"
               )
+
+          if changed_thumbnails:
+              changed_thumbnails.sort(key=lambda item: item[0], reverse=True)
+              top_thumbs = changed_thumbnails[:3]
+              lines.extend([
+                  '',
+                  '### 📸 Visual Diff (Base · Heatmap · Head)',
+                  '',
+                  '| Story | Diff | Base | Heatmap | Head |',
+                  '| --- | :---: | :---: | :---: | :---: |',
+              ])
+              for pct, title, cid, sid, sname, bimg, dimg, himg in top_thumbs:
+                  story_diff_url = (
+                      f"{pages_url}/?compare=1&component={cid}&story={sid}"
+                      f"&base={base_slug}&head={head_slug}"
+                      f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}&mode=diff"
+                  )
+                  b_url = f"{pages_url}/{head_slug}/{bimg}?v={vhead}"
+                  d_url = f"{pages_url}/{head_slug}/{dimg}?v={vhead}"
+                  h_url = f"{pages_url}/{head_slug}/{himg}?v={vhead}"
+                  lines.append(
+                      f'| [**{title}** · `{sname}`]({story_diff_url}) | **{pct:.2f}%** | <img src="{b_url}" width="200" alt="Base {cid} {sid}" /> | <img src="{d_url}" width="200" alt="Heatmap {cid} {sid}" /> | <img src="{h_url}" width="200" alt="Head {cid} {sid}" /> |'
+                  )
 
           lines.extend([
               '',

@@ -9,7 +9,7 @@ Lightweight Flutter design system catalog SDK and visual PR comparison runtime.
 - All-stories overview gallery (`Todas`) and optional `figmaUrl` component links
 - `MorphixApp` with automatic local developer catalog UI and clean `?embed=1` stage
 - `postMessage` synchronization via `package:web` + `dart:js_interop`
-- `dart run morphix init` to scaffold `morphix.yaml` and a minimal reusable GitHub Actions workflow
+- `dart run morphix init` to auto-detect `widgets_dirs`, scaffold `morphix.yaml`, `.github/workflows/morphix.yml` (with PR visual diff + auto-cleanup), and optional starter example (`--with-example`)
 
 ## Usage
 
@@ -46,6 +46,12 @@ Then run:
 
 ```bash
 dart run morphix generate
+```
+
+Or bootstrap CI and starter files in a repository root:
+
+```bash
+dart run morphix init --with-example
 ```
 
 And wire the generated registry in `lib/main.dart`:
