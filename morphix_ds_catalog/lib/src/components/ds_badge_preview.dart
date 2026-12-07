@@ -6,7 +6,7 @@ import 'package:morphix_design_system/morphix_design_system.dart';
 @MorphixPreview(
   id: 'ds_badge',
   title: 'DS Badge',
-  description: 'Badge semantico para destacar status curto em cards e listas.',
+  description: 'Badge semântico para destacar status curto em cards e listas.',
   category: 'Feedback',
   story: 'Neutral',
   sourcePaths: ['morphix_design_system/lib/src/widgets/ds_badge.dart'],
@@ -36,7 +36,7 @@ Widget dsBadgeSuccess(BuildContext context) {
 )
 Widget dsBadgeWarning(BuildContext context) {
   return const DsBadge(
-    label: 'Em revisao',
+    label: 'Em revisão',
     tone: DsBadgeTone.warning,
   );
 }

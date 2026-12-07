@@ -143,11 +143,15 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
                 const badgeText = view === 'compare' ? statusLabel(status) : null;
-                const showDiffPct =
+                const hasVisualChanged =
                   view === 'compare' &&
-                  visualDiff &&
-                  (visualDiff.status === 'changed' ||
-                    visualDiff.status === 'unchanged');
+                  visualDiff?.status === 'changed' &&
+                  visualDiff.maxDiffPercent > 0;
+                const showUnchangedZero =
+                  view === 'compare' &&
+                  !hasVisualChanged &&
+                  status === 'unchanged' &&
+                  visualDiff?.status === 'unchanged';
 
                 return (
                   <div key={component.id} className="component-group">
@@ -187,20 +191,35 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           </span>
                         </span>
 
-                        {showDiffPct && (
+                        {hasVisualChanged ? (
                           <span
                             id={`diff-pct-${component.id}`}
-                            className={`diff-pct-pill ${visualDiff.status === 'changed' && visualDiff.maxDiffPercent > 0 ? 'changed' : 'unchanged'}`}
-                            title={`Diferença visual máxima: ${visualDiff.maxDiffPercent.toFixed(2)}%`}
+                            className="diff-pct-pill changed"
+                            title={`Alterado — diferença visual máxima: ${visualDiff.maxDiffPercent.toFixed(2)}%`}
                           >
+                            <span className="diff-pct-dot" />
                             {formatDiffPill(visualDiff.maxDiffPercent)}
                           </span>
-                        )}
-
-                        {badgeText && (
-                          <span className={`status-badge ${status}`}>
-                            {badgeText}
+                        ) : status === 'added' || status === 'removed' ? (
+                          badgeText && (
+                            <span className={`status-badge ${status}`}>
+                              {badgeText}
+                            </span>
+                          )
+                        ) : showUnchangedZero ? (
+                          <span
+                            id={`diff-pct-${component.id}`}
+                            className="diff-pct-pill unchanged"
+                            title="Sem alteração visual (0.00%)"
+                          >
+                            0%
                           </span>
+                        ) : (
+                          badgeText && (
+                            <span className={`status-badge ${status}`}>
+                              {badgeText}
+                            </span>
+                          )
                         )}
                       </button>
                     </div>

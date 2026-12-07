@@ -270,7 +270,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
         <iframe
           ref={iframeRef}
           className="preview-iframe"
-          title={`Morphix ${role} preview (${branchSlug})`}
+          aria-label={`Morphix ${role} preview (${branchSlug})`}
           src={iframeSrc}
           onLoad={() => {
             postSyncToIframe(iframeRef.current, latestSyncRef.current);

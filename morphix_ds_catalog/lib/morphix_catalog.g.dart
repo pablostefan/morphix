@@ -13,7 +13,7 @@ final List<MorphixComponent> morphixGeneratedComponents = <MorphixComponent>[
   MorphixComponent(
     id: 'ds_badge',
     title: 'DS Badge',
-    description: 'Badge semantico para destacar status curto em cards e listas.',
+    description: 'Badge semântico para destacar status curto em cards e listas.',
     category: 'Feedback',
     tags: <String>['badge', 'pill', 'status'],
     sourcePaths: <String>['morphix_design_system/lib/src/widgets/ds_badge.dart'],
@@ -53,7 +53,7 @@ final List<MorphixComponent> morphixGeneratedComponents = <MorphixComponent>[
   MorphixComponent(
     id: 'ds_button',
     title: 'DS Button',
-    description: 'Botao de acao principal do design system com variantes e estados.',
+    description: 'Botão de ação principal do design system com variantes e estados.',
     category: 'Actions',
     tags: <String>['actions', 'button', 'cta'],
     sourcePaths: <String>['morphix_design_system/lib/src/widgets/ds_button.dart'],

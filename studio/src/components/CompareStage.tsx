@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Columns3,
   Copy,
   ExternalLink,
+  Flame,
   MoveHorizontal,
   Play,
   Square,
@@ -10,6 +12,7 @@ import { buildDirectComponentUrl } from '../lib/iframeBridge';
 import { resolveViewportDimensions } from '../lib/urlState';
 import {
   ALL_STORIES_ID,
+  type DiffLayout,
   type FrameLoadInfo,
   type KnobDescriptor,
   type KnobValues,
@@ -62,6 +65,25 @@ function formatDiffBadge(value: number): string {
   return `${value.toFixed(2)}%`;
 }
 
+function formatMetricPercent(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '0.00%';
+  if (value >= 10) return `${value.toFixed(1)}%`;
+  return `${value.toFixed(2)}%`;
+}
+
+function diffStatusMeta(status?: string): { label: string; className: string } {
+  switch (status) {
+    case 'changed':
+      return { label: 'Alteração visual', className: 'changed' };
+    case 'added':
+      return { label: 'Novo', className: 'added' };
+    case 'removed':
+      return { label: 'Removido', className: 'removed' };
+    default:
+      return { label: 'Idêntico', className: 'unchanged' };
+  }
+}
+
 export const CompareStage: React.FC<CompareStageProps> = ({
   component,
   storyId,
@@ -87,6 +109,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   const [diffSourceByKey, setDiffSourceByKey] = useState<
     Record<string, 'snapshot' | 'live'>
   >({});
+  const [diffLayout, setDiffLayout] = useState<DiffLayout>('triptych');
   const [liveContrastBoost, setLiveContrastBoost] = useState<1 | 2 | 4>(2);
 
   const [draggingKind, setDraggingKind] = useState<'curtain' | 'resize' | null>(
@@ -554,70 +577,158 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 </div>
               </>
             )}
-            {urlState.mode === 'diff' && (
-              <>
-                <div className="toolbar-group">
-                  <div className="segmented" aria-label="Origem do Diff">
-                    <button
-                      id="diff-source-snapshot"
-                      type="button"
-                      className={`seg-btn ${effectiveDiffSource === 'snapshot' ? 'active' : ''}`}
-                      disabled={!hasSnapshot}
-                      title={
-                        hasSnapshot
-                          ? 'Snapshots capturados e comparados pelo CI'
-                          : 'Nenhum snapshot salvo pelo CI para esta story'
-                      }
-                      onClick={() =>
-                        setDiffSourceByKey((prev) => ({
-                          ...prev,
-                          [diffKey]: 'snapshot',
-                        }))
-                      }
-                    >
-                      Snapshot CI
-                    </button>
-                    <button
-                      id="diff-source-live"
-                      type="button"
-                      className={`seg-btn ${effectiveDiffSource === 'live' ? 'active' : ''}`}
-                      title="Diferença ao vivo via CSS mix-blend-mode sobre Base e Head"
-                      onClick={() =>
-                        setDiffSourceByKey((prev) => ({
-                          ...prev,
-                          [diffKey]: 'live',
-                        }))
-                      }
-                    >
-                      Live Diff
-                    </button>
-                  </div>
-                </div>
+            {urlState.mode === 'diff' && (() => {
+              const effectiveDiffStatus =
+                storyDiff?.status ?? componentDiff?.status ?? 'unchanged';
+              const meta = diffStatusMeta(effectiveDiffStatus);
+              const diffPercent =
+                storyDiff?.diffPercent ?? componentDiff?.maxDiffPercent ?? 0;
 
-                {effectiveDiffSource === 'live' && (
+              return (
+                <>
                   <div className="toolbar-group">
-                    <div className="segmented" aria-label="Contraste do Live Diff">
-                      {([1, 2, 4] as const).map((boost) => (
-                        <button
-                          key={boost}
-                          id={`live-diff-boost-${boost}`}
-                          type="button"
-                          className={`seg-btn ${liveContrastBoost === boost ? 'active' : ''}`}
-                          onClick={() => setLiveContrastBoost(boost)}
-                        >
-                          {boost}x
-                        </button>
-                      ))}
+                    <div className="segmented" aria-label="Origem do Diff">
+                      <button
+                        id="diff-source-snapshot"
+                        type="button"
+                        className={`seg-btn ${effectiveDiffSource === 'snapshot' ? 'active' : ''}`}
+                        disabled={!hasSnapshot}
+                        title={
+                          hasSnapshot
+                            ? 'Snapshots capturados e comparados pelo CI'
+                            : 'Nenhum snapshot salvo pelo CI para esta story'
+                        }
+                        onClick={() =>
+                          setDiffSourceByKey((prev) => ({
+                            ...prev,
+                            [diffKey]: 'snapshot',
+                          }))
+                        }
+                      >
+                        Snapshot CI
+                      </button>
+                      <button
+                        id="diff-source-live"
+                        type="button"
+                        className={`seg-btn ${effectiveDiffSource === 'live' ? 'active' : ''}`}
+                        title="Diferença ao vivo via CSS mix-blend-mode sobre Base e Head"
+                        onClick={() =>
+                          setDiffSourceByKey((prev) => ({
+                            ...prev,
+                            [diffKey]: 'live',
+                          }))
+                        }
+                      >
+                        Live Diff
+                      </button>
                     </div>
-                    <span className="live-diff-legend">
-                      Preto = idêntico · Colorido = diferença
-                    </span>
-                    <StatusPill info={baseInfo} />
-                    <StatusPill info={headInfo} />
+
+                    {effectiveDiffSource === 'snapshot' && hasSnapshot && (
+                      <>
+                        <span
+                          className="overlay-controls-divider"
+                          aria-hidden="true"
+                        />
+                        <div className="diff-inline-metrics">
+                          <span className={`diff-status-pill ${meta.className}`}>
+                            {meta.label}
+                          </span>
+                          <span
+                            className="diff-metric-pct"
+                            id="pixel-diff-percent"
+                          >
+                            {formatMetricPercent(diffPercent)}
+                          </span>
+                          {storyDiff && (
+                            <span className="diff-metric-meta">
+                              {storyDiff.diffPixels.toLocaleString('pt-BR')} /{' '}
+                              {storyDiff.totalPixels.toLocaleString('pt-BR')} px
+                            </span>
+                          )}
+                          {diffReport?.viewport && (
+                            <span className="diff-metric-meta">
+                              {diffReport.viewport.width}×
+                              {diffReport.viewport.height}
+                              {diffReport.theme ? ` · ${diffReport.theme}` : ''}
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
-                )}
-              </>
-            )}
+
+                  {effectiveDiffSource === 'snapshot' && hasSnapshot && (
+                    <div className="toolbar-group">
+                      <div
+                        className="segmented"
+                        role="tablist"
+                        aria-label="Visualização do Snapshot Diff"
+                      >
+                        <button
+                          id="diff-layout-triptych"
+                          type="button"
+                          role="tab"
+                          aria-selected={diffLayout === 'triptych'}
+                          className={`seg-btn ${diffLayout === 'triptych' ? 'active' : ''}`}
+                          onClick={() => setDiffLayout('triptych')}
+                        >
+                          <Columns3 size={13} />
+                          Tríptico
+                        </button>
+                        <button
+                          id="diff-layout-heatmap"
+                          type="button"
+                          role="tab"
+                          aria-selected={diffLayout === 'heatmap'}
+                          className={`seg-btn ${diffLayout === 'heatmap' ? 'active' : ''}`}
+                          onClick={() => setDiffLayout('heatmap')}
+                        >
+                          <Flame size={13} />
+                          Heatmap
+                        </button>
+                        <button
+                          id="diff-layout-curtain"
+                          type="button"
+                          role="tab"
+                          aria-selected={diffLayout === 'curtain'}
+                          className={`seg-btn ${diffLayout === 'curtain' ? 'active' : ''}`}
+                          onClick={() => setDiffLayout('curtain')}
+                        >
+                          <MoveHorizontal size={13} />
+                          Comparar
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {effectiveDiffSource === 'live' && (
+                    <div className="toolbar-group">
+                      <div
+                        className="segmented"
+                        aria-label="Contraste do Live Diff"
+                      >
+                        {([1, 2, 4] as const).map((boost) => (
+                          <button
+                            key={boost}
+                            id={`live-diff-boost-${boost}`}
+                            type="button"
+                            className={`seg-btn ${liveContrastBoost === boost ? 'active' : ''}`}
+                            onClick={() => setLiveContrastBoost(boost)}
+                          >
+                            {boost}x
+                          </button>
+                        ))}
+                      </div>
+                      <span className="live-diff-legend">
+                        Preto = idêntico · Colorido = diferença
+                      </span>
+                      <StatusPill info={baseInfo} />
+                      <StatusPill info={headInfo} />
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           {urlState.mode === 'diff' &&
@@ -627,13 +738,13 @@ export const CompareStage: React.FC<CompareStageProps> = ({
               <PixelDiffView
                 component={component}
                 storyId={effectiveStoryId}
+                layout={diffLayout}
+                onChangeLayout={setDiffLayout}
                 storyDiff={storyDiff}
                 componentDiff={componentDiff}
                 headBranch={urlState.headBranch}
                 headUrlOverride={urlState.headUrlOverride}
                 headVersion={urlState.headVersion}
-                reportViewport={diffReport?.viewport}
-                reportTheme={diffReport?.theme}
                 isDefaultStageState={isDefaultStageState}
                 onSwitchToLiveDiff={() =>
                   setDiffSourceByKey((prev) => ({

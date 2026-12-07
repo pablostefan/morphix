@@ -8,6 +8,8 @@ export type CompareMode =
   | 'blink'
   | 'diff';
 
+export type DiffLayout = 'triptych' | 'heatmap' | 'curtain';
+
 export type ViewportPreset = 'auto' | 'mobile' | 'tablet' | 'desktop' | 'custom';
 
 export type StageTheme = 'light' | 'dark';
