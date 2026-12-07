@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import {
   ALL_STORIES_ID,
   type KnobValues,
@@ -15,6 +15,7 @@ interface StandaloneDemoRendererProps {
   background: StageBackground;
   zoom: number;
   knobValues: KnobValues;
+  onContentSize?: (width: number, height: number) => void;
 }
 
 function resolveStageClass(
@@ -38,7 +39,14 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
   background,
   zoom,
   knobValues,
+  onContentSize,
 }) => {
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!el || !onContentSize) return;
+    onContentSize(el.offsetWidth, el.offsetHeight);
+  });
   const isDark = stageTheme === 'dark';
   const isBase = role === 'base';
   const stageClass = resolveStageClass(background, stageTheme);
@@ -54,13 +62,13 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
     const isDanger = normalized === 'danger';
 
     const labelMap: Record<string, string> = {
-      primary: 'Continuar',
-      secondary: 'Cancelar',
-      danger: 'Excluir conta',
-      disabled: 'Indisponivel',
-      loading: 'Salvando...',
+      primary: 'Continue',
+      secondary: 'Cancel',
+      danger: 'Delete account',
+      disabled: 'Unavailable',
+      loading: 'Saving...',
     };
-    const label = overrides?.label ?? labelMap[normalized] ?? 'Continuar';
+    const label = overrides?.label ?? labelMap[normalized] ?? 'Continue';
 
     let bg = isBase
       ? isDark
@@ -219,7 +227,7 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
     if (componentId === 'ds_button') {
       if (storyId === 'playground') {
         const variant = String(knobValues.variant ?? 'primary');
-        const label = String(knobValues.label ?? 'Continuar');
+        const label = String(knobValues.label ?? 'Continue');
         const loading = Boolean(knobValues.loading ?? false);
         const disabled = Boolean(knobValues.disabled ?? false);
         return renderButton(variant, { label, loading, disabled });
@@ -238,7 +246,7 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
 
     return (
       <div style={{ fontSize: 13, opacity: 0.75 }}>
-        Componente &quot;{componentId}&quot; ({storyId || 'default'})
+        Component &quot;{componentId}&quot; ({storyId || 'default'})
       </div>
     );
   };
@@ -246,6 +254,7 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
   return (
     <div className={`demo-stage ${stageClass}`}>
       <div
+        ref={contentRef}
         style={{
           transform: `scale(${zoom})`,
           transformOrigin: 'center center',

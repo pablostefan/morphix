@@ -36,6 +36,7 @@ interface PreviewFrameProps {
   onLoadInfoChange: (info: FrameLoadInfo) => void;
   onKnobsDiscovered?: (knobs: KnobDescriptor[]) => void;
   onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
+  onContentSize?: (width: number, height: number) => void;
   onRetry: () => void;
 }
 
@@ -71,6 +72,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   onLoadInfoChange,
   onKnobsDiscovered,
   onBrandsDiscovered,
+  onContentSize,
   onRetry,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -79,6 +81,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   const onLoadInfoRef = useRef(onLoadInfoChange);
   const onKnobsDiscoveredRef = useRef(onKnobsDiscovered);
   const onBrandsDiscoveredRef = useRef(onBrandsDiscovered);
+  const onContentSizeRef = useRef(onContentSize);
 
   const latestSyncRef = useRef({
     componentId,
@@ -122,6 +125,10 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   useEffect(() => {
     onBrandsDiscoveredRef.current = onBrandsDiscovered;
   }, [onBrandsDiscovered]);
+
+  useEffect(() => {
+    onContentSizeRef.current = onContentSize;
+  }, [onContentSize]);
 
   useEffect(() => {
     latestSyncRef.current = {
@@ -204,6 +211,15 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
         foundInBuild: msg.found ?? true,
       });
 
+      if (
+        typeof msg.contentWidth === 'number' &&
+        typeof msg.contentHeight === 'number' &&
+        msg.contentWidth > 0 &&
+        msg.contentHeight > 0
+      ) {
+        onContentSizeRef.current?.(msg.contentWidth, msg.contentHeight);
+      }
+
       if (Array.isArray(msg.brands)) {
         onBrandsDiscoveredRef.current?.(msg.brands);
       }
@@ -260,6 +276,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
           background={background}
           zoom={zoom}
           knobValues={knobValues}
+          onContentSize={(w, h) => onContentSizeRef.current?.(w, h)}
         />
       </div>
     );
@@ -269,19 +286,19 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     <div className="preview-frame-root" data-frame-role={role}>
       {loadInfo.status === 'loading' && (
         <div className="frame-skeleton" role="status" aria-live="polite">
-          <span>Carregando Flutter embed ({branchSlug})...</span>
+          <span>Loading {branchSlug} build…</span>
         </div>
       )}
 
       {loadInfo.status === 'timeout' && (
         <div className="frame-timeout-banner" role="alert">
           <span>
-            Build da branch <strong>{branchSlug}</strong> ainda não respondeu.
-            O deploy no Actions pode estar em andamento.
+            The <strong>{branchSlug}</strong> build hasn&apos;t responded yet.
+            Its deploy may still be running in Actions.
           </span>
           <button type="button" className="action-btn" onClick={onRetry}>
             <RefreshCw size={13} />
-            Recarregar
+            Reload
           </button>
         </div>
       )}

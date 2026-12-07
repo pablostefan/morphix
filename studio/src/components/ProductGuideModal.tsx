@@ -16,31 +16,31 @@ const GUIDE_STEPS: Array<{
 }> = [
   {
     step: '1',
-    title: 'Instalar o SDK no catálogo Flutter',
-    desc: 'Adicione o pacote Morphix nas dependências do app de catálogo do seu Design System.',
+    title: 'Add the SDK to your Flutter catalog',
+    desc: 'Add the Morphix package to the dependencies of your design system catalog app.',
     code: `dependencies:\n  morphix:\n    git:\n      url: https://github.com/pablostefan/morphix.git\n      path: packages/morphix\n      ref: main`,
-    copyLabel: 'Trecho do pubspec.yaml copiado',
+    copyLabel: 'pubspec.yaml snippet copied',
   },
   {
     step: '2',
-    title: 'Anotar o widget com @Morphix',
-    desc: 'O Morphix gera as stories e o Playground com Knobs a partir do construtor, sem build_runner. Stories extras usam @Story(Widget).',
-    code: `/// Botão de ação principal do design system.\n@Morphix(\n  args: {'label': 'Continuar'},\n  figmaUrl: 'https://www.figma.com/design/...',\n)\nclass DsButton extends StatelessWidget {\n  const DsButton({required this.label, required this.onPressed,\n      this.variant = DsButtonVariant.primary, this.isLoading = false});\n  // ...\n}`,
-    copyLabel: 'Exemplo @Morphix copiado',
+    title: 'Annotate the widget with @Morphix',
+    desc: 'Morphix builds the stories and a Playground with props from the constructor, no build_runner needed. Extra stories use @Story(Widget).',
+    code: `/// Primary action button of the design system.\n@Morphix(\n  args: {'label': 'Continue'},\n  figmaUrl: 'https://www.figma.com/design/...',\n)\nclass DsButton extends StatelessWidget {\n  const DsButton({required this.label, required this.onPressed,\n      this.variant = DsButtonVariant.primary, this.isLoading = false});\n  // ...\n}`,
+    copyLabel: '@Morphix example copied',
   },
   {
     step: '3',
-    title: 'Gerar manifesto, workflow e validar setup',
-    desc: 'Use o CLI para gerar o catálogo, criar morphix.yaml + Actions e diagnosticar tudo antes do primeiro PR.',
+    title: 'Generate, add the workflow, check the setup',
+    desc: 'Use the CLI to generate the catalog, create morphix.yaml and the Actions workflow, and check everything before your first PR.',
     code: `dart run morphix init --with-example\ncd morphix_ds_catalog && dart run morphix generate\ncd .. && dart run morphix doctor`,
     copyLabel: 'Comandos CLI copiados',
   },
   {
     step: '4',
-    title: 'Visual Diff v2 & Gate de aprovação na PR',
-    desc: 'O CI compara Base × Head em Light + Dark pelo bounding-box real do widget, publica Check Run e libera revisão via comentário.',
-    code: `# Em qualquer PR com alteração visual:\n/morphix approve\n# Ou para remover a aprovação:\n/morphix reset`,
-    copyLabel: 'Comando /morphix approve copiado',
+    title: 'Visual diff and the PR approval gate',
+    desc: 'CI compares Base and Head in Light and Dark using the widget bounds, publishes a Check Run and lets you approve with a comment.',
+    code: `# On any PR with a visual change:\n/morphix approve\n# Or to withdraw the approval:\n/morphix reset`,
+    copyLabel: '/morphix approve copied',
   },
 ];
 
@@ -68,7 +68,7 @@ export const ProductGuideModal: React.FC<ProductGuideModalProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookOpen size={16} color="var(--accent-primary)" />
             <h2 id="guide-modal-title" className="modal-title">
-              Morphix — Guia rápido de adoção (v0.3.0)
+              Getting started with Morphix (v0.4)
             </h2>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -79,13 +79,13 @@ export const ProductGuideModal: React.FC<ProductGuideModalProps> = ({
               className="action-btn"
             >
               <ExternalLink size={12} />
-              Documentação
+              Docs
             </a>
             <button
               id="close-guide-modal-btn"
               type="button"
               className="icon-btn ghost"
-              aria-label="Fechar guia rápido"
+              aria-label="Close guide"
               onClick={onClose}
             >
               <X size={15} />
@@ -105,8 +105,8 @@ export const ProductGuideModal: React.FC<ProductGuideModalProps> = ({
                 <button
                   type="button"
                   className="icon-btn ghost"
-                  title="Copiar código"
-                  aria-label={`Copiar código do passo ${item.step}`}
+                  title="Copy code"
+                  aria-label={`Copy code for step ${item.step}`}
                   onClick={() => onCopyText(item.code, item.copyLabel)}
                 >
                   <Copy size={13} />

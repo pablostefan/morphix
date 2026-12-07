@@ -87,7 +87,12 @@ export function parseUrlState(search: string): UrlState {
   const background: StageBackground =
     rawBg && VALID_BGS.has(rawBg) ? rawBg : 'surface';
 
-  const zoom = clampNumber(Number(params.get('zoom') ?? '1'), 0.5, 2.0, 1.0);
+  // zoom 0 means "fit to component" (default, omitted from the URL).
+  const rawZoom = params.get('zoom');
+  const zoom =
+    rawZoom === null || rawZoom === 'fit'
+      ? 0
+      : clampNumber(Number(rawZoom), 0.25, 4.0, 0);
 
   const changedRaw = params.get('changed') ?? '';
   const changedIds = changedRaw
@@ -171,7 +176,7 @@ export function serializeUrlState(state: UrlState): string {
   if (state.stageTheme !== 'light') params.set('theme', state.stageTheme);
   if (state.textScale !== 1) params.set('scale', String(state.textScale));
   if (state.background !== 'surface') params.set('bg', state.background);
-  if (state.zoom !== 1) params.set('zoom', String(state.zoom));
+  if (state.zoom > 0) params.set('zoom', String(state.zoom));
   if (state.brand) params.set('brand', state.brand);
   if (state.prNumber) params.set('pr', String(state.prNumber));
   if (state.repoSlug) params.set('repo', state.repoSlug);

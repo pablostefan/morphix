@@ -4,12 +4,11 @@ import { CatalogStage } from './components/CatalogStage';
 import { CompareStage } from './components/CompareStage';
 import { CompareToolbar } from './components/CompareToolbar';
 import { ComponentSidebar } from './components/ComponentSidebar';
-import { FigmaSpecPanel } from './components/FigmaSpecPanel';
+import { Inspector, type InspectorTab } from './components/Inspector';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
-import { KnobsPanel } from './components/KnobsPanel';
 import { ProductGuideModal } from './components/ProductGuideModal';
+import { ReviewBar } from './components/ReviewBar';
 import { TopBar } from './components/TopBar';
-import { isSafeFigmaUrl } from './lib/figma';
 import {
   mergeAndDiffComponents,
   loadStudioData,
@@ -27,14 +26,18 @@ import {
   type UrlState,
 } from './types/morphix';
 
+// Keys 1–3 are the primary modes shown in the toolbar; 4–6 live in "More".
 const COMPARE_MODES_ORDER: CompareMode[] = [
   'side-by-side',
-  'stacked',
   'curtain',
+  'diff',
+  'stacked',
   'onion',
   'blink',
-  'diff',
 ];
+
+const NARROW_BREAKPOINT = 840;
+const WIDE_BREAKPOINT = 1180;
 
 function isInputFocused(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -57,13 +60,17 @@ export const App: React.FC = () => {
     return saved === 'light' ? 'light' : 'dark';
   });
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(
-    () => window.innerWidth >= 840,
+    () => window.innerWidth >= NARROW_BREAKPOINT,
   );
+  const [inspectorOpen, setInspectorOpen] = useState<boolean>(
+    () => window.innerWidth >= WIDE_BREAKPOINT,
+  );
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
+  const [effectiveZoom, setEffectiveZoom] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [blinkShowHead, setBlinkShowHead] = useState(true);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [figmaOpen, setFigmaOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [reviewedByKey, setReviewedByKey] = useState<
     Record<string, string[]>
@@ -79,9 +86,6 @@ export const App: React.FC = () => {
   const [knobValuesByKey, setKnobValuesByKey] = useState<
     Record<string, KnobValues>
   >({});
-  const [knobsOpenByKey, setKnobsOpenByKey] = useState<Record<string, boolean>>(
-    {},
-  );
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -241,11 +245,6 @@ export const App: React.FC = () => {
     [knobValuesByKey, stageKey],
   );
 
-  const knobsOpen =
-    discoveredKnobs.length > 0 && (knobsOpenByKey[stageKey] ?? true);
-
-  const effectiveFigmaOpen =
-    figmaOpen && isSafeFigmaUrl(selectedComponent?.figmaUrl);
 
   const handleKnobsDiscovered = useCallback(
     (componentId: string, storyId: string, knobs: KnobDescriptor[]) => {
@@ -295,12 +294,6 @@ export const App: React.FC = () => {
     });
   }, [stageKey]);
 
-  const handleToggleKnobsOpen = useCallback(() => {
-    setKnobsOpenByKey((prev) => ({
-      ...prev,
-      [stageKey]: !(prev[stageKey] ?? true),
-    }));
-  }, [stageKey]);
 
   const reviewTargets = useMemo(() => {
     const changed = diffItems.filter((item) => item.status !== 'unchanged');
@@ -319,7 +312,7 @@ export const App: React.FC = () => {
         await navigator.clipboard.writeText(text);
         showToast(message);
       } catch {
-        showToast('Não foi possível copiar automaticamente');
+        showToast('Could not copy to the clipboard');
       }
     },
     [showToast],
@@ -331,7 +324,7 @@ export const App: React.FC = () => {
       componentId: selectedComponent?.id ?? urlState.componentId,
       storyId: selectedStoryId || urlState.storyId,
     });
-    copyText(shareUrl, 'Link do compare copiado com estado atual');
+    copyText(shareUrl, 'Link to this view copied');
   }, [urlState, selectedComponent, selectedStoryId, copyText]);
 
   const selectRelativeComponent = useCallback(
@@ -352,6 +345,34 @@ export const App: React.FC = () => {
     },
     [diffItems, selectedComponent],
   );
+
+  const prUrl =
+    urlState.prNumber && urlState.repoSlug
+      ? `https://github.com/${urlState.repoSlug}/pull/${urlState.prNumber}`
+      : null;
+
+  const handleApprove = useCallback(() => {
+    copyText(
+      '/morphix approve',
+      prUrl
+        ? 'Copied /morphix approve. Paste it as a comment on the PR.'
+        : 'Copied /morphix approve. Paste it as a comment on your PR.',
+    );
+    if (prUrl) {
+      window.open(`${prUrl}#issuecomment-new`, '_blank', 'noopener');
+    }
+  }, [copyText, prUrl]);
+
+  const reloadFrames = useCallback(() => {
+    setReloadKey((k) => k + 1);
+    showToast('Reloading builds…');
+  }, [showToast]);
+
+  const handleEffectiveZoomChange = useCallback((zoom: number) => {
+    setEffectiveZoom(zoom);
+  }, []);
+
+  const selectedComponentId = selectedComponent?.id;
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -398,6 +419,20 @@ export const App: React.FC = () => {
       }
 
       const lower = e.key.toLowerCase();
+      if (e.key === '/') {
+        const search = document.getElementById('sidebar-search');
+        if (search) {
+          e.preventDefault();
+          setSidebarOpen(true);
+          window.setTimeout(() => search.focus(), 0);
+        }
+        return;
+      }
+      if (lower === 'r' && e.shiftKey) {
+        e.preventDefault();
+        reloadFrames();
+        return;
+      }
       if (lower === 't') {
         e.preventDefault();
         setUrlState((prev) => ({
@@ -405,9 +440,13 @@ export const App: React.FC = () => {
           stageTheme: prev.stageTheme === 'dark' ? 'light' : 'dark',
         }));
       } else if (lower === 'r') {
+        if (urlState.view === 'compare' && selectedComponentId) {
+          e.preventDefault();
+          toggleReviewed(selectedComponentId);
+        }
+      } else if (lower === 'i') {
         e.preventDefault();
-        setReloadKey((k) => k + 1);
-        showToast('Recarregando builds...');
+        setInspectorOpen((prev) => !prev);
       } else if (e.key === '[') {
         e.preventDefault();
         setSidebarOpen((prev) => !prev);
@@ -432,15 +471,27 @@ export const App: React.FC = () => {
     urlState.mode,
     handleCopyShareLink,
     selectRelativeComponent,
-    showToast,
+    reloadFrames,
+    toggleReviewed,
+    selectedComponentId,
   ]);
 
   const branches = studioData?.branchesIndex.branches ?? [
     { slug: urlState.baseBranch, branch: urlState.baseBranch },
   ];
 
+  const isNarrow = () => window.innerWidth < NARROW_BREAKPOINT;
+  const isCompare = urlState.view === 'compare';
+
   return (
-    <div className="studio-shell">
+    <div
+      className={[
+        'studio-shell',
+        sidebarOpen ? 'sidebar-open' : 'sidebar-closed',
+        inspectorOpen ? 'inspector-open' : 'inspector-closed',
+        isCompare ? 'view-compare' : 'view-catalog',
+      ].join(' ')}
+    >
       <TopBar
         view={urlState.view}
         studioTheme={studioTheme}
@@ -485,16 +536,7 @@ export const App: React.FC = () => {
           }))
         }
         onCopyShareLink={handleCopyShareLink}
-        onCopyApproveCommand={() =>
-          copyText(
-            '/morphix approve',
-            'Comando /morphix approve copiado — cole na PR',
-          )
-        }
-        onReloadFrames={() => {
-          setReloadKey((k) => k + 1);
-          showToast('Recarregando builds...');
-        }}
+        onReloadFrames={reloadFrames}
         onToggleStudioTheme={() =>
           setStudioTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
         }
@@ -510,24 +552,32 @@ export const App: React.FC = () => {
           selectedComponentId={selectedComponent?.id ?? ''}
           selectedStoryId={selectedStoryId}
           reviewedIds={reviewedIds}
-          onSelectComponent={(componentId, storyId) =>
+          onSelectComponent={(componentId, storyId) => {
             setUrlState((prev) => ({
               ...prev,
               componentId,
               storyId: storyId ?? '',
-            }))
-          }
+            }));
+            if (isNarrow()) setSidebarOpen(false);
+          }}
           onToggleReviewed={toggleReviewed}
         />
+        {sidebarOpen && (
+          <div
+            className="drawer-backdrop sidebar-backdrop"
+            aria-hidden="true"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
 
         <main className="stage-column">
           <CompareToolbar
             view={urlState.view}
             urlState={urlState}
             availableBrands={availableBrands}
-            knobsCount={discoveredKnobs.length}
-            knobsOpen={knobsOpen}
-            onToggleKnobs={handleToggleKnobsOpen}
+            effectiveZoom={effectiveZoom}
+            inspectorOpen={inspectorOpen}
+            onToggleInspector={() => setInspectorOpen((prev) => !prev)}
             onChangeMode={(mode) => setUrlState((prev) => ({ ...prev, mode }))}
             onChangeViewport={(viewport) =>
               setUrlState((prev) => ({ ...prev, viewport, rotated: false }))
@@ -555,7 +605,7 @@ export const App: React.FC = () => {
           />
 
           <div className="stage-with-knobs">
-            {urlState.view === 'compare' ? (
+            {isCompare ? (
               <CompareStage
                 component={selectedComponent}
                 storyId={selectedStoryId}
@@ -564,12 +614,11 @@ export const App: React.FC = () => {
                 reloadKey={reloadKey}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
                 blinkShowHead={blinkShowHead}
-                figmaOpen={effectiveFigmaOpen}
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
                 onBrandsDiscovered={handleBrandsDiscovered}
                 onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
-                onToggleFigma={() => setFigmaOpen((prev) => !prev)}
+                onEffectiveZoomChange={handleEffectiveZoomChange}
                 onSelectStory={(storyId) =>
                   setUrlState((prev) => ({ ...prev, storyId }))
                 }
@@ -592,11 +641,10 @@ export const App: React.FC = () => {
                 urlState={urlState}
                 reloadKey={reloadKey}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
-                figmaOpen={effectiveFigmaOpen}
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
                 onBrandsDiscovered={handleBrandsDiscovered}
-                onToggleFigma={() => setFigmaOpen((prev) => !prev)}
+                onEffectiveZoomChange={handleEffectiveZoomChange}
                 onSelectStory={(storyId) =>
                   setUrlState((prev) => ({ ...prev, storyId }))
                 }
@@ -607,31 +655,47 @@ export const App: React.FC = () => {
                 onRetryFrames={() => setReloadKey((k) => k + 1)}
               />
             )}
-
-            {knobsOpen && (
-              <KnobsPanel
-                knobs={discoveredKnobs}
-                values={activeKnobValues}
-                onChange={handleKnobChange}
-                onReset={handleKnobsReset}
-                onClose={() =>
-                  setKnobsOpenByKey((prev) => ({
-                    ...prev,
-                    [stageKey]: false,
-                  }))
-                }
-              />
-            )}
-
-            {effectiveFigmaOpen && selectedComponent?.figmaUrl && (
-              <FigmaSpecPanel
-                componentTitle={selectedComponent.title}
-                figmaUrl={selectedComponent.figmaUrl}
-                onClose={() => setFigmaOpen(false)}
-              />
-            )}
           </div>
+
+          {isCompare && (
+            <ReviewBar
+              entry={selectedEntry}
+              isReviewed={
+                selectedComponent ? reviewedIds.has(selectedComponent.id) : false
+              }
+              reviewedCount={reviewedCount}
+              totalTargetsCount={reviewTargets.length}
+              onToggleReviewed={() => {
+                if (selectedComponent) toggleReviewed(selectedComponent.id);
+              }}
+              onApprove={handleApprove}
+            />
+          )}
         </main>
+
+        {inspectorOpen && (
+          <>
+            <div
+              className="drawer-backdrop inspector-backdrop"
+              aria-hidden="true"
+              onClick={() => setInspectorOpen(false)}
+            />
+            <Inspector
+              view={urlState.view}
+              tab={inspectorTab}
+              entry={selectedEntry}
+              storyId={selectedStoryId}
+              stageTheme={urlState.stageTheme}
+              diffReport={studioData?.diffReport ?? null}
+              knobs={discoveredKnobs}
+              knobValues={activeKnobValues}
+              onChangeTab={setInspectorTab}
+              onKnobChange={handleKnobChange}
+              onKnobsReset={handleKnobsReset}
+              onClose={() => setInspectorOpen(false)}
+            />
+          </>
+        )}
       </div>
 
       <KeyboardShortcutsModal

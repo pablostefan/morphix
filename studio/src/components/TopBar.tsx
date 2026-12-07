@@ -1,14 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   ArrowLeftRight,
   BookOpen,
-  CheckCircle2,
-  ChevronDown,
-  Columns2,
-  Copy,
-  ExternalLink,
+  GitPullRequest,
   HelpCircle,
-  Layers,
   Link2,
   Moon,
   PanelLeft,
@@ -41,7 +36,6 @@ interface TopBarProps {
   onChangeHeadBranch: (slug: string) => void;
   onSwapBranches: () => void;
   onCopyShareLink: () => void;
-  onCopyApproveCommand: () => void;
   onReloadFrames: () => void;
   onToggleStudioTheme: () => void;
   onOpenShortcuts: () => void;
@@ -51,9 +45,40 @@ interface TopBarProps {
 function shortVersion(version: string, branchMeta?: BranchEntry): string {
   const candidate =
     version && version !== 'latest' ? version : branchMeta?.shortSha;
-  if (!candidate) return 'latest';
+  if (!candidate) return '';
   return candidate.slice(0, 7);
 }
+
+const BranchPicker: React.FC<{
+  id: string;
+  role: 'base' | 'head';
+  label: string;
+  value: string;
+  version: string;
+  branches: BranchEntry[];
+  onChange: (slug: string) => void;
+}> = ({ id, role, label, value, version, branches, onChange }) => {
+  const meta = branches.find((b) => b.slug === value);
+  const sha = shortVersion(version, meta);
+  return (
+    <label className={`ref-pill ${role}`} title={sha ? `${label} · ${sha}` : label}>
+      <span className="ref-dot" aria-hidden="true" />
+      <select
+        id={id}
+        className="ref-select"
+        aria-label={`${label} branch`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {branches.map((b) => (
+          <option key={`${role}-${b.slug}`} value={b.slug}>
+            {b.branch}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+};
 
 export const TopBar: React.FC<TopBarProps> = ({
   view,
@@ -75,47 +100,19 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeHeadBranch,
   onSwapBranches,
   onCopyShareLink,
-  onCopyApproveCommand,
   onReloadFrames,
   onToggleStudioTheme,
   onOpenShortcuts,
   onOpenGuide,
 }) => {
-  const [popoverOpen, setPopoverOpen] = useState(false);
-  const popoverAnchorRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!popoverOpen) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (
-        popoverAnchorRef.current &&
-        e.target instanceof Node &&
-        !popoverAnchorRef.current.contains(e.target)
-      ) {
-        setPopoverOpen(false);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setPopoverOpen(false);
-      }
-    };
-    window.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [popoverOpen]);
-
-  const baseMeta = branches.find((b) => b.slug === baseBranch);
-  const headMeta = branches.find((b) => b.slug === headBranch);
-  const allReviewed =
-    totalTargetsCount > 0 && reviewedCount >= totalTargetsCount;
   const prUrl =
     prNumber && repoSlug
-      ? `https://github.com/${repoSlug}/pull/${prNumber}#issuecomment-new`
+      ? `https://github.com/${repoSlug}/pull/${prNumber}`
       : null;
+  const progress =
+    totalTargetsCount > 0
+      ? Math.min(100, Math.round((reviewedCount / totalTargetsCount) * 100))
+      : 0;
 
   return (
     <header className="topbar">
@@ -123,39 +120,30 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           id="toggle-sidebar-btn"
           type="button"
-          className="icon-btn"
-          title={sidebarOpen ? 'Recolher sidebar ([)' : 'Expandir sidebar ([)'}
-          aria-label="Alternar barra lateral"
+          className="icon-btn ghost"
+          title={sidebarOpen ? 'Hide sidebar ([)' : 'Show sidebar ([)'}
+          aria-label="Toggle sidebar"
           onClick={onToggleSidebar}
         >
           <PanelLeft size={15} />
         </button>
 
         <div className="brand">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 32 32"
-            aria-hidden="true"
-          >
-            <rect
-              width="32"
-              height="32"
-              rx="8"
-              fill={studioTheme === 'dark' ? '#1A1E26' : '#0F172A'}
-            />
+          <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="8" fill="var(--accent-primary)" />
             <path
-              d="M7 22V10l5.5 6L18 10v12"
-              stroke="#14B8A6"
-              strokeWidth="2.5"
+              d="M8 22V10l4.5 6L17 10v12"
+              stroke="#fff"
+              strokeWidth="2.6"
               strokeLinecap="round"
               strokeLinejoin="round"
               fill="none"
             />
             <path
-              d="M18.5 10l6.5 12m0-12l-6.5 12"
-              stroke="#F97316"
-              strokeWidth="2.5"
+              d="M19 10l5 12m0-12l-5 12"
+              stroke="#fff"
+              strokeOpacity="0.7"
+              strokeWidth="2.6"
               strokeLinecap="round"
               fill="none"
             />
@@ -163,24 +151,16 @@ export const TopBar: React.FC<TopBarProps> = ({
           <h1 className="brand-title">Morphix</h1>
         </div>
 
-        {isStandaloneDemo && (
-          <span
-            className="demo-pill"
-            title="Sem build Flutter montado nesta URL — exibindo demo interativo"
-          >
-            Demo local
-          </span>
-        )}
+        <span className="topbar-sep" aria-hidden="true" />
 
-        <nav className="view-tabs" aria-label="Modo do Studio">
+        <nav className="view-tabs" aria-label="Studio view">
           <button
             id="view-tab-compare"
             type="button"
             className={`view-tab ${view === 'compare' ? 'active' : ''}`}
             onClick={() => onChangeView('compare')}
           >
-            <Columns2 size={13} />
-            Compare
+            Review
           </button>
           <button
             id="view-tab-catalog"
@@ -188,153 +168,101 @@ export const TopBar: React.FC<TopBarProps> = ({
             className={`view-tab ${view === 'catalog' ? 'active' : ''}`}
             onClick={() => onChangeView('catalog')}
           >
-            <Layers size={13} />
-            Catálogo
+            Catalog
           </button>
         </nav>
+
+        {view === 'compare' && prNumber && (
+          prUrl ? (
+            <a
+              id="open-pr-github-link"
+              className="pr-context"
+              href={prUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="Open pull request on GitHub"
+            >
+              <GitPullRequest size={13} />
+              <span className="pr-number">#{prNumber}</span>
+            </a>
+          ) : (
+            <span className="pr-context">
+              <GitPullRequest size={13} />
+              <span className="pr-number">#{prNumber}</span>
+            </span>
+          )
+        )}
+
+        {isStandaloneDemo && (
+          <span
+            className="demo-pill"
+            title="No Flutter build found at this URL, showing the interactive demo"
+          >
+            Demo
+          </span>
+        )}
       </div>
 
       <div className="topbar-center">
-        {view === 'compare' && (
-          <>
-            <div className="branch-selector-pill">
-              <span className="branch-dot base" />
-              <span className="branch-role">Base</span>
-              <select
-                id="select-base-branch"
-                className="branch-select"
-                aria-label="Selecionar branch Base"
-                value={baseBranch}
-                onChange={(e) => onChangeBaseBranch(e.target.value)}
-              >
-                {branches.map((b) => (
-                  <option key={`base-${b.slug}`} value={b.slug}>
-                    {b.branch}
-                  </option>
-                ))}
-              </select>
-              <span className="sha-chip">
-                {shortVersion(baseVersion, baseMeta)}
-              </span>
-            </div>
-
+        {view === 'compare' ? (
+          <div className="ref-group">
+            <BranchPicker
+              id="select-base-branch"
+              role="base"
+              label="Base"
+              value={baseBranch}
+              version={baseVersion}
+              branches={branches}
+              onChange={onChangeBaseBranch}
+            />
             <button
               id="swap-branches-btn"
               type="button"
-              className="icon-btn"
-              title="Inverter Base ↔ Head"
-              aria-label="Inverter Base e Head"
+              className="ref-swap"
+              title="Swap base and head"
+              aria-label="Swap base and head"
               onClick={onSwapBranches}
             >
-              <ArrowLeftRight size={14} />
+              <ArrowLeftRight size={12} />
             </button>
-
-            <div className="branch-selector-pill">
-              <span className="branch-dot head" />
-              <span className="branch-role">Head</span>
-              <select
-                id="select-head-branch"
-                className="branch-select"
-                aria-label="Selecionar branch Head"
-                value={headBranch}
-                onChange={(e) => onChangeHeadBranch(e.target.value)}
-              >
-                {branches.map((b) => (
-                  <option key={`head-${b.slug}`} value={b.slug}>
-                    {b.branch}
-                  </option>
-                ))}
-              </select>
-              <span className="sha-chip">
-                {shortVersion(headVersion, headMeta)}
-              </span>
-            </div>
-          </>
-        )}
-
-        {view === 'catalog' && (
-          <div className="branch-selector-pill">
-            <span className="branch-dot head" />
-            <span className="branch-role">Branch</span>
-            <select
-              id="select-catalog-branch"
-              className="branch-select"
-              aria-label="Selecionar branch do catálogo"
+            <BranchPicker
+              id="select-head-branch"
+              role="head"
+              label="Head"
               value={headBranch}
-              onChange={(e) => onChangeHeadBranch(e.target.value)}
-            >
-              {branches.map((b) => (
-                <option key={`cat-${b.slug}`} value={b.slug}>
-                  {b.branch}
-                </option>
-              ))}
-            </select>
-            <span className="sha-chip">
-              {shortVersion(headVersion, headMeta)}
-            </span>
+              version={headVersion}
+              branches={branches}
+              onChange={onChangeHeadBranch}
+            />
+          </div>
+        ) : (
+          <div className="ref-group">
+            <BranchPicker
+              id="select-catalog-branch"
+              role="head"
+              label="Catalog"
+              value={headBranch}
+              version={headVersion}
+              branches={branches}
+              onChange={onChangeHeadBranch}
+            />
           </div>
         )}
       </div>
 
       <div className="topbar-right">
         {view === 'compare' && totalTargetsCount > 0 && (
-          <div className="review-popover-anchor" ref={popoverAnchorRef}>
-            <button
-              id="review-gate-trigger"
-              type="button"
-              className={`review-progress-pill clickable ${allReviewed ? 'complete' : ''}`}
-              title="Progresso e ações do Gate de Revisão Visual"
-              aria-expanded={popoverOpen}
-              onClick={() => setPopoverOpen((prev) => !prev)}
-            >
-              <CheckCircle2 size={13} />
-              <span>
-                {reviewedCount}/{totalTargetsCount} revisados
-              </span>
-              <ChevronDown size={12} />
-            </button>
-
-            {popoverOpen && (
-              <div
-                id="review-gate-popover"
-                className="review-popover"
-                role="dialog"
-                aria-label="Ações de revisão visual da PR"
-              >
-                <div className="review-popover-title">
-                  Revisão visual · {reviewedCount}/{totalTargetsCount} concluídos
-                </div>
-                <p className="review-popover-desc">
-                  Marque os componentes revisados na lista lateral e aprove o Check Run comentando na PR:
-                </p>
-                <div className="review-popover-actions">
-                  <button
-                    id="copy-approve-cmd-btn"
-                    type="button"
-                    className="action-btn primary"
-                    onClick={() => {
-                      onCopyApproveCommand();
-                      setPopoverOpen(false);
-                    }}
-                  >
-                    <Copy size={13} />
-                    Copiar /morphix approve
-                  </button>
-                  {prUrl && (
-                    <a
-                      id="open-pr-github-link"
-                      href={prUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="action-btn"
-                    >
-                      <ExternalLink size={13} />
-                      Abrir PR #{prNumber} no GitHub
-                    </a>
-                  )}
-                </div>
-              </div>
-            )}
+          <div
+            id="review-progress"
+            className={`review-progress ${progress === 100 ? 'complete' : ''}`}
+            title="Components marked as reviewed"
+          >
+            <span className="review-progress-text">
+              {reviewedCount} of {totalTargetsCount} reviewed
+            </span>
+            <span className="review-progress-bar" aria-hidden="true">
+              <span style={{ width: `${progress}%` }} />
+            </span>
           </div>
         )}
 
@@ -342,60 +270,59 @@ export const TopBar: React.FC<TopBarProps> = ({
           id="copy-share-link-btn"
           type="button"
           className="action-btn"
-          title="Copiar link preservando modo, viewport e tema (C)"
+          title="Copy a link to this exact view (C)"
           onClick={onCopyShareLink}
         >
           <Link2 size={13} />
-          Copiar link
+          <span className="hide-sm">Share</span>
         </button>
 
-        <button
-          id="reload-frames-btn"
-          type="button"
-          className="icon-btn"
-          title="Recarregar builds (R)"
-          aria-label="Recarregar builds"
-          onClick={onReloadFrames}
-        >
-          <RefreshCw size={14} />
-        </button>
-
-        <button
-          id="open-guide-btn"
-          type="button"
-          className="icon-btn"
-          title="Guia rápido & setup"
-          aria-label="Abrir guia rápido"
-          onClick={onOpenGuide}
-        >
-          <BookOpen size={14} />
-        </button>
-
-        <button
-          id="shortcuts-modal-btn"
-          type="button"
-          className="icon-btn"
-          title="Atalhos de teclado (?)"
-          aria-label="Abrir atalhos de teclado"
-          onClick={onOpenShortcuts}
-        >
-          <HelpCircle size={14} />
-        </button>
-
-        <button
-          id="toggle-studio-theme-btn"
-          type="button"
-          className="icon-btn"
-          title={
-            studioTheme === 'dark'
-              ? 'Mudar Studio para tema claro'
-              : 'Mudar Studio para tema escuro'
-          }
-          aria-label="Alternar tema do Studio"
-          onClick={onToggleStudioTheme}
-        >
-          {studioTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-        </button>
+        <div className="topbar-icons">
+          <button
+            id="reload-frames-btn"
+            type="button"
+            className="icon-btn ghost"
+            title="Reload builds (Shift+R)"
+            aria-label="Reload builds"
+            onClick={onReloadFrames}
+          >
+            <RefreshCw size={14} />
+          </button>
+          <button
+            id="open-guide-btn"
+            type="button"
+            className="icon-btn ghost hide-sm"
+            title="Setup guide"
+            aria-label="Open setup guide"
+            onClick={onOpenGuide}
+          >
+            <BookOpen size={14} />
+          </button>
+          <button
+            id="shortcuts-modal-btn"
+            type="button"
+            className="icon-btn ghost hide-sm"
+            title="Keyboard shortcuts (?)"
+            aria-label="Open keyboard shortcuts"
+            onClick={onOpenShortcuts}
+          >
+            <HelpCircle size={14} />
+          </button>
+          <button
+            id="toggle-studio-theme-btn"
+            type="button"
+            className="icon-btn ghost"
+            title={
+              studioTheme === 'dark'
+                ? 'Switch Studio to light theme'
+                : 'Switch Studio to dark theme'
+            }
+            aria-label="Toggle Studio theme"
+            onClick={onToggleStudioTheme}
+          >
+            {studioTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+        </div>
       </div>
     </header>
   );

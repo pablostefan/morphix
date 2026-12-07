@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../model/morphix_knobs.dart';
 import '../model/morphix_models.dart';
@@ -75,6 +76,7 @@ class MorphixStageCanvas extends StatelessWidget {
     this.darkTheme,
     this.themePresets = const <MorphixThemePreset>[],
     this.onKnobsDiscovered,
+    this.onContentSize,
     super.key,
   });
 
@@ -85,6 +87,10 @@ class MorphixStageCanvas extends StatelessWidget {
   final ThemeData? darkTheme;
   final List<MorphixThemePreset> themePresets;
   final ValueChanged<List<MorphixKnobDescriptor>>? onKnobsDiscovered;
+
+  /// Reports the unscaled size of the rendered story (not called for the
+  /// all-stories gallery). Morphix Studio uses it to fit the zoom.
+  final ValueChanged<Size>? onContentSize;
 
   @override
   Widget build(BuildContext context) {
@@ -172,15 +178,18 @@ class MorphixStageCanvas extends StatelessWidget {
                             double.infinity,
                           ),
                         ),
-                        child: Builder(
-                          builder: (innerContext) {
-                            final built = story!.buildWidget(
-                              innerContext,
-                              knobs,
-                            );
-                            _notifyKnobsPostFrame(knobs.descriptors);
-                            return built;
-                          },
+                        child: _SizeReporter(
+                          onSize: onContentSize,
+                          child: Builder(
+                            builder: (innerContext) {
+                              final built = story!.buildWidget(
+                                innerContext,
+                                knobs,
+                              );
+                              _notifyKnobsPostFrame(knobs.descriptors);
+                              return built;
+                            },
+                          ),
                         ),
                       ),
                     ),
@@ -202,6 +211,44 @@ class MorphixStageCanvas extends StatelessWidget {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       callback(descriptors);
     });
+  }
+}
+
+/// Calls [onSize] after layout whenever the child's size changes.
+class _SizeReporter extends SingleChildRenderObjectWidget {
+  const _SizeReporter({required this.onSize, required super.child});
+
+  final ValueChanged<Size>? onSize;
+
+  @override
+  _RenderSizeReporter createRenderObject(BuildContext context) =>
+      _RenderSizeReporter(onSize);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderSizeReporter renderObject,
+  ) {
+    renderObject.onSize = onSize;
+  }
+}
+
+class _RenderSizeReporter extends RenderProxyBox {
+  _RenderSizeReporter(this.onSize);
+
+  ValueChanged<Size>? onSize;
+  Size? _lastReported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final callback = onSize;
+    if (callback == null || _lastReported == size) {
+      return;
+    }
+    _lastReported = size;
+    final reported = size;
+    WidgetsBinding.instance.addPostFrameCallback((_) => callback(reported));
   }
 }
 

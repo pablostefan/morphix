@@ -39,6 +39,7 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   late MorphixStageState _state;
   List<MorphixKnobDescriptor> _discoveredKnobs = const <MorphixKnobDescriptor>[];
   String _lastKnobsSchemaSignature = '';
+  Size? _contentSize;
 
   @override
   void initState() {
@@ -118,9 +119,10 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         : _state.background;
 
     final rawZoom = message['zoom'];
-    final nextZoom = rawZoom is num
+    final parsedZoom = rawZoom is num
         ? rawZoom.toDouble()
         : (rawZoom is String ? double.tryParse(rawZoom) : null) ?? _state.zoom;
+    final nextZoom = parsedZoom > 0 ? parsedZoom.clamp(0.25, 4.0).toDouble() : 1.0;
 
     final rawBrand = message['brand'];
     final nextBrandId = _resolveBrandId(rawBrand is String ? rawBrand : null);
@@ -188,6 +190,15 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     }
   }
 
+  void _onContentSize(Size size) {
+    final rounded = Size(size.width.roundToDouble(), size.height.roundToDouble());
+    if (_contentSize == rounded || !mounted) {
+      return;
+    }
+    _contentSize = rounded;
+    _sendReady();
+  }
+
   void _scheduleReadyNotification() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
@@ -213,6 +224,10 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
       'brand': ?resolvedBrand,
       'brands': widget.themePresets.map((p) => p.toJson()).toList(),
       'knobs': _discoveredKnobs.map((k) => k.toJson()).toList(),
+      if (_contentSize != null && !isAllStories) ...<String, dynamic>{
+        'contentWidth': _contentSize!.width,
+        'contentHeight': _contentSize!.height,
+      },
       'components': widget.components.map((c) => c.toManifestJson()).toList(),
     });
   }
@@ -240,6 +255,7 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         darkTheme: widget.darkTheme,
         themePresets: widget.themePresets,
         onKnobsDiscovered: _onKnobsDiscovered,
+        onContentSize: _onContentSize,
       ),
     );
   }

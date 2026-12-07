@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  computeFitZoom,
+  useContentSizes,
+  useElementSize,
+} from '../lib/fitZoom';
+import {
   Columns3,
   Copy,
   ExternalLink,
@@ -8,7 +13,6 @@ import {
   Play,
   Square,
 } from 'lucide-react';
-import { isSafeFigmaUrl } from '../lib/figma';
 import { buildDirectComponentUrl } from '../lib/iframeBridge';
 import { resolveViewportDimensions } from '../lib/urlState';
 import {
@@ -33,7 +37,6 @@ interface CompareStageProps {
   reloadKey: number;
   isStandaloneDemo: boolean;
   blinkShowHead: boolean;
-  figmaOpen: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
     componentId: string,
@@ -42,7 +45,7 @@ interface CompareStageProps {
   ) => void;
   onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
   onToggleBlink: () => void;
-  onToggleFigma: () => void;
+  onEffectiveZoomChange: (zoom: number) => void;
   onSelectStory: (storyId: string) => void;
   onResizeCustomViewport: (width: number, height: number) => void;
   onCopyText: (text: string, label: string) => void;
@@ -58,9 +61,9 @@ function StatusPill({ info }: { info: FrameLoadInfo }) {
     );
   }
   if (info.status === 'timeout') {
-    return <span className="status-pill timeout">● Sem resposta</span>;
+    return <span className="status-pill timeout">● No response</span>;
   }
-  return <span className="status-pill loading">● Carregando</span>;
+  return <span className="status-pill loading">● Loading</span>;
 }
 
 function formatDiffBadge(value: number): string {
@@ -79,13 +82,13 @@ function formatMetricPercent(value: number): string {
 function diffStatusMeta(status?: string): { label: string; className: string } {
   switch (status) {
     case 'changed':
-      return { label: 'Alteração visual', className: 'changed' };
+      return { label: 'Visual change', className: 'changed' };
     case 'added':
-      return { label: 'Novo', className: 'added' };
+      return { label: 'Added', className: 'added' };
     case 'removed':
-      return { label: 'Removido', className: 'removed' };
+      return { label: 'Removed', className: 'removed' };
     default:
-      return { label: 'Idêntico', className: 'unchanged' };
+      return { label: 'Identical', className: 'unchanged' };
   }
 }
 
@@ -97,12 +100,11 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   reloadKey,
   isStandaloneDemo,
   blinkShowHead,
-  figmaOpen,
   knobValues,
   onKnobsDiscovered,
   onBrandsDiscovered,
   onToggleBlink,
-  onToggleFigma,
+  onEffectiveZoomChange,
   onSelectStory,
   onResizeCustomViewport,
   onCopyText,
@@ -135,6 +137,25 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   });
 
   const dims = resolveViewportDimensions(urlState);
+
+  const [measurePaneRef, paneSize] = useElementSize<HTMLDivElement>();
+  const { sizes: contentSizes, report: reportContentSize } = useContentSizes(
+    `${component?.id ?? ''}::${storyId}`,
+  );
+  const fitZoom =
+    storyId === ALL_STORIES_ID
+      ? 1
+      : computeFitZoom(
+          dims.width && dims.height
+            ? { width: dims.width, height: dims.height }
+            : paneSize,
+          Object.values(contentSizes),
+        );
+  const effectiveZoom = urlState.zoom > 0 ? urlState.zoom : fitZoom;
+
+  useEffect(() => {
+    onEffectiveZoomChange(effectiveZoom);
+  }, [effectiveZoom, onEffectiveZoomChange]);
 
   useEffect(() => {
     if (!autoBlink || urlState.mode !== 'blink') return;
@@ -186,7 +207,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             fontSize: 13,
           }}
         >
-          Nenhum componente encontrado no manifesto.
+          No components found in the manifest.
         </div>
       </div>
     );
@@ -250,7 +271,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         stageTheme={urlState.stageTheme}
         textScale={urlState.textScale}
         background={urlState.background}
-        zoom={urlState.zoom}
+        zoom={effectiveZoom}
         brand={urlState.brand}
         knobValues={knobValues}
         loadInfo={loadInfo}
@@ -262,11 +283,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             : undefined
         }
         onBrandsDiscovered={reportMetadata ? onBrandsDiscovered : undefined}
+        onContentSize={(w, h) => reportContentSize(role, w, h)}
         onRetry={onRetryFrames}
       />
       <div
         className="viewport-resize-handle"
-        title="Arrastar para redimensionar ambos os viewports"
+        title="Drag to resize both viewports"
         onPointerDown={startResizeDrag}
       />
     </div>
@@ -303,30 +325,10 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   const snapshotMatchesStage =
     snapshotThemeMatched &&
     snapshotTextScaleMatched &&
-    urlState.zoom === 1 &&
+    (urlState.zoom <= 0 || urlState.zoom === 1) &&
     urlState.background === 'surface' &&
     !urlState.brand &&
     Object.keys(knobValues).length === 0;
-
-  const figmaIcon = (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z" />
-      <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z" />
-      <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z" />
-      <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z" />
-      <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z" />
-    </svg>
-  );
 
   return (
     <div className="stage-canvas-area">
@@ -338,32 +340,6 @@ export const CompareStage: React.FC<CompareStageProps> = ({
           {component.description && (
             <span className="stage-comp-desc">{component.description}</span>
           )}
-          {component.figmaUrl &&
-            (isSafeFigmaUrl(component.figmaUrl) ? (
-              <button
-                id="figma-design-link"
-                type="button"
-                className={`action-btn ${figmaOpen ? 'primary' : ''}`}
-                title="Abrir ou fechar especificação Figma ao lado"
-                aria-pressed={figmaOpen}
-                onClick={onToggleFigma}
-              >
-                {figmaIcon}
-                Figma
-              </button>
-            ) : (
-              <a
-                id="figma-design-link"
-                className="action-btn"
-                href={component.figmaUrl}
-                target="_blank"
-                rel="noreferrer"
-                title="Abrir especificação no Figma"
-              >
-                {figmaIcon}
-                Figma
-              </a>
-            ))}
         </div>
 
         {component.stories.length > 0 && (
@@ -393,7 +369,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   className={`story-chip-btn ${active ? 'active' : ''}`}
                   title={
                     showChipDiff && chipDiff?.contentDiffPercent !== undefined
-                      ? `Componente: ${chipPrimaryPct.toFixed(1)}% · Tela: ${chipViewportPct.toFixed(2)}%`
+                      ? `Component: ${chipPrimaryPct.toFixed(1)}% · Screen: ${chipViewportPct.toFixed(2)}%`
                       : undefined
                   }
                   onClick={() => onSelectStory(story.id)}
@@ -416,7 +392,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 className={`story-chip-btn ${effectiveStoryId === ALL_STORIES_ID ? 'active' : ''}`}
                 onClick={() => onSelectStory(ALL_STORIES_ID)}
               >
-                Todas ({component.stories.length})
+                All ({component.stories.length})
               </button>
             )}
           </div>
@@ -425,7 +401,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
 
       {isSplitGridMode ? (
         <div className={`panes-grid ${urlState.mode}`}>
-          <section className="compare-pane" aria-label="Painel Base">
+          <section className="compare-pane" aria-label="Base pane">
             <div className="pane-header">
               <div className="pane-header-left">
                 <span className="pane-role-tag base">Base</span>
@@ -443,23 +419,23 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   href={baseDirectUrl}
                   target="_blank"
                   rel="noreferrer"
-                  title="Abrir Base em nova aba"
-                  aria-label="Abrir Base em nova aba"
+                  title="Open Base in a new tab"
+                  aria-label="Open Base in a new tab"
                 >
                   <ExternalLink size={13} />
                 </a>
                 <button
                   type="button"
                   className="icon-btn ghost"
-                  title="Copiar URL da Base"
-                  aria-label="Copiar URL da Base"
-                  onClick={() => onCopyText(baseDirectUrl, 'URL da Base copiada')}
+                  title="Copy Base URL"
+                  aria-label="Copy Base URL"
+                  onClick={() => onCopyText(baseDirectUrl, 'Base URL copied')}
                 >
                   <Copy size={13} />
                 </button>
               </div>
             </div>
-            <div className="pane-stage-body">
+            <div className="pane-stage-body" ref={measurePaneRef}>
               {renderViewportWrapper(
                 'base',
                 urlState.baseBranch,
@@ -472,7 +448,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             </div>
           </section>
 
-          <section className="compare-pane" aria-label="Painel Head">
+          <section className="compare-pane" aria-label="Head pane">
             <div className="pane-header">
               <div className="pane-header-left">
                 <span className="pane-role-tag head">Head</span>
@@ -490,17 +466,17 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   href={headDirectUrl}
                   target="_blank"
                   rel="noreferrer"
-                  title="Abrir Head em nova aba"
-                  aria-label="Abrir Head em nova aba"
+                  title="Open Head in a new tab"
+                  aria-label="Open Head in a new tab"
                 >
                   <ExternalLink size={13} />
                 </a>
                 <button
                   type="button"
                   className="icon-btn ghost"
-                  title="Copiar URL da Head"
-                  aria-label="Copiar URL da Head"
-                  onClick={() => onCopyText(headDirectUrl, 'URL da Head copiada')}
+                  title="Copy Head URL"
+                  aria-label="Copy Head URL"
+                  onClick={() => onCopyText(headDirectUrl, 'Head URL copied')}
                 >
                   <Copy size={13} />
                 </button>
@@ -520,7 +496,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
           </section>
         </div>
       ) : (
-        <section className="overlay-stage-shell" aria-label="Inspeção sobreposta">
+        <section className="overlay-stage-shell" aria-label="Overlay inspection">
           <div className="overlay-controls-bar">
             {urlState.mode === 'curtain' && (
               <>
@@ -532,7 +508,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     min={0}
                     max={100}
                     value={curtainPercent}
-                    aria-label="Posição da cortina"
+                    aria-label="Swipe position"
                     className="overlay-range"
                     onChange={(e) => setCurtainPercent(Number(e.target.value))}
                   />
@@ -564,7 +540,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     min={0}
                     max={100}
                     value={onionOpacity}
-                    aria-label="Opacidade da Head"
+                    aria-label="Head opacity"
                     className="overlay-range"
                     onChange={(e) => setOnionOpacity(Number(e.target.value))}
                   />
@@ -603,7 +579,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   <span
                     className={`pane-role-tag ${blinkShowHead ? 'head' : 'base'}`}
                   >
-                    Exibindo: {blinkShowHead ? 'Head' : 'Base'}
+                    Showing {blinkShowHead ? 'Head' : 'Base'}
                   </span>
                   <button
                     id="blink-toggle-btn"
@@ -611,7 +587,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     className="action-btn primary"
                     onClick={onToggleBlink}
                   >
-                    Alternar A/B (Espaço)
+                    Toggle A/B (Space)
                   </button>
                   <button
                     id="auto-blink-btn"
@@ -620,7 +596,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     onClick={() => setAutoBlink((prev) => !prev)}
                   >
                     {autoBlink ? <Square size={12} /> : <Play size={12} />}
-                    {autoBlink ? 'Parar auto' : 'Auto-alternar'}
+                    {autoBlink ? 'Stop' : 'Auto-toggle'}
                   </button>
                 </div>
                 <div className="toolbar-group">
@@ -651,7 +627,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
               return (
                 <>
                   <div className="toolbar-group">
-                    <div className="segmented" aria-label="Origem do Diff">
+                    <div className="segmented" aria-label="Diff source">
                       <button
                         id="diff-source-snapshot"
                         type="button"
@@ -659,8 +635,8 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                         disabled={!hasSnapshot}
                         title={
                           hasSnapshot
-                            ? 'Snapshots capturados e comparados pelo CI'
-                            : 'Nenhum snapshot salvo pelo CI para esta story'
+                            ? 'Snapshots captured and compared in CI'
+                            : 'CI saved no snapshot for this story'
                         }
                         onClick={() =>
                           setDiffSourceByKey((prev) => ({
@@ -669,13 +645,13 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           }))
                         }
                       >
-                        Snapshot CI
+                        CI snapshot
                       </button>
                       <button
                         id="diff-source-live"
                         type="button"
                         className={`seg-btn ${effectiveDiffSource === 'live' ? 'active' : ''}`}
-                        title="Diferença ao vivo via CSS mix-blend-mode sobre Base e Head"
+                        title="Live difference of Base and Head using CSS blend modes"
                         onClick={() =>
                           setDiffSourceByKey((prev) => ({
                             ...prev,
@@ -683,7 +659,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           }))
                         }
                       >
-                        Live Diff
+                        Live
                       </button>
                     </div>
 
@@ -704,17 +680,17 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                             {formatMetricPercent(primaryDiffPct)}
                           </span>
                           {hasContentPct && (
-                            <span className="diff-metric-sub">do componente</span>
+                            <span className="diff-metric-sub">of the component</span>
                           )}
                           {activeSnapshot && (
                             <span
                               className="diff-metric-meta"
-                              title={`${activeSnapshot.diffPixels.toLocaleString('pt-BR')} de ${activeSnapshot.totalPixels.toLocaleString('pt-BR')} pixels alterados${activeSnapshot.contentAreaPixels ? ` (área do componente: ${activeSnapshot.contentAreaPixels.toLocaleString('pt-BR')} px)` : ''}`}
+                              title={`${activeSnapshot.diffPixels.toLocaleString('en-US')} of ${activeSnapshot.totalPixels.toLocaleString('en-US')} pixels changed${activeSnapshot.contentAreaPixels ? ` (component area: ${activeSnapshot.contentAreaPixels.toLocaleString('en-US')} px)` : ''}`}
                             >
                               {hasContentPct
-                                ? `${formatMetricPercent(viewportDiffPct)} da tela · `
+                                ? `${formatMetricPercent(viewportDiffPct)} of screen · `
                                 : ''}
-                              {activeSnapshot.diffPixels.toLocaleString('pt-BR')} px
+                              {activeSnapshot.diffPixels.toLocaleString('en-US')} px
                             </span>
                           )}
                           {diffReport?.viewport && (
@@ -736,7 +712,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       <div
                         className="segmented"
                         role="tablist"
-                        aria-label="Visualização do Snapshot Diff"
+                        aria-label="Snapshot diff layout"
                       >
                         <button
                           id="diff-layout-triptych"
@@ -747,7 +723,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           onClick={() => setDiffLayout('triptych')}
                         >
                           <Columns3 size={13} />
-                          Tríptico
+                          Triptych
                         </button>
                         <button
                           id="diff-layout-heatmap"
@@ -769,7 +745,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           onClick={() => setDiffLayout('curtain')}
                         >
                           <MoveHorizontal size={13} />
-                          Comparar
+                          Swipe
                         </button>
                       </div>
                     </div>
@@ -779,7 +755,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     <div className="toolbar-group">
                       <div
                         className="segmented"
-                        aria-label="Contraste do Live Diff"
+                        aria-label="Live diff contrast"
                       >
                         {([1, 2, 4] as const).map((boost) => (
                           <button
@@ -794,7 +770,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                         ))}
                       </div>
                       <span className="live-diff-legend">
-                        Preto = idêntico · Colorido = diferença
+                        Black = identical · Color = different
                       </span>
                       <StatusPill info={baseInfo} />
                       <StatusPill info={headInfo} />
@@ -808,7 +784,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
           {urlState.mode === 'diff' &&
           effectiveDiffSource === 'snapshot' &&
           hasSnapshot ? (
-            <div className="overlay-stage-well">
+            <div className="overlay-stage-well" ref={measurePaneRef}>
               <PixelDiffView
                 component={component}
                 storyId={effectiveStoryId}
@@ -831,7 +807,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
               />
             </div>
           ) : (
-            <div className="overlay-stage-well">
+            <div className="overlay-stage-well" ref={measurePaneRef}>
               <div
                 ref={curtainContainerRef}
                 className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
@@ -866,11 +842,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       stageTheme={urlState.stageTheme}
                       textScale={urlState.textScale}
                       background={urlState.background}
-                      zoom={urlState.zoom}
+                      zoom={effectiveZoom}
                       brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={baseInfo}
                       onLoadInfoChange={setBaseInfo}
+                      onContentSize={(w, h) => reportContentSize('base', w, h)}
                       onRetry={onRetryFrames}
                     />
                   </div>
@@ -913,7 +890,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       stageTheme={urlState.stageTheme}
                       textScale={urlState.textScale}
                       background={urlState.background}
-                      zoom={urlState.zoom}
+                      zoom={effectiveZoom}
                       brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={headInfo}
@@ -922,6 +899,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                         onKnobsDiscovered(component.id, effectiveStoryId, knobs)
                       }
                       onBrandsDiscovered={onBrandsDiscovered}
+                      onContentSize={(w, h) => reportContentSize('head', w, h)}
                       onRetry={onRetryFrames}
                     />
                   </div>
@@ -938,7 +916,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           setDraggingKind('curtain');
                         }}
                       >
-                        <div className="curtain-handle" title="Arraste para comparar">
+                        <div className="curtain-handle" title="Drag to compare">
                           <MoveHorizontal size={14} />
                         </div>
                       </div>

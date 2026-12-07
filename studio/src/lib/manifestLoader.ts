@@ -39,7 +39,7 @@ export const DEMO_BASE_MANIFEST: MorphixManifest = {
       id: 'ds_button',
       title: 'DS Button',
       description:
-        'Botão de ação principal do design system com variantes e estados.',
+        'Primary action button of the design system, with variants and states.',
       category: 'Actions',
       tags: ['button', 'cta', 'actions'],
       sourcePaths: ['morphix_design_system/lib/src/widgets/actions/ds_button.dart'],
@@ -56,7 +56,7 @@ export const DEMO_BASE_MANIFEST: MorphixManifest = {
     {
       id: 'ds_badge',
       title: 'DS Badge',
-      description: 'Badge semântico para destacar status curto em cards e listas.',
+      description: 'Semantic badge that highlights a short status in cards and lists.',
       category: 'Feedback',
       tags: ['badge', 'pill', 'status'],
       sourcePaths: ['morphix_design_system/lib/src/widgets/feedback/ds_badge.dart'],

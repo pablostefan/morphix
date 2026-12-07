@@ -94,8 +94,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           <div className="diff-info-banner-text">
             <Sparkles size={14} />
             <span>
-              Os snapshots do CI foram capturados em {capturedThemesLabel} (Texto 1.0x ·
-              Zoom 100%). Para inspecionar o tema/escala/marca/knobs atuais ({activeTheme}), use o Live Diff.
+              CI captured these snapshots in {capturedThemesLabel} at text 1.0× and
+              zoom 100%. To inspect the current theme, scale, brand or props ({activeTheme}), switch to Live.
             </span>
           </div>
           <button
@@ -104,7 +104,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             className="action-btn primary"
             onClick={onSwitchToLiveDiff}
           >
-            Alternar para Live Diff
+            Switch to Live
           </button>
         </div>
       )}
@@ -115,7 +115,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             className={`diff-card ${canCompareCurtain ? 'clickable' : ''}`}
             title={
               canCompareCurtain
-                ? 'Clique para comparar Base e Head com cortina'
+                ? 'Click to swipe between Base and Head'
                 : undefined
             }
             onClick={() => {
@@ -139,8 +139,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               ) : (
                 <div className="diff-card-empty">
                   {effectiveStatus === 'added'
-                    ? 'Componente/story adicionado na Head'
-                    : 'Sem imagem Base salva para esta story'}
+                    ? 'Component or story added in Head'
+                    : 'No Base image saved for this story'}
                 </div>
               )}
             </div>
@@ -148,7 +148,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
 
           <div
             className={`diff-card highlight ${diffUrl ? 'clickable' : ''}`}
-            title={diffUrl ? 'Clique para ampliar o Heatmap' : undefined}
+            title={diffUrl ? 'Click to enlarge the heatmap' : undefined}
             onClick={() => {
               if (diffUrl) onChangeLayout('heatmap');
             }}
@@ -168,8 +168,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               ) : (
                 <div className="diff-card-empty">
                   {effectiveStatus === 'unchanged'
-                    ? '0% de diferença — nenhuma imagem de heatmap necessária'
-                    : 'Heatmap não aplicável para story adicionada/removida'}
+                    ? '0% difference, no heatmap needed'
+                    : 'No heatmap for an added or removed story'}
                 </div>
               )}
             </div>
@@ -179,7 +179,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             className={`diff-card ${canCompareCurtain ? 'clickable' : ''}`}
             title={
               canCompareCurtain
-                ? 'Clique para comparar Base e Head com cortina'
+                ? 'Click to swipe between Base and Head'
                 : undefined
             }
             onClick={() => {
@@ -203,8 +203,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               ) : (
                 <div className="diff-card-empty">
                   {effectiveStatus === 'removed'
-                    ? 'Componente/story removido na Head'
-                    : 'Sem imagem Head salva para esta story'}
+                    ? 'Component or story removed in Head'
+                    : 'No Head image saved for this story'}
                 </div>
               )}
             </div>
@@ -234,8 +234,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           ) : (
             <div className="diff-card-empty" style={{ minHeight: 280 }}>
               {effectiveStatus === 'unchanged'
-                ? 'Sem alteração visual detectada para esta story (0.00%).'
-                : 'Heatmap indisponível (use o modo Tríptico para visualizar a imagem capturada).'}
+                ? 'No visual change detected for this story (0.00%).'
+                : 'Heatmap unavailable. Use Triptych to see the captured images.'}
             </div>
           )}
         </div>
@@ -253,7 +253,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                   min={0}
                   max={100}
                   value={curtainPercent}
-                  aria-label="Posição da cortina entre snapshots"
+                  aria-label="Swipe position between snapshots"
                   className="overlay-range"
                   onChange={(e) => setCurtainPercent(Number(e.target.value))}
                 />
@@ -302,7 +302,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             </>
           ) : (
             <div className="diff-card-empty" style={{ minHeight: 280 }}>
-              A comparação com cortina exige snapshots de Base e Head para a mesma story.
+              Swipe needs Base and Head snapshots of the same story.
             </div>
           )}
         </div>

@@ -1,18 +1,20 @@
 import React from 'react';
 import {
   Blend,
+  Check,
+  ChevronDown,
   Columns2,
   Diff,
   Eye,
-  Monitor,
+  Maximize,
   Moon,
+  MoreHorizontal,
+  PanelRight,
   RotateCw,
   Rows2,
   SlidersHorizontal,
-  Smartphone,
   SplitSquareHorizontal,
   Sun,
-  Tablet,
 } from 'lucide-react';
 import type {
   BrandPresetOption,
@@ -24,14 +26,15 @@ import type {
   ViewportPreset,
 } from '../types/morphix';
 import { resolveViewportDimensions } from '../lib/urlState';
+import { Popover } from './Popover';
 
 interface CompareToolbarProps {
   view: StudioView;
   urlState: UrlState;
   availableBrands: BrandPresetOption[];
-  knobsCount: number;
-  knobsOpen: boolean;
-  onToggleKnobs: () => void;
+  effectiveZoom: number;
+  inspectorOpen: boolean;
+  onToggleInspector: () => void;
   onChangeMode: (mode: CompareMode) => void;
   onChangeViewport: (preset: ViewportPreset) => void;
   onToggleRotate: () => void;
@@ -42,32 +45,50 @@ interface CompareToolbarProps {
   onChangeZoom: (zoom: number) => void;
 }
 
-const COMPARE_MODES: Array<{
+type ModeDef = {
   id: CompareMode;
   label: string;
   shortcut: string;
   Icon: React.FC<{ size?: number }>;
-}> = [
-  { id: 'side-by-side', label: 'Lado a lado', shortcut: '1', Icon: Columns2 },
-  { id: 'stacked', label: 'Empilhado', shortcut: '2', Icon: Rows2 },
-  {
-    id: 'curtain',
-    label: 'Cortina',
-    shortcut: '3',
-    Icon: SplitSquareHorizontal,
-  },
-  { id: 'onion', label: 'Sobreposição', shortcut: '4', Icon: Blend },
-  { id: 'blink', label: 'Alternar A/B', shortcut: '5', Icon: Eye },
-  { id: 'diff', label: 'Diff', shortcut: '6', Icon: Diff },
+};
+
+const PRIMARY_MODES: ModeDef[] = [
+  { id: 'side-by-side', label: 'Side by side', shortcut: '1', Icon: Columns2 },
+  { id: 'curtain', label: 'Swipe', shortcut: '2', Icon: SplitSquareHorizontal },
+  { id: 'diff', label: 'Diff', shortcut: '3', Icon: Diff },
 ];
+
+const MORE_MODES: ModeDef[] = [
+  { id: 'stacked', label: 'Stacked', shortcut: '4', Icon: Rows2 },
+  { id: 'onion', label: 'Onion skin', shortcut: '5', Icon: Blend },
+  { id: 'blink', label: 'Blink A/B', shortcut: '6', Icon: Eye },
+];
+
+const ZOOM_OPTIONS = [0.5, 0.75, 1, 1.5, 2, 3];
+
+const VIEWPORTS: Array<{ id: ViewportPreset; label: string; hint: string }> = [
+  { id: 'auto', label: 'Fill', hint: 'Use the whole pane' },
+  { id: 'mobile', label: 'Mobile', hint: '375 × 667' },
+  { id: 'tablet', label: 'Tablet', hint: '768 × 1024' },
+  { id: 'desktop', label: 'Desktop', hint: '1280 × 800' },
+];
+
+const BACKGROUNDS: Array<{ id: StageBackground; label: string }> = [
+  { id: 'surface', label: 'Theme' },
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'grid', label: 'Grid' },
+];
+
+const TEXT_SCALES = [1, 1.25, 1.5, 2];
 
 export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   view,
   urlState,
   availableBrands,
-  knobsCount,
-  knobsOpen,
-  onToggleKnobs,
+  effectiveZoom,
+  inspectorOpen,
+  onToggleInspector,
   onChangeMode,
   onChangeViewport,
   onToggleRotate,
@@ -78,188 +99,281 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   onChangeZoom,
 }) => {
   const dims = resolveViewportDimensions(urlState);
+  const moreActive = MORE_MODES.find((m) => m.id === urlState.mode);
+  const zoomLabel = `${Math.round(effectiveZoom * 100)}%`;
+  const isFit = urlState.zoom <= 0;
 
   return (
-    <div
-      className="compare-toolbar"
-      role="toolbar"
-      aria-label="Controles de inspeção"
-    >
+    <div className="compare-toolbar" role="toolbar" aria-label="Stage controls">
       <div className="toolbar-group">
         {view === 'compare' && (
-          <div className="segmented" aria-label="Modo de comparação">
-            {COMPARE_MODES.map(({ id, label, shortcut, Icon }) => (
-              <button
-                key={id}
-                id={`mode-${id}`}
-                type="button"
-                className={`seg-btn ${urlState.mode === id ? 'active' : ''}`}
-                title={`${label} (${shortcut})`}
-                aria-pressed={urlState.mode === id}
-                onClick={() => onChangeMode(id)}
-              >
-                <Icon size={13} />
-                <span>{label}</span>
-              </button>
-            ))}
-          </div>
+          <>
+            <div className="segmented" aria-label="Compare mode">
+              {PRIMARY_MODES.map(({ id, label, shortcut, Icon }) => (
+                <button
+                  key={id}
+                  id={`mode-${id}`}
+                  type="button"
+                  className={`seg-btn ${urlState.mode === id ? 'active' : ''}`}
+                  title={`${label} (${shortcut})`}
+                  aria-pressed={urlState.mode === id}
+                  onClick={() => onChangeMode(id)}
+                >
+                  <Icon size={13} />
+                  <span className="seg-label">{label}</span>
+                  <kbd className="seg-kbd">{shortcut}</kbd>
+                </button>
+              ))}
+              {moreActive && (
+                <button
+                  id={`mode-${moreActive.id}`}
+                  type="button"
+                  className="seg-btn active"
+                  aria-pressed
+                  title={`${moreActive.label} (${moreActive.shortcut})`}
+                >
+                  <moreActive.Icon size={13} />
+                  <span className="seg-label">{moreActive.label}</span>
+                </button>
+              )}
+            </div>
+            <Popover
+              id="more-modes-menu"
+              trigger={({ open, toggle }) => (
+                <button
+                  id="more-modes-btn"
+                  type="button"
+                  className={`icon-btn ${open ? 'active' : ''}`}
+                  title="More compare modes"
+                  aria-label="More compare modes"
+                  aria-expanded={open}
+                  onClick={toggle}
+                >
+                  <MoreHorizontal size={14} />
+                </button>
+              )}
+            >
+              {(close) =>
+                MORE_MODES.map(({ id, label, shortcut, Icon }) => (
+                  <button
+                    key={id}
+                    id={`mode-menu-${id}`}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={urlState.mode === id}
+                    className="menu-item"
+                    onClick={() => {
+                      onChangeMode(id);
+                      close();
+                    }}
+                  >
+                    <Icon size={13} />
+                    <span className="menu-item-label">{label}</span>
+                    <kbd className="kbd">{shortcut}</kbd>
+                  </button>
+                ))
+              }
+            </Popover>
+          </>
         )}
       </div>
 
       <div className="toolbar-group">
-        <div className="segmented" aria-label="Viewport">
-          <button
-            id="vp-auto"
-            type="button"
-            className={`seg-btn ${urlState.viewport === 'auto' ? 'active' : ''}`}
-            title="Largura automática"
-            onClick={() => onChangeViewport('auto')}
-          >
-            Auto
-          </button>
-          <button
-            id="vp-mobile"
-            type="button"
-            className={`seg-btn ${urlState.viewport === 'mobile' ? 'active' : ''}`}
-            title="Mobile 375×667"
-            onClick={() => onChangeViewport('mobile')}
-          >
-            <Smartphone size={13} />
-            Mobile
-          </button>
-          <button
-            id="vp-tablet"
-            type="button"
-            className={`seg-btn ${urlState.viewport === 'tablet' ? 'active' : ''}`}
-            title="Tablet 768×1024"
-            onClick={() => onChangeViewport('tablet')}
-          >
-            <Tablet size={13} />
-            Tablet
-          </button>
-          <button
-            id="vp-desktop"
-            type="button"
-            className={`seg-btn ${urlState.viewport === 'desktop' ? 'active' : ''}`}
-            title="Desktop 1280×800"
-            onClick={() => onChangeViewport('desktop')}
-          >
-            <Monitor size={13} />
-            Desktop
-          </button>
-        </div>
-
-        {urlState.viewport !== 'auto' && (
-          <>
-            <button
-              id="vp-rotate-btn"
-              type="button"
-              className="icon-btn"
-              title="Alternar orientação (retrato/paisagem)"
-              aria-label="Alternar orientação"
-              onClick={onToggleRotate}
-            >
-              <RotateCw size={13} />
-            </button>
-            <span className="vp-readout">{dims.label}</span>
-          </>
-        )}
-
-        <div className="segmented" aria-label="Tema do componente">
+        <div className="segmented" aria-label="Component theme">
           <button
             id="stage-theme-light"
             type="button"
             className={`seg-btn ${urlState.stageTheme === 'light' ? 'active' : ''}`}
-            title="Componente em Light Mode (T)"
+            title="Light theme (T)"
             onClick={() => onChangeStageTheme('light')}
           >
             <Sun size={13} />
-            Light
+            <span className="seg-label">Light</span>
           </button>
           <button
             id="stage-theme-dark"
             type="button"
             className={`seg-btn ${urlState.stageTheme === 'dark' ? 'active' : ''}`}
-            title="Componente em Dark Mode (T)"
+            title="Dark theme (T)"
             onClick={() => onChangeStageTheme('dark')}
           >
             <Moon size={13} />
-            Dark
+            <span className="seg-label">Dark</span>
           </button>
         </div>
 
-        {availableBrands.length > 1 && (
-          <select
-            id="select-stage-brand"
-            className="toolbar-select"
-            aria-label="Marca / tema"
-            title="Marca / preset de tema"
-            value={urlState.brand ?? availableBrands[0].id}
-            onChange={(e) => onChangeBrand(e.target.value)}
-          >
-            {availableBrands.map((b) => (
-              <option key={b.id} value={b.id}>
-                Marca: {b.name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        <select
-          id="select-text-scale"
-          className="toolbar-select"
-          aria-label="Escala de fonte"
-          title="Escala de fonte (acessibilidade)"
-          value={String(urlState.textScale)}
-          onChange={(e) => onChangeTextScale(Number(e.target.value))}
+        <Popover
+          id="zoom-menu"
+          align="right"
+          trigger={({ open, toggle }) => (
+            <button
+              id="zoom-menu-btn"
+              type="button"
+              className={`action-btn ${open ? 'active' : ''}`}
+              title="Zoom"
+              aria-expanded={open}
+              onClick={toggle}
+            >
+              <Maximize size={13} className="zoom-icon" />
+              <span>{isFit ? `Fit · ${zoomLabel}` : zoomLabel}</span>
+              <ChevronDown size={12} className="chevron" />
+            </button>
+          )}
         >
-          <option value="1">Texto 1.0x</option>
-          <option value="1.25">Texto 1.25x</option>
-          <option value="1.5">Texto 1.5x</option>
-          <option value="2">Texto 2.0x</option>
-        </select>
+          {(close) => (
+            <>
+              <button
+                id="zoom-fit"
+                type="button"
+                role="menuitemradio"
+                aria-checked={isFit}
+                className="menu-item"
+                onClick={() => {
+                  onChangeZoom(0);
+                  close();
+                }}
+              >
+                <span className="menu-check">{isFit && <Check size={12} />}</span>
+                <span className="menu-item-label">Fit to component</span>
+              </button>
+              <div className="menu-sep" />
+              {ZOOM_OPTIONS.map((z) => (
+                <button
+                  key={z}
+                  id={`zoom-${z}`}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={!isFit && urlState.zoom === z}
+                  className="menu-item"
+                  onClick={() => {
+                    onChangeZoom(z);
+                    close();
+                  }}
+                >
+                  <span className="menu-check">
+                    {!isFit && urlState.zoom === z && <Check size={12} />}
+                  </span>
+                  <span className="menu-item-label">{Math.round(z * 100)}%</span>
+                </button>
+              ))}
+            </>
+          )}
+        </Popover>
 
-        <select
-          id="select-stage-bg"
-          className="toolbar-select"
-          aria-label="Fundo do palco"
-          title="Fundo do palco"
-          value={urlState.background}
-          onChange={(e) => onChangeBackground(e.target.value as StageBackground)}
+        <Popover
+          id="view-options-menu"
+          align="right"
+          trigger={({ open, toggle }) => (
+            <button
+              id="view-options-btn"
+              type="button"
+              className={`action-btn ${open ? 'active' : ''}`}
+              title="Viewport, text scale, background and brand"
+              aria-expanded={open}
+              onClick={toggle}
+            >
+              <SlidersHorizontal size={13} />
+              <span className="seg-label">View</span>
+              <ChevronDown size={12} className="chevron" />
+            </button>
+          )}
         >
-          <option value="surface">Fundo: Tema</option>
-          <option value="light">Fundo: Claro</option>
-          <option value="dark">Fundo: Escuro</option>
-          <option value="grid">Fundo: Grid</option>
-        </select>
+          {() => (
+            <div className="view-menu">
+              <div className="menu-section-label">Viewport</div>
+              <div className="menu-chip-row">
+                {VIEWPORTS.map((vp) => (
+                  <button
+                    key={vp.id}
+                    id={`vp-${vp.id}`}
+                    type="button"
+                    title={vp.hint}
+                    className={`menu-chip ${urlState.viewport === vp.id ? 'active' : ''}`}
+                    onClick={() => onChangeViewport(vp.id)}
+                  >
+                    {vp.label}
+                  </button>
+                ))}
+                {urlState.viewport !== 'auto' && (
+                  <button
+                    id="vp-rotate-btn"
+                    type="button"
+                    className="menu-chip"
+                    title="Rotate (portrait / landscape)"
+                    aria-label="Rotate viewport"
+                    onClick={onToggleRotate}
+                  >
+                    <RotateCw size={12} />
+                  </button>
+                )}
+              </div>
+              {urlState.viewport !== 'auto' && (
+                <div className="menu-hint">{dims.label}</div>
+              )}
 
-        <select
-          id="select-stage-zoom"
-          className="toolbar-select"
-          aria-label="Zoom do palco"
-          title="Zoom do componente"
-          value={String(urlState.zoom)}
-          onChange={(e) => onChangeZoom(Number(e.target.value))}
+              <div className="menu-section-label">Text scale</div>
+              <div className="menu-chip-row">
+                {TEXT_SCALES.map((s) => (
+                  <button
+                    key={s}
+                    id={`text-scale-${s}`}
+                    type="button"
+                    className={`menu-chip ${urlState.textScale === s ? 'active' : ''}`}
+                    onClick={() => onChangeTextScale(s)}
+                  >
+                    {s}×
+                  </button>
+                ))}
+              </div>
+
+              <div className="menu-section-label">Background</div>
+              <div className="menu-chip-row">
+                {BACKGROUNDS.map((bg) => (
+                  <button
+                    key={bg.id}
+                    id={`bg-${bg.id}`}
+                    type="button"
+                    className={`menu-chip ${urlState.background === bg.id ? 'active' : ''}`}
+                    onClick={() => onChangeBackground(bg.id)}
+                  >
+                    {bg.label}
+                  </button>
+                ))}
+              </div>
+
+              {availableBrands.length > 1 && (
+                <>
+                  <div className="menu-section-label">Brand</div>
+                  <div className="menu-chip-row">
+                    {availableBrands.map((b) => (
+                      <button
+                        key={b.id}
+                        id={`brand-${b.id}`}
+                        type="button"
+                        className={`menu-chip ${(urlState.brand ?? availableBrands[0].id) === b.id ? 'active' : ''}`}
+                        onClick={() => onChangeBrand(b.id)}
+                      >
+                        {b.name}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </Popover>
+
+        <button
+          id="toggle-inspector-btn"
+          type="button"
+          className={`icon-btn ${inspectorOpen ? 'active' : ''}`}
+          title="Toggle inspector (I)"
+          aria-label="Toggle inspector"
+          aria-pressed={inspectorOpen}
+          onClick={onToggleInspector}
         >
-          <option value="0.75">Zoom 75%</option>
-          <option value="1">Zoom 100%</option>
-          <option value="1.25">Zoom 125%</option>
-          <option value="1.5">Zoom 150%</option>
-        </select>
-
-        {knobsCount > 0 && (
-          <button
-            id="toggle-knobs-btn"
-            type="button"
-            className={`action-btn ${knobsOpen ? 'primary' : ''}`}
-            title="Abrir/fechar controles interativos (Knobs)"
-            aria-pressed={knobsOpen}
-            onClick={onToggleKnobs}
-          >
-            <SlidersHorizontal size={13} />
-            Knobs ({knobsCount})
-          </button>
-        )}
+          <PanelRight size={14} />
+        </button>
       </div>
     </div>
   );

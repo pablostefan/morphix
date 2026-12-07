@@ -174,7 +174,7 @@ class MorphixStageState {
     this.knobValues = const <String, dynamic>{},
     this.brandId,
   })  : textScale = textScale.clamp(0.5, 3.0).toDouble(),
-        zoom = zoom.clamp(0.5, 2.5).toDouble();
+        zoom = zoom.clamp(0.25, 4.0).toDouble();
 
   final String componentId;
   final String storyId;

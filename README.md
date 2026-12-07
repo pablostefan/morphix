@@ -69,13 +69,11 @@ Além do snapshot gerado no CI, o revisor interage com os dois builds Flutter We
 
 | Atalho | Modo / Ação | Melhor uso |
 | :---: | :--- | :--- |
-| **`1`** | **Lado a lado** | Comparar Base e Head simultaneamente com viewport e Knobs sincronizados. |
-| **`2`** | **Empilhado** | Inspecionar componentes largos como headers, barras e tabelas. |
-| **`3`** | **Cortina** | Arrastar o divisor horizontal e verificar alinhamento, raio de borda e tipografia pixel a pixel. |
-| **`4`** | **Sobreposição** | Controlar opacidade (Onion Skin) de `0%` a `100%` para revelar desvios de `1–2 px`. |
-| **`5` / `Espaço`** | **Alternar A/B** | Alternar Base e Head no mesmo ponto manualmente ou em ciclo automático. |
-| **`6`** | **Diff** | Alternar entre **Snapshot CI** (Tríptico, Heatmap, Cortina em Light/Dark) e **Live Diff** (`mix-blend-mode: difference` com ganhos `1x`/`2x`/`4x`). |
-| **`T` · `B` · `R` · `K` · `?`** | **Controles rápidos** | Tema (`light`/`dark`), fundo do palco, rotacionar mobile, abrir/fechar Knobs e modal de atalhos. |
+| **`1`** | **Side by side** | Comparar Base e Head ao mesmo tempo, com zoom **Fit** automático no componente. |
+| **`2`** | **Swipe** | Arrastar o divisor e verificar alinhamento, raio de borda e tipografia pixel a pixel. |
+| **`3`** | **Diff** | **CI snapshot** (Triptych, Heatmap, Swipe em Light/Dark) ou **Live** (`mix-blend-mode: difference` com `1x`/`2x`/`4x`). |
+| **`4` `5` `6`** | **Stacked · Onion skin · Blink** | Modos extras no menu **⋯**: componentes largos, opacidade de `0%` a `100%` e alternância A/B (`Space`). |
+| **`R` · `T` · `I` · `/` · `?`** | **Controles rápidos** | Marcar como revisado, tema do componente, inspector (Props, Changes, Figma), busca e atalhos. |
 
 ---
 

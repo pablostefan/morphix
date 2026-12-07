@@ -130,7 +130,8 @@ class MorphixApp extends StatelessWidget {
         : (themeQuery == 'light' ? false : (story?.defaultDark ?? false));
     final textScale = double.tryParse(query['textScale'] ?? '') ?? 1.0;
     final background = MorphixCanvasBackground.fromQuery(query['bg']);
-    final zoom = double.tryParse(query['zoom'] ?? '') ?? 1.0;
+    final parsedZoom = double.tryParse(query['zoom'] ?? '') ?? 1.0;
+    final zoom = parsedZoom > 0 ? parsedZoom : 1.0;
 
     final rawBrand = query['brand']?.trim();
     String? brandId;

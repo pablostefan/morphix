@@ -7,6 +7,8 @@
 * The generator scans the `widgets_dirs` of `morphix.yaml` too and imports widgets from other packages with `package:` URIs.
 * New `dart run morphix serve` command (generate + `flutter run -d chrome`).
 * `morphix init --with-example` now scaffolds a `SampleButton` widget with `@Morphix`.
+* The embed stage reports the rendered story size in its `ready` message (`contentWidth` / `contentHeight`) so Studio can fit the zoom to the component. `zoom` now accepts `0.25` to `4`.
+* Studio redesign: new dark theme, English UI, three primary compare modes (Side by side, Swipe, Diff) with the rest under a menu, automatic Fit zoom, a right-hand inspector (Props, Changes, Figma), a review bar with Mark reviewed and Approve, and a mobile layout.
 
 ## 0.3.0
 

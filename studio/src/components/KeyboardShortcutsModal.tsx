@@ -7,14 +7,18 @@ interface KeyboardShortcutsModalProps {
 }
 
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ['1', '–', '6'], label: 'Alternar modo de comparação' },
-  { keys: ['Espaço'], label: 'Alternar Base / Head no modo A/B' },
-  { keys: ['T'], label: 'Alternar Light / Dark do componente' },
-  { keys: ['J', '/', 'K'], label: 'Próximo / anterior componente' },
-  { keys: ['['], label: 'Recolher ou expandir sidebar' },
-  { keys: ['R'], label: 'Recarregar builds Base e Head' },
-  { keys: ['C'], label: 'Copiar link com estado atual' },
-  { keys: ['?'], label: 'Abrir ou fechar este guia' },
+  { keys: ['1', '2', '3'], label: 'Side by side, Swipe, Diff' },
+  { keys: ['4', '5', '6'], label: 'Stacked, Onion skin, Blink' },
+  { keys: ['Space'], label: 'Toggle Base / Head in Blink' },
+  { keys: ['T'], label: 'Toggle component Light / Dark' },
+  { keys: ['J', '/', 'K'], label: 'Next / previous component' },
+  { keys: ['R'], label: 'Mark component as reviewed' },
+  { keys: ['/'], label: 'Search components' },
+  { keys: ['['], label: 'Show or hide the sidebar' },
+  { keys: ['I'], label: 'Show or hide the inspector' },
+  { keys: ['Shift', 'R'], label: 'Reload Base and Head builds' },
+  { keys: ['C'], label: 'Copy a link to this view' },
+  { keys: ['?'], label: 'Show or hide this list' },
 ];
 
 export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
@@ -34,12 +38,12 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2 id="shortcuts-modal-title" className="modal-title">
-            Atalhos de teclado
+            Keyboard shortcuts
           </h2>
           <button
             type="button"
             className="icon-btn ghost"
-            aria-label="Fechar atalhos"
+            aria-label="Close shortcuts"
             onClick={onClose}
           >
             <X size={15} />
@@ -51,7 +55,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
               <span>{item.label}</span>
               <span style={{ display: 'inline-flex', gap: 4 }}>
                 {item.keys.map((k, idx) =>
-                  k === '–' || k === '/' ? (
+                  (k === '/' && item.keys.length > 1) ? (
                     <span key={idx}>{k}</span>
                   ) : (
                     <kbd key={idx} className="kbd">

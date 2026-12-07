@@ -17,11 +17,11 @@ interface ComponentSidebarProps {
 function statusLabel(status: ComponentDiffStatus): string | null {
   switch (status) {
     case 'modified':
-      return 'Alterado';
+      return 'Modified';
     case 'added':
-      return 'Novo';
+      return 'Added';
     case 'removed':
-      return 'Removido';
+      return 'Removed';
     case 'unchanged':
       return null;
   }
@@ -101,7 +101,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   if (!open) return null;
 
   return (
-    <aside className="sidebar" aria-label="Lista de componentes">
+    <aside className="sidebar" aria-label="Components">
       <div className="sidebar-header">
         <div className="search-box">
           <Search size={14} className="search-icon" />
@@ -109,10 +109,14 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
             id="sidebar-search"
             type="search"
             className="search-input"
-            placeholder="Buscar componente..."
+            placeholder="Search components"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+            }}
           />
+          <kbd className="kbd search-kbd">/</kbd>
         </div>
 
         {view === 'compare' && changedCount > 0 && (
@@ -123,7 +127,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               className={`filter-pill ${filterMode === 'changed' ? 'active' : ''}`}
               onClick={() => setFilterMode('changed')}
             >
-              Alterados ({changedCount})
+              Changed {changedCount}
             </button>
             <button
               id="filter-pending-btn"
@@ -131,7 +135,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               className={`filter-pill ${filterMode === 'pending' ? 'active' : ''}`}
               onClick={() => setFilterMode('pending')}
             >
-              Pendentes ({pendingCount})
+              To review {pendingCount}
             </button>
             <button
               id="filter-all-btn"
@@ -139,7 +143,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               className={`filter-pill ${filterMode === 'all' ? 'active' : ''}`}
               onClick={() => setFilterMode('all')}
             >
-              Todos ({items.length})
+              All {items.length}
             </button>
           </div>
         )}
@@ -155,7 +159,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               textAlign: 'center',
             }}
           >
-            Nenhum componente encontrado.
+            No components match.
           </div>
         ) : (
           grouped.map(([category, groupItems]) => (
@@ -188,7 +192,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           id={`review-check-${component.id}`}
                           type="button"
                           className={`review-checkbox ${isReviewed ? 'checked' : ''}`}
-                          aria-label={`Marcar ${component.title} como revisado`}
+                          aria-label={`Mark ${component.title} as reviewed`}
                           aria-pressed={isReviewed}
                           onClick={() => onToggleReviewed(component.id)}
                         >
@@ -222,8 +226,8 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             className="diff-pct-pill changed"
                             title={
                               visualDiff.maxContentDiffPercent !== undefined
-                                ? `Alterado — componente: ${visualDiff.maxContentDiffPercent.toFixed(1)}% · tela: ${viewportCompDiffPct.toFixed(2)}%`
-                                : `Alterado — diferença visual máxima: ${viewportCompDiffPct.toFixed(2)}%`
+                                ? `Changed: component ${visualDiff.maxContentDiffPercent.toFixed(1)}% · screen ${viewportCompDiffPct.toFixed(2)}%`
+                                : `Changed: up to ${viewportCompDiffPct.toFixed(2)}%`
                             }
                           >
                             <span className="diff-pct-dot" />
@@ -239,7 +243,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           <span
                             id={`diff-pct-${component.id}`}
                             className="diff-pct-pill unchanged"
-                            title="Sem alteração visual (0.00%)"
+                            title="No visual change (0.00%)"
                           >
                             0%
                           </span>
@@ -294,8 +298,8 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                                   className="story-diff-chip-pct"
                                   title={
                                     storyDiff.contentDiffPercent !== undefined
-                                      ? `Componente: ${storyDiff.contentDiffPercent.toFixed(1)}% · Tela: ${storyDiff.diffPercent.toFixed(2)}%`
-                                      : `${storyDiff.diffPercent.toFixed(2)}% da tela`
+                                      ? `Component ${storyDiff.contentDiffPercent.toFixed(1)}% · screen ${storyDiff.diffPercent.toFixed(2)}%`
+                                      : `${storyDiff.diffPercent.toFixed(2)}% of screen`
                                   }
                                 >
                                   {formatDiffPill(storyPrimaryPct)}
@@ -314,7 +318,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             }
                           >
                             <span>•</span>
-                            <span>Todas ({component.stories.length})</span>
+                            <span>All ({component.stories.length})</span>
                           </button>
                         )}
                       </div>
@@ -328,7 +332,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
       </div>
 
       <div className="sidebar-footer">
-        <span>Navegar componentes</span>
+        <span>Navigate</span>
         <span>
           <kbd className="kbd">J</kbd> / <kbd className="kbd">K</kbd>
         </span>

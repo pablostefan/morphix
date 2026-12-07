@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import type { KnobDescriptor, KnobValue, KnobValues } from '../types/morphix';
 
 interface KnobsPanelProps {
@@ -7,7 +7,6 @@ interface KnobsPanelProps {
   values: KnobValues;
   onChange: (id: string, value: KnobValue) => void;
   onReset: () => void;
-  onClose: () => void;
 }
 
 export const KnobsPanel: React.FC<KnobsPanelProps> = ({
@@ -15,41 +14,26 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   values,
   onChange,
   onReset,
-  onClose,
 }) => {
   const hasOverrides = Object.keys(values).length > 0;
 
   return (
-    <aside className="knobs-panel" aria-label="Painel de Knobs">
+    <div className="knobs-panel" aria-label="Props">
       <div className="knobs-header">
-        <div className="knobs-title-group">
-          <SlidersHorizontal size={14} />
-          <span className="knobs-title">Knobs</span>
-          <span className="knobs-count">{knobs.length}</span>
-        </div>
-        <div className="knobs-actions">
-          <button
-            id="knobs-reset-btn"
-            type="button"
-            className="icon-btn ghost"
-            title="Resetar valores padrão"
-            aria-label="Resetar knobs"
-            disabled={!hasOverrides}
-            onClick={onReset}
-          >
-            <RotateCcw size={13} />
-          </button>
-          <button
-            id="knobs-close-btn"
-            type="button"
-            className="icon-btn ghost"
-            title="Fechar painel de Knobs"
-            aria-label="Fechar painel de Knobs"
-            onClick={onClose}
-          >
-            <X size={14} />
-          </button>
-        </div>
+        <span className="knobs-title">
+          {knobs.length} {knobs.length === 1 ? 'prop' : 'props'}
+        </span>
+        <button
+          id="knobs-reset-btn"
+          type="button"
+          className="text-btn"
+          title="Reset to default values"
+          disabled={!hasOverrides}
+          onClick={onReset}
+        >
+          <RotateCcw size={12} />
+          Reset
+        </button>
       </div>
 
       <div className="knobs-body">
@@ -147,8 +131,8 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
       </div>
 
       <div className="knobs-footer">
-        Alterações sincronizam ao vivo nos builds Base e Head.
+        Changes apply live to both Base and Head.
       </div>
-    </aside>
+    </div>
   );
 };

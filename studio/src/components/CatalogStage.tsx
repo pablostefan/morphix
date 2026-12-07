@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import {
+  computeFitZoom,
+  useContentSizes,
+  useElementSize,
+} from '../lib/fitZoom';
 import { Columns2, Copy, ExternalLink } from 'lucide-react';
-import { isSafeFigmaUrl } from '../lib/figma';
 import { buildDirectComponentUrl } from '../lib/iframeBridge';
 import { resolveViewportDimensions } from '../lib/urlState';
 import {
@@ -20,7 +24,6 @@ interface CatalogStageProps {
   urlState: UrlState;
   reloadKey: number;
   isStandaloneDemo: boolean;
-  figmaOpen: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
     componentId: string,
@@ -28,7 +31,7 @@ interface CatalogStageProps {
     knobs: KnobDescriptor[],
   ) => void;
   onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
-  onToggleFigma: () => void;
+  onEffectiveZoomChange: (zoom: number) => void;
   onSelectStory: (storyId: string) => void;
   onCompareWithOtherBranch: () => void;
   onCopyText: (text: string, label: string) => void;
@@ -41,11 +44,10 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   urlState,
   reloadKey,
   isStandaloneDemo,
-  figmaOpen,
   knobValues,
   onKnobsDiscovered,
   onBrandsDiscovered,
-  onToggleFigma,
+  onEffectiveZoomChange,
   onSelectStory,
   onCompareWithOtherBranch,
   onCopyText,
@@ -53,6 +55,24 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
 }) => {
   const [loadInfo, setLoadInfo] = useState<FrameLoadInfo>({ status: 'loading' });
   const dims = resolveViewportDimensions(urlState);
+  const [measurePaneRef, paneSize] = useElementSize<HTMLDivElement>();
+  const { sizes: contentSizes, report: reportContentSize } = useContentSizes(
+    `${component?.id ?? ''}::${storyId}`,
+  );
+  const fitZoom =
+    storyId === ALL_STORIES_ID
+      ? 1
+      : computeFitZoom(
+          dims.width && dims.height
+            ? { width: dims.width, height: dims.height }
+            : paneSize,
+          Object.values(contentSizes),
+        );
+  const effectiveZoom = urlState.zoom > 0 ? urlState.zoom : fitZoom;
+
+  useEffect(() => {
+    onEffectiveZoomChange(effectiveZoom);
+  }, [effectiveZoom, onEffectiveZoomChange]);
 
   if (!component) {
     return (
@@ -65,7 +85,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
             fontSize: 13,
           }}
         >
-          Nenhum componente registrado nesta branch.
+          No components registered in this branch.
         </div>
       </div>
     );
@@ -85,26 +105,6 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
       ? { width: `${dims.width}px`, height: `${dims.height}px`, flexShrink: 0 }
       : {};
 
-  const figmaIcon = (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z" />
-      <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z" />
-      <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z" />
-      <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z" />
-      <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z" />
-    </svg>
-  );
-
   return (
     <div className="stage-canvas-area">
       <div className="stage-context-bar">
@@ -113,32 +113,6 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
           {component.description && (
             <span className="stage-comp-desc">{component.description}</span>
           )}
-          {component.figmaUrl &&
-            (isSafeFigmaUrl(component.figmaUrl) ? (
-              <button
-                id="catalog-figma-design-link"
-                type="button"
-                className={`action-btn ${figmaOpen ? 'primary' : ''}`}
-                title="Abrir ou fechar especificação Figma ao lado"
-                aria-pressed={figmaOpen}
-                onClick={onToggleFigma}
-              >
-                {figmaIcon}
-                Figma
-              </button>
-            ) : (
-              <a
-                id="catalog-figma-design-link"
-                className="action-btn"
-                href={component.figmaUrl}
-                target="_blank"
-                rel="noreferrer"
-                title="Abrir especificação no Figma"
-              >
-                {figmaIcon}
-                Figma
-              </a>
-            ))}
         </div>
 
         <div className="toolbar-group">
@@ -169,7 +143,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
                   className={`story-chip-btn ${effectiveStoryId === ALL_STORIES_ID ? 'active' : ''}`}
                   onClick={() => onSelectStory(ALL_STORIES_ID)}
                 >
-                  Todas ({component.stories.length})
+                  All ({component.stories.length})
                 </button>
               )}
             </div>
@@ -182,7 +156,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
             onClick={onCompareWithOtherBranch}
           >
             <Columns2 size={13} />
-            Comparar com outra branch
+            Compare with another branch
           </button>
         </div>
       </div>
@@ -205,24 +179,24 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
               href={directUrl}
               target="_blank"
               rel="noreferrer"
-              title="Abrir build Flutter em nova aba"
-              aria-label="Abrir build Flutter em nova aba"
+              title="Open the Flutter build in a new tab"
+              aria-label="Open the Flutter build in a new tab"
             >
               <ExternalLink size={13} />
             </a>
             <button
               type="button"
               className="icon-btn ghost"
-              title="Copiar URL direta"
-              aria-label="Copiar URL direta"
-              onClick={() => onCopyText(directUrl, 'URL do componente copiada')}
+              title="Copy direct URL"
+              aria-label="Copy direct URL"
+              onClick={() => onCopyText(directUrl, 'Component URL copied')}
             >
               <Copy size={13} />
             </button>
           </div>
         </div>
 
-        <div className="pane-stage-body">
+        <div className="pane-stage-body" ref={measurePaneRef}>
           <div
             className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
             style={frameStyle}
@@ -239,7 +213,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
               stageTheme={urlState.stageTheme}
               textScale={urlState.textScale}
               background={urlState.background}
-              zoom={urlState.zoom}
+              zoom={effectiveZoom}
               brand={urlState.brand}
               knobValues={knobValues}
               loadInfo={loadInfo}
@@ -248,6 +222,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
                 onKnobsDiscovered(component.id, effectiveStoryId, knobs)
               }
               onBrandsDiscovered={onBrandsDiscovered}
+              onContentSize={(w, h) => reportContentSize('catalog', w, h)}
               onRetry={onRetryFrames}
             />
           </div>

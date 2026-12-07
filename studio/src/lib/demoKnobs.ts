@@ -6,12 +6,12 @@ export const DEMO_KNOBS_BY_KEY: Record<string, KnobDescriptor[]> = {
       id: 'label',
       label: 'Label',
       type: 'text',
-      defaultValue: 'Continuar',
-      value: 'Continuar',
+      defaultValue: 'Continue',
+      value: 'Continue',
     },
     {
       id: 'variant',
-      label: 'Variante',
+      label: 'Variant',
       type: 'options',
       defaultValue: 'primary',
       value: 'primary',
@@ -35,14 +35,14 @@ export const DEMO_KNOBS_BY_KEY: Record<string, KnobDescriptor[]> = {
   'ds_badge::playground': [
     {
       id: 'label',
-      label: 'Texto',
+      label: 'Label',
       type: 'text',
       defaultValue: 'Beta',
       value: 'Beta',
     },
     {
       id: 'tone',
-      label: 'Tom',
+      label: 'Tone',
       type: 'options',
       defaultValue: 'neutral',
       value: 'neutral',
