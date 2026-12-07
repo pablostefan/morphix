@@ -9,7 +9,7 @@ Quando uma PR e aberta ou atualizada, o workflow reutilizavel `reusable-preview.
 1. Valida `dart run morphix generate --check`, `flutter analyze` e `flutter test`.
 2. Compila o catalogo Flutter Web da branch Head com `--pwa-strategy=none` e cache-busting em `flutter_bootstrap.js` e `main.dart.js`.
 3. Atualiza atomicamente o `gh-pages` (Morphix Studio na raiz + `<branch-slug>/` + `morphix-branches.json`).
-4. **Somente apos o publish concluir**, detecta os componentes afetados via `sourcePaths`, `previewFiles` e `widgets_dirs` do `morphix.yaml` e cria/atualiza o comentario `<!-- morphix-pr-compare -->`.
+4. **Somente apos o publish concluir**, detecta os componentes afetados (com status `Novo`, `Alterado` ou `Removido`) via `sourcePaths`, `previewFiles`, diff de manifesto e `widgets_dirs`, criando/atualizando o comentario `<!-- morphix-pr-compare -->`.
 
 ## Modos de comparacao no Studio
 
@@ -21,7 +21,9 @@ Quando uma PR e aberta ou atualizada, o workflow reutilizavel `reusable-preview.
 
 ## Controles sincronizados (zero reload via `postMessage`)
 
-- **Stories**: alterne variantes (`Primary`, `Secondary`, `Danger`, `Disabled`, `Loading`, etc.) sem recarregar o runtime CanvasKit.
+- **Stories & Visao Geral (`Todas`)**: alterne variantes (`Primary`, `Secondary`, `Danger`, `Disabled`, `Loading`, `Playground`) ou abra **Todas (N)** para comparar todas as stories em grade de uma vez.
+- **Knobs interativos**: em stories com `MorphixKnobs` (ex.: `Playground`), edite texto, flags booleanas, numeros e opcoes ao vivo — ambos os builds Base e Head refletem imediatamente.
+- **Link do Figma**: quando `figmaUrl` e informado na anotacao `@MorphixPreview`, o botao **Figma** aparece no cabecalho do componente.
 - **Viewports**: `Auto`, `Mobile (375x667)`, `Tablet (768x1024)`, `Desktop (1280x800)` + rotacao retrato/paisagem.
 - **Tema (`T`)**: `Light` e `Dark` sincronizados em Base e Head.
 - **Escala de fonte**: `1.0x`, `1.25x`, `1.5x`, `2.0x`.

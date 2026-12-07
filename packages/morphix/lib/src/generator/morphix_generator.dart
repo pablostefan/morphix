@@ -13,6 +13,7 @@ class MorphixGeneratorException implements Exception {
 
 enum MorphixTargetKind {
   functionWithContext,
+  functionWithKnobs,
   functionNoArgs,
   widgetClass,
 }
@@ -27,6 +28,7 @@ class ParsedMorphixAnnotation {
     this.sourcePaths = const <String>[],
     this.tags = const <String>[],
     this.defaultDark = false,
+    this.figmaUrl,
   });
 
   final String? id;
@@ -37,6 +39,7 @@ class ParsedMorphixAnnotation {
   final List<String> sourcePaths;
   final List<String> tags;
   final bool defaultDark;
+  final String? figmaUrl;
 }
 
 class DiscoveredPreviewEntry {
@@ -82,6 +85,7 @@ class GeneratedComponent {
     required this.sourcePaths,
     required this.previewFiles,
     required this.stories,
+    this.figmaUrl,
   });
 
   final String id;
@@ -92,6 +96,7 @@ class GeneratedComponent {
   final List<String> sourcePaths;
   final List<String> previewFiles;
   final List<GeneratedStory> stories;
+  final String? figmaUrl;
 }
 
 class MorphixGenerationResult {
@@ -260,6 +265,11 @@ List<GeneratedComponent> _groupEntries(List<DiscoveredPreviewEntry> entries) {
     if (acc.category == 'General' && ann.category.trim().isNotEmpty) {
       acc.category = ann.category.trim();
     }
+    if (acc.figmaUrl == null &&
+        ann.figmaUrl != null &&
+        ann.figmaUrl!.trim().isNotEmpty) {
+      acc.figmaUrl = ann.figmaUrl!.trim();
+    }
     for (final tag in ann.tags) {
       final clean = tag.trim();
       if (clean.isNotEmpty) {
@@ -298,6 +308,7 @@ class _ComponentAccumulator {
   String? title;
   String description = '';
   String category = 'General';
+  String? figmaUrl;
   final Set<String> tags = <String>{};
   final Set<String> sourcePaths = <String>{};
   final Set<String> previewFiles = <String>{};
@@ -316,6 +327,7 @@ class _ComponentAccumulator {
       sourcePaths: sortedSources,
       previewFiles: sortedPreviews,
       stories: List<GeneratedStory>.unmodifiable(stories),
+      figmaUrl: figmaUrl,
     );
   }
 }
@@ -382,27 +394,38 @@ String _renderCatalogDart(List<GeneratedComponent> components) {
       )
       ..writeln(
         '    sourcePaths: <String>[${component.sourcePaths.map((p) => "'${_escapeDartSingleQuoted(p)}'").join(', ')}],',
-      )
-      ..writeln('    stories: <MorphixStory>[');
+      );
+    if (component.figmaUrl != null && component.figmaUrl!.isNotEmpty) {
+      buffer.writeln(
+        "    figmaUrl: '${_escapeDartSingleQuoted(component.figmaUrl!)}',",
+      );
+    }
+    buffer.writeln('    stories: <MorphixStory>[');
 
     for (final story in component.stories) {
       final alias = normalizedAliases[story.relativeFilePath]!;
-      final String builderCode;
-      switch (story.targetKind) {
-        case MorphixTargetKind.functionWithContext:
-          builderCode = '(context) => $alias.${story.targetName}(context)';
-        case MorphixTargetKind.functionNoArgs:
-          builderCode = '(_) => $alias.${story.targetName}()';
-        case MorphixTargetKind.widgetClass:
-          builderCode = '(_) => $alias.${story.targetName}()';
-      }
       buffer
         ..writeln('      MorphixStory(')
         ..writeln("        id: '${_escapeDartSingleQuoted(story.id)}',")
         ..writeln("        name: '${_escapeDartSingleQuoted(story.name)}',")
-        ..writeln('        defaultDark: ${story.defaultDark},')
-        ..writeln('        builder: $builderCode,')
-        ..writeln('      ),');
+        ..writeln('        defaultDark: ${story.defaultDark},');
+
+      switch (story.targetKind) {
+        case MorphixTargetKind.functionWithKnobs:
+          buffer.writeln(
+            '        knobsBuilder: (context, knobs) => $alias.${story.targetName}(context, knobs),',
+          );
+        case MorphixTargetKind.functionWithContext:
+          buffer.writeln(
+            '        builder: (context) => $alias.${story.targetName}(context),',
+          );
+        case MorphixTargetKind.functionNoArgs:
+        case MorphixTargetKind.widgetClass:
+          buffer.writeln(
+            '        builder: (_) => $alias.${story.targetName}(),',
+          );
+      }
+      buffer.writeln('      ),');
     }
 
     buffer
@@ -427,6 +450,8 @@ String _renderManifestJson(List<GeneratedComponent> components) {
           'tags': component.tags,
           'sourcePaths': component.sourcePaths,
           'previewFiles': component.previewFiles,
+          if (component.figmaUrl != null && component.figmaUrl!.isNotEmpty)
+            'figmaUrl': component.figmaUrl,
           'stories': [
             for (final story in component.stories)
               <String, dynamic>{
@@ -535,6 +560,7 @@ ParsedMorphixAnnotation _parseMorphixPreviewAnnotation(
   var sourcePaths = const <String>[];
   var tags = const <String>[];
   var defaultDark = false;
+  String? figmaUrl;
 
   for (final arg in namedArgs) {
     final colonIndex = _findTopLevelColon(arg);
@@ -561,6 +587,8 @@ ParsedMorphixAnnotation _parseMorphixPreviewAnnotation(
         tags = _parseStringListExpression(valueExpr);
       case 'defaultDark':
         defaultDark = valueExpr == 'true';
+      case 'figmaUrl':
+        figmaUrl = _parseSingleStringExpression(valueExpr);
     }
   }
 
@@ -573,6 +601,7 @@ ParsedMorphixAnnotation _parseMorphixPreviewAnnotation(
     sourcePaths: sourcePaths,
     tags: tags,
     defaultDark: defaultDark,
+    figmaUrl: figmaUrl,
   );
 }
 
@@ -630,11 +659,17 @@ _ParsedTarget _parseTargetDeclaration({
         );
       }
       final paramsRaw = cursor.readBalancedGroup('(', ')');
-      final hasContextParam = _hasPositionalParameter(paramsRaw);
+      final positionalCount = _countPositionalParameters(paramsRaw);
+      final MorphixTargetKind kind;
+      if (positionalCount >= 2) {
+        kind = MorphixTargetKind.functionWithKnobs;
+      } else if (positionalCount == 1) {
+        kind = MorphixTargetKind.functionWithContext;
+      } else {
+        kind = MorphixTargetKind.functionNoArgs;
+      }
       return _ParsedTarget(
-        kind: hasContextParam
-            ? MorphixTargetKind.functionWithContext
-            : MorphixTargetKind.functionNoArgs,
+        kind: kind,
         name: fnName,
       );
     }
@@ -685,17 +720,71 @@ _ParsedTarget _parseTargetDeclaration({
   );
 }
 
-bool _hasPositionalParameter(String rawParams) {
+int _countPositionalParameters(String rawParams) {
   final scanner = _DartSourceScanner(rawParams);
-  scanner.skipWhitespaceAndComments();
-  if (scanner.isAtEnd) {
-    return false;
+  var depthParen = 0;
+  var depthBracket = 0;
+  var depthBrace = 0;
+  var depthAngle = 0;
+  final current = StringBuffer();
+  var count = 0;
+
+  void flushSegment() {
+    final trimmed = current.toString().trim();
+    current.clear();
+    if (trimmed.isEmpty) return;
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) return;
+    count++;
   }
-  final first = scanner.peek();
-  if (first == '{' || first == '[') {
-    return false;
+
+  while (!scanner.isAtEnd) {
+    if (scanner.startsLineComment()) {
+      scanner.skipLineComment();
+      continue;
+    }
+    if (scanner.startsBlockComment()) {
+      scanner.skipBlockComment();
+      continue;
+    }
+    if (scanner.isAtStringStart()) {
+      final start = scanner.pos;
+      scanner.readStringLiteral();
+      current.write(rawParams.substring(start, scanner.pos));
+      continue;
+    }
+
+    final ch = scanner.peek();
+    if (ch == '(') {
+      depthParen++;
+    } else if (ch == ')') {
+      if (depthParen > 0) depthParen--;
+    } else if (ch == '[') {
+      depthBracket++;
+    } else if (ch == ']') {
+      if (depthBracket > 0) depthBracket--;
+    } else if (ch == '{') {
+      depthBrace++;
+    } else if (ch == '}') {
+      if (depthBrace > 0) depthBrace--;
+    } else if (ch == '<') {
+      depthAngle++;
+    } else if (ch == '>') {
+      if (depthAngle > 0) depthAngle--;
+    } else if (ch == ',' &&
+        depthParen == 0 &&
+        depthBracket == 0 &&
+        depthBrace == 0 &&
+        depthAngle == 0) {
+      flushSegment();
+      scanner.advance();
+      continue;
+    }
+    current.write(ch);
+    scanner.advance();
   }
-  return true;
+
+  flushSegment();
+  return count;
 }
 
 List<String> _splitTopLevelArguments(String raw) {

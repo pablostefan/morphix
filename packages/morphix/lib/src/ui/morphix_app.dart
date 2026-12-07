@@ -111,7 +111,9 @@ class MorphixApp extends StatelessWidget {
     }
 
     final component = componentById[componentId];
-    final story = component?.storyById(query['story']);
+    final requestedStory = query['story'];
+    final isAllStories = requestedStory == morphixAllStoriesId && component != null;
+    final story = isAllStories ? null : component?.storyById(requestedStory);
     final themeQuery = query['theme']?.toLowerCase();
     final isDark = themeQuery == 'dark'
         ? true
@@ -122,7 +124,9 @@ class MorphixApp extends StatelessWidget {
 
     return MorphixStageState(
       componentId: componentId,
-      storyId: story?.id ?? (query['story'] ?? 'default'),
+      storyId: isAllStories
+          ? morphixAllStoriesId
+          : (story?.id ?? (requestedStory ?? 'default')),
       isDark: isDark,
       textScale: textScale,
       background: background,

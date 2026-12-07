@@ -66,3 +66,26 @@ Widget dsButtonLoading(BuildContext context) {
     onPressed: () {},
   );
 }
+
+@MorphixPreview(
+  id: 'ds_button',
+  story: 'Playground',
+)
+Widget dsButtonPlayground(BuildContext context, MorphixKnobs knobs) {
+  final label = knobs.text('label', initial: 'Continuar', label: 'Label');
+  final variant = knobs.options<DsButtonVariant>(
+    'variant',
+    initial: DsButtonVariant.primary,
+    options: DsButtonVariant.values,
+    label: 'Variante',
+  );
+  final loading = knobs.boolean('loading', initial: false, label: 'Loading');
+  final disabled = knobs.boolean('disabled', initial: false, label: 'Disabled');
+
+  return DsButton(
+    label: label,
+    variant: variant,
+    isLoading: loading,
+    onPressed: disabled ? null : () {},
+  );
+}

@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import '../model/morphix_knobs.dart';
 import '../model/morphix_models.dart';
 
 /// Resolves default or user-provided [ThemeData] for Light and Dark modes.
@@ -29,7 +30,8 @@ ThemeData resolveMorphixTheme({
       );
 }
 
-/// Renders an isolated, alignment-consistent stage for a [MorphixStory].
+/// Renders an isolated, alignment-consistent stage for a [MorphixStory]
+/// or the all-stories overview gallery (`morphixAllStoriesId`).
 class MorphixStageCanvas extends StatelessWidget {
   const MorphixStageCanvas({
     required this.component,
@@ -37,6 +39,7 @@ class MorphixStageCanvas extends StatelessWidget {
     required this.stageState,
     this.lightTheme,
     this.darkTheme,
+    this.onKnobsDiscovered,
     super.key,
   });
 
@@ -45,6 +48,7 @@ class MorphixStageCanvas extends StatelessWidget {
   final MorphixStageState stageState;
   final ThemeData? lightTheme;
   final ThemeData? darkTheme;
+  final ValueChanged<List<MorphixKnobDescriptor>>? onKnobsDiscovered;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +58,7 @@ class MorphixStageCanvas extends StatelessWidget {
       darkTheme: darkTheme,
     );
     final mediaQuery = MediaQuery.of(context);
+    final isAllStories = stageState.storyId == morphixAllStoriesId;
 
     return Theme(
       data: effectiveTheme,
@@ -69,12 +74,53 @@ class MorphixStageCanvas extends StatelessWidget {
             type: MaterialType.transparency,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                if (component == null || story == null) {
+                if (component == null || (!isAllStories && story == null)) {
+                  _notifyKnobsPostFrame(const <MorphixKnobDescriptor>[]);
                   return _MissingComponentNotice(
                     componentId: stageState.componentId,
                   );
                 }
 
+                if (isAllStories) {
+                  _notifyKnobsPostFrame(const <MorphixKnobDescriptor>[]);
+                  return Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(20),
+                      child: Transform.scale(
+                        scale: stageState.zoom,
+                        alignment: Alignment.center,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: (constraints.maxWidth - 40).clamp(
+                              160.0,
+                              double.infinity,
+                            ),
+                          ),
+                          child: Wrap(
+                            alignment: WrapAlignment.center,
+                            runAlignment: WrapAlignment.center,
+                            spacing: 18,
+                            runSpacing: 18,
+                            children: [
+                              for (final item in component!.stories)
+                                _StoryGalleryCard(
+                                  story: item,
+                                  child: Builder(
+                                    builder: (innerContext) => item.buildWidget(
+                                      innerContext,
+                                      MorphixKnobs(),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                final knobs = MorphixKnobs(values: stageState.knobValues);
                 return Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
@@ -89,7 +135,14 @@ class MorphixStageCanvas extends StatelessWidget {
                           ),
                         ),
                         child: Builder(
-                          builder: (innerContext) => story!.builder(innerContext),
+                          builder: (innerContext) {
+                            final built = story!.buildWidget(
+                              innerContext,
+                              knobs,
+                            );
+                            _notifyKnobsPostFrame(knobs.descriptors);
+                            return built;
+                          },
                         ),
                       ),
                     ),
@@ -99,6 +152,60 @@ class MorphixStageCanvas extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _notifyKnobsPostFrame(List<MorphixKnobDescriptor> descriptors) {
+    final callback = onKnobsDiscovered;
+    if (callback == null) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      callback(descriptors);
+    });
+  }
+}
+
+class _StoryGalleryCard extends StatelessWidget {
+  const _StoryGalleryCard({
+    required this.story,
+    required this.child,
+  });
+
+  final MorphixStory story;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              story.name,
+              style: theme.textTheme.labelSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
       ),
     );
   }

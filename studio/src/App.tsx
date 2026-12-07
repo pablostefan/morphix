@@ -5,6 +5,7 @@ import { CompareStage } from './components/CompareStage';
 import { CompareToolbar } from './components/CompareToolbar';
 import { ComponentSidebar } from './components/ComponentSidebar';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
+import { KnobsPanel } from './components/KnobsPanel';
 import { TopBar } from './components/TopBar';
 import {
   mergeAndDiffComponents,
@@ -12,10 +13,14 @@ import {
   type StudioLoadResult,
 } from './lib/manifestLoader';
 import { buildShareUrl, parseUrlState, writeUrlState } from './lib/urlState';
-import type {
-  CompareMode,
-  StudioTheme,
-  UrlState,
+import {
+  ALL_STORIES_ID,
+  type CompareMode,
+  type KnobDescriptor,
+  type KnobValue,
+  type KnobValues,
+  type StudioTheme,
+  type UrlState,
 } from './types/morphix';
 
 const COMPARE_MODES_ORDER: CompareMode[] = [
@@ -56,6 +61,17 @@ export const App: React.FC = () => {
   const [reviewedByKey, setReviewedByKey] = useState<
     Record<string, string[]>
   >({});
+
+  // Keyed by `${componentId}::${storyId}` so switching component/story resets cleanly
+  const [knobsSchemaByKey, setKnobsSchemaByKey] = useState<
+    Record<string, KnobDescriptor[]>
+  >({});
+  const [knobValuesByKey, setKnobValuesByKey] = useState<
+    Record<string, KnobValues>
+  >({});
+  const [knobsOpenByKey, setKnobsOpenByKey] = useState<Record<string, boolean>>(
+    {},
+  );
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -191,11 +207,77 @@ export const App: React.FC = () => {
     if (!selectedComponent || selectedComponent.stories.length === 0) {
       return '';
     }
+    if (
+      urlState.storyId === ALL_STORIES_ID &&
+      selectedComponent.stories.length > 1
+    ) {
+      return ALL_STORIES_ID;
+    }
     const found = selectedComponent.stories.find(
       (s) => s.id === urlState.storyId,
     );
     return found ? found.id : selectedComponent.stories[0].id;
   }, [selectedComponent, urlState.storyId]);
+
+  const stageKey = `${selectedComponent?.id ?? ''}::${selectedStoryId}`;
+  const discoveredKnobs = useMemo(() => {
+    if (selectedStoryId === ALL_STORIES_ID) return [];
+    return knobsSchemaByKey[stageKey] ?? [];
+  }, [knobsSchemaByKey, stageKey, selectedStoryId]);
+
+  const activeKnobValues = useMemo(
+    () => knobValuesByKey[stageKey] ?? {},
+    [knobValuesByKey, stageKey],
+  );
+
+  const knobsOpen =
+    discoveredKnobs.length > 0 && (knobsOpenByKey[stageKey] ?? true);
+
+  const handleKnobsDiscovered = useCallback(
+    (componentId: string, storyId: string, knobs: KnobDescriptor[]) => {
+      const key = `${componentId}::${storyId}`;
+      setKnobsSchemaByKey((prev) => {
+        const existing = prev[key];
+        if (
+          existing &&
+          JSON.stringify(existing) === JSON.stringify(knobs)
+        ) {
+          return prev;
+        }
+        return { ...prev, [key]: knobs };
+      });
+    },
+    [],
+  );
+
+  const handleKnobChange = useCallback(
+    (id: string, value: KnobValue) => {
+      setKnobValuesByKey((prev) => ({
+        ...prev,
+        [stageKey]: {
+          ...(prev[stageKey] ?? {}),
+          [id]: value,
+        },
+      }));
+    },
+    [stageKey],
+  );
+
+  const handleKnobsReset = useCallback(() => {
+    setKnobValuesByKey((prev) => {
+      if (!prev[stageKey]) return prev;
+      const next = { ...prev };
+      delete next[stageKey];
+      return next;
+    });
+  }, [stageKey]);
+
+  const handleToggleKnobsOpen = useCallback(() => {
+    setKnobsOpenByKey((prev) => ({
+      ...prev,
+      [stageKey]: !(prev[stageKey] ?? true),
+    }));
+  }, [stageKey]);
 
   const reviewTargets = useMemo(() => {
     const changed = diffItems.filter((item) => item.status !== 'unchanged');
@@ -264,7 +346,10 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (urlState.view === 'compare' && ['1', '2', '3', '4', '5'].includes(e.key)) {
+      if (
+        urlState.view === 'compare' &&
+        ['1', '2', '3', '4', '5'].includes(e.key)
+      ) {
         const mode = COMPARE_MODES_ORDER[Number(e.key) - 1];
         if (mode) {
           e.preventDefault();
@@ -273,7 +358,11 @@ export const App: React.FC = () => {
         return;
       }
 
-      if (e.code === 'Space' && urlState.view === 'compare' && urlState.mode === 'blink') {
+      if (
+        e.code === 'Space' &&
+        urlState.view === 'compare' &&
+        urlState.mode === 'blink'
+      ) {
         e.preventDefault();
         setBlinkShowHead((prev) => !prev);
         return;
@@ -396,6 +485,9 @@ export const App: React.FC = () => {
           <CompareToolbar
             view={urlState.view}
             urlState={urlState}
+            knobsCount={discoveredKnobs.length}
+            knobsOpen={knobsOpen}
+            onToggleKnobs={handleToggleKnobsOpen}
             onChangeMode={(mode) => setUrlState((prev) => ({ ...prev, mode }))}
             onChangeViewport={(viewport) =>
               setUrlState((prev) => ({ ...prev, viewport, rotated: false }))
@@ -415,47 +507,68 @@ export const App: React.FC = () => {
             onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
           />
 
-          {urlState.view === 'compare' ? (
-            <CompareStage
-              component={selectedComponent}
-              storyId={selectedStoryId}
-              urlState={urlState}
-              reloadKey={reloadKey}
-              isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
-              blinkShowHead={blinkShowHead}
-              onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
-              onSelectStory={(storyId) =>
-                setUrlState((prev) => ({ ...prev, storyId }))
-              }
-              onResizeCustomViewport={(width, height) =>
-                setUrlState((prev) => ({
-                  ...prev,
-                  viewport: 'custom',
-                  customWidth: width,
-                  customHeight: height,
-                  rotated: false,
-                }))
-              }
-              onCopyText={copyText}
-              onRetryFrames={() => setReloadKey((k) => k + 1)}
-            />
-          ) : (
-            <CatalogStage
-              component={selectedComponent}
-              storyId={selectedStoryId}
-              urlState={urlState}
-              reloadKey={reloadKey}
-              isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
-              onSelectStory={(storyId) =>
-                setUrlState((prev) => ({ ...prev, storyId }))
-              }
-              onCompareWithOtherBranch={() =>
-                setUrlState((prev) => ({ ...prev, view: 'compare' }))
-              }
-              onCopyText={copyText}
-              onRetryFrames={() => setReloadKey((k) => k + 1)}
-            />
-          )}
+          <div className="stage-with-knobs">
+            {urlState.view === 'compare' ? (
+              <CompareStage
+                component={selectedComponent}
+                storyId={selectedStoryId}
+                urlState={urlState}
+                reloadKey={reloadKey}
+                isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                blinkShowHead={blinkShowHead}
+                knobValues={activeKnobValues}
+                onKnobsDiscovered={handleKnobsDiscovered}
+                onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
+                onSelectStory={(storyId) =>
+                  setUrlState((prev) => ({ ...prev, storyId }))
+                }
+                onResizeCustomViewport={(width, height) =>
+                  setUrlState((prev) => ({
+                    ...prev,
+                    viewport: 'custom',
+                    customWidth: width,
+                    customHeight: height,
+                    rotated: false,
+                  }))
+                }
+                onCopyText={copyText}
+                onRetryFrames={() => setReloadKey((k) => k + 1)}
+              />
+            ) : (
+              <CatalogStage
+                component={selectedComponent}
+                storyId={selectedStoryId}
+                urlState={urlState}
+                reloadKey={reloadKey}
+                isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                knobValues={activeKnobValues}
+                onKnobsDiscovered={handleKnobsDiscovered}
+                onSelectStory={(storyId) =>
+                  setUrlState((prev) => ({ ...prev, storyId }))
+                }
+                onCompareWithOtherBranch={() =>
+                  setUrlState((prev) => ({ ...prev, view: 'compare' }))
+                }
+                onCopyText={copyText}
+                onRetryFrames={() => setReloadKey((k) => k + 1)}
+              />
+            )}
+
+            {knobsOpen && (
+              <KnobsPanel
+                knobs={discoveredKnobs}
+                values={activeKnobValues}
+                onChange={handleKnobChange}
+                onReset={handleKnobsReset}
+                onClose={() =>
+                  setKnobsOpenByKey((prev) => ({
+                    ...prev,
+                    [stageKey]: false,
+                  }))
+                }
+              />
+            )}
+          </div>
         </main>
       </div>
 
