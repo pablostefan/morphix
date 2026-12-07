@@ -16,8 +16,8 @@ O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web 
    - Sincroniza estado com os iframes Base e Head sem recarregar o CanvasKit usando `postMessage`.
 3. **Pipeline Reutilizavel (`.github/workflows/reusable-preview.yml`)**:
    - Lida com `morphix.yaml` do repositorio consumidor.
-   - Em repositorios externos, baixa primeiro o bundle pre-compilado `morphix-studio-dist.tar.gz` publicado via `.github/workflows/release-studio.yml` (sem precisar rodar `npm ci` no repo cliente), com fallback automatico para build de `studio/`.
-   - Roda checks (`dart run morphix generate --check`, `flutter analyze`, `flutter test`), builda Flutter Web, publica atomicamente no `gh-pages` e comenta na PR somente apos o publish concluir (com status `Novo`, `Alterado`, `Removido`).
+   - Em repositorios externos, baixa os bundles pre-compilados `morphix-studio-dist.tar.gz` e `morphix-visual-diff.tar.gz` publicados via `.github/workflows/release-studio.yml`, com fallback automatico para fonte.
+   - Roda checks (`dart run morphix generate --check`, `flutter analyze`, `flutter test`), builda Flutter Web, executa Pixel Diff headless Base vs Head (`tools/visual-diff`), publica atomicamente no `gh-pages` e comenta na PR com status, percentual de diferenca visual e miniaturas Base/Heatmap/Head.
 
 ## 2. Contrato de Manifesto (`web/morphix_manifest.json`)
 
@@ -70,7 +70,10 @@ gh-pages/
 ├── main/                     <- Flutter Web build + morphix_manifest.json
 │   ├── ds_button/index.html  <- Redirect direto legado/compatibilidade
 │   └── ...
-└── feat-minha-branch/        <- Flutter Web build + morphix_manifest.json
+└── feat-minha-branch/        <- Flutter Web build + morphix_manifest.json + morphix-diff/
+    └── morphix-diff/
+        ├── report.json       <- Percentual de diff por componente e story
+        └── <component>/<story>/{base.png,head.png,diff.png}
 ```
 
 ## 5. Adocao em outro repositorio (4 passos)
@@ -78,8 +81,9 @@ gh-pages/
 1. Adicionar `morphix` no `pubspec.yaml` do catalogo.
 2. Anotar widgets ou funcoes builder com `@MorphixPreview(...)`.
 3. Rodar `dart run morphix generate` e usar `morphixGeneratedComponents` no `MorphixApp`.
-4. Rodar `dart run morphix init` para criar `morphix.yaml` e `.github/workflows/morphix.yml`, e habilitar GitHub Pages na branch `gh-pages` (`/`).
+4. Rodar `dart run morphix init` para criar `morphix.yaml` e `.github/workflows/morphix.yml` (ja com `reusable-preview.yml@v0.2.0` e `reusable-cleanup.yml@v0.2.0`), e habilitar GitHub Pages na branch `gh-pages` (`/`).
 
-## 6. Limpeza automatica de branches
+## 6. Limpeza automatica de branches e PRs
 
-O workflow `.github/workflows/cleanup-preview.yml` escuta eventos `delete` de branches e remove automaticamente a pasta `<branch-slug>/` do `gh-pages` (protegendo `main` e `master`), regenerando `morphix-branches.json`.
+- **`reusable-cleanup.yml`**: acionado automaticamente em `pull_request: [closed]` para remover `<branch-slug>/` do `gh-pages`, atualizar `morphix-branches.json` e sinalizar no comentario da PR.
+- **`cleanup-preview.yml`**: fallback para eventos `delete` de branch feitos diretamente fora de Pull Requests (protegendo `main` e `master`).

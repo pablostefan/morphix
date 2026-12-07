@@ -1,6 +1,6 @@
 name: morphix
 description: "Lightweight Flutter design system catalog and visual PR comparison SDK with @MorphixPreview annotations, CLI generator, and React Studio bridge."
-version: 0.1.0
+version: 0.2.0
 homepage: https://github.com/pablostefan/morphix
 repository: https://github.com/pablostefan/morphix
 

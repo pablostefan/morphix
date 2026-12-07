@@ -27,6 +27,13 @@ function statusLabel(status: ComponentDiffStatus): string | null {
   }
 }
 
+function formatDiffPill(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '0%';
+  if (value >= 10) return `${value.toFixed(0)}%`;
+  if (value >= 1) return `${value.toFixed(1)}%`;
+  return `${value.toFixed(2)}%`;
+}
+
 export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   open,
   view,
@@ -132,10 +139,15 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
           grouped.map(([category, groupItems]) => (
             <div key={category}>
               <div className="category-label">{category}</div>
-              {groupItems.map(({ component, status }) => {
+              {groupItems.map(({ component, status, visualDiff }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
                 const badgeText = view === 'compare' ? statusLabel(status) : null;
+                const showDiffPct =
+                  view === 'compare' &&
+                  visualDiff &&
+                  (visualDiff.status === 'changed' ||
+                    visualDiff.status === 'unchanged');
 
                 return (
                   <div key={component.id} className="component-group">
@@ -175,6 +187,16 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           </span>
                         </span>
 
+                        {showDiffPct && (
+                          <span
+                            id={`diff-pct-${component.id}`}
+                            className={`diff-pct-pill ${visualDiff.status === 'changed' && visualDiff.maxDiffPercent > 0 ? 'changed' : 'unchanged'}`}
+                            title={`Diferença visual máxima: ${visualDiff.maxDiffPercent.toFixed(2)}%`}
+                          >
+                            {formatDiffPill(visualDiff.maxDiffPercent)}
+                          </span>
+                        )}
+
                         {badgeText && (
                           <span className={`status-badge ${status}`}>
                             {badgeText}
@@ -190,6 +212,13 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             story.id === selectedStoryId ||
                             (!selectedStoryId &&
                               story.id === component.stories[0]?.id);
+                          const storyDiff =
+                            view === 'compare'
+                              ? visualDiff?.stories[story.id]
+                              : undefined;
+                          const storyChanged =
+                            storyDiff?.status === 'changed' &&
+                            storyDiff.diffPercent > 0;
                           return (
                             <button
                               key={story.id}
@@ -200,8 +229,21 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                                 onSelectComponent(component.id, story.id)
                               }
                             >
-                              <span>•</span>
-                              <span>{story.name}</span>
+                              <span
+                                className={
+                                  storyChanged ? 'story-diff-dot' : undefined
+                                }
+                              >
+                                •
+                              </span>
+                              <span style={{ flex: 1, textAlign: 'left' }}>
+                                {story.name}
+                              </span>
+                              {storyChanged && (
+                                <span className="story-diff-chip-pct">
+                                  {formatDiffPill(storyDiff.diffPercent)}
+                                </span>
+                              )}
                             </button>
                           );
                         })}

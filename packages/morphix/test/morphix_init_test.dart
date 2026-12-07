@@ -1,0 +1,92 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/generator/morphix_generator.dart';
+import 'package:morphix/src/generator/morphix_init.dart';
+
+void main() {
+  test('runMorphixInit auto-detecta widgets_dirs e cria workflow com cleanup', () {
+    final tempDir = Directory.systemTemp.createTempSync('morphix_init_test_');
+    addTearDown(() => tempDir.deleteSync(recursive: true));
+
+    Directory('${tempDir.path}/packages/design_system/lib/src/widgets')
+        .createSync(recursive: true);
+
+    final result = runMorphixInit(
+      rootDir: tempDir,
+      catalogDir: 'catalog_app',
+      defaultBranch: 'develop',
+      workflowRef: 'v0.2.0',
+    );
+
+    expect(
+      result.detectedWidgetsDirs,
+      contains('packages/design_system/lib/src/widgets'),
+    );
+    expect(result.createdFiles, containsAll(['morphix.yaml', '.github/workflows/morphix.yml']));
+
+    final yaml = File('${tempDir.path}/morphix.yaml').readAsStringSync();
+    expect(yaml, contains('catalog_dir: catalog_app'));
+    expect(yaml, contains('default_branch: develop'));
+    expect(yaml, contains('- packages/design_system/lib/src/widgets'));
+
+    final workflow =
+        File('${tempDir.path}/.github/workflows/morphix.yml').readAsStringSync();
+    expect(workflow, contains('reusable-preview.yml@v0.2.0'));
+    expect(workflow, contains('reusable-cleanup.yml@v0.2.0'));
+    expect(workflow, contains('studio_ref: v0.2.0'));
+    expect(workflow, contains('closed'));
+  });
+
+  test('runMorphixInit --with-example gera catalogo valido para runMorphixGenerator e respeita idempotencia', () {
+    final tempDir = Directory.systemTemp.createTempSync('morphix_init_ex_');
+    addTearDown(() => tempDir.deleteSync(recursive: true));
+
+    final first = runMorphixInit(
+      rootDir: tempDir,
+      catalogDir: 'my_catalog',
+      withExample: true,
+    );
+
+    expect(
+      first.createdFiles,
+      containsAll([
+        'morphix.yaml',
+        '.github/workflows/morphix.yml',
+        'my_catalog/lib/main.dart',
+        'my_catalog/lib/src/components/sample_button_preview.dart',
+      ]),
+    );
+
+    final catalogDir = Directory('${tempDir.path}/my_catalog');
+    final generated = runMorphixGenerator(packageDir: catalogDir);
+    expect(generated.components, hasLength(1));
+    expect(generated.components.first.id, 'sample_button');
+    expect(
+      generated.components.first.stories.map((s) => s.id),
+      equals(['primary', 'secondary', 'playground']),
+    );
+
+    final catalogFile = File('${catalogDir.path}/lib/morphix_catalog.g.dart');
+    final mainFile = File('${catalogDir.path}/lib/main.dart');
+    expect(catalogFile.existsSync(), isTrue);
+    expect(mainFile.readAsStringSync(), contains('morphixGeneratedComponents'));
+
+    final second = runMorphixInit(
+      rootDir: tempDir,
+      catalogDir: 'my_catalog',
+      withExample: true,
+      force: false,
+    );
+    expect(second.createdFiles, isEmpty);
+    expect(second.skippedFiles, hasLength(4));
+
+    final forced = runMorphixInit(
+      rootDir: tempDir,
+      catalogDir: 'my_catalog',
+      withExample: true,
+      force: true,
+    );
+    expect(forced.createdFiles, hasLength(4));
+  });
+}

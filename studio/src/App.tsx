@@ -29,6 +29,7 @@ const COMPARE_MODES_ORDER: CompareMode[] = [
   'curtain',
   'onion',
   'blink',
+  'diff',
 ];
 
 function isInputFocused(target: EventTarget | null): boolean {
@@ -191,6 +192,7 @@ export const App: React.FC = () => {
       studioData?.baseManifest ?? null,
       studioData?.headManifest ?? null,
       urlState.changedIds,
+      studioData?.diffReport ?? null,
     );
   }, [studioData, urlState.changedIds]);
 
@@ -348,7 +350,7 @@ export const App: React.FC = () => {
 
       if (
         urlState.view === 'compare' &&
-        ['1', '2', '3', '4', '5'].includes(e.key)
+        ['1', '2', '3', '4', '5', '6'].includes(e.key)
       ) {
         const mode = COMPARE_MODES_ORDER[Number(e.key) - 1];
         if (mode) {
@@ -513,6 +515,7 @@ export const App: React.FC = () => {
                 component={selectedComponent}
                 storyId={selectedStoryId}
                 urlState={urlState}
+                diffReport={studioData?.diffReport ?? null}
                 reloadKey={reloadKey}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
                 blinkShowHead={blinkShowHead}

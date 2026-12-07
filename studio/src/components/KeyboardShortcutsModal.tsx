@@ -7,7 +7,7 @@ interface KeyboardShortcutsModalProps {
 }
 
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ['1', '–', '5'], label: 'Alternar modo de comparação' },
+  { keys: ['1', '–', '6'], label: 'Alternar modo de comparação' },
   { keys: ['Espaço'], label: 'Alternar Base / Head no modo A/B' },
   { keys: ['T'], label: 'Alternar Light / Dark do componente' },
   { keys: ['J', '/', 'K'], label: 'Próximo / anterior componente' },

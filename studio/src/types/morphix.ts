@@ -5,7 +5,8 @@ export type CompareMode =
   | 'stacked'
   | 'curtain'
   | 'onion'
-  | 'blink';
+  | 'blink'
+  | 'diff';
 
 export type ViewportPreset = 'auto' | 'mobile' | 'tablet' | 'desktop' | 'custom';
 
@@ -126,4 +127,47 @@ export interface FrameLoadInfo {
   status: 'loading' | 'ready' | 'timeout' | 'error';
   latencyMs?: number;
   foundInBuild?: boolean;
+}
+
+export type VisualDiffStatus = 'changed' | 'unchanged' | 'added' | 'removed';
+
+export interface VisualDiffStoryReport {
+  status: VisualDiffStatus;
+  diffPixels: number;
+  totalPixels: number;
+  diffPercent: number;
+  width: number;
+  height: number;
+  baseImage?: string;
+  headImage?: string;
+  diffImage?: string;
+}
+
+export interface VisualDiffComponentReport {
+  status: VisualDiffStatus;
+  maxDiffPercent: number;
+  changedStories: number;
+  totalStories: number;
+  stories: Record<string, VisualDiffStoryReport>;
+}
+
+export interface VisualDiffReport {
+  schemaVersion: number;
+  generatedAt?: string;
+  baseBranch?: string;
+  baseSlug?: string;
+  baseSha?: string;
+  headBranch?: string;
+  headSlug?: string;
+  headSha?: string;
+  viewport?: { width: number; height: number };
+  theme?: StageTheme;
+  summary: {
+    totalComponents: number;
+    changedComponents: number;
+    totalStories: number;
+    changedStories: number;
+    maxDiffPercent: number;
+  };
+  components: Record<string, VisualDiffComponentReport>;
 }

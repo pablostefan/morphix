@@ -15,6 +15,7 @@ const VALID_MODES = new Set<CompareMode>([
   'curtain',
   'onion',
   'blink',
+  'diff',
 ]);
 
 const VALID_VIEWPORTS = new Set<ViewportPreset>([

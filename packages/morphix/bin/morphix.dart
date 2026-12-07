@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:morphix/src/generator/morphix_generator.dart';
+import 'package:morphix/src/generator/morphix_init.dart';
 
 void main(List<String> args) {
   if (args.isEmpty || args.contains('--help') || args.contains('-h')) {
@@ -81,56 +82,62 @@ void _handleGenerate(List<String> args) {
 
 void _handleInit(List<String> args) {
   var dirPath = Directory.current.path;
+  var catalogDir = 'morphix_ds_catalog';
+  var defaultBranch = 'main';
+  var workflowRef = 'v0.2.0';
+  var withExample = false;
   var force = false;
 
   for (var i = 0; i < args.length; i++) {
     final arg = args[i];
     if (arg == '--force') {
       force = true;
+    } else if (arg == '--with-example') {
+      withExample = true;
     } else if (arg == '--dir' && i + 1 < args.length) {
       dirPath = args[++i];
+    } else if (arg == '--catalog-dir' && i + 1 < args.length) {
+      catalogDir = args[++i];
+    } else if (arg == '--default-branch' && i + 1 < args.length) {
+      defaultBranch = args[++i];
+    } else if (arg == '--ref' && i + 1 < args.length) {
+      workflowRef = args[++i];
+    } else {
+      stderr.writeln('Argumento desconhecido para init: "$arg".');
+      exit(64);
     }
   }
 
-  final rootDir = Directory(dirPath);
-  final morphixYaml = File('${rootDir.path}/morphix.yaml');
-  final workflowFile = File('${rootDir.path}/.github/workflows/morphix.yml');
+  final result = runMorphixInit(
+    rootDir: Directory(dirPath),
+    catalogDir: catalogDir,
+    defaultBranch: defaultBranch,
+    workflowRef: workflowRef,
+    withExample: withExample,
+    force: force,
+  );
 
-  if (!morphixYaml.existsSync() || force) {
-    morphixYaml.writeAsStringSync('''
-catalog_dir: morphix_ds_catalog
-default_branch: main
-flutter_channel: stable
-widgets_dirs:
-  - lib/src/widgets
-''');
-    stdout.writeln('Criado: morphix.yaml');
-  } else {
-    stdout.writeln('Ja existe (mantido): morphix.yaml');
+  for (final path in result.createdFiles) {
+    stdout.writeln('Criado: $path');
+  }
+  for (final path in result.skippedFiles) {
+    stdout.writeln('Ja existe (mantido): $path');
   }
 
-  if (!workflowFile.existsSync() || force) {
-    workflowFile.parent.createSync(recursive: true);
-    workflowFile.writeAsStringSync('''
-name: Morphix
-
-on:
-  push:
-  pull_request:
-    types: [opened, synchronize, reopened]
-
-permissions:
-  contents: write
-  pull-requests: write
-
-jobs:
-  morphix:
-    uses: pablostefan/morphix/.github/workflows/reusable-preview.yml@main
-''');
-    stdout.writeln('Criado: .github/workflows/morphix.yml');
-  } else {
-    stdout.writeln('Ja existe (mantido): .github/workflows/morphix.yml');
-  }
+  stdout.writeln(
+    'widgets_dirs detectado(s): ${result.detectedWidgetsDirs.join(', ')}',
+  );
+  stdout.writeln('');
+  stdout.writeln('Proximos passos:');
+  stdout.writeln(
+    '  1. Rode "cd ${result.catalogDir} && dart run morphix generate"',
+  );
+  stdout.writeln(
+    '  2. Ative Settings -> Pages (Source: Deploy from branch `gh-pages` `/`)',
+  );
+  stdout.writeln(
+    '  3. Faca push na branch "${result.defaultBranch}" para gerar a Base e o Studio.',
+  );
 }
 
 void _printUsage() {
@@ -144,7 +151,14 @@ Uso:
       - web/morphix_manifest.json
       Com --check, valida se os arquivos estao sincronizados sem sobrescrever.
 
-  dart run morphix init [--force] [--dir <caminho>]
+  dart run morphix init [opcoes]
       Cria morphix.yaml e .github/workflows/morphix.yml na raiz do repositorio.
+      Opcoes:
+        --dir <caminho>           Raiz do repositorio (padrao: diretorio atual)
+        --catalog-dir <caminho>   Diretorio do catalogo (padrao: morphix_ds_catalog)
+        --default-branch <nome>   Branch base das PRs (padrao: main)
+        --ref <tag|branch>        Versao dos reusable workflows (padrao: v0.2.0)
+        --with-example            Cria lib/main.dart e sample_button_preview.dart iniciais
+        --force                   Sobrescreve arquivos existentes
 ''');
 }

@@ -1,3 +1,8 @@
+## 0.2.0
+
+* Enhanced `dart run morphix init` with automatic `widgets_dirs` detection, `--catalog-dir`, `--default-branch`, `--ref`, `--with-example` starter scaffolding, and automatic PR preview cleanup (`reusable-cleanup.yml`).
+* Added automated CI visual pixel diff support (`morphix-diff/report.json` + Base/Heatmap/Head snapshots) integrated with Morphix Studio `Diff` mode (`6`).
+
 ## 0.1.0
 
 * Initial release of the `morphix` Flutter catalog & PR comparison SDK.
