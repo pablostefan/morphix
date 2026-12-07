@@ -1,24 +1,23 @@
 import React, { useRef, useState } from 'react';
-import { Columns3, Flame, MoveHorizontal, Sparkles } from 'lucide-react';
+import { MoveHorizontal, Sparkles } from 'lucide-react';
 import { resolveBranchBaseUrl } from '../lib/iframeBridge';
 import type {
+  DiffLayout,
   ManifestComponent,
   VisualDiffComponentReport,
   VisualDiffStoryReport,
 } from '../types/morphix';
 
-type DiffLayout = 'triptych' | 'heatmap' | 'curtain';
-
 interface PixelDiffViewProps {
   component: ManifestComponent;
   storyId: string;
+  layout: DiffLayout;
+  onChangeLayout: (layout: DiffLayout) => void;
   storyDiff?: VisualDiffStoryReport;
   componentDiff?: VisualDiffComponentReport;
   headBranch: string;
   headUrlOverride?: string;
   headVersion: string;
-  reportViewport?: { width: number; height: number };
-  reportTheme?: string;
   isDefaultStageState: boolean;
   onSwitchToLiveDiff: () => void;
 }
@@ -30,33 +29,19 @@ function formatPercent(value: number): string {
   return `${value.toFixed(2)}%`;
 }
 
-function statusMeta(status?: string): { label: string; className: string } {
-  switch (status) {
-    case 'changed':
-      return { label: 'Alteração visual', className: 'changed' };
-    case 'added':
-      return { label: 'Novo', className: 'added' };
-    case 'removed':
-      return { label: 'Removido', className: 'removed' };
-    default:
-      return { label: 'Idêntico', className: 'unchanged' };
-  }
-}
-
 export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   component,
   storyId,
+  layout,
+  onChangeLayout,
   storyDiff,
   componentDiff,
   headBranch,
   headUrlOverride,
   headVersion,
-  reportViewport,
-  reportTheme,
   isDefaultStageState,
   onSwitchToLiveDiff,
 }) => {
-  const [layout, setLayout] = useState<DiffLayout>('triptych');
   const [curtainPercent, setCurtainPercent] = useState(50);
   const [draggingCurtain, setDraggingCurtain] = useState(false);
   const curtainRef = useRef<HTMLDivElement | null>(null);
@@ -76,8 +61,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   const diffUrl = resolveAssetUrl(storyDiff?.diffImage);
 
   const effectiveStatus = storyDiff?.status ?? componentDiff?.status ?? 'unchanged';
-  const meta = statusMeta(effectiveStatus);
   const diffPercent = storyDiff?.diffPercent ?? componentDiff?.maxDiffPercent ?? 0;
+  const canCompareCurtain = Boolean(baseUrl && headUrl);
 
   const updateCurtainFromClientX = (clientX: number) => {
     const el = curtainRef.current;
@@ -90,65 +75,6 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
 
   return (
     <div className="pixel-diff-shell" id="pixel-diff-view">
-      <div className="diff-metrics-bar">
-        <div className="diff-metrics-left">
-          <span className={`diff-status-pill ${meta.className}`}>
-            {meta.label}
-          </span>
-          <span className="diff-metric-pct" id="pixel-diff-percent">
-            {formatPercent(diffPercent)}
-          </span>
-          {storyDiff && (
-            <span className="diff-metric-meta">
-              {storyDiff.diffPixels.toLocaleString('pt-BR')} /{' '}
-              {storyDiff.totalPixels.toLocaleString('pt-BR')} px
-            </span>
-          )}
-          {reportViewport && (
-            <span className="diff-metric-meta">
-              {reportViewport.width}×{reportViewport.height}
-              {reportTheme ? ` · ${reportTheme}` : ''}
-            </span>
-          )}
-        </div>
-
-        <div className="segmented" role="tablist" aria-label="Visualização do Snapshot Diff">
-          <button
-            id="diff-layout-triptych"
-            type="button"
-            role="tab"
-            aria-selected={layout === 'triptych'}
-            className={`seg-btn ${layout === 'triptych' ? 'active' : ''}`}
-            onClick={() => setLayout('triptych')}
-          >
-            <Columns3 size={13} />
-            Tríptico
-          </button>
-          <button
-            id="diff-layout-heatmap"
-            type="button"
-            role="tab"
-            aria-selected={layout === 'heatmap'}
-            className={`seg-btn ${layout === 'heatmap' ? 'active' : ''}`}
-            onClick={() => setLayout('heatmap')}
-          >
-            <Flame size={13} />
-            Heatmap
-          </button>
-          <button
-            id="diff-layout-curtain"
-            type="button"
-            role="tab"
-            aria-selected={layout === 'curtain'}
-            className={`seg-btn ${layout === 'curtain' ? 'active' : ''}`}
-            onClick={() => setLayout('curtain')}
-          >
-            <MoveHorizontal size={13} />
-            Comparar
-          </button>
-        </div>
-      </div>
-
       {!isDefaultStageState && (
         <div className="diff-info-banner">
           <div className="diff-info-banner-text">
@@ -171,7 +97,17 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
 
       {layout === 'triptych' && (
         <div className="diff-triptych">
-          <div className="diff-card">
+          <div
+            className={`diff-card ${canCompareCurtain ? 'clickable' : ''}`}
+            title={
+              canCompareCurtain
+                ? 'Clique para comparar Base e Head com cortina'
+                : undefined
+            }
+            onClick={() => {
+              if (canCompareCurtain) onChangeLayout('curtain');
+            }}
+          >
             <div className="diff-card-header">
               <span className="pane-role-tag base">Base</span>
               <span className="diff-card-sub">
@@ -196,7 +132,13 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             </div>
           </div>
 
-          <div className="diff-card highlight">
+          <div
+            className={`diff-card highlight ${diffUrl ? 'clickable' : ''}`}
+            title={diffUrl ? 'Clique para ampliar o Heatmap' : undefined}
+            onClick={() => {
+              if (diffUrl) onChangeLayout('heatmap');
+            }}
+          >
             <div className="diff-card-header">
               <span className="diff-status-pill changed">Heatmap Diff</span>
               <span className="diff-card-sub">{formatPercent(diffPercent)}</span>
@@ -219,7 +161,17 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             </div>
           </div>
 
-          <div className="diff-card">
+          <div
+            className={`diff-card ${canCompareCurtain ? 'clickable' : ''}`}
+            title={
+              canCompareCurtain
+                ? 'Clique para comparar Base e Head com cortina'
+                : undefined
+            }
+            onClick={() => {
+              if (canCompareCurtain) onChangeLayout('curtain');
+            }}
+          >
             <div className="diff-card-header">
               <span className="pane-role-tag head">Head</span>
               <span className="diff-card-sub">

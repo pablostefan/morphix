@@ -28,7 +28,7 @@
 
   --topbar-height: 48px;
   --toolbar-height: 44px;
-  --sidebar-width: 264px;
+  --sidebar-width: 276px;
 }
 
 [data-studio-theme='dark'] {
@@ -43,6 +43,12 @@
   --text-primary: #F1F5F9;
   --text-secondary: #94A3B8;
   --text-muted: #64748B;
+  --accent-diff: #F472B6;
+  --accent-diff-soft: rgba(236, 72, 153, 0.16);
+  --accent-diff-border: rgba(236, 72, 153, 0.36);
+  --accent-diff-active-bg: rgba(244, 114, 182, 0.22);
+  --accent-diff-active-fg: #FBCFE8;
+  --diff-well-grid: rgba(255, 255, 255, 0.04);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.55);
   --skeleton-from: #151921;
@@ -61,6 +67,12 @@
   --text-primary: #0F172A;
   --text-secondary: #475569;
   --text-muted: #64748B;
+  --accent-diff: #BE185D;
+  --accent-diff-soft: rgba(219, 39, 119, 0.10);
+  --accent-diff-border: rgba(219, 39, 119, 0.28);
+  --accent-diff-active-bg: rgba(219, 39, 119, 0.15);
+  --accent-diff-active-fg: #9D174D;
+  --diff-well-grid: rgba(15, 23, 42, 0.055);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.14);
   --skeleton-from: #E2E8F0;

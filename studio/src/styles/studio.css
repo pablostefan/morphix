@@ -58,6 +58,7 @@ button {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -137,6 +138,8 @@ button {
   border-radius: var(--radius-md);
   padding: 3px 8px;
   height: 32px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .branch-dot {
@@ -160,6 +163,8 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .branch-select {
@@ -169,7 +174,10 @@ button {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-primary);
-  max-width: 150px;
+  min-width: 54px;
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
 }
 
@@ -186,12 +194,15 @@ button {
   padding: 2px 6px;
   border-radius: 4px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .review-progress-pill {
@@ -207,6 +218,8 @@ button {
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .review-progress-pill.complete {
@@ -627,8 +640,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 6px 12px;
+  gap: 10px 14px;
+  padding: 8px 14px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -657,18 +670,23 @@ button {
 .story-chips-inline {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .story-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-secondary);
   font-size: 11px;
   font-weight: 600;
-  padding: 3px 9px;
+  line-height: 1.25;
+  padding: 4px 10px;
   border-radius: var(--radius-pill);
+  white-space: nowrap;
   transition: all 0.12s ease;
 }
 
@@ -1397,18 +1415,31 @@ button {
 
 /* Pixel Diff & Live Diff */
 .diff-pct-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.diff-pct-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-diff);
+  flex-shrink: 0;
 }
 
 .diff-pct-pill.changed {
-  background: rgba(236, 72, 153, 0.16);
-  color: #F472B6;
-  border: 1px solid rgba(236, 72, 153, 0.35);
+  background: var(--accent-diff-soft);
+  color: var(--accent-diff);
+  border: 1px solid var(--accent-diff-border);
 }
 
 .diff-pct-pill.unchanged {
@@ -1418,24 +1449,41 @@ button {
 }
 
 .story-diff-dot {
-  color: #EC4899;
+  color: var(--accent-diff);
 }
 
 .story-diff-chip-pct {
   display: inline-flex;
   align-items: center;
-  padding: 1px 5px;
+  padding: 1px 6px;
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  background: rgba(236, 72, 153, 0.16);
-  color: #F472B6;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  background: var(--accent-diff-soft);
+  color: var(--accent-diff);
+  border: 1px solid var(--accent-diff-border);
 }
 
 .story-chip-btn.active .story-diff-chip-pct {
-  background: rgba(255, 255, 255, 0.2);
-  color: #FFFFFF;
+  background: var(--accent-diff-active-bg);
+  color: var(--accent-diff-active-fg);
+  border-color: var(--accent-diff-border);
+}
+
+.diff-inline-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.overlay-controls-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-subtle);
 }
 
 .pixel-diff-shell {
@@ -1445,26 +1493,7 @@ button {
   width: 100%;
   height: 100%;
   overflow-y: auto;
-  padding: 14px 16px;
-}
-
-.diff-metrics-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-}
-
-.diff-metrics-left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  padding: 12px 14px;
 }
 
 .diff-status-pill {
@@ -1477,8 +1506,9 @@ button {
 }
 
 .diff-status-pill.changed {
-  background: rgba(236, 72, 153, 0.16);
-  color: #F472B6;
+  background: var(--accent-diff-soft);
+  color: var(--accent-diff);
+  border: 1px solid var(--accent-diff-border);
 }
 
 .diff-status-pill.added {
@@ -1500,6 +1530,7 @@ button {
   font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
@@ -1546,8 +1577,22 @@ button {
   box-shadow: var(--shadow-sm);
 }
 
+.diff-card.clickable {
+  cursor: pointer;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.diff-card.clickable:hover {
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+
 .diff-card.highlight {
-  border-color: rgba(236, 72, 153, 0.45);
+  border-color: var(--accent-diff-border);
+}
+
+.diff-card.highlight.clickable:hover {
+  border-color: var(--accent-diff);
 }
 
 .diff-card-header {
@@ -1573,8 +1618,10 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
-  background: var(--bg-stage-well);
+  padding: 12px;
+  background-color: var(--bg-stage-well);
+  background-image: radial-gradient(var(--diff-well-grid) 1px, transparent 1px);
+  background-size: 14px 14px;
   min-height: 220px;
 }
 
@@ -1585,10 +1632,11 @@ button {
 .diff-card-img {
   display: block;
   max-width: 100%;
-  max-height: 460px;
+  max-height: 440px;
   height: auto;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-sm);
 }
 
 .diff-card-empty {

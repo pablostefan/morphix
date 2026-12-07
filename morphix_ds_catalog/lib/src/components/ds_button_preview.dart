@@ -6,7 +6,7 @@ import 'package:morphix_design_system/morphix_design_system.dart';
 @MorphixPreview(
   id: 'ds_button',
   title: 'DS Button',
-  description: 'Botao de acao principal do design system com variantes e estados.',
+  description: 'Botão de ação principal do design system com variantes e estados.',
   category: 'Actions',
   story: 'Primary',
   sourcePaths: ['morphix_design_system/lib/src/widgets/ds_button.dart'],
@@ -50,7 +50,7 @@ Widget dsButtonDanger(BuildContext context) {
 )
 Widget dsButtonDisabled(BuildContext context) {
   return const DsButton(
-    label: 'Indisponivel',
+    label: 'Indisponível',
     onPressed: null,
   );
 }
