@@ -44,12 +44,16 @@ dependencies:
       expect(report.hasErrors, isFalse);
       expect(report.errorCount, 0);
       expect(report.warningCount, 0);
-      expect(report.checks, hasLength(6));
+      expect(report.checks, hasLength(7));
+      expect(
+        report.checks.map((c) => c.id),
+        containsAll(['previews', 'workflows']),
+      );
 
       final json = report.toJson();
       expect(json['hasErrors'], isFalse);
       expect(json['errorCount'], 0);
-      expect((json['checks'] as List).length, 6);
+      expect((json['checks'] as List).length, 7);
     },
   );
 
