@@ -7,7 +7,7 @@ import 'ci_process.dart';
 const morphixRepoUrl = 'https://github.com/pablostefan/morphix';
 
 /// Version of the Studio and the diff runner that match this CLI.
-const morphixAssetsVersion = '0.4.0';
+const morphixAssetsVersion = '0.5.0';
 
 /// Resolves the Studio `dist/` folder.
 ///

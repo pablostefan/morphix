@@ -1,4 +1,4 @@
-## Unreleased
+## 0.5.0
 
 * New `dart run morphix ci`: the whole preview pipeline (build, Base, pixel diff, publish, PR feedback, review gate) now lives in the CLI and runs on any CI. Errors carry `MX-xxx` codes with the fix.
 * Single GitHub Action at the repository root (`uses: pablostefan/morphix@main`), plus templates for Azure Pipelines (`templates/azure-pipelines/morphix.yml`) and GitLab CI (`templates/gitlab/morphix.gitlab-ci.yml`).
