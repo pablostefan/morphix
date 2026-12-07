@@ -2,13 +2,8 @@
 import 'package:flutter/material.dart';
 import 'package:morphix/morphix.dart';
 
-@MorphixPreview(
-  id: 'example_button',
-  title: 'Example Button',
-  description: 'Interactive button preview with Morphix Knobs.',
-  category: 'Actions',
-  story: 'Playground',
-)
+// Normally `dart run morphix generate` builds this registry from `@Morphix`
+// classes. Here the component is registered by hand.
 Widget exampleButtonPlayground(BuildContext context, MorphixKnobs knobs) {
   final label = knobs.text('label', initial: 'Continue', label: 'Label');
   final disabled = knobs.boolean('disabled', initial: false, label: 'Disabled');

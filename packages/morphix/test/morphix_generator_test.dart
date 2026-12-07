@@ -4,13 +4,45 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/generator/morphix_generator.dart';
 
+const _buttonSource = '''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+enum DsButtonVariant { primary, secondary, danger }
+
+/// Botao de acao principal do [DsButton] design system.
+@Morphix(
+  args: {'label': 'Continuar'},
+  tags: ['cta', 'button'],
+  figmaUrl: 'https://www.figma.com/design/abc/DS-Button',
+)
+class DsButton extends StatelessWidget {
+  const DsButton({
+    required this.label,
+    required this.onPressed,
+    this.variant = DsButtonVariant.primary,
+    this.isLoading = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final DsButtonVariant variant;
+  final bool isLoading;
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''';
+
 void main() {
-  group('morphix_generator', () {
+  group('runMorphixGenerator', () {
     late Directory tempDir;
 
     setUp(() {
       tempDir = Directory.systemTemp.createTempSync('morphix_gen_test_');
-      Directory('${tempDir.path}/lib/src').createSync(recursive: true);
+      Directory('${tempDir.path}/lib/src/widgets/actions')
+          .createSync(recursive: true);
     });
 
     tearDown(() {
@@ -19,166 +51,345 @@ void main() {
       }
     });
 
-    test(
-      'parses multi-story functions, knobs builders, 0-arg functions, widget classes, and figmaUrl',
-      () {
-        File('${tempDir.path}/lib/src/button_preview.dart').writeAsStringSync('''
+    test('generates stories and playground from the constructor', () {
+      File('${tempDir.path}/lib/src/widgets/actions/ds_button.dart')
+          .writeAsStringSync(_buttonSource);
+
+      final result = runMorphixGenerator(packageDir: tempDir);
+      expect(result.catalogOutOfSync, isTrue);
+      expect(result.components, hasLength(1));
+
+      final button = result.components.single;
+      expect(button.id, 'ds_button');
+      expect(button.title, 'Ds Button');
+      expect(button.description, 'Botao de acao principal do DsButton design system.');
+      expect(button.category, 'Actions');
+      expect(button.tags, ['button', 'cta']);
+      expect(button.figmaUrl, 'https://www.figma.com/design/abc/DS-Button');
+      expect(button.sourcePaths, ['lib/src/widgets/actions/ds_button.dart']);
+      expect(
+        button.stories.map((s) => s.id),
+        ['primary', 'secondary', 'danger', 'loading', 'disabled', 'playground'],
+      );
+
+      final dart = result.catalogDartContent;
+      expect(
+        dart,
+        contains("import 'src/widgets/actions/ds_button.dart' as _m0;"),
+      );
+      expect(
+        dart,
+        contains(
+          "_m0.DsButton(label: 'Continuar', onPressed: () {}, "
+          'variant: _m0.DsButtonVariant.secondary)',
+        ),
+      );
+      expect(
+        dart,
+        contains(
+          "_m0.DsButton(label: 'Continuar', onPressed: () {}, isLoading: true)",
+        ),
+      );
+      expect(dart, contains("_m0.DsButton(label: 'Continuar', onPressed: null)"));
+      expect(dart, contains("knobs.text('label', initial: 'Continuar'"));
+      expect(dart, contains('knobs.options<_m0.DsButtonVariant>'));
+      expect(dart, contains("knobs.boolean('isLoading', initial: false"));
+      expect(dart, contains("knobs.boolean('onPressed', initial: true"));
+      expect(dart, isNot(contains('key:')));
+
+      final manifest =
+          jsonDecode(result.manifestJsonContent) as Map<String, dynamic>;
+      final component =
+          (manifest['components'] as List).single as Map<String, dynamic>;
+      expect(component['previewFiles'], isEmpty);
+      expect((component['stories'] as List), hasLength(6));
+
+      final second = runMorphixGenerator(packageDir: tempDir, checkOnly: true);
+      expect(second.isInSync, isTrue);
+    });
+
+    test('adds @Story functions and records their files', () {
+      File('${tempDir.path}/lib/src/widgets/actions/ds_button.dart')
+          .writeAsStringSync(_buttonSource);
+      Directory('${tempDir.path}/lib/src/stories').createSync();
+      File('${tempDir.path}/lib/src/stories/ds_button_stories.dart')
+          .writeAsStringSync('''
 import 'package:flutter/material.dart';
 import 'package:morphix/morphix.dart';
 
-// @MorphixPreview(id: 'ignored_comment')
+// @Story(DsButton) inside a comment is ignored.
 
-@MorphixPreview(
-  id: 'ds_button',
-  title: 'DS Button',
-  description: 'Action button',
-  category: 'Actions',
-  story: 'Primary',
-  figmaUrl: 'https://www.figma.com/design/abc/DS-Button',
-  sourcePaths: ['ds/lib/ds_button.dart'],
-  tags: ['cta', 'action'],
-)
-Widget dsButtonPrimary(BuildContext context) => const SizedBox();
+@Story(DsButton, name: 'Texto longo')
+Widget dsButtonLongLabel(BuildContext context) => const SizedBox();
 
-@MorphixPreview(
-  id: 'ds_button',
-  story: 'Disabled',
-  defaultDark: true,
-)
-Widget dsButtonDisabled() => const SizedBox();
+@Story(DsButton, defaultDark: true)
+Widget dsButtonOnCard() => const SizedBox();
 
-@MorphixPreview(
-  id: 'ds_button',
-  story: 'Playground',
-)
-Widget dsButtonPlayground(BuildContext context, MorphixKnobs knobs) => const SizedBox();
+@Story(DsButton)
+Widget dsButtonCustomKnobs(BuildContext context, MorphixKnobs knobs) =>
+    const SizedBox();
+''');
 
-@MorphixPreview(
-  title: 'Custom Card',
+      final result = runMorphixGenerator(packageDir: tempDir);
+      final button = result.components.single;
+      expect(
+        button.stories.map((s) => s.name),
+        [
+          'Primary',
+          'Secondary',
+          'Danger',
+          'Loading',
+          'Disabled',
+          'Texto longo',
+          'On Card',
+          'Custom Knobs',
+          'Playground',
+        ],
+      );
+      expect(button.stories[6].defaultDark, isTrue);
+      expect(button.previewFiles, ['lib/src/stories/ds_button_stories.dart']);
+      expect(
+        result.catalogDartContent,
+        contains('builder: (context) => _m0.dsButtonLongLabel(context)'),
+      );
+      expect(
+        result.catalogDartContent,
+        contains('builder: (context) => _m0.dsButtonOnCard()'),
+      );
+      expect(
+        result.catalogDartContent,
+        contains(
+          'knobsBuilder: (context, knobs) => _m0.dsButtonCustomKnobs(context, knobs)',
+        ),
+      );
+    });
+
+    test('respects auto: false, playground: false and overrides', () {
+      File('${tempDir.path}/lib/src/widgets/card.dart').writeAsStringSync('''
+@Morphix(
+  id: 'info_card',
+  title: 'Info Card',
+  description: 'Card de informacao.',
   category: 'Layout',
-  story: 'Default',
+  auto: false,
+  playground: false,
 )
-class CustomCardPreview extends StatelessWidget {
-  const CustomCardPreview({super.key});
-  @override
-  Widget build(BuildContext context) => const SizedBox();
+class InfoCard extends StatelessWidget {
+  const InfoCard({super.key});
+}
+
+@Story(InfoCard)
+Widget infoCardDefault() => const SizedBox();
+''');
+
+      final card = runMorphixGenerator(packageDir: tempDir).components.single;
+      expect(card.id, 'info_card');
+      expect(card.title, 'Info Card');
+      expect(card.description, 'Card de informacao.');
+      expect(card.category, 'Layout');
+      expect(card.stories.map((s) => s.id), ['default']);
+    });
+
+    test('fills required params it understands and limits bool stories', () {
+      File('${tempDir.path}/lib/src/widgets/chip.dart').writeAsStringSync('''
+enum Size { small, large }
+
+@Morphix(maxBoolStories: 2)
+class Chip2 extends StatelessWidget {
+  const Chip2(this.text, {
+    required this.count,
+    required this.size,
+    required this.onChanged,
+    this.dense = false,
+    this.selected = false,
+    this.outlined = false,
+    this.opacity = 0.5,
+    this.tooltip,
+    super.key,
+  });
+
+  final String text;
+  final int count;
+  final Size size;
+  final ValueChanged<bool> onChanged;
+  final bool dense;
+  final bool selected;
+  final bool outlined;
+  final double opacity;
+  final String? tooltip;
 }
 ''');
 
-        final firstRun = runMorphixGenerator(packageDir: tempDir);
-        expect(firstRun.components.length, 2);
-        expect(firstRun.catalogOutOfSync, isTrue);
-        expect(firstRun.manifestOutOfSync, isTrue);
+      final result = runMorphixGenerator(packageDir: tempDir);
+      final chip = result.components.single;
+      expect(chip.category, 'General');
+      expect(
+        chip.stories.map((s) => s.id),
+        ['small', 'large', 'dense', 'selected', 'playground'],
+      );
+      final dart = result.catalogDartContent;
+      expect(
+        dart,
+        contains(
+          "_m0.Chip2('Text', count: 0, size: _m0.Size.large, onChanged: (_) {})",
+        ),
+      );
+      expect(dart, contains("knobs.number('count', initial: (0).toDouble()"));
+      expect(dart, contains(').round()'));
+      expect(dart, contains("knobs.number('opacity', initial: (0.5).toDouble()"));
+      expect(dart, isNot(contains("knobs.text('tooltip'")));
+    });
 
-        final customCard = firstRun.components[0];
-        expect(customCard.id, 'custom_card');
-        expect(customCard.title, 'Custom Card');
-        expect(
-          customCard.stories.single.targetKind,
-          MorphixTargetKind.widgetClass,
-        );
+    test('imports widgets_dirs from other packages with package: URIs', () {
+      final root = tempDir;
+      File('${root.path}/morphix.yaml').writeAsStringSync('''
+catalog_dir: catalog
+widgets_dirs:
+  - ds/lib/src
+''');
+      Directory('${root.path}/ds/lib/src/feedback').createSync(recursive: true);
+      File('${root.path}/ds/pubspec.yaml').writeAsStringSync('name: my_ds\n');
+      File('${root.path}/ds/lib/src/feedback/badge.dart').writeAsStringSync('''
+/// Badge.
+@Morphix(args: {'label': 'Novo'})
+class DsBadge extends StatelessWidget {
+  const DsBadge({required this.label, super.key});
+  final String label;
+}
+''');
+      Directory('${root.path}/catalog/lib').createSync(recursive: true);
+      final catalogPubspec = File('${root.path}/catalog/pubspec.yaml')
+        ..writeAsStringSync('name: catalog\ndependencies:\n  flutter:\n    sdk: flutter\n');
 
-        final dsButton = firstRun.components[1];
-        expect(dsButton.id, 'ds_button');
-        expect(dsButton.title, 'DS Button');
-        expect(dsButton.category, 'Actions');
-        expect(dsButton.figmaUrl, 'https://www.figma.com/design/abc/DS-Button');
-        expect(dsButton.tags, ['action', 'cta']);
-        expect(dsButton.sourcePaths, ['ds/lib/ds_button.dart']);
-        expect(
-          dsButton.stories.map((s) => s.id),
-          ['primary', 'disabled', 'playground'],
-        );
-        expect(
-          dsButton.stories[0].targetKind,
-          MorphixTargetKind.functionWithContext,
-        );
-        expect(
-          dsButton.stories[1].targetKind,
-          MorphixTargetKind.functionNoArgs,
-        );
-        expect(dsButton.stories[1].defaultDark, isTrue);
-        expect(
-          dsButton.stories[2].targetKind,
-          MorphixTargetKind.functionWithKnobs,
-        );
-
-        final generatedDart = File('${tempDir.path}/lib/morphix_catalog.g.dart')
-            .readAsStringSync();
-        expect(generatedDart, contains('morphixGeneratedComponents'));
-        expect(
-          generatedDart,
-          contains("figmaUrl: 'https://www.figma.com/design/abc/DS-Button'"),
-        );
-        expect(
-          generatedDart,
-          contains('(context) => _m0.dsButtonPrimary(context)'),
-        );
-        expect(generatedDart, contains('(_) => _m0.dsButtonDisabled()'));
-        expect(
-          generatedDart,
-          contains(
-            'knobsBuilder: (context, knobs) => _m0.dsButtonPlayground(context, knobs)',
+      expect(
+        () => runMorphixGenerator(packageDir: Directory('${root.path}/catalog')),
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            contains('"my_ds"'),
           ),
-        );
-        expect(generatedDart, contains('(_) => _m0.CustomCardPreview()'));
+        ),
+      );
 
-        final manifest = jsonDecode(
-          File('${tempDir.path}/web/morphix_manifest.json').readAsStringSync(),
-        ) as Map<String, dynamic>;
-        expect(manifest['schemaVersion'], 1);
-        final componentsJson = manifest['components'] as List<dynamic>;
-        expect(componentsJson.length, 2);
-        final buttonJson = componentsJson[1] as Map<String, dynamic>;
-        expect(
-          buttonJson['figmaUrl'],
-          'https://www.figma.com/design/abc/DS-Button',
-        );
-
-        // Re-running with checkOnly should now report fully in sync.
-        final checkRun = runMorphixGenerator(
-          packageDir: tempDir,
-          checkOnly: true,
-        );
-        expect(checkRun.isInSync, isTrue);
-
-        // Mutating manifest triggers out-of-sync detection.
-        File('${tempDir.path}/web/morphix_manifest.json').writeAsStringSync('{}');
-        final staleCheck = runMorphixGenerator(
-          packageDir: tempDir,
-          checkOnly: true,
-        );
-        expect(staleCheck.isInSync, isFalse);
-        expect(staleCheck.manifestOutOfSync, isTrue);
-        expect(staleCheck.catalogOutOfSync, isFalse);
-      },
-    );
-
-    test('throws on duplicate component + story IDs', () {
-      File('${tempDir.path}/lib/src/dup.dart').writeAsStringSync('''
-@MorphixPreview(id: 'ds_badge', story: 'Neutral')
-Widget badgeOne() => const SizedBox();
-
-@MorphixPreview(id: 'ds_badge', story: 'Neutral')
-Widget badgeTwo() => const SizedBox();
-''');
-
+      catalogPubspec.writeAsStringSync(
+        'name: catalog\ndependencies:\n  my_ds:\n    path: ../ds\n',
+      );
+      final result =
+          runMorphixGenerator(packageDir: Directory('${root.path}/catalog'));
+      final badge = result.components.single;
+      expect(badge.sourcePaths, ['ds/lib/src/feedback/badge.dart']);
+      expect(badge.category, 'Feedback');
       expect(
-        () => runMorphixGenerator(packageDir: tempDir),
-        throwsA(isA<MorphixGeneratorException>()),
+        result.catalogDartContent,
+        contains("import 'package:my_ds/src/feedback/badge.dart' as _m0;"),
+      );
+      expect(
+        result.catalogDartContent,
+        contains("import 'package:my_ds/src/feedback/badge.dart';"),
       );
     });
 
-    test('throws on private preview target', () {
-      File('${tempDir.path}/lib/src/priv.dart').writeAsStringSync('''
-@MorphixPreview(id: 'priv')
-Widget _hiddenPreview() => const SizedBox();
-''');
+    test('reports clear errors', () {
+      final file = File('${tempDir.path}/lib/src/widgets/bad.dart');
 
+      file.writeAsStringSync('''
+@Story(Missing)
+Widget missingStory() => const SizedBox();
+''');
       expect(
         () => runMorphixGenerator(packageDir: tempDir),
-        throwsA(isA<MorphixGeneratorException>()),
+        throwsA(isA<MorphixGeneratorException>().having(
+          (e) => e.message,
+          'message',
+          contains('sem @Morphix'),
+        )),
+      );
+
+      file.writeAsStringSync('''
+@Morphix()
+class Avatar extends StatelessWidget {
+  const Avatar({required this.image, super.key});
+  final ImageProvider image;
+}
+''');
+      expect(
+        () => runMorphixGenerator(packageDir: tempDir),
+        throwsA(isA<MorphixGeneratorException>().having(
+          (e) => e.message,
+          'message',
+          contains("args: {'image': ...}"),
+        )),
+      );
+
+      file.writeAsStringSync('''
+@Morphix()
+class Tag extends StatelessWidget {
+  const Tag({this.label = 'x', super.key});
+  final String label;
+}
+
+@Story(Tag, name: 'Playground')
+Widget tagPlayground() => const SizedBox();
+''');
+      expect(
+        () => runMorphixGenerator(packageDir: tempDir),
+        throwsA(isA<MorphixGeneratorException>().having(
+          (e) => e.message,
+          'message',
+          contains('Story duplicada'),
+        )),
       );
     });
+  });
+
+  group('parseMorphixSource', () {
+    test('reads enhanced enums, positional params and field types', () {
+      final parsed = parseMorphixSource('''
+enum Tone {
+  neutral('n'),
+  @Deprecated('x') success('s');
+
+  const Tone(this.code);
+  final String code;
+}
+
+/// Doc before annotation.
+@Morphix()
+@immutable
+class Thing<T> extends StatelessWidget {
+  const Thing(this.title, [this.subtitle], {Key? key, this.onTap})
+      : super(key: key);
+
+  final String title;
+  final String? subtitle;
+  final void Function()? onTap;
+
+  String get upper => title.toUpperCase();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox();
+  }
+}
+''');
+      expect(parsed.enums['Tone'], ['neutral', 'success']);
+      final thing = parsed.classes.single;
+      expect(thing.className, 'Thing');
+      expect(thing.docComment, 'Doc before annotation.');
+      expect(thing.rawParams.map((p) => p.name), ['title', 'subtitle', 'key', 'onTap']);
+      expect(thing.rawParams[0].isRequired, isTrue);
+      expect(thing.rawParams[1].isRequired, isFalse);
+      expect(thing.rawParams[2].declaredType, 'Key?');
+      expect(thing.fieldTypes['onTap'], 'void Function()?');
+      expect(thing.fieldTypes.containsKey('upper'), isFalse);
+    });
+  });
+
+  test('humanizes identifiers and bool story names', () {
+    expect(componentIdFromClassName('DsButton'), 'ds_button');
+    expect(humanizeIdentifier('ds_button'), 'Ds Button');
+    expect(storyNameForBoolParam('isLoading'), 'Loading');
+    expect(storyNameForBoolParam('dense'), 'Dense');
   });
 }

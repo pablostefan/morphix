@@ -1,6 +1,7 @@
 name: morphix_design_system
 description: "Example Flutter design system package showcased in the Morphix visual catalog and PR Compare Studio."
 version: 0.1.0
+publish_to: none
 homepage: https://github.com/pablostefan/morphix
 
 environment:
@@ -10,6 +11,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  morphix_annotations:
+    path: ../packages/morphix_annotations
 
 dev_dependencies:
   flutter_test:

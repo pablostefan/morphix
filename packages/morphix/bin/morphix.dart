@@ -21,6 +21,8 @@ void main(List<String> args) {
       _handleInit(rest);
     case 'doctor':
       _handleDoctor(rest);
+    case 'serve':
+      _handleServe(rest);
     default:
       stderr.writeln('Comando desconhecido: "$command".');
       _printUsage();
@@ -82,6 +84,42 @@ void _handleGenerate(List<String> args) {
     stderr.writeln('Erro: ${e.message}');
     exit(1);
   }
+}
+
+Future<void> _handleServe(List<String> args) async {
+  var dirPath = Directory.current.path;
+  var device = 'chrome';
+  for (var i = 0; i < args.length; i++) {
+    final arg = args[i];
+    if (arg == '--dir' && i + 1 < args.length) {
+      dirPath = args[++i];
+    } else if (arg == '--device' && i + 1 < args.length) {
+      device = args[++i];
+    } else {
+      stderr.writeln('Argumento desconhecido para serve: "$arg".');
+      exit(64);
+    }
+  }
+
+  try {
+    final result = runMorphixGenerator(packageDir: Directory(dirPath));
+    stdout.writeln(
+      'Catalogo gerado (${result.components.length} componente(s)). '
+      'Abrindo com flutter run -d $device...',
+    );
+  } on MorphixGeneratorException catch (e) {
+    stderr.writeln('Erro: ${e.message}');
+    exit(1);
+  }
+
+  final process = await Process.start(
+    'flutter',
+    ['run', '-d', device],
+    workingDirectory: dirPath,
+    mode: ProcessStartMode.inheritStdio,
+    runInShell: Platform.isWindows,
+  );
+  exit(await process.exitCode);
 }
 
 void _handleInit(List<String> args) {
@@ -206,7 +244,8 @@ Morphix CLI
 
 Uso:
   dart run morphix generate [--check] [--dir <caminho>]
-      Escaneia anotacoes @MorphixPreview em lib/ e gera:
+      Le as classes com @Morphix e as funcoes com @Story em lib/ e nos
+      widgets_dirs do morphix.yaml, e gera:
       - lib/morphix_catalog.g.dart
       - web/morphix_manifest.json
       Com --check, valida se os arquivos estao sincronizados sem sobrescrever.
@@ -218,10 +257,13 @@ Uso:
         --catalog-dir <caminho>   Diretorio do catalogo (padrao: morphix_ds_catalog)
         --default-branch <nome>   Branch base das PRs (padrao: main)
         --ref <tag|branch>        Versao dos reusable workflows (padrao: v0.3.0)
-        --with-example            Cria lib/main.dart e sample_button_preview.dart iniciais
+        --with-example            Cria lib/main.dart e um widget SampleButton com @Morphix
         --force                   Sobrescreve arquivos existentes
 
   dart run morphix doctor [--dir <caminho>] [--config <arquivo>] [--json]
-      Diagnostica morphix.yaml, Flutter Web, sincronizacao @MorphixPreview e GitHub Actions.
+      Diagnostica morphix.yaml, Flutter Web, sincronizacao do catalogo e GitHub Actions.
+
+  dart run morphix serve [--dir <caminho>] [--device <id>]
+      Gera o catalogo e abre com "flutter run -d chrome" (ou o device informado).
 ''');
 }

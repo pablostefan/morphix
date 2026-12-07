@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-/// Thrown when `@MorphixPreview` annotations are invalid or out of sync.
+/// Thrown when `@Morphix` / `@Story` annotations are invalid or out of sync.
 class MorphixGeneratorException implements Exception {
   MorphixGeneratorException(this.message);
 
@@ -11,68 +11,158 @@ class MorphixGeneratorException implements Exception {
   String toString() => 'MorphixGeneratorException: $message';
 }
 
-enum MorphixTargetKind {
-  functionWithContext,
-  functionWithKnobs,
-  functionNoArgs,
-  widgetClass,
+/// How a hand-written `@Story` function is called by the generated catalog.
+enum MorphixStoryCallKind {
+  noArgs,
+  withContext,
+  withKnobs,
 }
 
+/// Values read from a `@Morphix(...)` annotation.
 class ParsedMorphixAnnotation {
   const ParsedMorphixAnnotation({
     this.id,
     this.title,
-    this.description = '',
-    this.category = 'General',
-    this.story = 'Default',
-    this.sourcePaths = const <String>[],
+    this.description,
+    this.category,
     this.tags = const <String>[],
-    this.defaultDark = false,
     this.figmaUrl,
+    this.args = const <String, String>{},
+    this.auto = true,
+    this.playground = true,
+    this.maxBoolStories = 3,
+    this.defaultDark = false,
   });
 
   final String? id;
   final String? title;
-  final String description;
-  final String category;
-  final String story;
-  final List<String> sourcePaths;
+  final String? description;
+  final String? category;
   final List<String> tags;
-  final bool defaultDark;
   final String? figmaUrl;
+
+  /// Parameter name to the Dart expression written in `args`.
+  final Map<String, String> args;
+  final bool auto;
+  final bool playground;
+  final int maxBoolStories;
+  final bool defaultDark;
 }
 
-class DiscoveredPreviewEntry {
-  const DiscoveredPreviewEntry({
-    required this.relativeFilePath,
-    required this.annotation,
-    required this.targetKind,
-    required this.targetName,
+/// How Morphix fills a constructor parameter.
+enum MorphixParamKind {
+  string,
+  boolean,
+  integer,
+  decimal,
+  enumeration,
+  callback0,
+  callback1,
+  key,
+  other,
+}
+
+/// A parameter of the unnamed constructor of a `@Morphix` widget.
+class MorphixConstructorParam {
+  const MorphixConstructorParam({
+    required this.name,
+    required this.type,
+    required this.isNamed,
+    required this.isRequired,
+    required this.isNullable,
+    required this.kind,
+    this.defaultValue,
+    this.enumName,
   });
 
-  /// Relative to `lib/`, using `/` separators (e.g. `src/components/ds_button_preview.dart`).
-  final String relativeFilePath;
-  final ParsedMorphixAnnotation annotation;
-  final MorphixTargetKind targetKind;
-  final String targetName;
+  final String name;
+
+  /// The declared type without the trailing `?`.
+  final String type;
+  final bool isNamed;
+  final bool isRequired;
+  final bool isNullable;
+  final MorphixParamKind kind;
+
+  /// The default value expression as written in the constructor, if any.
+  final String? defaultValue;
+
+  /// For [MorphixParamKind.enumeration], the enum type name.
+  final String? enumName;
+
+  bool get isOptional => !isRequired;
 }
 
+/// A widget class annotated with `@Morphix`.
+class DiscoveredMorphixClass {
+  const DiscoveredMorphixClass({
+    required this.className,
+    required this.annotation,
+    required this.file,
+    required this.docComment,
+    required this.params,
+  });
+
+  final String className;
+  final ParsedMorphixAnnotation annotation;
+  final MorphixSourceFile file;
+  final String docComment;
+  final List<MorphixConstructorParam> params;
+}
+
+/// A top-level function annotated with `@Story(Type)`.
+class DiscoveredStoryFunction {
+  const DiscoveredStoryFunction({
+    required this.componentClass,
+    required this.functionName,
+    required this.callKind,
+    required this.file,
+    this.name,
+    this.defaultDark = false,
+  });
+
+  final String componentClass;
+  final String functionName;
+  final MorphixStoryCallKind callKind;
+  final MorphixSourceFile file;
+  final String? name;
+  final bool defaultDark;
+}
+
+/// A Dart file scanned by the generator.
+class MorphixSourceFile {
+  const MorphixSourceFile({
+    required this.importUri,
+    required this.repoPath,
+  });
+
+  /// URI used by `lib/morphix_catalog.g.dart` to import the file: relative
+  /// (`src/x.dart`) for files of the catalog package, `package:` otherwise.
+  final String importUri;
+
+  /// Path relative to the repository root, with `/` separators.
+  final String repoPath;
+}
+
+/// One story of a generated component.
 class GeneratedStory {
   const GeneratedStory({
     required this.id,
     required this.name,
     required this.defaultDark,
-    required this.relativeFilePath,
-    required this.targetKind,
-    required this.targetName,
+    this.builderExpression,
+    this.knobsBuilderExpression,
   });
 
   final String id;
   final String name;
   final bool defaultDark;
-  final String relativeFilePath;
-  final MorphixTargetKind targetKind;
-  final String targetName;
+
+  /// Body of `builder: (context) => ...`.
+  final String? builderExpression;
+
+  /// Body of `knobsBuilder: (context, knobs) => ...`.
+  final String? knobsBuilderExpression;
 }
 
 class GeneratedComponent {
@@ -124,90 +214,364 @@ String slugifyIdentifier(String input, {String fallback = 'default'}) {
   return trimmed.isEmpty ? fallback : trimmed;
 }
 
-String _deriveComponentIdFromTarget(String targetName) {
-  var name = targetName.trim();
-  final buildMatch = RegExp(r'^build([A-Z].*)$').firstMatch(name);
-  if (buildMatch != null) {
-    name = buildMatch.group(1)!;
-  }
-  final suffixMatch = RegExp(
-    r'^(.+?)(?:Preview|Builder)$',
-  ).firstMatch(name);
-  if (suffixMatch != null) {
-    name = suffixMatch.group(1)!;
-  }
-  final snake = name.replaceAllMapped(
-    RegExp(r'([a-z0-9])([A-Z])'),
-    (m) => '${m.group(1)}_${m.group(2)}',
-  );
+/// `DsButton` -> `ds_button`.
+String componentIdFromClassName(String className) {
+  final snake = className.trim().replaceAllMapped(
+        RegExp(r'([a-z0-9])([A-Z])'),
+        (m) => '${m.group(1)}_${m.group(2)}',
+      );
   return slugifyIdentifier(snake, fallback: 'component');
 }
 
-String _titleFromId(String id) {
-  final parts = id.split('_').where((p) => p.isNotEmpty).toList();
+/// `ds_button` -> `Ds Button`, `isLoading` -> `Is Loading`.
+String humanizeIdentifier(String input) {
+  final snake = input.replaceAllMapped(
+    RegExp(r'([a-z0-9])([A-Z])'),
+    (m) => '${m.group(1)}_${m.group(2)}',
+  );
+  final parts = snake
+      .split(RegExp(r'[_\s-]+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
   if (parts.isEmpty) {
     return 'Component';
   }
   return parts
-      .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+      .map((p) => '${p[0].toUpperCase()}${p.substring(1).toLowerCase()}')
       .join(' ');
 }
 
-/// Scans [packageDir] for `@MorphixPreview` annotations and generates (or checks)
-/// `lib/morphix_catalog.g.dart` and `web/morphix_manifest.json`.
+/// `isLoading` -> `Loading`, `showIcon` -> `Icon`, `dense` -> `Dense`.
+String storyNameForBoolParam(String name) {
+  final match =
+      RegExp(r'^(?:is|has|show|enable|with)([A-Z].*)$').firstMatch(name);
+  return humanizeIdentifier(match != null ? match.group(1)! : name);
+}
+
+const Set<String> _genericFolders = <String>{
+  'lib',
+  'src',
+  'widgets',
+  'widget',
+  'components',
+  'component',
+  'ui',
+};
+
+String _categoryFromPath(String repoPath) {
+  final segments = repoPath.split('/');
+  if (segments.length < 2) {
+    return 'General';
+  }
+  final folder = segments[segments.length - 2];
+  if (_genericFolders.contains(folder.toLowerCase())) {
+    return 'General';
+  }
+  return humanizeIdentifier(folder);
+}
+
+// ---------------------------------------------------------------------------
+// Project layout
+// ---------------------------------------------------------------------------
+
+String _normalize(String path) {
+  var p = path.replaceAll('\\', '/');
+  while (p.length > 1 && p.endsWith('/')) {
+    p = p.substring(0, p.length - 1);
+  }
+  return p;
+}
+
+String _absolute(String path) => _normalize(File(path).absolute.path)
+    .replaceAll('/./', '/');
+
+String _canonical(String path) {
+  final parts = <String>[];
+  for (final part in _absolute(path).split('/')) {
+    if (part.isEmpty || part == '.') {
+      continue;
+    }
+    if (part == '..') {
+      if (parts.isNotEmpty) parts.removeLast();
+      continue;
+    }
+    parts.add(part);
+  }
+  return '/${parts.join('/')}';
+}
+
+String _relativeTo(String path, String root) {
+  final p = _canonical(path);
+  final r = _canonical(root);
+  if (p == r) return '';
+  if (p.startsWith('$r/')) return p.substring(r.length + 1);
+  return p;
+}
+
+/// Finds the repository root: the closest folder (from [start] upwards) that
+/// holds `morphix.yaml`, else the closest one with `.git`, else [start].
+String findMorphixRepoRoot(String start) {
+  String? gitRoot;
+  var dir = Directory(_canonical(start));
+  while (true) {
+    if (File('${dir.path}/morphix.yaml').existsSync()) {
+      return _canonical(dir.path);
+    }
+    if (gitRoot == null && Directory('${dir.path}/.git').existsSync()) {
+      gitRoot = _canonical(dir.path);
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) {
+      break;
+    }
+    dir = parent;
+  }
+  return gitRoot ?? _canonical(start);
+}
+
+/// Reads `widgets_dirs` from `morphix.yaml` (relative to [repoRoot]).
+List<String> readWidgetsDirs(String repoRoot) {
+  final file = File('$repoRoot/morphix.yaml');
+  if (!file.existsSync()) {
+    return const <String>[];
+  }
+  final result = <String>[];
+  var inList = false;
+  for (final rawLine in file.readAsLinesSync()) {
+    final line = rawLine.replaceFirst(RegExp(r'\s+#.*$'), '');
+    if (line.trim().isEmpty || line.trimLeft().startsWith('#')) {
+      continue;
+    }
+    final isTopLevel = !line.startsWith(' ') && !line.startsWith('\t');
+    if (isTopLevel) {
+      inList = line.trim().startsWith('widgets_dirs:');
+      if (inList) {
+        final inline = line.trim().substring('widgets_dirs:'.length).trim();
+        if (inline.startsWith('[') && inline.endsWith(']')) {
+          result.addAll(
+            inline
+                .substring(1, inline.length - 1)
+                .split(',')
+                .map((s) => s.trim().replaceAll(RegExp('''^['"]|['"]\$'''), ''))
+                .where((s) => s.isNotEmpty),
+          );
+          inList = false;
+        }
+      }
+      continue;
+    }
+    final trimmed = line.trim();
+    if (inList && trimmed.startsWith('- ')) {
+      final value = trimmed
+          .substring(2)
+          .trim()
+          .replaceAll(RegExp('''^['"]|['"]\$'''), '');
+      if (value.isNotEmpty) {
+        result.add(_normalize(value));
+      }
+    }
+  }
+  return result;
+}
+
+class _PackageInfo {
+  const _PackageInfo(this.root, this.name);
+
+  final String root;
+  final String name;
+}
+
+_PackageInfo? _findPackage(String filePath, Map<String, _PackageInfo?> cache) {
+  var dir = File(filePath).parent;
+  final visited = <String>[];
+  while (true) {
+    final key = _canonical(dir.path);
+    if (cache.containsKey(key)) {
+      final hit = cache[key];
+      for (final v in visited) {
+        cache[v] = hit;
+      }
+      return hit;
+    }
+    visited.add(key);
+    final pubspec = File('$key/pubspec.yaml');
+    if (pubspec.existsSync()) {
+      final match = RegExp(r'^name:\s*([A-Za-z0-9_]+)', multiLine: true)
+          .firstMatch(pubspec.readAsStringSync());
+      final info = match == null ? null : _PackageInfo(key, match.group(1)!);
+      for (final v in visited) {
+        cache[v] = info;
+      }
+      return info;
+    }
+    final parent = dir.parent;
+    if (parent.path == dir.path) {
+      for (final v in visited) {
+        cache[v] = null;
+      }
+      return null;
+    }
+    dir = parent;
+  }
+}
+
+List<File> _listDartFiles(Directory dir) {
+  if (!dir.existsSync()) {
+    return const <File>[];
+  }
+  final files = <File>[];
+  for (final entity in dir.listSync(recursive: true, followLinks: false)) {
+    if (entity is! File) continue;
+    final p = _normalize(entity.path);
+    if (!p.endsWith('.dart')) continue;
+    if (p.endsWith('.g.dart') || p.endsWith('.freezed.dart')) continue;
+    if (p.contains('/.dart_tool/') || p.contains('/build/')) continue;
+    files.add(entity);
+  }
+  return files;
+}
+
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+
+/// Scans the catalog package at [packageDir] and the `widgets_dirs` listed in
+/// `morphix.yaml` for `@Morphix` classes and `@Story` functions, then
+/// generates (or checks) `lib/morphix_catalog.g.dart` and
+/// `web/morphix_manifest.json`.
 MorphixGenerationResult runMorphixGenerator({
   required Directory packageDir,
   bool checkOnly = false,
+  String? repoRoot,
+  List<String>? widgetsDirs,
 }) {
-  final libDir = Directory('${packageDir.path}/lib');
+  final catalogRoot = _canonical(packageDir.path);
+  final libDir = Directory('$catalogRoot/lib');
   if (!libDir.existsSync()) {
     throw MorphixGeneratorException(
       'Diretorio lib/ nao encontrado em ${packageDir.path}.',
     );
   }
 
-  final dartFiles = <File>[];
-  for (final entity in libDir.listSync(recursive: true, followLinks: false)) {
-    if (entity is! File) {
-      continue;
-    }
-    final normalized = entity.path.replaceAll('\\', '/');
-    if (!normalized.endsWith('.dart')) {
-      continue;
-    }
-    if (normalized.endsWith('.g.dart') || normalized.endsWith('.freezed.dart')) {
-      continue;
-    }
-    dartFiles.add(entity);
-  }
-  dartFiles.sort(
-    (a, b) => a.path.replaceAll('\\', '/').compareTo(
-          b.path.replaceAll('\\', '/'),
-        ),
-  );
+  final root = repoRoot != null ? _canonical(repoRoot) : findMorphixRepoRoot(catalogRoot);
+  final dirs = widgetsDirs ?? readWidgetsDirs(root);
 
-  final libPrefix = '${libDir.path.replaceAll('\\', '/')}/';
-  final discovered = <DiscoveredPreviewEntry>[];
-  for (final file in dartFiles) {
-    final normalizedPath = file.path.replaceAll('\\', '/');
-    final relPath = normalizedPath.startsWith(libPrefix)
-        ? normalizedPath.substring(libPrefix.length)
-        : normalizedPath;
-    final content = file.readAsStringSync();
-    discovered.addAll(
-      parseMorphixPreviewsInSource(
-        source: content,
-        relativeFilePath: relPath,
-      ),
+  final filesByPath = <String, File>{};
+  for (final f in _listDartFiles(libDir)) {
+    filesByPath[_canonical(f.path)] = f;
+  }
+  for (final rel in dirs) {
+    final dir = Directory(rel.startsWith('/') ? rel : '$root/$rel');
+    for (final f in _listDartFiles(dir)) {
+      filesByPath[_canonical(f.path)] = f;
+    }
+  }
+  final sortedPaths = filesByPath.keys.toList()..sort();
+
+  final catalogPubspec = File('$catalogRoot/pubspec.yaml');
+  final catalogPubspecText =
+      catalogPubspec.existsSync() ? catalogPubspec.readAsStringSync() : '';
+  final packageCache = <String, _PackageInfo?>{};
+
+  final classes = <DiscoveredMorphixClass>[];
+  final stories = <DiscoveredStoryFunction>[];
+  final enums = <String, _EnumInfo>{};
+  final parsedFiles = <_ParsedFile>[];
+
+  for (final path in sortedPaths) {
+    final content = filesByPath[path]!.readAsStringSync();
+    final mentionsMorphix = content.contains('@Morphix') || content.contains('@Story');
+    final parsed = parseMorphixSource(content);
+    for (final e in parsed.enums.entries) {
+      enums.putIfAbsent(e.key, () => _EnumInfo(e.value, path));
+    }
+    if (!mentionsMorphix || (parsed.classes.isEmpty && parsed.stories.isEmpty)) {
+      if (parsed.enums.isNotEmpty) {
+        parsedFiles.add(_ParsedFile(path, parsed));
+      }
+      continue;
+    }
+    parsedFiles.add(_ParsedFile(path, parsed));
+  }
+
+  MorphixSourceFile sourceFileFor(String path) {
+    final repoPath = _relativeTo(path, root);
+    if (path.startsWith('$catalogRoot/lib/')) {
+      return MorphixSourceFile(
+        importUri: path.substring('$catalogRoot/lib/'.length),
+        repoPath: repoPath,
+      );
+    }
+    final pkg = _findPackage(path, packageCache);
+    if (pkg == null || !path.startsWith('${pkg.root}/lib/')) {
+      throw MorphixGeneratorException(
+        'O arquivo $repoPath nao esta dentro da pasta lib/ de um pacote Dart, '
+        'entao o catalogo nao consegue importa-lo.',
+      );
+    }
+    if (pkg.root != catalogRoot &&
+        !RegExp('^\\s+${pkg.name}\\s*:', multiLine: true)
+            .hasMatch(catalogPubspecText)) {
+      throw MorphixGeneratorException(
+        'O catalogo precisa depender do pacote "${pkg.name}" para importar '
+        '$repoPath. Adicione "${pkg.name}" em dependencies no pubspec.yaml '
+        'do catalogo.',
+      );
+    }
+    return MorphixSourceFile(
+      importUri: 'package:${pkg.name}/${path.substring(pkg.root.length + 5)}',
+      repoPath: repoPath,
     );
   }
 
-  final components = _groupEntries(discovered);
-  final catalogDart = _renderCatalogDart(components);
-  final manifestJson = _renderManifestJson(components);
+  for (final pf in parsedFiles) {
+    if (pf.parsed.classes.isEmpty && pf.parsed.stories.isEmpty) continue;
+    final file = sourceFileFor(pf.path);
+    for (final c in pf.parsed.classes) {
+      classes.add(
+        DiscoveredMorphixClass(
+          className: c.className,
+          annotation: c.annotation,
+          file: file,
+          docComment: c.docComment,
+          params: c.rawParams
+              .map((p) => _classifyParam(p, c.fieldTypes, enums.keys.toSet()))
+              .whereType<MorphixConstructorParam>()
+              .toList(),
+        ),
+      );
+    }
+    for (final s in pf.parsed.stories) {
+      stories.add(
+        DiscoveredStoryFunction(
+          componentClass: s.componentClass,
+          functionName: s.functionName,
+          callKind: s.callKind,
+          file: file,
+          name: s.name,
+          defaultDark: s.defaultDark,
+        ),
+      );
+    }
+  }
 
-  final catalogFile = File('${packageDir.path}/lib/morphix_catalog.g.dart');
-  final webDir = Directory('${packageDir.path}/web');
+  final enumFiles = <String, MorphixSourceFile>{};
+  MorphixSourceFile enumFile(String enumName) => enumFiles.putIfAbsent(
+        enumName,
+        () => sourceFileFor(enums[enumName]!.path),
+      );
+
+  final build = _buildComponents(
+    classes: classes,
+    stories: stories,
+    enums: enums,
+    enumFile: enumFile,
+  );
+  final catalogDart = _renderCatalogDart(build);
+  final manifestJson = _renderManifestJson(build.components);
+
+  final catalogFile = File('$catalogRoot/lib/morphix_catalog.g.dart');
+  final webDir = Directory('$catalogRoot/web');
   final manifestFile = File('${webDir.path}/morphix_manifest.json');
 
   final currentCatalog = catalogFile.existsSync()
@@ -229,7 +593,7 @@ MorphixGenerationResult runMorphixGenerator({
   }
 
   return MorphixGenerationResult(
-    components: components,
+    components: build.components,
     catalogDartContent: catalogDart,
     manifestJsonContent: manifestJson,
     catalogOutOfSync: catalogOutOfSync,
@@ -237,100 +601,490 @@ MorphixGenerationResult runMorphixGenerator({
   );
 }
 
-List<GeneratedComponent> _groupEntries(List<DiscoveredPreviewEntry> entries) {
-  final grouped = <String, _ComponentAccumulator>{};
-  final seenPairs = <String>{};
+class _ParsedFile {
+  const _ParsedFile(this.path, this.parsed);
 
-  for (final entry in entries) {
-    final ann = entry.annotation;
-    final rawId = (ann.id != null && ann.id!.trim().isNotEmpty)
-        ? slugifyIdentifier(ann.id!)
-        : _deriveComponentIdFromTarget(entry.targetName);
-    final storyId = slugifyIdentifier(ann.story, fallback: 'default');
-    final pairKey = '$rawId::$storyId';
-    if (!seenPairs.add(pairKey)) {
+  final String path;
+  final ParsedMorphixSource parsed;
+}
+
+class _EnumInfo {
+  const _EnumInfo(this.values, this.path);
+
+  final List<String> values;
+  final String path;
+}
+
+// ---------------------------------------------------------------------------
+// Parameter classification
+// ---------------------------------------------------------------------------
+
+const Set<String> _callback0Types = <String>{
+  'VoidCallback',
+  'GestureTapCallback',
+  'GestureLongPressCallback',
+  'AsyncCallback',
+};
+
+MorphixConstructorParam? _classifyParam(
+  RawConstructorParam p,
+  Map<String, String> fieldTypes,
+  Set<String> enumNames,
+) {
+  String? type = p.declaredType;
+  if ((type == null || type.isEmpty) && p.isThis) {
+    type = fieldTypes[p.name];
+  }
+  if (p.isSuper && p.name == 'key') {
+    type = 'Key?';
+  }
+  final rawType = (type ?? '').trim();
+  final isNullable = rawType.endsWith('?');
+  final base = isNullable ? rawType.substring(0, rawType.length - 1).trim() : rawType;
+
+  MorphixParamKind kind;
+  String? enumName;
+  if (base == 'String') {
+    kind = MorphixParamKind.string;
+  } else if (base == 'bool') {
+    kind = MorphixParamKind.boolean;
+  } else if (base == 'int') {
+    kind = MorphixParamKind.integer;
+  } else if (base == 'double' || base == 'num') {
+    kind = MorphixParamKind.decimal;
+  } else if (enumNames.contains(base)) {
+    kind = MorphixParamKind.enumeration;
+    enumName = base;
+  } else if (_callback0Types.contains(base) ||
+      RegExp(r'^(?:void|Future<void>)\s+Function\(\s*\)$').hasMatch(base)) {
+    kind = MorphixParamKind.callback0;
+  } else if (RegExp(r'^(?:ValueChanged|ValueSetter)<.+>$').hasMatch(base) ||
+      RegExp(r'^void\s+Function\(\s*[^,()]+\)$').hasMatch(base)) {
+    kind = MorphixParamKind.callback1;
+  } else if (base == 'Key') {
+    kind = MorphixParamKind.key;
+  } else {
+    kind = MorphixParamKind.other;
+  }
+
+  return MorphixConstructorParam(
+    name: p.name,
+    type: base,
+    isNamed: p.isNamed,
+    isRequired: p.isRequired,
+    isNullable: isNullable,
+    kind: kind,
+    defaultValue: p.defaultValue,
+    enumName: enumName,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Component building
+// ---------------------------------------------------------------------------
+
+class _BuildOutput {
+  const _BuildOutput(this.components, this.aliases);
+
+  final List<GeneratedComponent> components;
+
+  /// Import URI -> alias, for every file the catalog imports.
+  final Map<String, String> aliases;
+}
+
+String _dartString(String value) => "'${_escapeDartSingleQuoted(value)}'";
+
+_BuildOutput _buildComponents({
+  required List<DiscoveredMorphixClass> classes,
+  required List<DiscoveredStoryFunction> stories,
+  required Map<String, _EnumInfo> enums,
+  required MorphixSourceFile Function(String enumName) enumFile,
+}) {
+  final byClass = <String, DiscoveredMorphixClass>{};
+  for (final c in classes) {
+    final existing = byClass[c.className];
+    if (existing != null) {
       throw MorphixGeneratorException(
-        'Story duplicada encontrada: componente "$rawId", story "$storyId" '
-        '(em lib/${entry.relativeFilePath}, alvo ${entry.targetName}).',
+        'A classe ${c.className} tem @Morphix em ${existing.file.repoPath} e '
+        'em ${c.file.repoPath}. Use nomes de classe unicos.',
+      );
+    }
+    byClass[c.className] = c;
+  }
+
+  for (final s in stories) {
+    if (!byClass.containsKey(s.componentClass)) {
+      throw MorphixGeneratorException(
+        '@Story(${s.componentClass}) em ${s.file.repoPath} aponta para uma '
+        'classe sem @Morphix. Adicione @Morphix() na classe '
+        '${s.componentClass}.',
+      );
+    }
+  }
+
+  // Assign import aliases deterministically.
+  final uris = <String>{};
+  for (final c in classes) {
+    uris.add(c.file.importUri);
+    for (final p in c.params) {
+      if (p.kind == MorphixParamKind.enumeration) {
+        uris.add(enumFile(p.enumName!).importUri);
+      }
+    }
+  }
+  for (final s in stories) {
+    uris.add(s.file.importUri);
+  }
+  final sortedUris = uris.toList()..sort();
+  final aliases = <String, String>{
+    for (var i = 0; i < sortedUris.length; i++) sortedUris[i]: '_m$i',
+  };
+
+  final components = <GeneratedComponent>[];
+  final seenIds = <String, String>{};
+  for (final c in classes) {
+    final ann = c.annotation;
+    final id = (ann.id != null && ann.id!.trim().isNotEmpty)
+        ? slugifyIdentifier(ann.id!)
+        : componentIdFromClassName(c.className);
+    final previous = seenIds[id];
+    if (previous != null) {
+      throw MorphixGeneratorException(
+        'As classes $previous e ${c.className} geram o mesmo id "$id". '
+        'Defina id: em uma delas.',
+      );
+    }
+    seenIds[id] = c.className;
+
+    final classAlias = aliases[c.file.importUri]!;
+    String qualifiedEnum(String enumName) =>
+        '${aliases[enumFile(enumName).importUri]!}.$enumName';
+
+    final generated = <GeneratedStory>[];
+    final storyIds = <String>{};
+    void addStory(GeneratedStory story, String origin) {
+      if (!storyIds.add(story.id)) {
+        throw MorphixGeneratorException(
+          'Story duplicada "${story.name}" no componente ${c.className} '
+          '($origin). Renomeie com name: em @Story.',
+        );
+      }
+      generated.add(story);
+    }
+
+    if (ann.auto) {
+      for (final story in _autoStories(c, classAlias, qualifiedEnum, enums)) {
+        addStory(story, 'gerada a partir do construtor');
+      }
+    }
+
+    final classStories = stories
+        .where((s) => s.componentClass == c.className)
+        .toList();
+    for (final s in classStories) {
+      final alias = aliases[s.file.importUri]!;
+      final name = (s.name != null && s.name!.trim().isNotEmpty)
+          ? s.name!.trim()
+          : _storyNameFromFunction(s.functionName, c.className);
+      final call = '$alias.${s.functionName}';
+      addStory(
+        GeneratedStory(
+          id: slugifyIdentifier(name),
+          name: name,
+          defaultDark: s.defaultDark,
+          builderExpression: switch (s.callKind) {
+            MorphixStoryCallKind.noArgs => '$call()',
+            MorphixStoryCallKind.withContext => '$call(context)',
+            MorphixStoryCallKind.withKnobs => null,
+          },
+          knobsBuilderExpression: s.callKind == MorphixStoryCallKind.withKnobs
+              ? '$call(context, knobs)'
+              : null,
+        ),
+        '${s.file.repoPath}, ${s.functionName}',
       );
     }
 
-    final acc = grouped.putIfAbsent(rawId, () => _ComponentAccumulator(rawId));
-    if (acc.title == null && ann.title != null && ann.title!.trim().isNotEmpty) {
-      acc.title = ann.title!.trim();
-    }
-    if (acc.description.isEmpty && ann.description.trim().isNotEmpty) {
-      acc.description = ann.description.trim();
-    }
-    if (acc.category == 'General' && ann.category.trim().isNotEmpty) {
-      acc.category = ann.category.trim();
-    }
-    if (acc.figmaUrl == null &&
-        ann.figmaUrl != null &&
-        ann.figmaUrl!.trim().isNotEmpty) {
-      acc.figmaUrl = ann.figmaUrl!.trim();
-    }
-    for (final tag in ann.tags) {
-      final clean = tag.trim();
-      if (clean.isNotEmpty) {
-        acc.tags.add(clean);
+    if (ann.playground) {
+      final playground = _playgroundStory(c, classAlias, qualifiedEnum, enums);
+      if (playground != null) {
+        addStory(playground, 'playground gerado');
       }
     }
-    for (final path in ann.sourcePaths) {
-      final clean = path.trim().replaceAll('\\', '/');
-      if (clean.isNotEmpty) {
-        acc.sourcePaths.add(clean);
-      }
+
+    if (generated.isEmpty) {
+      throw MorphixGeneratorException(
+        'O componente ${c.className} (${c.file.repoPath}) ficou sem stories. '
+        'Deixe auto: true, adicione funcoes com @Story(${c.className}) ou '
+        'parametros que virem knobs.',
+      );
     }
-    acc.previewFiles.add('lib/${entry.relativeFilePath}');
-    acc.stories.add(
-      GeneratedStory(
-        id: storyId,
-        name: ann.story.trim().isEmpty ? 'Default' : ann.story.trim(),
-        defaultDark: ann.defaultDark,
-        relativeFilePath: entry.relativeFilePath,
-        targetKind: entry.targetKind,
-        targetName: entry.targetName,
+
+    final previewFiles = classStories.map((s) => s.file.repoPath).toSet().toList()
+      ..sort();
+    final description = (ann.description ?? c.docComment).trim();
+    components.add(
+      GeneratedComponent(
+        id: id,
+        title: (ann.title != null && ann.title!.trim().isNotEmpty)
+            ? ann.title!.trim()
+            : humanizeIdentifier(id),
+        description: description,
+        category: (ann.category != null && ann.category!.trim().isNotEmpty)
+            ? ann.category!.trim()
+            : _categoryFromPath(c.file.repoPath),
+        tags: (ann.tags.map((t) => t.trim()).where((t) => t.isNotEmpty).toSet().toList()
+          ..sort()),
+        sourcePaths: <String>[c.file.repoPath],
+        previewFiles: previewFiles,
+        stories: generated,
+        figmaUrl: ann.figmaUrl,
       ),
     );
   }
 
-  final ids = grouped.keys.toList()..sort();
-  return [
-    for (final id in ids) grouped[id]!.build(),
-  ];
+  components.sort((a, b) => a.id.compareTo(b.id));
+  return _BuildOutput(components, aliases);
 }
 
-class _ComponentAccumulator {
-  _ComponentAccumulator(this.id);
+String _storyNameFromFunction(String functionName, String className) {
+  final prefix = '${className[0].toLowerCase()}${className.substring(1)}';
+  var rest = functionName;
+  if (rest.startsWith(prefix) && rest.length > prefix.length) {
+    rest = rest.substring(prefix.length);
+  }
+  return humanizeIdentifier(rest);
+}
 
-  final String id;
-  String? title;
-  String description = '';
-  String category = 'General';
-  String? figmaUrl;
-  final Set<String> tags = <String>{};
-  final Set<String> sourcePaths = <String>{};
-  final Set<String> previewFiles = <String>{};
-  final List<GeneratedStory> stories = <GeneratedStory>[];
-
-  GeneratedComponent build() {
-    final sortedTags = tags.toList()..sort();
-    final sortedSources = sourcePaths.toList()..sort();
-    final sortedPreviews = previewFiles.toList()..sort();
-    return GeneratedComponent(
-      id: id,
-      title: title ?? _titleFromId(id),
-      description: description,
-      category: category,
-      tags: sortedTags,
-      sourcePaths: sortedSources,
-      previewFiles: sortedPreviews,
-      stories: List<GeneratedStory>.unmodifiable(stories),
-      figmaUrl: figmaUrl,
-    );
+/// The value passed for [p] in static stories, or `null` to omit it.
+String? _baseValue(
+  MorphixConstructorParam p,
+  DiscoveredMorphixClass c,
+  String Function(String) qualifiedEnum,
+  Map<String, _EnumInfo> enums,
+) {
+  final arg = c.annotation.args[p.name];
+  if (arg != null) {
+    return arg;
+  }
+  switch (p.kind) {
+    case MorphixParamKind.callback0:
+      return '() {}';
+    case MorphixParamKind.callback1:
+      return '(_) {}';
+    default:
+      break;
+  }
+  if (!p.isRequired) {
+    if (p.isNamed) {
+      return null;
+    }
+    return p.defaultValue ?? 'null';
+  }
+  if (p.isNullable) {
+    return 'null';
+  }
+  switch (p.kind) {
+    case MorphixParamKind.string:
+      return _dartString(humanizeIdentifier(p.name));
+    case MorphixParamKind.boolean:
+      return 'false';
+    case MorphixParamKind.integer:
+      return '0';
+    case MorphixParamKind.decimal:
+      return '0.0';
+    case MorphixParamKind.enumeration:
+      return '${qualifiedEnum(p.enumName!)}.${enums[p.enumName!]!.values.first}';
+    case MorphixParamKind.key:
+    case MorphixParamKind.callback0:
+    case MorphixParamKind.callback1:
+    case MorphixParamKind.other:
+      throw MorphixGeneratorException(
+        'O parametro obrigatorio "${p.name}" (${p.type}) de ${c.className} '
+        '(${c.file.repoPath}) precisa de um valor. Adicione '
+        "args: {'${p.name}': ...} em @Morphix.",
+      );
   }
 }
+
+String _constructorCall(
+  DiscoveredMorphixClass c,
+  String classAlias,
+  Map<String, String?> values,
+) {
+  final positional = <String>[];
+  final named = <String>[];
+  for (final p in c.params) {
+    final v = values[p.name];
+    if (p.isNamed) {
+      if (v != null) named.add('${p.name}: $v');
+    } else {
+      positional.add(v ?? 'null');
+    }
+  }
+  return '$classAlias.${c.className}(${[...positional, ...named].join(', ')})';
+}
+
+List<GeneratedStory> _autoStories(
+  DiscoveredMorphixClass c,
+  String classAlias,
+  String Function(String) qualifiedEnum,
+  Map<String, _EnumInfo> enums,
+) {
+  final base = <String, String?>{
+    for (final p in c.params)
+      if (p.kind != MorphixParamKind.key)
+        p.name: _baseValue(p, c, qualifiedEnum, enums),
+  };
+  final dark = c.annotation.defaultDark;
+  final stories = <GeneratedStory>[];
+
+  GeneratedStory story(String name, Map<String, String?> overrides) =>
+      GeneratedStory(
+        id: slugifyIdentifier(name),
+        name: name,
+        defaultDark: dark,
+        builderExpression:
+            _constructorCall(c, classAlias, {...base, ...overrides}),
+      );
+
+  final enumParam = c.params
+      .where((p) => p.kind == MorphixParamKind.enumeration && !p.isNullable)
+      .firstOrNull;
+  if (enumParam != null) {
+    final q = qualifiedEnum(enumParam.enumName!);
+    for (final value in enums[enumParam.enumName!]!.values) {
+      stories.add(story(humanizeIdentifier(value), {enumParam.name: '$q.$value'}));
+    }
+  } else {
+    stories.add(story('Default', const <String, String?>{}));
+  }
+
+  var boolCount = 0;
+  for (final p in c.params) {
+    if (boolCount >= c.annotation.maxBoolStories) break;
+    if (p.kind != MorphixParamKind.boolean || p.isNullable) continue;
+    final effective = c.annotation.args[p.name] ?? p.defaultValue ?? 'false';
+    if (effective.trim() != 'false') continue;
+    stories.add(story(storyNameForBoolParam(p.name), {p.name: 'true'}));
+    boolCount++;
+  }
+
+  final callbacks = c.params
+      .where((p) =>
+          p.isNullable &&
+          (p.kind == MorphixParamKind.callback0 ||
+              p.kind == MorphixParamKind.callback1) &&
+          p.name.startsWith('on'))
+      .toList();
+  if (callbacks.isNotEmpty) {
+    stories.add(story('Disabled', {for (final p in callbacks) p.name: 'null'}));
+  }
+  return stories;
+}
+
+double? _numericLiteral(String? expr) =>
+    expr == null ? null : double.tryParse(expr.trim());
+
+GeneratedStory? _playgroundStory(
+  DiscoveredMorphixClass c,
+  String classAlias,
+  String Function(String) qualifiedEnum,
+  Map<String, _EnumInfo> enums,
+) {
+  final values = <String, String?>{};
+  var knobCount = 0;
+  for (final p in c.params) {
+    final arg = c.annotation.args[p.name];
+    final label = _dartString(humanizeIdentifier(p.name));
+    final id = _dartString(p.name);
+    String? knob;
+    switch (p.kind) {
+      case MorphixParamKind.string:
+        final initial = arg ??
+            p.defaultValue ??
+            (p.isRequired && !p.isNullable
+                ? _dartString(humanizeIdentifier(p.name))
+                : null);
+        if (initial != null && initial.trim() != 'null') {
+          knob = 'knobs.text($id, initial: $initial, label: $label)';
+        }
+      case MorphixParamKind.boolean:
+        if (!p.isNullable || arg != null || p.defaultValue != null) {
+          final initial = arg ?? p.defaultValue ?? 'false';
+          knob = 'knobs.boolean($id, initial: $initial, label: $label)';
+        }
+      case MorphixParamKind.integer:
+      case MorphixParamKind.decimal:
+        final initial = arg ?? p.defaultValue ?? (p.isNullable ? null : '0');
+        if (initial != null && initial.trim() != 'null') {
+          final literal = _numericLiteral(initial) ?? 0;
+          final isFraction = p.kind == MorphixParamKind.decimal &&
+              literal.abs() <= 1 &&
+              literal != literal.roundToDouble();
+          final max = isFraction ? 1 : (literal > 100 ? literal * 2 : 100);
+          final min = literal < 0 ? literal * 2 : 0;
+          final step = isFraction ? ', step: 0.01' : '';
+          final call = 'knobs.number($id, initial: ($initial).toDouble(), '
+              'min: $min, max: $max$step, label: $label)';
+          knob = p.kind == MorphixParamKind.integer ? '$call.round()' : call;
+        }
+      case MorphixParamKind.enumeration:
+        final q = qualifiedEnum(p.enumName!);
+        final initial = arg ??
+            p.defaultValue ??
+            (p.isNullable ? null : '$q.${enums[p.enumName!]!.values.first}');
+        if (initial != null && initial.trim() != 'null') {
+          knob = 'knobs.options<$q>($id, initial: $initial, '
+              'options: $q.values, label: $label)';
+        }
+      case MorphixParamKind.callback0:
+      case MorphixParamKind.callback1:
+        final fn = p.kind == MorphixParamKind.callback0 ? '() {}' : '(_) {}';
+        if (p.isNullable) {
+          final enabledLabel =
+              _dartString('Habilitado (${p.name})');
+          knob = '(knobs.boolean($id, initial: true, label: $enabledLabel) '
+              '? $fn : null)';
+        } else {
+          values[p.name] = fn;
+        }
+      case MorphixParamKind.key:
+        break;
+      case MorphixParamKind.other:
+        if (arg != null) {
+          values[p.name] = arg;
+        } else if (p.isRequired && !p.isNullable) {
+          throw MorphixGeneratorException(
+            'O parametro obrigatorio "${p.name}" (${p.type}) de ${c.className} '
+            '(${c.file.repoPath}) precisa de um valor. Adicione '
+            "args: {'${p.name}': ...} em @Morphix.",
+          );
+        } else if (!p.isNamed) {
+          values[p.name] = p.defaultValue ?? 'null';
+        }
+    }
+    if (knob != null) {
+      values[p.name] = knob;
+      knobCount++;
+    } else if (!values.containsKey(p.name) && !p.isNamed) {
+      values[p.name] = p.defaultValue ?? 'null';
+    }
+  }
+  if (knobCount == 0) {
+    return null;
+  }
+  return GeneratedStory(
+    id: 'playground',
+    name: 'Playground',
+    defaultDark: c.annotation.defaultDark,
+    knobsBuilderExpression: _constructorCall(c, classAlias, values),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
 
 String _escapeDartSingleQuoted(String value) {
   return value
@@ -342,33 +1096,26 @@ String _escapeDartSingleQuoted(String value) {
       .replaceAll('\t', r'\t');
 }
 
-String _renderCatalogDart(List<GeneratedComponent> components) {
-  final importAliases = <String, String>{};
-  for (final component in components) {
-    for (final story in component.stories) {
-      importAliases.putIfAbsent(
-        story.relativeFilePath,
-        () => '_m${importAliases.length}',
-      );
-    }
-  }
-  final sortedPaths = importAliases.keys.toList()..sort();
-  final normalizedAliases = <String, String>{
-    for (var i = 0; i < sortedPaths.length; i++) sortedPaths[i]: '_m$i',
-  };
-
+String _renderCatalogDart(_BuildOutput build) {
   final buffer = StringBuffer()
     ..writeln('// GENERATED CODE - DO NOT MODIFY BY HAND')
     ..writeln('// Generated by `dart run morphix generate`.')
-    ..writeln('// ignore_for_file: type=lint, prefer_const_constructors')
+    ..writeln(
+      '// ignore_for_file: type=lint, unused_import, deprecated_member_use, prefer_const_constructors',
+    )
     ..writeln()
+    ..writeln("import 'package:flutter/material.dart';")
     ..writeln("import 'package:morphix/morphix.dart';");
 
-  if (sortedPaths.isNotEmpty) {
+  final uris = build.aliases.keys.toList()..sort();
+  if (uris.isNotEmpty) {
     buffer.writeln();
-    for (final path in sortedPaths) {
-      final alias = normalizedAliases[path]!;
-      buffer.writeln("import '${_escapeDartSingleQuoted(path)}' as $alias;");
+    for (final uri in uris) {
+      final escaped = _escapeDartSingleQuoted(uri);
+      // Unprefixed import so `args` and default values resolve as written.
+      buffer
+        ..writeln("import '$escaped';")
+        ..writeln("import '$escaped' as ${build.aliases[uri]};");
     }
   }
 
@@ -380,7 +1127,7 @@ String _renderCatalogDart(List<GeneratedComponent> components) {
       'final List<MorphixComponent> morphixGeneratedComponents = <MorphixComponent>[',
     );
 
-  for (final component in components) {
+  for (final component in build.components) {
     buffer
       ..writeln('  MorphixComponent(')
       ..writeln("    id: '${_escapeDartSingleQuoted(component.id)}',")
@@ -401,33 +1148,23 @@ String _renderCatalogDart(List<GeneratedComponent> components) {
       );
     }
     buffer.writeln('    stories: <MorphixStory>[');
-
     for (final story in component.stories) {
-      final alias = normalizedAliases[story.relativeFilePath]!;
       buffer
         ..writeln('      MorphixStory(')
         ..writeln("        id: '${_escapeDartSingleQuoted(story.id)}',")
         ..writeln("        name: '${_escapeDartSingleQuoted(story.name)}',")
         ..writeln('        defaultDark: ${story.defaultDark},');
-
-      switch (story.targetKind) {
-        case MorphixTargetKind.functionWithKnobs:
-          buffer.writeln(
-            '        knobsBuilder: (context, knobs) => $alias.${story.targetName}(context, knobs),',
-          );
-        case MorphixTargetKind.functionWithContext:
-          buffer.writeln(
-            '        builder: (context) => $alias.${story.targetName}(context),',
-          );
-        case MorphixTargetKind.functionNoArgs:
-        case MorphixTargetKind.widgetClass:
-          buffer.writeln(
-            '        builder: (_) => $alias.${story.targetName}(),',
-          );
+      if (story.knobsBuilderExpression != null) {
+        buffer.writeln(
+          '        knobsBuilder: (context, knobs) => ${story.knobsBuilderExpression},',
+        );
+      } else {
+        buffer.writeln(
+          '        builder: (context) => ${story.builderExpression},',
+        );
       }
       buffer.writeln('      ),');
     }
-
     buffer
       ..writeln('    ],')
       ..writeln('  ),');
@@ -467,20 +1204,92 @@ String _renderManifestJson(List<GeneratedComponent> components) {
   return '${const JsonEncoder.withIndent('  ').convert(payload)}\n';
 }
 
-/// Parses all top-level `@MorphixPreview` declarations inside [source].
-List<DiscoveredPreviewEntry> parseMorphixPreviewsInSource({
-  required String source,
-  required String relativeFilePath,
-}) {
+// ---------------------------------------------------------------------------
+// Source parsing (pure text scanner, no build_runner / analyzer)
+// ---------------------------------------------------------------------------
+
+/// A constructor parameter as written in source.
+class RawConstructorParam {
+  const RawConstructorParam({
+    required this.name,
+    required this.isNamed,
+    required this.isRequired,
+    this.declaredType,
+    this.isThis = false,
+    this.isSuper = false,
+    this.defaultValue,
+  });
+
+  final String name;
+  final String? declaredType;
+  final bool isThis;
+  final bool isSuper;
+  final bool isNamed;
+  final bool isRequired;
+  final String? defaultValue;
+}
+
+/// A `@Morphix` class as written in source.
+class RawMorphixClass {
+  const RawMorphixClass({
+    required this.className,
+    required this.annotation,
+    required this.docComment,
+    required this.rawParams,
+    required this.fieldTypes,
+  });
+
+  final String className;
+  final ParsedMorphixAnnotation annotation;
+  final String docComment;
+  final List<RawConstructorParam> rawParams;
+  final Map<String, String> fieldTypes;
+}
+
+/// A `@Story` function as written in source.
+class RawStoryFunction {
+  const RawStoryFunction({
+    required this.componentClass,
+    required this.functionName,
+    required this.callKind,
+    this.name,
+    this.defaultDark = false,
+  });
+
+  final String componentClass;
+  final String functionName;
+  final MorphixStoryCallKind callKind;
+  final String? name;
+  final bool defaultDark;
+}
+
+/// Everything the generator needs from one Dart file.
+class ParsedMorphixSource {
+  const ParsedMorphixSource({
+    required this.classes,
+    required this.stories,
+    required this.enums,
+  });
+
+  final List<RawMorphixClass> classes;
+  final List<RawStoryFunction> stories;
+
+  /// Enum name -> value names, in declaration order.
+  final Map<String, List<String>> enums;
+}
+
+/// Parses `@Morphix` classes, `@Story` functions and enums declared at the
+/// top level of [source].
+ParsedMorphixSource parseMorphixSource(String source) {
   final cursor = _DartSourceScanner(source);
-  final entries = <DiscoveredPreviewEntry>[];
+  final classes = <RawMorphixClass>[];
+  final stories = <RawStoryFunction>[];
+  final enums = <String, List<String>>{};
   var braceDepth = 0;
 
   while (!cursor.isAtEnd) {
     cursor.skipWhitespaceAndComments();
-    if (cursor.isAtEnd) {
-      break;
-    }
+    if (cursor.isAtEnd) break;
 
     if (cursor.isAtStringStart()) {
       cursor.readStringLiteral();
@@ -494,41 +1303,40 @@ List<DiscoveredPreviewEntry> parseMorphixPreviewsInSource({
       continue;
     }
     if (ch == '}') {
-      if (braceDepth > 0) {
-        braceDepth--;
-      }
+      if (braceDepth > 0) braceDepth--;
       cursor.advance();
       continue;
     }
 
-    if (braceDepth == 0 && cursor.startsWithAnnotation('MorphixPreview')) {
-      final batch = <ParsedMorphixAnnotation>[];
-      while (!cursor.isAtEnd) {
-        cursor.skipWhitespaceAndComments();
-        if (cursor.startsWithAnnotation('MorphixPreview')) {
-          batch.add(_parseMorphixPreviewAnnotation(cursor));
-          continue;
-        }
-        if (cursor.peek() == '@') {
-          _skipOtherAnnotation(cursor);
-          continue;
-        }
-        break;
-      }
-
-      final target = _parseTargetDeclaration(
-        cursor: cursor,
-        relativeFilePath: relativeFilePath,
+    if (braceDepth == 0 && cursor.startsWithAnnotation('Morphix')) {
+      final annotationStart = cursor.pos;
+      final annotation = _parseMorphixAnnotation(cursor);
+      classes.add(
+        _parseMorphixClass(cursor, source, annotationStart, annotation),
       );
-      for (final ann in batch) {
-        entries.add(
-          DiscoveredPreviewEntry(
-            relativeFilePath: relativeFilePath,
-            annotation: ann,
-            targetKind: target.kind,
-            targetName: target.name,
-          ),
-        );
+      continue;
+    }
+
+    if (braceDepth == 0 && cursor.startsWithAnnotation('Story')) {
+      stories.add(_parseStoryFunction(cursor));
+      continue;
+    }
+
+    if (_isIdentStart(ch)) {
+      final word = cursor.readIdentifier();
+      if (braceDepth == 0 && word == 'enum') {
+        cursor.skipWhitespaceAndComments();
+        final name = cursor.readIdentifier();
+        while (!cursor.isAtEnd && cursor.peek() != '{') {
+          if (cursor.peek() == '<') {
+            cursor.readBalancedGroup('<', '>');
+            continue;
+          }
+          cursor.advance();
+        }
+        if (!cursor.isAtEnd && name.isNotEmpty) {
+          enums[name] = _parseEnumValues(cursor.readBalancedGroup('{', '}'));
+        }
       }
       continue;
     }
@@ -536,59 +1344,100 @@ List<DiscoveredPreviewEntry> parseMorphixPreviewsInSource({
     cursor.advance();
   }
 
-  return entries;
+  return ParsedMorphixSource(classes: classes, stories: stories, enums: enums);
 }
 
-ParsedMorphixAnnotation _parseMorphixPreviewAnnotation(
-  _DartSourceScanner cursor,
-) {
-  cursor.expect('@MorphixPreview');
-  cursor.skipWhitespaceAndComments();
+List<String> _parseEnumValues(String body) {
+  final scanner = _DartSourceScanner(body);
+  var depth = 0;
+  var end = body.length;
+  while (!scanner.isAtEnd) {
+    if (scanner.startsLineComment()) {
+      scanner.skipLineComment();
+      continue;
+    }
+    if (scanner.startsBlockComment()) {
+      scanner.skipBlockComment();
+      continue;
+    }
+    if (scanner.isAtStringStart()) {
+      scanner.readStringLiteral();
+      continue;
+    }
+    final ch = scanner.peek();
+    if ('([{'.contains(ch)) depth++;
+    if (')]}'.contains(ch)) depth--;
+    if (ch == ';' && depth == 0) {
+      end = scanner.pos;
+      break;
+    }
+    scanner.advance();
+  }
+  final values = <String>[];
+  for (final segment in _splitTopLevel(body.substring(0, end))) {
+    final s = _DartSourceScanner(segment);
+    while (!s.isAtEnd) {
+      s.skipWhitespaceAndComments();
+      if (s.peek() == '@') {
+        _skipOtherAnnotation(s);
+        continue;
+      }
+      break;
+    }
+    final name = s.readIdentifier();
+    if (name.isNotEmpty) values.add(name);
+  }
+  return values;
+}
 
+ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
+  cursor.expect('@Morphix');
+  cursor.skipWhitespaceAndComments();
   if (cursor.peek() != '(') {
     return const ParsedMorphixAnnotation();
   }
-
   final rawArgs = cursor.readBalancedGroup('(', ')');
-  final namedArgs = _splitTopLevelArguments(rawArgs);
 
   String? id;
   String? title;
-  var description = '';
-  var category = 'General';
-  var story = 'Default';
-  var sourcePaths = const <String>[];
+  String? description;
+  String? category;
   var tags = const <String>[];
-  var defaultDark = false;
   String? figmaUrl;
+  var args = const <String, String>{};
+  var auto = true;
+  var playground = true;
+  var maxBoolStories = 3;
+  var defaultDark = false;
 
-  for (final arg in namedArgs) {
-    final colonIndex = _findTopLevelColon(arg);
-    if (colonIndex <= 0) {
-      continue;
-    }
-    final key = arg.substring(0, colonIndex).trim();
-    final valueExpr = arg.substring(colonIndex + 1).trim();
-
+  for (final arg in _splitTopLevel(rawArgs)) {
+    final colon = _findTopLevelColon(arg);
+    if (colon <= 0) continue;
+    final key = arg.substring(0, colon).trim();
+    final value = arg.substring(colon + 1).trim();
     switch (key) {
       case 'id':
-        id = _parseSingleStringExpression(valueExpr);
+        id = _parseSingleStringExpression(value);
       case 'title':
-        title = _parseSingleStringExpression(valueExpr);
+        title = _parseSingleStringExpression(value);
       case 'description':
-        description = _parseSingleStringExpression(valueExpr) ?? '';
+        description = _parseSingleStringExpression(value);
       case 'category':
-        category = _parseSingleStringExpression(valueExpr) ?? 'General';
-      case 'story':
-        story = _parseSingleStringExpression(valueExpr) ?? 'Default';
-      case 'sourcePaths':
-        sourcePaths = _parseStringListExpression(valueExpr);
+        category = _parseSingleStringExpression(value);
       case 'tags':
-        tags = _parseStringListExpression(valueExpr);
-      case 'defaultDark':
-        defaultDark = valueExpr == 'true';
+        tags = _parseStringListExpression(value);
       case 'figmaUrl':
-        figmaUrl = _parseSingleStringExpression(valueExpr);
+        figmaUrl = _parseSingleStringExpression(value);
+      case 'args':
+        args = _parseMapExpression(value);
+      case 'auto':
+        auto = value != 'false';
+      case 'playground':
+        playground = value != 'false';
+      case 'maxBoolStories':
+        maxBoolStories = int.tryParse(value) ?? 3;
+      case 'defaultDark':
+        defaultDark = value == 'true';
     }
   }
 
@@ -597,145 +1446,253 @@ ParsedMorphixAnnotation _parseMorphixPreviewAnnotation(
     title: title,
     description: description,
     category: category,
-    story: story,
-    sourcePaths: sourcePaths,
     tags: tags,
-    defaultDark: defaultDark,
     figmaUrl: figmaUrl,
+    args: args,
+    auto: auto,
+    playground: playground,
+    maxBoolStories: maxBoolStories,
+    defaultDark: defaultDark,
   );
 }
 
-void _skipOtherAnnotation(_DartSourceScanner cursor) {
-  cursor.advance(); // '@'
-  cursor.skipWhitespaceAndComments();
-  cursor.readQualifiedIdentifier();
-  cursor.skipWhitespaceAndComments();
-  if (cursor.peek() == '(') {
-    cursor.readBalancedGroup('(', ')');
+Map<String, String> _parseMapExpression(String expr) {
+  var trimmed = expr.trim();
+  if (trimmed.startsWith('const')) {
+    trimmed = trimmed.substring(5).trim();
   }
+  if (trimmed.startsWith('<')) {
+    final scanner = _DartSourceScanner(trimmed);
+    scanner.readBalancedGroup('<', '>');
+    trimmed = trimmed.substring(scanner.pos).trim();
+  }
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
+    throw MorphixGeneratorException(
+      'args em @Morphix precisa ser um mapa literal, por exemplo '
+      "{'label': 'Continuar'}. Recebido: $expr",
+    );
+  }
+  final result = <String, String>{};
+  for (final entry in _splitTopLevel(trimmed.substring(1, trimmed.length - 1))) {
+    final colon = _findTopLevelColon(entry);
+    if (colon <= 0) continue;
+    final key = _parseSingleStringExpression(entry.substring(0, colon));
+    if (key == null || key.isEmpty) continue;
+    result[key] = entry.substring(colon + 1).trim();
+  }
+  return result;
 }
 
-class _ParsedTarget {
-  const _ParsedTarget({required this.kind, required this.name});
-
-  final MorphixTargetKind kind;
-  final String name;
+String _extractDocComment(String text) {
+  final lines = <String>[];
+  for (final raw in text.split('\n')) {
+    final line = raw.trim();
+    if (line.startsWith('///')) {
+      lines.add(line.substring(3).trim());
+    }
+  }
+  return lines
+      .join(' ')
+      .replaceAllMapped(RegExp(r'\[([A-Za-z0-9_.]+)\]'), (m) => m.group(1)!)
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
 }
 
-_ParsedTarget _parseTargetDeclaration({
-  required _DartSourceScanner cursor,
-  required String relativeFilePath,
-}) {
-  cursor.skipWhitespaceAndComments();
+String _docCommentBefore(String source, int pos) {
+  final before = source.substring(0, pos);
+  final lines = before.split('\n');
+  final collected = <String>[];
+  // The last element is the text on the annotation's own line before '@'.
+  for (var i = lines.length - 2; i >= 0; i--) {
+    final line = lines[i].trim();
+    if (line.startsWith('///')) {
+      collected.insert(0, line);
+      continue;
+    }
+    if (line.startsWith('@') || line.startsWith('//')) {
+      continue;
+    }
+    break;
+  }
+  return _extractDocComment(collected.join('\n'));
+}
 
-  final preParenTokens = <String>[];
-  const classModifiers = <String>{
-    'abstract',
-    'base',
-    'interface',
-    'final',
-    'sealed',
-    'mixin',
-  };
-
+RawMorphixClass _parseMorphixClass(
+  _DartSourceScanner cursor,
+  String source,
+  int annotationStart,
+  ParsedMorphixAnnotation annotation,
+) {
+  final afterAnnotation = cursor.pos;
+  String? className;
   while (!cursor.isAtEnd) {
     cursor.skipWhitespaceAndComments();
-    if (cursor.isAtEnd) {
-      break;
+    if (cursor.peek() == '@') {
+      _skipOtherAnnotation(cursor);
+      continue;
     }
-
-    final ch = cursor.peek();
-    if (ch == '(') {
-      if (preParenTokens.isEmpty) {
+    if (_isIdentStart(cursor.peek())) {
+      final word = cursor.readIdentifier();
+      if (word == 'class') {
+        cursor.skipWhitespaceAndComments();
+        className = cursor.readIdentifier();
+        break;
+      }
+      const modifiers = <String>{
+        'abstract', 'base', 'interface', 'final', 'sealed', 'mixin', 'macro',
+      };
+      if (!modifiers.contains(word)) {
         throw MorphixGeneratorException(
-          'Alvo invalido apos @MorphixPreview em lib/$relativeFilePath.',
+          '@Morphix deve ficar sobre uma classe de widget (encontrado "$word").',
         );
       }
-      final fnName = preParenTokens.last;
-      if (fnName.startsWith('_')) {
-        throw MorphixGeneratorException(
-          'A funcao "$fnName" em lib/$relativeFilePath e privada e nao pode ser '
-          'importada por morphix_catalog.g.dart. Remova o "_" inicial.',
-        );
-      }
-      final paramsRaw = cursor.readBalancedGroup('(', ')');
-      final positionalCount = _countPositionalParameters(paramsRaw);
-      final MorphixTargetKind kind;
-      if (positionalCount >= 2) {
-        kind = MorphixTargetKind.functionWithKnobs;
-      } else if (positionalCount == 1) {
-        kind = MorphixTargetKind.functionWithContext;
-      } else {
-        kind = MorphixTargetKind.functionNoArgs;
-      }
-      return _ParsedTarget(
-        kind: kind,
-        name: fnName,
-      );
+      continue;
     }
+    throw MorphixGeneratorException(
+      '@Morphix deve ficar sobre uma classe de widget.',
+    );
+  }
+  if (className == null || className.isEmpty) {
+    throw MorphixGeneratorException('Classe nao encontrada apos @Morphix.');
+  }
+  if (className.startsWith('_')) {
+    throw MorphixGeneratorException(
+      'A classe "$className" e privada e nao pode ser usada no catalogo.',
+    );
+  }
 
-    if (ch == '<') {
+  final docComment = [
+    _docCommentBefore(source, annotationStart),
+    _extractDocComment(source.substring(afterAnnotation, cursor.pos)),
+  ].where((s) => s.isNotEmpty).join(' ');
+
+  while (!cursor.isAtEnd && cursor.peek() != '{') {
+    if (cursor.peek() == '<') {
       cursor.readBalancedGroup('<', '>');
       continue;
     }
-
-    if (ch == '{' || ch == ';') {
-      throw MorphixGeneratorException(
-        'Alvo nao suportado para @MorphixPreview em lib/$relativeFilePath. '
-        'Use em uma funcao top-level ou classe Widget.',
-      );
-    }
-
-    if (_isIdentStart(ch)) {
-      final token = cursor.readIdentifier();
-      if (token == 'class' &&
-          preParenTokens.every(classModifiers.contains)) {
-        cursor.skipWhitespaceAndComments();
-        final className = cursor.readIdentifier();
-        if (className.isEmpty) {
-          throw MorphixGeneratorException(
-            'Nome de classe nao encontrado apos @MorphixPreview em lib/$relativeFilePath.',
-          );
-        }
-        if (className.startsWith('_')) {
-          throw MorphixGeneratorException(
-            'A classe "$className" em lib/$relativeFilePath e privada e nao pode ser '
-            'importada por morphix_catalog.g.dart.',
-          );
-        }
-        return _ParsedTarget(
-          kind: MorphixTargetKind.widgetClass,
-          name: className,
-        );
-      }
-      preParenTokens.add(token);
+    if (cursor.peek() == '(') {
+      cursor.readBalancedGroup('(', ')');
       continue;
     }
-
     cursor.advance();
   }
+  final body = cursor.isAtEnd ? '' : cursor.readBalancedGroup('{', '}');
 
-  throw MorphixGeneratorException(
-    'Nenhuma funcao ou classe encontrada apos @MorphixPreview em lib/$relativeFilePath.',
+  final declarations = _splitClassBody(body);
+  final fieldTypes = <String, String>{};
+  List<RawConstructorParam>? params;
+  final ctorPattern = RegExp(
+    '^(?:const\\s+)?${RegExp.escape(className)}\\s*\\(',
+  );
+  for (final rawDecl in declarations) {
+    final decl = _stripLeadingAnnotations(rawDecl).trim();
+    if (decl.isEmpty) continue;
+    if (params == null && ctorPattern.hasMatch(decl)) {
+      final s = _DartSourceScanner(decl);
+      while (!s.isAtEnd && s.peek() != '(') {
+        s.advance();
+      }
+      params = _parseConstructorParams(s.readBalancedGroup('(', ')'));
+      continue;
+    }
+    if (decl.startsWith('static ') ||
+        decl.contains('=>') ||
+        RegExp(r'\b(?:get|set|operator)\b').hasMatch(decl)) {
+      continue;
+    }
+    final match = RegExp(
+      r'^(?:late\s+)?(?:final\s+|const\s+|var\s+)?(.+?)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:=[\s\S]*)?$',
+    ).firstMatch(decl);
+    if (match == null) continue;
+    final type = match.group(1)!.trim();
+    if (type.contains('(') && !type.contains('Function')) continue;
+    if (type == 'final' || type == 'late' || type == 'var') continue;
+    fieldTypes[match.group(2)!] = type;
+  }
+
+  return RawMorphixClass(
+    className: className,
+    annotation: annotation,
+    docComment: docComment,
+    rawParams: params ?? const <RawConstructorParam>[],
+    fieldTypes: fieldTypes,
   );
 }
 
-int _countPositionalParameters(String rawParams) {
-  final scanner = _DartSourceScanner(rawParams);
-  var depthParen = 0;
-  var depthBracket = 0;
-  var depthBrace = 0;
-  var depthAngle = 0;
+/// Splits a class body into top-level declarations. Method bodies (`{...}`)
+/// end a declaration; parentheses and strings are kept as written.
+List<String> _splitClassBody(String body) {
+  final scanner = _DartSourceScanner(body);
+  final result = <String>[];
   final current = StringBuffer();
-  var count = 0;
 
-  void flushSegment() {
-    final trimmed = current.toString().trim();
+  void flush() {
+    final text = current.toString().trim();
+    if (text.isNotEmpty) result.add(text);
     current.clear();
-    if (trimmed.isEmpty) return;
-    if (trimmed.startsWith('{') || trimmed.startsWith('[')) return;
-    count++;
   }
+
+  while (!scanner.isAtEnd) {
+    if (scanner.startsLineComment()) {
+      scanner.skipLineComment();
+      current.write(' ');
+      continue;
+    }
+    if (scanner.startsBlockComment()) {
+      scanner.skipBlockComment();
+      current.write(' ');
+      continue;
+    }
+    if (scanner.isAtStringStart()) {
+      final start = scanner.pos;
+      scanner.readStringLiteral();
+      current.write(body.substring(start, scanner.pos));
+      continue;
+    }
+    final ch = scanner.peek();
+    if (ch == '(') {
+      final start = scanner.pos;
+      scanner.readBalancedGroup('(', ')');
+      current.write(body.substring(start, scanner.pos));
+      continue;
+    }
+    if (ch == '{') {
+      scanner.readBalancedGroup('{', '}');
+      flush();
+      continue;
+    }
+    if (ch == ';') {
+      scanner.advance();
+      flush();
+      continue;
+    }
+    current.write(ch);
+    scanner.advance();
+  }
+  flush();
+  return result;
+}
+
+String _stripLeadingAnnotations(String text) {
+  final s = _DartSourceScanner(text);
+  while (!s.isAtEnd) {
+    s.skipWhitespaceAndComments();
+    if (s.peek() == '@') {
+      _skipOtherAnnotation(s);
+      continue;
+    }
+    break;
+  }
+  return text.substring(s.pos);
+}
+
+List<RawConstructorParam> _parseConstructorParams(String raw) {
+  final params = <RawConstructorParam>[];
+  final scanner = _DartSourceScanner(raw);
+  final positional = StringBuffer();
+  String? namedSection;
+  String? optionalSection;
 
   while (!scanner.isAtEnd) {
     if (scanner.startsLineComment()) {
@@ -749,51 +1706,245 @@ int _countPositionalParameters(String rawParams) {
     if (scanner.isAtStringStart()) {
       final start = scanner.pos;
       scanner.readStringLiteral();
-      current.write(rawParams.substring(start, scanner.pos));
+      positional.write(raw.substring(start, scanner.pos));
       continue;
     }
-
     final ch = scanner.peek();
-    if (ch == '(') {
-      depthParen++;
-    } else if (ch == ')') {
-      if (depthParen > 0) depthParen--;
-    } else if (ch == '[') {
-      depthBracket++;
-    } else if (ch == ']') {
-      if (depthBracket > 0) depthBracket--;
-    } else if (ch == '{') {
-      depthBrace++;
-    } else if (ch == '}') {
-      if (depthBrace > 0) depthBrace--;
-    } else if (ch == '<') {
-      depthAngle++;
-    } else if (ch == '>') {
-      if (depthAngle > 0) depthAngle--;
-    } else if (ch == ',' &&
-        depthParen == 0 &&
-        depthBracket == 0 &&
-        depthBrace == 0 &&
-        depthAngle == 0) {
-      flushSegment();
-      scanner.advance();
+    if (ch == '(' || ch == '<') {
+      final start = scanner.pos;
+      scanner.readBalancedGroup(ch, ch == '(' ? ')' : '>');
+      positional.write(raw.substring(start, scanner.pos));
       continue;
     }
-    current.write(ch);
+    if (ch == '{') {
+      namedSection = scanner.readBalancedGroup('{', '}');
+      continue;
+    }
+    if (ch == '[') {
+      optionalSection = scanner.readBalancedGroup('[', ']');
+      continue;
+    }
+    positional.write(ch);
     scanner.advance();
   }
 
-  flushSegment();
-  return count;
+  for (final p in _splitTopLevel(positional.toString())) {
+    final parsed = _parseParam(p, isNamed: false, isOptionalPositional: false);
+    if (parsed != null) params.add(parsed);
+  }
+  if (optionalSection != null) {
+    for (final p in _splitTopLevel(optionalSection)) {
+      final parsed = _parseParam(p, isNamed: false, isOptionalPositional: true);
+      if (parsed != null) params.add(parsed);
+    }
+  }
+  if (namedSection != null) {
+    for (final p in _splitTopLevel(namedSection)) {
+      final parsed = _parseParam(p, isNamed: true, isOptionalPositional: false);
+      if (parsed != null) params.add(parsed);
+    }
+  }
+  return params;
 }
 
-List<String> _splitTopLevelArguments(String raw) {
+RawConstructorParam? _parseParam(
+  String raw, {
+  required bool isNamed,
+  required bool isOptionalPositional,
+}) {
+  var text = _stripLeadingAnnotations(raw).trim();
+  if (text.isEmpty) return null;
+
+  var hasRequired = false;
+  final requiredMatch = RegExp(r'^required\s+').firstMatch(text);
+  if (requiredMatch != null) {
+    hasRequired = true;
+    text = text.substring(requiredMatch.end);
+  }
+  text = text.replaceFirst(RegExp(r'^covariant\s+'), '');
+  text = text.replaceFirst(RegExp(r'^final\s+'), '');
+
+  String? defaultValue;
+  final eq = _findTopLevelChar(text, '=');
+  if (eq >= 0) {
+    defaultValue = text.substring(eq + 1).trim();
+    text = text.substring(0, eq).trim();
+  } else if (isNamed) {
+    final colon = _findTopLevelColon(text);
+    if (colon >= 0) {
+      defaultValue = text.substring(colon + 1).trim();
+      text = text.substring(0, colon).trim();
+    }
+  }
+
+  final isRequired = isNamed ? hasRequired : !isOptionalPositional;
+
+  final thisMatch =
+      RegExp(r'^(?:(.+?)\s+)?this\.([A-Za-z_$][A-Za-z0-9_$]*)$').firstMatch(text);
+  if (thisMatch != null) {
+    return RawConstructorParam(
+      name: thisMatch.group(2)!,
+      declaredType: thisMatch.group(1)?.trim(),
+      isThis: true,
+      isNamed: isNamed,
+      isRequired: isRequired,
+      defaultValue: defaultValue,
+    );
+  }
+  final superMatch =
+      RegExp(r'^(?:(.+?)\s+)?super\.([A-Za-z_$][A-Za-z0-9_$]*)$').firstMatch(text);
+  if (superMatch != null) {
+    return RawConstructorParam(
+      name: superMatch.group(2)!,
+      declaredType: superMatch.group(1)?.trim(),
+      isSuper: true,
+      isNamed: isNamed,
+      isRequired: isRequired,
+      defaultValue: defaultValue,
+    );
+  }
+  final typed =
+      RegExp(r'^([\s\S]+?)\s+([A-Za-z_$][A-Za-z0-9_$]*)$').firstMatch(text);
+  if (typed != null) {
+    return RawConstructorParam(
+      name: typed.group(2)!,
+      declaredType: typed.group(1)!.trim(),
+      isNamed: isNamed,
+      isRequired: isRequired,
+      defaultValue: defaultValue,
+    );
+  }
+  return RawConstructorParam(
+    name: text,
+    isNamed: isNamed,
+    isRequired: isRequired,
+    defaultValue: defaultValue,
+  );
+}
+
+int _findTopLevelChar(String input, String target) {
+  final scanner = _DartSourceScanner(input);
+  var depth = 0;
+  while (!scanner.isAtEnd) {
+    if (scanner.isAtStringStart()) {
+      scanner.readStringLiteral();
+      continue;
+    }
+    final ch = scanner.peek();
+    if ('([{<'.contains(ch)) {
+      depth++;
+    } else if (')]}>'.contains(ch)) {
+      if (depth > 0) depth--;
+    } else if (ch == target && depth == 0) {
+      if (target == '=' && scanner.peek(1) == '>') {
+        scanner.advance(2);
+        continue;
+      }
+      return scanner.pos;
+    }
+    scanner.advance();
+  }
+  return -1;
+}
+
+RawStoryFunction _parseStoryFunction(_DartSourceScanner cursor) {
+  cursor.expect('@Story');
+  cursor.skipWhitespaceAndComments();
+  if (cursor.peek() != '(') {
+    throw MorphixGeneratorException(
+      '@Story precisa do componente: @Story(MeuWidget).',
+    );
+  }
+  final args = _splitTopLevel(cursor.readBalancedGroup('(', ')'));
+  String? componentClass;
+  String? name;
+  var defaultDark = false;
+  for (final arg in args) {
+    final colon = _findTopLevelColon(arg);
+    if (colon <= 0) {
+      componentClass ??= arg.trim().split('.').last.trim();
+      continue;
+    }
+    final key = arg.substring(0, colon).trim();
+    final value = arg.substring(colon + 1).trim();
+    if (key == 'name') name = _parseSingleStringExpression(value);
+    if (key == 'defaultDark') defaultDark = value == 'true';
+  }
+  if (componentClass == null || componentClass.isEmpty) {
+    throw MorphixGeneratorException(
+      '@Story precisa do componente: @Story(MeuWidget).',
+    );
+  }
+
+  final tokens = <String>[];
+  while (!cursor.isAtEnd) {
+    cursor.skipWhitespaceAndComments();
+    final ch = cursor.peek();
+    if (ch == '@') {
+      _skipOtherAnnotation(cursor);
+      continue;
+    }
+    if (ch == '<') {
+      cursor.readBalancedGroup('<', '>');
+      continue;
+    }
+    if (ch == '(') {
+      if (tokens.isEmpty) break;
+      final fnName = tokens.last;
+      if (fnName.startsWith('_')) {
+        throw MorphixGeneratorException(
+          'A funcao "$fnName" com @Story e privada. Remova o "_" inicial.',
+        );
+      }
+      final count = _splitTopLevel(cursor.readBalancedGroup('(', ')'))
+          .where((p) => !p.trim().startsWith('{') && !p.trim().startsWith('['))
+          .length;
+      return RawStoryFunction(
+        componentClass: componentClass,
+        functionName: fnName,
+        callKind: count >= 2
+            ? MorphixStoryCallKind.withKnobs
+            : count == 1
+                ? MorphixStoryCallKind.withContext
+                : MorphixStoryCallKind.noArgs,
+        name: name,
+        defaultDark: defaultDark,
+      );
+    }
+    if (_isIdentStart(ch)) {
+      final word = cursor.readIdentifier();
+      if (word == 'class') {
+        throw MorphixGeneratorException(
+          '@Story vai em funcoes top-level. Em classes de widget use @Morphix.',
+        );
+      }
+      tokens.add(word);
+      continue;
+    }
+    if (ch == '{' || ch == ';') break;
+    cursor.advance();
+  }
+  throw MorphixGeneratorException(
+    'Nenhuma funcao encontrada apos @Story($componentClass).',
+  );
+}
+
+void _skipOtherAnnotation(_DartSourceScanner cursor) {
+  cursor.advance(); // '@'
+  cursor.skipWhitespaceAndComments();
+  cursor.readQualifiedIdentifier();
+  cursor.skipWhitespaceAndComments();
+  if (cursor.peek() == '(') {
+    cursor.readBalancedGroup('(', ')');
+  }
+}
+
+/// Splits on top-level commas, aware of `()`, `[]`, `{}`, `<>` and strings.
+List<String> _splitTopLevel(String raw) {
   final scanner = _DartSourceScanner(raw);
   final result = <String>[];
   final buffer = StringBuffer();
-  var depthParen = 0;
-  var depthBracket = 0;
-  var depthBrace = 0;
+  var depth = 0;
 
   while (!scanner.isAtEnd) {
     if (scanner.startsLineComment()) {
@@ -810,41 +1961,23 @@ List<String> _splitTopLevelArguments(String raw) {
       buffer.write(raw.substring(start, scanner.pos));
       continue;
     }
-
     final ch = scanner.peek();
-    if (ch == '(') {
-      depthParen++;
-    } else if (ch == ')') {
-      if (depthParen > 0) depthParen--;
-    } else if (ch == '[') {
-      depthBracket++;
-    } else if (ch == ']') {
-      if (depthBracket > 0) depthBracket--;
-    } else if (ch == '{') {
-      depthBrace++;
-    } else if (ch == '}') {
-      if (depthBrace > 0) depthBrace--;
-    } else if (ch == ',' &&
-        depthParen == 0 &&
-        depthBracket == 0 &&
-        depthBrace == 0) {
+    if ('([{<'.contains(ch)) {
+      depth++;
+    } else if (')]}'.contains(ch) || (ch == '>' && scanner.pos > 0 && raw[scanner.pos - 1] != '=')) {
+      if (depth > 0) depth--;
+    } else if (ch == ',' && depth == 0) {
       final chunk = buffer.toString().trim();
-      if (chunk.isNotEmpty) {
-        result.add(chunk);
-      }
+      if (chunk.isNotEmpty) result.add(chunk);
       buffer.clear();
       scanner.advance();
       continue;
     }
-
     buffer.write(ch);
     scanner.advance();
   }
-
   final tail = buffer.toString().trim();
-  if (tail.isNotEmpty) {
-    result.add(tail);
-  }
+  if (tail.isNotEmpty) result.add(tail);
   return result;
 }
 
@@ -905,7 +2038,7 @@ List<String> _parseStringListExpression(String expr) {
     return const <String>[];
   }
   final inner = trimmed.substring(1, trimmed.length - 1);
-  final items = _splitTopLevelArguments(inner);
+  final items = _splitTopLevel(inner);
   final result = <String>[];
   for (final item in items) {
     final parsed = _parseSingleStringExpression(item);

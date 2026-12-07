@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:morphix_annotations/morphix_annotations.dart';
 
 /// Semantic tones for [DsBadge].
 enum DsBadgeTone {
@@ -9,7 +10,11 @@ enum DsBadgeTone {
   error,
 }
 
-/// Compact status pill badge component.
+/// Badge semântico para destacar status curto em cards e listas.
+@Morphix(
+  args: {'label': 'Novo'},
+  tags: ['badge', 'status', 'pill'],
+)
 class DsBadge extends StatelessWidget {
   const DsBadge({
     required this.label,

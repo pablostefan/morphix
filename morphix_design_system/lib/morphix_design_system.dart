@@ -1,4 +1,4 @@
 library;
 
-export 'src/widgets/ds_badge.dart';
-export 'src/widgets/ds_button.dart';
+export 'src/widgets/feedback/ds_badge.dart';
+export 'src/widgets/actions/ds_button.dart';

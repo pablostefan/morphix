@@ -42,8 +42,8 @@ export const DEMO_BASE_MANIFEST: MorphixManifest = {
         'Botão de ação principal do design system com variantes e estados.',
       category: 'Actions',
       tags: ['button', 'cta', 'actions'],
-      sourcePaths: ['morphix_design_system/lib/src/widgets/ds_button.dart'],
-      previewFiles: ['lib/src/components/ds_button_preview.dart'],
+      sourcePaths: ['morphix_design_system/lib/src/widgets/actions/ds_button.dart'],
+      previewFiles: ['morphix_ds_catalog/lib/src/stories/ds_button_stories.dart'],
       stories: [
         { id: 'primary', name: 'Primary', defaultDark: false },
         { id: 'secondary', name: 'Secondary', defaultDark: false },
@@ -59,8 +59,8 @@ export const DEMO_BASE_MANIFEST: MorphixManifest = {
       description: 'Badge semântico para destacar status curto em cards e listas.',
       category: 'Feedback',
       tags: ['badge', 'pill', 'status'],
-      sourcePaths: ['morphix_design_system/lib/src/widgets/ds_badge.dart'],
-      previewFiles: ['lib/src/components/ds_badge_preview.dart'],
+      sourcePaths: ['morphix_design_system/lib/src/widgets/feedback/ds_badge.dart'],
+      previewFiles: [],
       stories: [
         { id: 'neutral', name: 'Neutral', defaultDark: false },
         { id: 'success', name: 'Success', defaultDark: false },

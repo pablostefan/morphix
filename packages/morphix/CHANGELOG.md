@@ -1,3 +1,13 @@
+## 0.4.0
+
+* **Breaking:** `@MorphixPreview` was removed. Annotate the widget class with `@Morphix()` instead; hand-written stories use `@Story(MyWidget)`.
+* New `morphix_annotations` package (pure Dart, no Flutter) with `@Morphix` and `@Story`, re-exported by `package:morphix/morphix.dart`.
+* Stories are generated from the constructor: one per value of the first enum parameter, one per `bool` parameter that defaults to `false` (up to `maxBoolStories`), `Disabled` for nullable `on*` callbacks, and a `Playground` with one knob per `String`, `bool`, number, enum and callback parameter.
+* id, title, description, category and source path are derived from the class name, doc comment, folder and file. No more `id` repeated per story or `sourcePaths` written by hand.
+* The generator scans the `widgets_dirs` of `morphix.yaml` too and imports widgets from other packages with `package:` URIs.
+* New `dart run morphix serve` command (generate + `flutter run -d chrome`).
+* `morphix init --with-example` now scaffolds a `SampleButton` widget with `@Morphix`.
+
 ## 0.3.0
 
 * Added `MorphixThemePreset` (`themePresets` on `MorphixApp`) for multi-brand design system switching across local catalog and Studio `postMessage` bridge (`brand` / `brands`).

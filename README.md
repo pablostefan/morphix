@@ -7,7 +7,7 @@
 
 **Visual PR Compare, Pixel Diff Automático e Design System Studio para Flutter.**
 
-O **Morphix** une um SDK Flutter leve (`packages/morphix`) com anotações `@MorphixPreview`, um **Compare Studio em React** (`studio/`) e uma pipeline reutilizável no GitHub Actions para que times de engenharia e design inspecionem mudanças visuais em componentes Flutter pixel a pixel antes do merge — sem `build_runner` e sem infraestrutura paga.
+O **Morphix** une um SDK Flutter leve (`packages/morphix`) com a anotação `@Morphix` (você anota o widget e as stories saem do construtor), um **Compare Studio em React** (`studio/`) e uma pipeline reutilizável no GitHub Actions para que times de engenharia e design inspecionem mudanças visuais em componentes Flutter pixel a pixel antes do merge — sem `build_runner` e sem infraestrutura paga.
 
 - **Morphix Studio ao vivo (`main`)**: https://pablostefan.github.io/morphix/
 - **Demo interativa de PR (Base `main` vs Head PR #5)**: https://pablostefan.github.io/morphix/?compare=1&component=ds_button&story=primary&base=main&head=feat-demo-ds-button-refresh&pr=5&repo=pablostefan/morphix
@@ -31,7 +31,7 @@ Revisar mudanças de UI em Flutter costuma exigir rodar duas branches localmente
 
 | Pilar | Onde vive | Responsabilidade principal |
 | :--- | :--- | :--- |
-| **SDK Flutter (`morphix`)** | `packages/morphix/` | Anotações `@MorphixPreview`, `MorphixKnobs`, `MorphixThemePreset` (multi-brand), `MorphixApp` (local + `?embed=1`) e CLI (`generate`, `init`, `doctor`). |
+| **SDK Flutter (`morphix`)** | `packages/morphix/` | Anotações `@Morphix` e `@Story` (pacote `morphix_annotations`), `MorphixKnobs`, `MorphixThemePreset` (multi-brand), `MorphixApp` (local + `?embed=1`) e CLI (`generate`, `init`, `doctor`). |
 | **Morphix Studio** | `studio/` | Interface React + TypeScript hospedada na raiz do `gh-pages` com 6 modos de comparação, Diff CI Light/Dark, filtro `Pendentes`, painel Figma, Guia rápido e Review Gate. |
 | **Pipeline GitHub Actions** | `.github/workflows/` | Validação (`generate --check`, `analyze`, `test`), build Flutter Web, Pixel Diff headless (`tools/visual-diff`), deploy atômico no `gh-pages`, comentário na PR, Check Run `Morphix Visual Review` e `/morphix approve`. |
 
@@ -108,7 +108,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     subgraph ClientRepo["Repositorio Flutter do Time"]
-        Ann["Widgets com @MorphixPreview"] --> Gen["dart run morphix generate"]
+        Ann["Widgets com @Morphix"] --> Gen["dart run morphix generate"]
         Gen --> Generated["lib/morphix_catalog.g.dart e web/morphix_manifest.json"]
         Config["morphix.yaml e .github/workflows/morphix.yml"]
     end
@@ -185,56 +185,82 @@ flowchart LR
 
 ---
 
-## Adoção rápida em qualquer repositório Flutter (`v0.3.0`)
+## Adoção rápida em qualquer repositório Flutter (`v0.4`)
 
-### 1. Adicionar a dependência `morphix`
+### 1. Adicionar as dependências
 
-No `pubspec.yaml` do pacote de catálogo do seu Design System:
+No `pubspec.yaml` do **design system**, só as anotações (Dart puro, sem Flutter):
 
 ```yaml
 dependencies:
+  morphix_annotations:
+    git:
+      url: https://github.com/pablostefan/morphix.git
+      path: packages/morphix_annotations
+      ref: main
+```
+
+No `pubspec.yaml` do **app de catálogo**, o SDK e o seu design system:
+
+```yaml
+dependencies:
+  my_ds:
+    path: ../my_ds
   morphix:
     git:
       url: https://github.com/pablostefan/morphix.git
       path: packages/morphix
-      ref: v0.3.0
+      ref: main
 ```
 
-### 2. Anotar seus componentes com `@MorphixPreview`
+### 2. Anotar o widget com `@Morphix`
 
-Você pode declarar stories estáticas, associar o link do Figma (`figmaUrl`), apontar os arquivos-fonte (`sourcePaths`) para filtragem automática em PRs e criar playgrounds interativos com `MorphixKnobs`:
+A anotação vai na própria classe do componente. O Morphix lê o construtor e gera as stories e o Playground:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
-import 'package:my_ds/my_ds.dart';
+import 'package:morphix_annotations/morphix_annotations.dart';
 
-@MorphixPreview(
-  id: 'ds_button',
-  title: 'DS Button',
-  description: 'Botão de ação principal do design system.',
-  category: 'Actions',
-  story: 'Primary',
+/// Botão de ação principal do design system.
+@Morphix(
+  args: {'label': 'Continuar'},
   figmaUrl: 'https://www.figma.com/design/example/My-DS',
-  sourcePaths: ['packages/my_ds/lib/src/widgets/ds_button.dart'],
 )
-Widget dsButtonPrimary(BuildContext context) {
-  return DsButton(label: 'Continuar', onPressed: () {});
-}
-
-@MorphixPreview(id: 'ds_button', story: 'Playground')
-Widget dsButtonPlayground(BuildContext context, MorphixKnobs knobs) {
-  return DsButton(
-    label: knobs.text('label', initial: 'Continuar', label: 'Label'),
-    onPressed: knobs.boolean('disabled', initial: false) ? null : () {},
-  );
+class DsButton extends StatelessWidget {
+  const DsButton({
+    required this.label,
+    required this.onPressed,
+    this.variant = DsButtonVariant.primary,
+    this.isLoading = false,
+    super.key,
+  });
+  // ...
 }
 ```
+
+Isso gera as stories **Primary**, **Secondary** e **Danger** (uma por valor do enum), **Loading** (do `bool`), **Disabled** (`onPressed: null`) e um **Playground** com 4 knobs. O id e o título vêm do nome da classe, a descrição do comentário `///`, a categoria da pasta (`widgets/actions/` vira `Actions`) e o caminho usado para marcar o componente na PR é o próprio arquivo.
+
+| Opção de `@Morphix` | Padrão | Para que serve |
+| :--- | :--- | :--- |
+| `args` | `{}` | Valores para parâmetros do construtor. Só é obrigatório para tipos que o Morphix não sabe preencher (tudo que não é `String`, `bool`, número, enum ou callback). |
+| `auto` | `true` | Gera stories a partir do construtor. |
+| `playground` | `true` | Gera a story `Playground` com knobs. |
+| `maxBoolStories` | `3` | Quantos parâmetros `bool` ganham story própria. |
+| `id`, `title`, `description`, `category`, `tags`, `figmaUrl`, `defaultDark` | derivados | Sobrescrevem o que o Morphix deduz. |
+
+Para uma story que não dá para gerar, escreva uma função com `@Story` em qualquer arquivo que o catálogo escaneia:
+
+```dart
+@Story(DsButton, name: 'Texto longo')
+Widget dsButtonLongLabel(BuildContext context) =>
+    DsButton(label: 'Confirmar e continuar para o pagamento', onPressed: () {});
+```
+
+O catálogo escaneia o próprio `lib/` e os `widgets_dirs` do `morphix.yaml`.
 
 ### 3. Gerar o catálogo e configurar `main.dart` (com suporte opcional Multi-Brand)
 
 ```bash
-dart run morphix generate
+dart run morphix generate   # ou: dart run morphix serve (gera e abre no Chrome)
 ```
 
 ```dart
@@ -343,11 +369,12 @@ diff:
 
 ```text
 morphix/
-├── packages/morphix/        # SDK Flutter reutilizável (@MorphixPreview, MorphixKnobs, MorphixThemePreset, CLI generate/init/doctor)
+├── packages/morphix_annotations/ # Anotações @Morphix e @Story (Dart puro, sem Flutter)
+├── packages/morphix/        # SDK Flutter reutilizável (MorphixKnobs, MorphixThemePreset, CLI generate/serve/init/doctor)
 ├── studio/                  # Morphix Compare Studio (React + TypeScript + Vite)
 ├── tools/visual-diff/       # Runner headless Playwright + pixelmatch (multi-tema + bounding-box contentDiffPercent)
 ├── morphix_design_system/   # Pacote de exemplo do Design System em Flutter (DsButton, DsBadge)
-├── morphix_ds_catalog/      # Catálogo Flutter de exemplo configurado com @MorphixPreview & Knobs
+├── morphix_ds_catalog/      # Catálogo Flutter de exemplo (app gerado + stories extras com @Story)
 ├── scripts/preview-local.sh # Script local para build completo (Studio + Flutter Web)
 ├── morphix.yaml             # Configuração de diretórios e matriz do Visual Diff / Review Gate
 ├── .github/workflows/

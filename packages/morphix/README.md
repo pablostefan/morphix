@@ -4,7 +4,8 @@ Lightweight Flutter design system catalog SDK and visual PR comparison runtime.
 
 ## Features
 
-- `@MorphixPreview` annotation with zero-`build_runner` pure-Dart scanner (`dart run morphix generate`)
+- `@Morphix` annotation on the widget class: stories (one per enum value, one per `bool` flag, `Disabled` for nullable callbacks) and a `Playground` with knobs are generated from the constructor, with a zero-`build_runner` pure-Dart scanner (`dart run morphix generate`)
+- `@Story(MyWidget)` for hand-written stories; both annotations live in the Flutter-free `morphix_annotations` package
 - Interactive `MorphixKnobs` (`text`, `boolean`, `number`, `options`) synchronized live between Morphix Studio and Flutter Web embeds
 - Multi-brand support via `MorphixThemePreset` (`themePresets` on `MorphixApp`)
 - All-stories overview gallery (`Todas`) and optional `figmaUrl` component links (rendered in Studio's Figma spec panel)
@@ -15,39 +16,63 @@ Lightweight Flutter design system catalog SDK and visual PR comparison runtime.
 
 ## Usage
 
+Your design system depends only on the annotations package:
+
+```yaml
+dependencies:
+  morphix_annotations:
+    git:
+      url: https://github.com/pablostefan/morphix.git
+      path: packages/morphix_annotations
+      ref: main
+```
+
+Annotate the widget class. Morphix reads the constructor and generates the stories:
+
 ```dart
-import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
+import 'package:morphix_annotations/morphix_annotations.dart';
 
-@MorphixPreview(
-  id: 'ds_button',
-  title: 'DS Button',
-  description: 'Primary design system action button.',
-  category: 'Actions',
-  story: 'Primary',
+/// Primary design system action button.
+@Morphix(
+  args: {'label': 'Continue'},
   figmaUrl: 'https://www.figma.com/design/example/Morphix-DS',
-  sourcePaths: ['my_ds/lib/src/widgets/ds_button.dart'],
 )
-Widget dsButtonPrimary(BuildContext context) {
-  return DsButton(label: 'Continue', onPressed: () {});
-}
-
-@MorphixPreview(
-  id: 'ds_button',
-  story: 'Playground',
-)
-Widget dsButtonPlayground(BuildContext context, MorphixKnobs knobs) {
-  return DsButton(
-    label: knobs.text('label', initial: 'Continue', label: 'Label'),
-    onPressed: knobs.boolean('disabled', initial: false) ? null : () {},
-  );
+class DsButton extends StatelessWidget {
+  const DsButton({
+    required this.label,
+    required this.onPressed,
+    this.variant = DsButtonVariant.primary,
+    this.isLoading = false,
+    super.key,
+  });
+  // ...
 }
 ```
 
-Then run:
+This generates `Primary`, `Secondary`, `Danger` (from the enum), `Loading` (from the `bool`), `Disabled` (`onPressed: null`) and a `Playground` with four knobs. The id, title and description come from the class name and its doc comment, the category from the folder, and the source path used in PR diffs is the file itself.
+
+Add a hand-written story anywhere the catalog scans:
+
+```dart
+@Story(DsButton, name: 'Long label')
+Widget dsButtonLongLabel(BuildContext context) =>
+    DsButton(label: 'Confirm and continue to payment', onPressed: () {});
+```
+
+| `@Morphix` option | Default | Purpose |
+| :--- | :--- | :--- |
+| `args` | `{}` | Values for constructor parameters (required for types Morphix can't fill: anything but `String`, `bool`, numbers, enums and callbacks). |
+| `auto` | `true` | Generate stories from the constructor. |
+| `playground` | `true` | Generate the `Playground` story with knobs. |
+| `maxBoolStories` | `3` | Max `bool` parameters that get their own story. |
+| `id`, `title`, `description`, `category`, `tags`, `figmaUrl`, `defaultDark` | derived | Overrides. |
+
+The catalog scans its own `lib/` plus the `widgets_dirs` listed in `morphix.yaml`, so the catalog app must depend on your design system package.
+
+Then run, inside the catalog app:
 
 ```bash
-dart run morphix generate
+dart run morphix generate   # or: dart run morphix serve
 ```
 
 Or bootstrap CI and validate the repository setup:

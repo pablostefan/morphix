@@ -1,6 +1,6 @@
 # morphix_design_system
 
-Example Flutter Design System package used by `morphix_ds_catalog` to demonstrate the Morphix workflow (`@MorphixPreview`, `morphix.yaml`, Reusable GitHub Actions, and Morphix Studio PR Compare).
+Example Flutter Design System package used by `morphix_ds_catalog` to demonstrate the Morphix workflow (`@Morphix` nas classes dos widgets, `morphix.yaml`, Reusable GitHub Actions, and Morphix Studio PR Compare).
 
 ## Included Widgets
 

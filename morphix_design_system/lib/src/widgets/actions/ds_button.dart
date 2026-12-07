@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:morphix_annotations/morphix_annotations.dart';
 
 /// Visual variants for [DsButton].
 enum DsButtonVariant {
@@ -8,7 +9,11 @@ enum DsButtonVariant {
   danger,
 }
 
-/// Primary design system button component.
+/// Botão de ação principal do design system com variantes e estados.
+@Morphix(
+  args: {'label': 'Continuar'},
+  tags: ['button', 'cta', 'actions'],
+)
 class DsButton extends StatelessWidget {
   const DsButton({
     required this.label,

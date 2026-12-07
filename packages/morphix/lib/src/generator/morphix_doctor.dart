@@ -412,7 +412,12 @@ MorphixDoctorReport runMorphixDoctor({
     );
   } else {
     try {
-      final gen = runMorphixGenerator(packageDir: catalogDir, checkOnly: true);
+      final gen = runMorphixGenerator(
+        packageDir: catalogDir,
+        checkOnly: true,
+        repoRoot: rootDir.path,
+        widgetsDirs: config.widgetsDirs,
+      );
       final storiesTotal = gen.components.fold<int>(
         0,
         (acc, comp) => acc + comp.stories.length,
@@ -424,9 +429,9 @@ MorphixDoctorReport runMorphixDoctor({
             title: 'Sincronizacao de catalogo & manifesto',
             severity: MorphixCheckSeverity.warning,
             detail:
-                'Nenhum @MorphixPreview encontrado em ${config.catalogDir}/lib.',
+                'Nenhuma classe com @Morphix encontrada em ${config.catalogDir}/lib nem nos widgets_dirs.',
             hint:
-                'Adicione @MorphixPreview(...) ou rode "dart run morphix init --with-example".',
+                'Adicione @Morphix() na classe do widget ou rode "dart run morphix init --with-example".',
           ),
         );
       } else if (!gen.isInSync) {
@@ -462,7 +467,7 @@ MorphixDoctorReport runMorphixDoctor({
           title: 'Sincronizacao de catalogo & manifesto',
           severity: MorphixCheckSeverity.error,
           detail: e.message,
-          hint: 'Corrija as anotacoes @MorphixPreview e rode "dart run morphix generate".',
+          hint: 'Corrija as anotacoes @Morphix / @Story e rode "dart run morphix generate".',
         ),
       );
     }

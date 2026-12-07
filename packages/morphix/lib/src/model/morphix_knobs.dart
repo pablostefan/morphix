@@ -44,10 +44,14 @@ class MorphixKnobDescriptor {
       };
 }
 
-/// Live knob controller passed into `@MorphixPreview` playground builders:
+/// Live knob controller passed into playground builders.
+///
+/// `@Morphix` already generates a `Playground` story with one knob per
+/// constructor parameter. Use [MorphixKnobs] directly only in a hand-written
+/// `@Story` function:
 ///
 /// ```dart
-/// @MorphixPreview(id: 'ds_button', story: 'Playground')
+/// @Story(DsButton, name: 'Playground custom')
 /// Widget dsButtonPlayground(BuildContext context, MorphixKnobs knobs) {
 ///   return DsButton(
 ///     label: knobs.text('label', initial: 'Continuar'),

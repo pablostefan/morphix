@@ -27,7 +27,7 @@ Quando uma PR e aberta ou atualizada, o workflow reutilizavel `reusable-preview.
 
 - **Stories & Visao Geral (`Todas`)**: alterne variantes (`Primary`, `Secondary`, `Danger`, `Disabled`, `Loading`, `Playground`) ou abra **Todas (N)** para comparar todas as stories em grade de uma vez. Badges `%` indicam em quais stories houve diferenca visual.
 - **Knobs interativos**: em stories com `MorphixKnobs` (ex.: `Playground`), edite texto, flags booleanas, numeros e opcoes ao vivo — ambos os builds Base e Head refletem imediatamente.
-- **Especificacao Figma**: quando `figmaUrl` e informado na anotacao `@MorphixPreview`, o botao **Figma** abre um painel lateral integrado com o embed do Figma e atalho direto.
+- **Especificacao Figma**: quando `figmaUrl` e informado na anotacao `@Morphix`, o botao **Figma** abre um painel lateral integrado com o embed do Figma e atalho direto.
 - **Multi-Marca (Brand)**: quando o catalogo registra multiplos `MorphixThemePreset`, o seletor de marca sincroniza Base e Head instantaneamente.
 - **Viewports**: `Auto`, `Mobile (375x667)`, `Tablet (768x1024)`, `Desktop (1280x800)` + rotacao retrato/paisagem.
 - **Tema (`T`)**: `Light` e `Dark` sincronizados em Base, Head e nos snapshots CI do modo Diff.

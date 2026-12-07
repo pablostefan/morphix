@@ -7,7 +7,7 @@ Este documento detalha a arquitetura do Morphix v1 e como adota-lo em qualquer r
 O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web de comparacao:
 
 1. **SDK Flutter (`packages/morphix`)**:
-   - Anotacao `@MorphixPreview` sem `build_runner`.
+   - Anotacao `@Morphix` na classe do widget (stories e Playground gerados a partir do construtor) e `@Story` para stories extras, sem `build_runner`.
    - CLI puro em Dart (`dart run morphix generate`, `init` e `doctor`) que gera `lib/morphix_catalog.g.dart` e `web/morphix_manifest.json`.
    - `MorphixApp`: oferece catalogo local completo quando rodado direto (`flutter run`), suporte multi-brand (`MorphixThemePreset`) e palco limpo (`?embed=1`) quando montado em iframes do Studio.
 2. **Morphix Studio (`studio/`)**:
@@ -38,8 +38,8 @@ O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web 
       "description": "Botao de acao principal.",
       "category": "Actions",
       "tags": ["button", "cta"],
-      "sourcePaths": ["morphix_design_system/lib/src/widgets/ds_button.dart"],
-      "previewFiles": ["lib/src/components/ds_button_preview.dart"],
+      "sourcePaths": ["morphix_design_system/lib/src/widgets/actions/ds_button.dart"],
+      "previewFiles": ["morphix_ds_catalog/lib/src/stories/ds_button_stories.dart"],
       "figmaUrl": "https://www.figma.com/design/example/Morphix-DS",
       "stories": [
         { "id": "primary", "name": "Primary", "defaultDark": false },
@@ -81,7 +81,7 @@ gh-pages/
 ## 5. Adocao em outro repositorio (4 passos)
 
 1. Adicionar `morphix` (`ref: v0.3.0`) no `pubspec.yaml` do catalogo.
-2. Anotar widgets ou funcoes builder com `@MorphixPreview(...)`.
+2. Anotar a classe do widget com `@Morphix(...)` e, se precisar, funcoes extras com `@Story(MeuWidget)`.
 3. Rodar `dart run morphix generate` e usar `morphixGeneratedComponents` (e `themePresets` opcional) no `MorphixApp`.
 4. Rodar `dart run morphix init` para criar `morphix.yaml` e `.github/workflows/morphix.yml` (`reusable-preview.yml@v0.3.0`, `reusable-cleanup.yml@v0.3.0` e `reusable-approve.yml@v0.3.0`), rodar `dart run morphix doctor` para validar e habilitar GitHub Pages na branch `gh-pages` (`/`).
 

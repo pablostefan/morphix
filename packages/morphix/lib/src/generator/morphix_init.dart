@@ -215,47 +215,41 @@ Widget morphixStarterApp() {
 ''');
 
     writeManagedFile(
-      '$effectiveCatalogDir/lib/src/components/sample_button_preview.dart',
+      '$effectiveCatalogDir/lib/src/widgets/sample_button.dart',
       '''
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:morphix/morphix.dart';
 
-@MorphixPreview(
-  id: 'sample_button',
-  title: 'Sample Button',
-  description: 'Componente inicial gerado pelo dart run morphix init.',
+/// Componente inicial gerado pelo dart run morphix init.
+///
+/// O Morphix gera as stories Default, Outlined, Disabled e Playground a partir
+/// do construtor. Para uma story extra, escreva uma funcao com
+/// @Story(SampleButton).
+@Morphix(
+  args: {'label': 'Continuar'},
   category: 'Actions',
   tags: ['button', 'starter'],
-  story: 'Primary',
 )
-Widget sampleButtonPrimary(BuildContext context) {
-  return FilledButton(
-    onPressed: () {},
-    child: const Text('Continuar'),
-  );
-}
+class SampleButton extends StatelessWidget {
+  const SampleButton({
+    required this.label,
+    this.onPressed,
+    this.outlined = false,
+    super.key,
+  });
 
-@MorphixPreview(id: 'sample_button', story: 'Secondary')
-Widget sampleButtonSecondary(BuildContext context) {
-  return OutlinedButton(
-    onPressed: () {},
-    child: const Text('Cancelar'),
-  );
-}
+  final String label;
+  final VoidCallback? onPressed;
+  final bool outlined;
 
-@MorphixPreview(id: 'sample_button', story: 'Playground')
-Widget sampleButtonPlayground(BuildContext context, MorphixKnobs knobs) {
-  final label = knobs.text('label', initial: 'Continuar', label: 'Label');
-  final disabled = knobs.boolean(
-    'disabled',
-    initial: false,
-    label: 'Disabled',
-  );
-  return FilledButton(
-    onPressed: disabled ? null : () {},
-    child: Text(label),
-  );
+  @override
+  Widget build(BuildContext context) {
+    final child = Text(label);
+    return outlined
+        ? OutlinedButton(onPressed: onPressed, child: child)
+        : FilledButton(onPressed: onPressed, child: child);
+  }
 }
 ''',
     );

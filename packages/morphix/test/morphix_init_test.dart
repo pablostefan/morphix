@@ -61,7 +61,7 @@ void main() {
         'morphix.yaml',
         '.github/workflows/morphix.yml',
         'my_catalog/lib/main.dart',
-        'my_catalog/lib/src/components/sample_button_preview.dart',
+        'my_catalog/lib/src/widgets/sample_button.dart',
       ]),
     );
 
@@ -71,7 +71,7 @@ void main() {
     expect(generated.components.first.id, 'sample_button');
     expect(
       generated.components.first.stories.map((s) => s.id),
-      equals(['primary', 'secondary', 'playground']),
+      equals(['default', 'outlined', 'disabled', 'playground']),
     );
 
     final catalogFile = File('${catalogDir.path}/lib/morphix_catalog.g.dart');

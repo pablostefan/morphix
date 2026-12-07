@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/morphix.dart';
+import 'package:morphix_design_system/morphix_design_system.dart';
 
 import 'package:morphix_ds_catalog/morphix_catalog.g.dart';
 
@@ -30,7 +31,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('morphix-story-danger')));
       await tester.pumpAndSettle();
-      expect(find.text('Excluir conta'), findsOneWidget);
+      expect(
+        tester.widget<DsButton>(find.byType(DsButton)).variant,
+        DsButtonVariant.danger,
+      );
 
       // Test Playground knobs story
       await tester.tap(find.byKey(const Key('morphix-story-playground')));
@@ -47,8 +51,11 @@ void main() {
       await tester.tap(find.byKey(const Key('morphix-story-__all__')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Cancelar'), findsOneWidget);
-      expect(find.text('Excluir conta'), findsOneWidget);
+      expect(
+        find.text('Confirmar e continuar para o pagamento'),
+        findsOneWidget,
+      );
+      expect(find.byType(DsButton), findsWidgets);
 
       await tester.tap(find.byKey(const Key('morphix-nav-ds_badge')));
       await tester.pumpAndSettle();
@@ -56,7 +63,10 @@ void main() {
 
       await tester.tap(find.byKey(const Key('morphix-story-success')));
       await tester.pumpAndSettle();
-      expect(find.text('Aprovado'), findsOneWidget);
+      expect(
+        tester.widget<DsBadge>(find.byType(DsBadge)).tone,
+        DsBadgeTone.success,
+      );
     },
   );
 }
