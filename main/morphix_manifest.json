@@ -3,7 +3,7 @@
   "components": [
     {
       "id": "ds_badge",
-      "title": "DS Badge",
+      "title": "Ds Badge",
       "description": "Badge sem\u00e2ntico para destacar status curto em cards e listas.",
       "category": "Feedback",
       "tags": [
@@ -12,11 +12,9 @@
         "status"
       ],
       "sourcePaths": [
-        "morphix_design_system/lib/src/widgets/ds_badge.dart"
+        "morphix_design_system/lib/src/widgets/feedback/ds_badge.dart"
       ],
-      "previewFiles": [
-        "lib/src/components/ds_badge_preview.dart"
-      ],
+      "previewFiles": [],
       "stories": [
         {
           "id": "neutral",
@@ -47,7 +45,7 @@
     },
     {
       "id": "ds_button",
-      "title": "DS Button",
+      "title": "Ds Button",
       "description": "Bot\u00e3o de a\u00e7\u00e3o principal do design system com variantes e estados.",
       "category": "Actions",
       "tags": [
@@ -56,10 +54,10 @@
         "cta"
       ],
       "sourcePaths": [
-        "morphix_design_system/lib/src/widgets/ds_button.dart"
+        "morphix_design_system/lib/src/widgets/actions/ds_button.dart"
       ],
       "previewFiles": [
-        "lib/src/components/ds_button_preview.dart"
+        "morphix_ds_catalog/lib/src/stories/ds_button_stories.dart"
       ],
       "stories": [
         {
@@ -78,13 +76,18 @@
           "defaultDark": false
         },
         {
+          "id": "loading",
+          "name": "Loading",
+          "defaultDark": false
+        },
+        {
           "id": "disabled",
           "name": "Disabled",
           "defaultDark": false
         },
         {
-          "id": "loading",
-          "name": "Loading",
+          "id": "texto_longo",
+          "name": "Texto longo",
           "defaultDark": false
         },
         {
@@ -98,8 +101,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "48d78113e049b1a5e9e18f1066783be399506fa2",
-    "shortSha": "48d78113e049",
-    "builtAt": "2026-12-07T18:44:09Z"
+    "sha": "02c6667a306f9a6d7a115b010e08ac19ab87b992",
+    "shortSha": "02c6667a306f",
+    "builtAt": "2026-12-07T20:40:44Z"
   }
 }
