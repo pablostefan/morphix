@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "id": "ds_badge",
+      "title": "Ds Badge",
+      "description": "Badge sem\u00e2ntico para destacar status curto em cards e listas.",
+      "category": "Feedback",
+      "tags": [
+        "badge",
+        "pill",
+        "status"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/feedback/ds_badge.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "neutral",
+          "name": "Neutral",
+          "defaultDark": false
+        },
+        {
+          "id": "success",
+          "name": "Success",
+          "defaultDark": false
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "defaultDark": false
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
+    },
+    {
+      "id": "ds_button",
+      "title": "Ds Button",
+      "description": "Bot\u00e3o de a\u00e7\u00e3o principal do design system com variantes e estados.",
+      "category": "Actions",
+      "tags": [
+        "actions",
+        "button",
+        "cta"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/actions/ds_button.dart"
+      ],
+      "previewFiles": [
+        "morphix_ds_catalog/lib/src/stories/ds_button_stories.dart"
+      ],
+      "stories": [
+        {
+          "id": "primary",
+          "name": "Primary",
+          "defaultDark": false
+        },
+        {
+          "id": "secondary",
+          "name": "Secondary",
+          "defaultDark": false
+        },
+        {
+          "id": "danger",
+          "name": "Danger",
+          "defaultDark": false
+        },
+        {
+          "id": "loading",
+          "name": "Loading",
+          "defaultDark": false
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false
+        },
+        {
+          "id": "texto_longo",
+          "name": "Texto longo",
+          "defaultDark": false
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
+    }
+  ],
+  "build": {
+    "branch": "claude/project-thread-vl00if",
+    "branchSlug": "claude-project-thread-vl00if",
+    "sha": "02c6667a306f9a6d7a115b010e08ac19ab87b992",
+    "shortSha": "02c6667a306f",
+    "builtAt": "2026-12-07T20:38:49Z"
+  }
+}
