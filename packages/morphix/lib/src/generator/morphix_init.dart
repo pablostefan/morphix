@@ -9,6 +9,8 @@ class MorphixInitResult {
     required this.catalogDir,
     required this.defaultBranch,
     required this.workflowRef,
+    this.ci = MorphixInitCi.github,
+    this.notes = const [],
   });
 
   final List<String> createdFiles;
@@ -17,6 +19,38 @@ class MorphixInitResult {
   final String catalogDir;
   final String defaultBranch;
   final String workflowRef;
+
+  /// CI the pipeline file was written for.
+  final MorphixInitCi ci;
+
+  /// Steps the user still has to do by hand (printed by the CLI).
+  final List<String> notes;
+}
+
+/// CI platforms `morphix init` writes a pipeline for.
+enum MorphixInitCi {
+  github,
+  azure,
+  gitlab,
+  none;
+
+  static MorphixInitCi? parse(String value) => switch (value.toLowerCase()) {
+    'github' || 'gh' => MorphixInitCi.github,
+    'azure' || 'azure-devops' || 'ado' => MorphixInitCi.azure,
+    'gitlab' => MorphixInitCi.gitlab,
+    'none' => MorphixInitCi.none,
+    _ => null,
+  };
+
+  /// Guesses the CI from files in [rootDir]. Defaults to GitHub.
+  static MorphixInitCi detect(Directory rootDir) {
+    bool has(String name) => File('${rootDir.path}/$name').existsSync();
+    if (has('.gitlab-ci.yml')) return MorphixInitCi.gitlab;
+    if (has('azure-pipelines.yml') || has('azure-pipelines.yaml')) {
+      return MorphixInitCi.azure;
+    }
+    return MorphixInitCi.github;
+  }
 }
 
 String _joinPath(String a, String b) {
@@ -58,9 +92,7 @@ List<String> detectWidgetsDirs(
     final pkgEntries = packagesDir.listSync().whereType<Directory>().toList()
       ..sort((a, b) => a.path.compareTo(b.path));
     for (final pkg in pkgEntries) {
-      final name = pkg.uri.pathSegments
-          .where((s) => s.isNotEmpty)
-          .lastOrNull;
+      final name = pkg.uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull;
       if (name == null || name.startsWith('.')) continue;
       addIfDirExists('packages/$name/lib/src/widgets');
       addIfDirExists('packages/$name/lib/widgets');
@@ -71,9 +103,7 @@ List<String> detectWidgetsDirs(
     final topEntries = rootDir.listSync().whereType<Directory>().toList()
       ..sort((a, b) => a.path.compareTo(b.path));
     for (final entry in topEntries) {
-      final name = entry.uri.pathSegments
-          .where((s) => s.isNotEmpty)
-          .lastOrNull;
+      final name = entry.uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull;
       if (name == null ||
           name.startsWith('.') ||
           name == 'packages' ||
@@ -91,22 +121,29 @@ List<String> detectWidgetsDirs(
   return detected;
 }
 
-/// Scaffolds `morphix.yaml`, `.github/workflows/morphix.yml`, and optionally a starter preview catalog.
+/// Scaffolds `morphix.yaml`, the CI pipeline for [ci] (detected from the
+/// repository when null), and optionally a starter preview catalog.
 MorphixInitResult runMorphixInit({
   required Directory rootDir,
   String catalogDir = 'morphix_ds_catalog',
   String defaultBranch = 'main',
-  String workflowRef = 'v0.3.0',
+  String workflowRef = 'main',
+  MorphixInitCi? ci,
   bool withExample = false,
   bool force = false,
 }) {
-  final normalizedCatalogDir = catalogDir.replaceAll('\\', '/').replaceAll(RegExp(r'^/+|/+$'), '');
-  final effectiveCatalogDir =
-      normalizedCatalogDir.isEmpty ? 'morphix_ds_catalog' : normalizedCatalogDir;
-  final effectiveBranch =
-      defaultBranch.trim().isEmpty ? 'main' : defaultBranch.trim();
-  final effectiveRef =
-      workflowRef.trim().isEmpty ? 'v0.3.0' : workflowRef.trim();
+  final effectiveCi = ci ?? MorphixInitCi.detect(rootDir);
+  final notes = <String>[];
+  final normalizedCatalogDir = catalogDir
+      .replaceAll('\\', '/')
+      .replaceAll(RegExp(r'^/+|/+$'), '');
+  final effectiveCatalogDir = normalizedCatalogDir.isEmpty
+      ? 'morphix_ds_catalog'
+      : normalizedCatalogDir;
+  final effectiveBranch = defaultBranch.trim().isEmpty
+      ? 'main'
+      : defaultBranch.trim();
+  final effectiveRef = workflowRef.trim().isEmpty ? 'main' : workflowRef.trim();
 
   final detectedWidgetsDirs = detectWidgetsDirs(
     rootDir,
@@ -131,14 +168,35 @@ MorphixInitResult runMorphixInit({
       .map((dir) => '  - $dir')
       .join('\n');
 
+  final previewsYaml = effectiveCi == MorphixInitCi.github
+      ? '''
+previews:
+  # gh-pages (public GitHub Pages), bucket (S3, R2, Azure Blob, GCS) or
+  # artifact (zip attached to the CI run, nothing public).
+  target: gh-pages
+'''
+      : '''
+previews:
+  # artifact keeps previews in the CI run. For links on the PR, publish to a
+  # bucket instead (see docs/ci.md):
+  #   target: bucket
+  #   public_url: https://previews.example.com/design-system
+  #   bucket:
+  #     provider: azure   # s3, r2, azure or gcs
+  #     name: previews
+  #     account: mystorageaccount
+  target: artifact
+''';
+
   writeManagedFile('morphix.yaml', '''
-# Configuracao do Morphix Preview & Visual Diff
+# Morphix: previews e revisao visual do design system
 catalog_dir: $effectiveCatalogDir
 default_branch: $effectiveBranch
 flutter_channel: stable
 widgets_dirs:
 $widgetsYamlLines
 
+$previewsYaml
 diff:
   themes:
     - light
@@ -151,48 +209,55 @@ diff:
   approval_label: morphix-approved
 ''');
 
-  writeManagedFile('.github/workflows/morphix.yml', '''
-name: Morphix
-
-on:
-  push:
-    branches:
-      - $effectiveBranch
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-  issue_comment:
-    types: [created]
-
-permissions:
-  contents: write
-  pull-requests: write
-  checks: write
-  issues: write
-
-concurrency:
-  group: morphix-\${{ github.workflow }}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
-  cancel-in-progress: true
-
-jobs:
-  morphix:
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
-    uses: pablostefan/morphix/.github/workflows/reusable-preview.yml@$effectiveRef
-    with:
-      config_path: morphix.yaml
-      studio_ref: $effectiveRef
-
-  morphix-cleanup:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
-    uses: pablostefan/morphix/.github/workflows/reusable-cleanup.yml@$effectiveRef
-    with:
-      config_path: morphix.yaml
-
-  morphix-approve:
-    if: github.event_name == 'issue_comment' && github.event.issue.pull_request != null
-    uses: pablostefan/morphix/.github/workflows/reusable-approve.yml@$effectiveRef
-    with:
-      config_path: morphix.yaml
-''');
+  switch (effectiveCi) {
+    case MorphixInitCi.github:
+      writeManagedFile(
+        '.github/workflows/morphix.yml',
+        githubWorkflowTemplate(
+          defaultBranch: effectiveBranch,
+          ref: effectiveRef,
+        ),
+      );
+      notes.add(
+        'Ative Settings > Pages com a branch gh-pages, pasta / (ou troque '
+        'previews.target).',
+      );
+    case MorphixInitCi.azure:
+      writeManagedFile(
+        'azure-pipelines-morphix.yml',
+        azurePipelineTemplate(
+          defaultBranch: effectiveBranch,
+          ref: effectiveRef,
+        ),
+      );
+      notes
+        ..add(
+          'Crie um pipeline no Azure DevOps apontando para '
+          'azure-pipelines-morphix.yml e troque <github-connection> pelo nome '
+          'da sua service connection do GitHub.',
+        )
+        ..add(
+          'Em Branch policies da $effectiveBranch, adicione esse pipeline em '
+          'Build validation, e de ao Build Service a permissao "Contribute '
+          'to pull requests".',
+        );
+    case MorphixInitCi.gitlab:
+      final include = gitlabIncludeTemplate(ref: effectiveRef);
+      if (File(_joinPath(rootDir.path, '.gitlab-ci.yml')).existsSync()) {
+        notes.add('Adicione ao seu .gitlab-ci.yml:\n$include');
+      } else {
+        writeManagedFile('.gitlab-ci.yml', include);
+      }
+      notes.add(
+        'Crie a variavel mascarada MORPHIX_GITLAB_TOKEN (project access token '
+        'com escopo api).',
+      );
+    case MorphixInitCi.none:
+      notes.add(
+        'Na sua CI, rode "dart run morphix ci" dentro de $effectiveCatalogDir '
+        'com Flutter e Node.js 20+ instalados (veja docs/ci.md).',
+      );
+  }
 
   if (withExample) {
     writeManagedFile('$effectiveCatalogDir/lib/main.dart', '''
@@ -262,5 +327,84 @@ class SampleButton extends StatelessWidget {
     catalogDir: effectiveCatalogDir,
     defaultBranch: effectiveBranch,
     workflowRef: effectiveRef,
+    ci: effectiveCi,
+    notes: notes,
   );
 }
+
+/// `.github/workflows/morphix.yml` written by `morphix init`.
+String githubWorkflowTemplate({
+  required String defaultBranch,
+  required String ref,
+  String approvalLabel = 'morphix-approved',
+}) =>
+    '''
+name: Morphix
+
+on:
+  push:
+    branches:
+      - $defaultBranch
+  pull_request:
+    types: [opened, synchronize, reopened, closed, labeled, unlabeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: write
+  issues: write
+
+concurrency:
+  group: morphix-\${{ github.event.pull_request.number || github.event.issue.number || github.ref }}-\${{ (github.event_name == 'issue_comment' || github.event.action == 'labeled' || github.event.action == 'unlabeled') && 'gate' || 'build' }}
+  cancel-in-progress: \${{ github.event_name == 'pull_request' }}
+
+jobs:
+  morphix:
+    if: >-
+      (github.event_name != 'issue_comment' && github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/morphix')) ||
+      github.event.label.name == '$approvalLabel'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pablostefan/morphix@$ref
+''';
+
+/// `azure-pipelines-morphix.yml` written by `morphix init`.
+String azurePipelineTemplate({
+  required String defaultBranch,
+  required String ref,
+}) =>
+    '''
+# Morphix: previews e revisao visual do design system.
+# PRs: adicione este pipeline em Branch policies > Build validation.
+trigger:
+  branches:
+    include:
+      - $defaultBranch
+
+resources:
+  repositories:
+    - repository: morphix
+      type: github
+      name: pablostefan/morphix
+      ref: refs/heads/$ref
+      endpoint: <github-connection>
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - template: templates/azure-pipelines/morphix.yml@morphix
+''';
+
+/// `include:` block for GitLab written by `morphix init`.
+String gitlabIncludeTemplate({required String ref}) =>
+    '''
+include:
+  - remote: https://raw.githubusercontent.com/pablostefan/morphix/$ref/templates/gitlab/morphix.gitlab-ci.yml
+''';

@@ -1,0 +1,52 @@
+# Morphix for GitLab CI.
+#
+# In the team's .gitlab-ci.yml:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/pablostefan/morphix/main/templates/gitlab/morphix.gitlab-ci.yml
+#
+# Then add a masked CI/CD variable MORPHIX_GITLAB_TOKEN (project access token
+# with the "api" scope, role Reporter or higher) so Morphix can write the MR
+# note, the commit status and read labels.
+variables:
+  MORPHIX_CONFIG: morphix.yaml
+  MORPHIX_STUDIO_REF: ''
+
+.morphix:
+  image: ghcr.io/cirruslabs/flutter:stable
+  variables:
+    GIT_DEPTH: '0'
+  before_script:
+    - |
+      if ! command -v node >/dev/null 2>&1; then
+        curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+        apt-get install -y nodejs
+      fi
+  script:
+    - |
+      set -euo pipefail
+      CONFIG="$CI_PROJECT_DIR/$MORPHIX_CONFIG"
+      if [[ ! -f "$CONFIG" ]]; then
+        echo "MX-101: morphix.yaml was not found at $CONFIG."
+        exit 1
+      fi
+      ROOT="$(dirname "$CONFIG")"
+      CATALOG="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+      cd "$ROOT/${CATALOG:-.}"
+      flutter pub get
+      args=(ci run --config "$CONFIG")
+      if [[ -n "$MORPHIX_STUDIO_REF" ]]; then args+=(--studio-ref "$MORPHIX_STUDIO_REF"); fi
+      dart run morphix "${args[@]}"
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - .morphix/site
+      - .morphix/report.json
+      - .morphix/comment.md
+
+morphix:
+  extends: .morphix
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:morphix/src/ci/ci_command.dart';
 import 'package:morphix/src/generator/morphix_doctor.dart';
 import 'package:morphix/src/generator/morphix_generator.dart';
 import 'package:morphix/src/generator/morphix_init.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   if (args.isEmpty || args.contains('--help') || args.contains('-h')) {
     _printUsage();
     exit(0);
@@ -23,6 +24,8 @@ void main(List<String> args) {
       _handleDoctor(rest);
     case 'serve':
       _handleServe(rest);
+    case 'ci':
+      exit(await runCiCommand(rest));
     default:
       stderr.writeln('Comando desconhecido: "$command".');
       _printUsage();
@@ -126,7 +129,8 @@ void _handleInit(List<String> args) {
   var dirPath = Directory.current.path;
   var catalogDir = 'morphix_ds_catalog';
   var defaultBranch = 'main';
-  var workflowRef = 'v0.3.0';
+  var workflowRef = 'main';
+  MorphixInitCi? ci;
   var withExample = false;
   var force = false;
 
@@ -144,6 +148,12 @@ void _handleInit(List<String> args) {
       defaultBranch = args[++i];
     } else if (arg == '--ref' && i + 1 < args.length) {
       workflowRef = args[++i];
+    } else if (arg == '--ci' && i + 1 < args.length) {
+      ci = MorphixInitCi.parse(args[++i]);
+      if (ci == null) {
+        stderr.writeln('--ci aceita github, azure, gitlab ou none.');
+        exit(64);
+      }
     } else {
       stderr.writeln('Argumento desconhecido para init: "$arg".');
       exit(64);
@@ -155,6 +165,7 @@ void _handleInit(List<String> args) {
     catalogDir: catalogDir,
     defaultBranch: defaultBranch,
     workflowRef: workflowRef,
+    ci: ci,
     withExample: withExample,
     force: force,
   );
@@ -169,20 +180,18 @@ void _handleInit(List<String> args) {
   stdout.writeln(
     'widgets_dirs detectado(s): ${result.detectedWidgetsDirs.join(', ')}',
   );
+  stdout.writeln('CI: ${result.ci.name}');
   stdout.writeln('');
   stdout.writeln('Proximos passos:');
-  stdout.writeln(
-    '  1. Rode "cd ${result.catalogDir} && dart run morphix generate"',
-  );
-  stdout.writeln(
-    '  2. Rode "dart run morphix doctor" na raiz para validar toda a configuracao',
-  );
-  stdout.writeln(
-    '  3. Ative Settings -> Pages (Source: Deploy from branch `gh-pages` `/`)',
-  );
-  stdout.writeln(
-    '  4. Faca push na branch "${result.defaultBranch}" para gerar a Base e o Studio.',
-  );
+  final steps = [
+    'Rode "cd ${result.catalogDir} && dart run morphix generate"',
+    'Rode "dart run morphix doctor" na raiz para validar a configuracao',
+    ...result.notes,
+    'Faca push na branch "${result.defaultBranch}" para publicar a Base e o Studio.',
+  ];
+  for (var i = 0; i < steps.length; i++) {
+    stdout.writeln('  ${i + 1}. ${steps[i]}');
+  }
 }
 
 void _handleDoctor(List<String> args) {
@@ -251,12 +260,13 @@ Uso:
       Com --check, valida se os arquivos estao sincronizados sem sobrescrever.
 
   dart run morphix init [opcoes]
-      Cria morphix.yaml e .github/workflows/morphix.yml na raiz do repositorio.
+      Cria morphix.yaml e o pipeline da CI do time na raiz do repositorio.
       Opcoes:
         --dir <caminho>           Raiz do repositorio (padrao: diretorio atual)
         --catalog-dir <caminho>   Diretorio do catalogo (padrao: morphix_ds_catalog)
         --default-branch <nome>   Branch base das PRs (padrao: main)
-        --ref <tag|branch>        Versao dos reusable workflows (padrao: v0.3.0)
+        --ref <tag|branch>        Versao do Morphix usada na CI (padrao: main)
+        --ci <github|azure|gitlab|none>  CI do time (padrao: detectada pelo repo)
         --with-example            Cria lib/main.dart e um widget SampleButton com @Morphix
         --force                   Sobrescreve arquivos existentes
 
@@ -265,5 +275,9 @@ Uso:
 
   dart run morphix serve [--dir <caminho>] [--device <id>]
       Gera o catalogo e abre com "flutter run -d chrome" (ou o device informado).
+
+  dart run morphix ci [run|context] [--config <arquivo>] [--studio-ref <tag>]
+      Pipeline de preview e revisao visual. Roda em GitHub Actions, Azure
+      Pipelines, GitLab CI ou qualquer CI (veja docs/ci.md).
 ''');
 }

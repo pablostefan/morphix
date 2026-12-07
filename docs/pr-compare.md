@@ -4,15 +4,18 @@ Este guia descreve como validar visualmente componentes alterados em Pull Reques
 
 ## Fluxo automatico na PR
 
-Quando uma PR e aberta ou atualizada, o workflow reutilizavel `reusable-preview.yml`:
+Quando uma PR e aberta ou atualizada, o `dart run morphix ci` (pela Action, pelo template do Azure ou do GitLab):
 
-1. Valida `dart run morphix generate --check`, `flutter analyze` e `flutter test`.
+1. Confere se `lib/morphix_catalog.g.dart` e `web/morphix_manifest.json` estao em dia (`MX-104` se nao estiverem).
 2. Compila o catalogo Flutter Web da branch Head com `--pwa-strategy=none` e cache-busting em `flutter_bootstrap.js` e `main.dart.js`.
-3. Captura snapshots Base vs Head em navegador headless (`tools/visual-diff`) em Light + Dark (conforme `morphix.yaml`), gerando `morphix-diff/report.json` com `%` por bounding-box do componente (`contentDiffPercent`) + `%` da tela e imagens `base.png`, `head.png` e `diff.png`.
-4. Atualiza atomicamente o `gh-pages` (Morphix Studio na raiz + `<branch-slug>/` + `morphix-branches.json`).
-5. **Somente apos o publish concluir**, publica o comentario `<!-- morphix-pr-compare -->` com status (`Novo`, `Alterado`, `Removido`), `%` de Pixel Diff e miniaturas Base/Heatmap/Head.
-6. Publica o Check Run nativo **`Morphix Visual Review`**. Quando `fail_on_changes: true` estiver ativo no `morphix.yaml`, a revisao visual pode ser aprovada comentando `/morphix approve` na PR ou aplicando a label configurada (`morphix-approved`).
-7. Quando a PR e fechada (`closed`) ou a branch e deletada, `reusable-cleanup.yml` remove `<branch-slug>/` do `gh-pages` e atualiza o comentario.
+3. Pega a Base publicada pela branch principal. Se ainda nao existir, compila a Base no proprio job (`diff.base_build`).
+4. Captura Base e Head em navegador headless (`tools/visual-diff`) em Light e Dark, gerando `morphix-diff/report.json` com o `%` do componente (`contentDiffPercent`), o `%` da tela e as imagens `base.png`, `head.png` e `diff.png`.
+5. Publica no destino de `previews.target` (gh-pages, bucket ou artifact): Studio na raiz, `<branch-slug>/` e `morphix-branches.json`.
+6. So depois do publish, cria ou atualiza o comentario `<!-- morphix-pr-compare -->` com o veredito, a tabela de componentes e miniaturas Base/Diff/Head.
+7. Marca o status **`Morphix Visual Review`** (Check Run no GitHub, PR status no Azure, commit status no GitLab). Com `fail_on_changes: true`, ele falha ate a label `morphix-approved` ser aplicada (no GitHub tambem vale `/morphix approve`).
+8. Quando a PR e fechada, o preview `<branch-slug>/` e removido.
+
+Detalhes de cada CI, permissoes e codigos de erro: [ci.md](ci.md).
 
 ## Modos de comparacao no Studio
 
@@ -37,7 +40,7 @@ A barra do Studio mostra os três modos principais; os outros ficam no menu **�
 - **Tema (`T`)**: `Light` e `Dark` sincronizados em Base, Head e nos snapshots CI do modo Diff.
 - **Escala de fonte**: `1.0x`, `1.25x`, `1.5x`, `2.0x`.
 - **Fundo do palco**: `Tema`, `Claro`, `Escuro` ou `Grid` quadriculado.
-- **Revisão & Review Gate**: filtre por `To review`, marque cada componente com **Mark reviewed** (`R`) e use **Approve changes** no rodapé para copiar `/morphix approve` e abrir a PR no GitHub.
+- **Revisão & Review Gate**: filtre por `To review`, marque cada componente com **Mark reviewed** (`R`) e use **Approve changes** no rodapé para copiar `/morphix approve` e abrir a PR (GitHub, Azure DevOps ou GitLab).
 
 ## Atalhos de teclado
 

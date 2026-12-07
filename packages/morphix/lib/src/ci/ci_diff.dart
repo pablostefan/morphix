@@ -1,0 +1,168 @@
+import 'dart:io';
+
+import 'ci_config.dart';
+import 'ci_errors.dart';
+import 'ci_process.dart';
+
+/// Status of a component between Base and Head.
+enum ComponentChange { added, modified, removed }
+
+/// Finds the components touched by a change, from the changed file list and
+/// the Base and Head manifests.
+Map<String, ComponentChange> detectChangedComponents({
+  required List<Map<String, Object?>> head,
+  required List<Map<String, Object?>> base,
+  required List<String> changedFiles,
+  required String catalogDir,
+  List<String> widgetsDirs = const [],
+}) {
+  final headById = {for (final c in head) '${c['id']}': c};
+  final baseById = {for (final c in base) '${c['id']}': c};
+  final files = changedFiles.map(_norm).toSet();
+  final result = <String, ComponentChange>{};
+
+  for (final entry in headById.entries) {
+    final id = entry.key;
+    final comp = entry.value;
+    if (baseById.isNotEmpty && !baseById.containsKey(id)) {
+      result[id] = ComponentChange.added;
+      continue;
+    }
+    final candidates = <String>{};
+    for (final key in ['previewFiles', 'sourcePaths']) {
+      final list = comp[key];
+      if (list is! List) continue;
+      for (final p in list) {
+        final n = _norm('$p');
+        candidates
+          ..add(n)
+          ..add('$catalogDir/$n');
+      }
+    }
+    for (final wd in widgetsDirs) {
+      candidates.add('${_norm(wd)}/$id.dart');
+    }
+    final baseComp = baseById[id];
+    final metaChanged =
+        baseComp != null &&
+        (baseComp['title'] != comp['title'] ||
+            baseComp['description'] != comp['description'] ||
+            '${baseComp['stories']}' != '${comp['stories']}');
+    if (metaChanged || candidates.any(files.contains)) {
+      result[id] = ComponentChange.modified;
+    }
+  }
+  for (final id in baseById.keys) {
+    if (!headById.containsKey(id)) result[id] = ComponentChange.removed;
+  }
+  return result;
+}
+
+String _norm(String p) =>
+    p.replaceAll(r'\', '/').replaceFirst(RegExp(r'^\./'), '').trim();
+
+/// Files changed between two commits, or empty when git cannot tell.
+List<String> gitChangedFiles(String rootDir, String baseSha, String headSha) {
+  if (baseSha.isEmpty || headSha.isEmpty) return const [];
+  // Make sure both commits are present in shallow clones.
+  runCapture('git', [
+    'fetch',
+    '--no-tags',
+    '--depth=200',
+    'origin',
+    baseSha,
+  ], workingDirectory: rootDir);
+  final out = runCapture('git', [
+    'diff',
+    '--name-only',
+    '--diff-filter=ACMRD',
+    '$baseSha...$headSha',
+  ], workingDirectory: rootDir);
+  final fallback =
+      out ??
+      runCapture('git', [
+        'diff',
+        '--name-only',
+        '--diff-filter=ACMRD',
+        baseSha,
+        headSha,
+      ], workingDirectory: rootDir);
+  if (fallback == null) return const [];
+  return fallback
+      .split('\n')
+      .map((l) => l.trim())
+      .where((l) => l.isNotEmpty)
+      .toList();
+}
+
+/// Runs the Node pixel-diff runner (Playwright + pixelmatch).
+Future<void> runVisualDiff({
+  required String runnerDir,
+  required String baseDir,
+  required String headDir,
+  required String outDir,
+  required DiffConfig diff,
+  required List<String> componentIds,
+  required Map<String, String> meta,
+}) async {
+  requireCommand('node', why: 'the visual diff runs on Node.js 20+');
+  requireCommand('npm', why: 'installs the visual diff runner');
+
+  logStep('Installing the visual diff runner');
+  final hasLock = File('$runnerDir/package-lock.json').existsSync();
+  await runStreaming(
+    'npm',
+    [if (hasLock) 'ci' else 'install', '--omit=dev', '--no-audit', '--no-fund'],
+    workingDirectory: runnerDir,
+    failCode: MorphixCiCode.diffFailed,
+  );
+
+  final hasChrome = [
+    Platform.environment['CHROME_PATH'],
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].whereType<String>().any((p) => p.isNotEmpty && File(p).existsSync());
+  if (!hasChrome) {
+    await runStreaming(
+      'npx',
+      ['playwright-core', 'install', 'chromium', '--with-deps'],
+      workingDirectory: runnerDir,
+      failCode: MorphixCiCode.diffFailed,
+    );
+  }
+
+  logStep('Capturing Base and Head and comparing pixels');
+  await runStreaming(
+    'node',
+    [
+      '$runnerDir/src/run-diff.mjs',
+      '--base-dir',
+      baseDir,
+      '--head-dir',
+      headDir,
+      '--out-dir',
+      outDir,
+      '--components',
+      componentIds.join(','),
+      '--scope',
+      diff.scope,
+      '--themes',
+      diff.themes.join(','),
+      '--width',
+      '${diff.width}',
+      '--height',
+      '${diff.height}',
+      '--text-scale',
+      '${diff.textScale}',
+      '--threshold',
+      '${diff.threshold}',
+      '--min-diff-percent',
+      '${diff.minDiffPercent}',
+      for (final e in meta.entries) ...['--${e.key}', e.value],
+    ],
+    workingDirectory: runnerDir,
+    failCode: MorphixCiCode.diffFailed,
+  );
+}

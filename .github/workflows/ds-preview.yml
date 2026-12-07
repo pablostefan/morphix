@@ -5,7 +5,9 @@ on:
     branches:
       - main
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, synchronize, reopened, closed, labeled, unlabeled]
+  issue_comment:
+    types: [created]
   workflow_dispatch:
 
 permissions:
@@ -15,18 +17,40 @@ permissions:
   issues: write
 
 concurrency:
-  group: morphix-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: morphix-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}-${{ (github.event_name == 'issue_comment' || github.event.action == 'labeled' || github.event.action == 'unlabeled') && 'gate' || 'build' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  morphix:
-    if: github.event_name != 'pull_request' || github.event.action != 'closed'
-    uses: ./.github/workflows/reusable-preview.yml
-    with:
-      config_path: morphix.yaml
+  # Tests of this repository (the Morphix SDK, the example design system and
+  # catalog). Teams using Morphix keep their own test jobs.
+  checks:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled' && github.event.action != 'unlabeled')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Analyze and test
+        shell: bash
+        run: |
+          set -euo pipefail
+          for dir in packages/morphix morphix_design_system morphix_ds_catalog; do
+            echo "::group::$dir"
+            (cd "$dir" && flutter pub get && flutter analyze && flutter test)
+            echo "::endgroup::"
+          done
+          (cd morphix_ds_catalog && dart run morphix generate --check)
 
-  morphix-cleanup:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
-    uses: ./.github/workflows/reusable-cleanup.yml
-    with:
-      config_path: morphix.yaml
+  # Dogfooding: the same action teams use, from this checkout.
+  morphix:
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request && startsWith(github.event.comment.body, '/morphix'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./

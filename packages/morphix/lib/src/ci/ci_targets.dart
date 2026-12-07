@@ -1,0 +1,621 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'ci_config.dart';
+import 'ci_context.dart';
+import 'ci_errors.dart';
+import 'ci_process.dart';
+
+/// Where previews are published: the Studio at the root, one folder per
+/// branch slug and `morphix-branches.json` listing them.
+abstract class PreviewTarget {
+  /// Public URL of the site root, ending without a slash. Empty when the
+  /// target has no public URL (artifact).
+  String get baseUrl;
+
+  /// `--base-href` for a branch build.
+  String baseHref(String slug);
+
+  /// Copies the published build of [slug] into [dest]. Returns false when
+  /// that branch has no published build.
+  Future<bool> fetchBranch(String slug, Directory dest);
+
+  /// Publishes [site] as [slug] and [studio] at the root.
+  Future<void> publish({
+    required Directory site,
+    required String slug,
+    required Directory? studio,
+  });
+
+  /// Removes the preview of [slug].
+  Future<void> remove(String slug);
+
+  static PreviewTarget create(
+    MorphixCiConfig config,
+    CiContext ctx, {
+    required String workDir,
+  }) {
+    final p = config.previews;
+    return switch (p.target) {
+      PreviewTargetKind.ghPages => GhPagesTarget(
+        config: config,
+        ctx: ctx,
+        workDir: workDir,
+      ),
+      PreviewTargetKind.bucket => BucketTarget(
+        config: config,
+        workDir: workDir,
+      ),
+      PreviewTargetKind.artifact => ArtifactTarget(
+        config: config,
+        siteDir: '${config.rootDir}/.morphix/site',
+      ),
+    };
+  }
+}
+
+/// Rewrites `morphix-branches.json` in [siteRoot] from the manifests of every
+/// branch folder.
+void writeBranchesIndex(Directory siteRoot, String defaultBranch) {
+  final branches = <Map<String, Object?>>[];
+  if (siteRoot.existsSync()) {
+    final dirs = siteRoot.listSync().whereType<Directory>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final dir in dirs) {
+      final slug = dir.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+      if (slug.startsWith('.') || slug == 'assets') continue;
+      final file = File('${dir.path}/morphix_manifest.json');
+      if (!file.existsSync()) continue;
+      try {
+        final m = jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+        final build = (m['build'] as Map?) ?? const {};
+        branches.add({
+          'slug': slug,
+          'branch': build['branch'] ?? slug,
+          'shortSha': build['shortSha'] ?? '',
+          'builtAt': build['builtAt'] ?? '',
+          'componentCount': (m['components'] as List?)?.length ?? 0,
+        });
+      } on Object {
+        continue;
+      }
+    }
+  }
+  final defaultSlug = slugify(defaultBranch);
+  branches.sort((a, b) {
+    final ad = a['slug'] == defaultSlug ? 0 : 1;
+    final bd = b['slug'] == defaultSlug ? 0 : 1;
+    if (ad != bd) return ad - bd;
+    return '${a['slug']}'.compareTo('${b['slug']}');
+  });
+  final payload = {
+    'generatedAt': DateTime.now()
+        .toUtc()
+        .toIso8601String()
+        .split('.')
+        .first
+        .replaceFirst(RegExp(r'$'), 'Z'),
+    'defaultBranch': defaultBranch,
+    'branches': branches,
+  };
+  File('${siteRoot.path}/morphix-branches.json').writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert(payload)}\n',
+  );
+}
+
+void _placeSite(
+  Directory root, {
+  required Directory site,
+  required String slug,
+  required Directory? studio,
+}) {
+  root.createSync(recursive: true);
+  if (studio != null) {
+    deleteIfExists('${root.path}/assets');
+    copyDirectory(studio, root);
+  }
+  File('${root.path}/.nojekyll').writeAsStringSync('');
+  final target = '${root.path}/$slug';
+  deleteIfExists(target);
+  copyDirectory(site, Directory(target));
+}
+
+String _pathOf(String url) {
+  final uri = Uri.tryParse(url);
+  final path = uri?.path ?? '';
+  return path.endsWith('/') ? path.substring(0, path.length - 1) : path;
+}
+
+// ---------------------------------------------------------------------------
+
+class GhPagesTarget implements PreviewTarget {
+  GhPagesTarget({
+    required this.config,
+    required this.ctx,
+    required this.workDir,
+  });
+
+  final MorphixCiConfig config;
+  final CiContext ctx;
+  final String workDir;
+
+  String get _branch => config.previews.ghPagesBranch;
+  String get _repoName => ctx.repoSlug.split('/').last;
+
+  @override
+  String get baseUrl {
+    if (config.previews.publicUrl.isNotEmpty) {
+      return config.previews.publicUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    final parts = ctx.repoSlug.split('/');
+    if (parts.length != 2) return '';
+    return 'https://${parts.first.toLowerCase()}.github.io/${parts.last}';
+  }
+
+  @override
+  String baseHref(String slug) {
+    final root = config.previews.publicUrl.isNotEmpty
+        ? _pathOf(config.previews.publicUrl)
+        : '/$_repoName';
+    return '$root/$slug/';
+  }
+
+  String get _remote {
+    final token = ctx.token;
+    final host = ctx.provider == CiProvider.github
+        ? Uri.tryParse(
+                Platform.environment['GITHUB_SERVER_URL'] ??
+                    'https://github.com',
+              )?.host ??
+              'github.com'
+        : 'github.com';
+    return token.isEmpty
+        ? 'https://$host/${ctx.repoSlug}.git'
+        : 'https://x-access-token:$token@$host/${ctx.repoSlug}.git';
+  }
+
+  Future<Directory?> _clone(String dest) async {
+    deleteIfExists(dest);
+    final exists = runCapture('git', [
+      'ls-remote',
+      '--exit-code',
+      '--heads',
+      _remote,
+      _branch,
+    ]);
+    if (exists == null) return null;
+    await runStreaming(
+      'git',
+      ['clone', '--branch', _branch, '--depth', '1', _remote, dest],
+      failCode: MorphixCiCode.publishFailed,
+      redact: ctx.token.isEmpty ? null : ctx.token,
+    );
+    return Directory(dest);
+  }
+
+  @override
+  Future<bool> fetchBranch(String slug, Directory dest) async {
+    final clone = await _clone('$workDir/pages-read');
+    if (clone == null) return false;
+    final src = Directory('${clone.path}/$slug');
+    if (!File('${src.path}/index.html').existsSync()) return false;
+    deleteIfExists(dest.path);
+    copyDirectory(src, dest);
+    return true;
+  }
+
+  @override
+  Future<void> publish({
+    required Directory site,
+    required String slug,
+    required Directory? studio,
+  }) async {
+    await _commitWith('deploy $slug (${ctx.shortSha})', (root) {
+      _placeSite(root, site: site, slug: slug, studio: studio);
+    });
+  }
+
+  @override
+  Future<void> remove(String slug) async {
+    await _commitWith('remove $slug', (root) {
+      deleteIfExists('${root.path}/$slug');
+    }, createIfMissing: false);
+  }
+
+  Future<void> _commitWith(
+    String message,
+    void Function(Directory root) change, {
+    bool createIfMissing = true,
+  }) async {
+    final dest = '$workDir/pages-write';
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      var root = await _clone(dest);
+      if (root == null) {
+        if (!createIfMissing) return;
+        root = Directory(dest)..createSync(recursive: true);
+        await runStreaming('git', ['init', '-q'], workingDirectory: dest);
+        await runStreaming('git', [
+          'checkout',
+          '-q',
+          '--orphan',
+          _branch,
+        ], workingDirectory: dest);
+      }
+      change(root);
+      writeBranchesIndex(root, config.defaultBranch);
+      final git = [
+        '-c',
+        'user.name=morphix[bot]',
+        '-c',
+        'user.email=morphix-bot@users.noreply.github.com',
+      ];
+      await runStreaming('git', ['add', '-A'], workingDirectory: dest);
+      if (runCapture('git', [
+            'diff',
+            '--cached',
+            '--quiet',
+          ], workingDirectory: dest) !=
+          null) {
+        logInfo('Nothing changed on $_branch.');
+        return;
+      }
+      await runStreaming('git', [
+        ...git,
+        'commit',
+        '-q',
+        '-m',
+        'chore(morphix): $message',
+      ], workingDirectory: dest);
+      final pushed = Process.runSync('git', [
+        'push',
+        _remote,
+        'HEAD:$_branch',
+      ], workingDirectory: dest);
+      if (pushed.exitCode == 0) {
+        logInfo('Published to $_branch (attempt $attempt).');
+        return;
+      }
+      final err = '${pushed.stderr}';
+      if (err.contains('403') || err.contains('denied')) {
+        throw MorphixCiError.of(
+          MorphixCiCode.ghPagesPermission,
+          detail: 'git push to $_branch was refused.',
+        );
+      }
+      logWarn('Push to $_branch failed (attempt $attempt), retrying.');
+      await Future<void>.delayed(Duration(seconds: 2 * attempt));
+    }
+    throw MorphixCiError.of(
+      MorphixCiCode.publishFailed,
+      detail: 'Could not push to $_branch after 3 attempts.',
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+/// S3, R2, Azure Blob or GCS, through the provider's own CLI. Credentials come
+/// from the environment (OIDC or keys), never from morphix.yaml.
+class BucketTarget implements PreviewTarget {
+  BucketTarget({required this.config, required this.workDir});
+
+  final MorphixCiConfig config;
+  final String workDir;
+
+  BucketConfig get _b => config.previews.bucket!;
+  String get _prefix => _b.prefix.isEmpty ? '' : '${_b.prefix}/';
+
+  @override
+  String get baseUrl {
+    final url = config.previews.publicUrl.replaceAll(RegExp(r'/+$'), '');
+    return _b.prefix.isEmpty ? url : '$url/${_b.prefix}';
+  }
+
+  @override
+  String baseHref(String slug) => '${_pathOf(baseUrl)}/$slug/';
+
+  String _uri(String key) => switch (_b.provider) {
+    BucketProvider.s3 || BucketProvider.r2 => 's3://${_b.name}/$_prefix$key',
+    BucketProvider.gcs => 'gs://${_b.name}/$_prefix$key',
+    BucketProvider.azure => '$_prefix$key',
+  };
+
+  List<String> get _awsExtra => [
+    if (_b.endpoint.isNotEmpty) ...['--endpoint-url', _b.endpoint],
+    if (_b.region.isNotEmpty) ...['--region', _b.region],
+  ];
+
+  String get _tool => switch (_b.provider) {
+    BucketProvider.s3 || BucketProvider.r2 => 'aws',
+    BucketProvider.azure => 'az',
+    BucketProvider.gcs => 'gcloud',
+  };
+
+  Future<void> _run(List<String> args, {bool optional = false}) async {
+    requireCommand(_tool, why: 'publishes previews to ${_b.provider.name}');
+    if (optional) {
+      final r = Process.runSync(_tool, args, runInShell: Platform.isWindows);
+      if (r.exitCode != 0) logInfo('(skipped: $_tool ${args.first})');
+      return;
+    }
+    try {
+      await runStreaming(
+        _tool,
+        args,
+        failCode: MorphixCiCode.bucketCredentials,
+      );
+    } on MorphixCiError catch (e) {
+      if (e.code == MorphixCiCode.toolMissing) rethrow;
+      throw MorphixCiError.of(
+        MorphixCiCode.bucketCredentials,
+        detail: '$_tool ${args.take(3).join(' ')} failed.',
+      );
+    }
+  }
+
+  Future<void> _download(String key, String dest) async {
+    Directory(dest).createSync(recursive: true);
+    switch (_b.provider) {
+      case BucketProvider.s3:
+      case BucketProvider.r2:
+        await _run([
+          's3',
+          'sync',
+          _uri(key),
+          dest,
+          ..._awsExtra,
+          '--only-show-errors',
+        ], optional: true);
+      case BucketProvider.gcs:
+        await _run([
+          'storage',
+          'rsync',
+          '--recursive',
+          _uri(key),
+          dest,
+        ], optional: true);
+      case BucketProvider.azure:
+        await _run([
+          'storage',
+          'blob',
+          'download-batch',
+          '--account-name',
+          _b.account,
+          '--auth-mode',
+          'login',
+          '--source',
+          _b.name,
+          '--destination',
+          dest,
+          '--pattern',
+          '${_uri(key)}*',
+          '--only-show-errors',
+        ], optional: true);
+    }
+  }
+
+  Future<void> _upload(String src, String key, {bool delete = true}) async {
+    switch (_b.provider) {
+      case BucketProvider.s3:
+      case BucketProvider.r2:
+        await _run([
+          's3',
+          'sync',
+          src,
+          _uri(key),
+          ..._awsExtra,
+          if (delete) '--delete',
+          '--only-show-errors',
+        ]);
+      case BucketProvider.gcs:
+        await _run([
+          'storage',
+          'rsync',
+          '--recursive',
+          if (delete) '--delete-unmatched-destination-objects',
+          src,
+          _uri(key),
+        ]);
+      case BucketProvider.azure:
+        await _run([
+          'storage',
+          'blob',
+          'upload-batch',
+          '--account-name',
+          _b.account,
+          '--auth-mode',
+          'login',
+          '--destination',
+          _b.name,
+          '--destination-path',
+          _uri(key),
+          '--source',
+          src,
+          '--overwrite',
+          '--only-show-errors',
+        ]);
+    }
+  }
+
+  Future<void> _deletePrefix(String key) async {
+    switch (_b.provider) {
+      case BucketProvider.s3:
+      case BucketProvider.r2:
+        await _run([
+          's3',
+          'rm',
+          _uri(key),
+          '--recursive',
+          ..._awsExtra,
+          '--only-show-errors',
+        ]);
+      case BucketProvider.gcs:
+        await _run([
+          'storage',
+          'rm',
+          '--recursive',
+          '${_uri(key)}**',
+        ], optional: true);
+      case BucketProvider.azure:
+        await _run([
+          'storage',
+          'blob',
+          'delete-batch',
+          '--account-name',
+          _b.account,
+          '--auth-mode',
+          'login',
+          '--source',
+          _b.name,
+          '--pattern',
+          '${_uri(key)}*',
+          '--only-show-errors',
+        ]);
+    }
+  }
+
+  @override
+  Future<bool> fetchBranch(String slug, Directory dest) async {
+    deleteIfExists(dest.path);
+    await _download('$slug/', dest.path);
+    // Azure keeps the blob path under the destination folder.
+    final nested = Directory('${dest.path}/$_prefix$slug');
+    if (_b.provider == BucketProvider.azure && nested.existsSync()) {
+      final tmp = Directory('${dest.path}.tmp');
+      deleteIfExists(tmp.path);
+      nested.renameSync(tmp.path);
+      deleteIfExists(dest.path);
+      tmp.renameSync(dest.path);
+    }
+    return File('${dest.path}/index.html').existsSync();
+  }
+
+  @override
+  Future<void> publish({
+    required Directory site,
+    required String slug,
+    required Directory? studio,
+  }) async {
+    await _upload(site.path, '$slug/');
+    if (studio != null) await _upload(studio.path, '', delete: false);
+    await _refreshIndex();
+  }
+
+  @override
+  Future<void> remove(String slug) async {
+    await _deletePrefix('$slug/');
+    await _refreshIndex();
+  }
+
+  /// Rebuilds morphix-branches.json from the manifests in the bucket.
+  Future<void> _refreshIndex() async {
+    final scratch = Directory('$workDir/bucket-index');
+    deleteIfExists(scratch.path);
+    scratch.createSync(recursive: true);
+    final slugs = await _listSlugs();
+    for (final slug in slugs) {
+      final dir = Directory('${scratch.path}/$slug')..createSync();
+      await _download('$slug/morphix_manifest.json', dir.path);
+      final nested = File('${dir.path}/$_prefix$slug/morphix_manifest.json');
+      final flat = File('${dir.path}/morphix_manifest.json');
+      if (!flat.existsSync() && nested.existsSync()) nested.copySync(flat.path);
+    }
+    writeBranchesIndex(scratch, config.defaultBranch);
+    final index = Directory('$workDir/bucket-index-out')
+      ..createSync(recursive: true);
+    File(
+      '${scratch.path}/morphix-branches.json',
+    ).copySync('${index.path}/morphix-branches.json');
+    await _upload(index.path, '', delete: false);
+  }
+
+  Future<List<String>> _listSlugs() async {
+    String? out;
+    switch (_b.provider) {
+      case BucketProvider.s3:
+      case BucketProvider.r2:
+        out = runCapture('aws', ['s3', 'ls', _uri(''), ..._awsExtra]);
+        return [
+          for (final line in (out ?? '').split('\n'))
+            if (line.trim().startsWith('PRE '))
+              line.trim().substring(4).replaceAll('/', ''),
+        ];
+      case BucketProvider.gcs:
+        out = runCapture('gcloud', ['storage', 'ls', _uri('')]);
+        return [
+          for (final line in (out ?? '').split('\n'))
+            if (line.trim().endsWith('/'))
+              line.trim().split('/').where((s) => s.isNotEmpty).last,
+        ];
+      case BucketProvider.azure:
+        out = runCapture('az', [
+          'storage',
+          'blob',
+          'list',
+          '--account-name',
+          _b.account,
+          '--auth-mode',
+          'login',
+          '--container-name',
+          _b.name,
+          '--prefix',
+          _prefix,
+          '--delimiter',
+          '/',
+          '--query',
+          '[].name',
+          '-o',
+          'tsv',
+        ]);
+        return [
+          for (final line in (out ?? '').split('\n'))
+            if (line.trim().endsWith('/'))
+              line.trim().substring(_prefix.length).replaceAll('/', ''),
+        ];
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+/// Writes the site to `.morphix/site` so the CI uploads it as an artifact.
+/// Nothing is public: the reviewer downloads it and runs `morphix serve`.
+class ArtifactTarget implements PreviewTarget {
+  ArtifactTarget({required this.config, required this.siteDir});
+
+  final MorphixCiConfig config;
+  final String siteDir;
+
+  @override
+  String get baseUrl =>
+      config.previews.publicUrl.replaceAll(RegExp(r'/+$'), '');
+
+  @override
+  String baseHref(String slug) => '/$slug/';
+
+  @override
+  Future<bool> fetchBranch(String slug, Directory dest) async {
+    final src = Directory('$siteDir/$slug');
+    if (!File('${src.path}/index.html').existsSync()) return false;
+    deleteIfExists(dest.path);
+    copyDirectory(src, dest);
+    return true;
+  }
+
+  @override
+  Future<void> publish({
+    required Directory site,
+    required String slug,
+    required Directory? studio,
+  }) async {
+    final root = Directory(siteDir);
+    _placeSite(root, site: site, slug: slug, studio: studio);
+    writeBranchesIndex(root, config.defaultBranch);
+    logInfo('Site written to $siteDir (upload it as a CI artifact).');
+  }
+
+  @override
+  Future<void> remove(String slug) async {
+    deleteIfExists('$siteDir/$slug');
+  }
+}

@@ -1,0 +1,324 @@
+import 'dart:convert';
+import 'dart:io';
+
+/// The CI platform running `morphix ci`.
+enum CiProvider { github, azure, gitlab, local }
+
+/// What triggered the run.
+enum CiEvent {
+  /// A pull / merge request was opened or updated.
+  pullRequest,
+
+  /// A pull / merge request was closed or merged.
+  pullRequestClosed,
+
+  /// A push to a branch (usually the default branch).
+  push,
+
+  /// A comment on a pull request (GitHub `/morphix approve`).
+  comment,
+
+  /// A label was added to or removed from a pull request. Only the review
+  /// status is re-evaluated; nothing is rebuilt.
+  label,
+}
+
+/// Everything Morphix needs to know about the current run, read from the
+/// environment variables each CI sets.
+class CiContext {
+  const CiContext({
+    required this.provider,
+    required this.event,
+    required this.branch,
+    required this.sha,
+    this.baseBranch = '',
+    this.baseSha = '',
+    this.prNumber = '',
+    this.prUrl = '',
+    this.isFork = false,
+    this.repoSlug = '',
+    this.runUrl = '',
+    this.token = '',
+    this.apiUrl = '',
+    this.projectId = '',
+  });
+
+  final CiProvider provider;
+  final CiEvent event;
+  final String branch;
+  final String sha;
+  final String baseBranch;
+  final String baseSha;
+
+  /// PR number (GitHub), pull request id (Azure) or MR iid (GitLab).
+  final String prNumber;
+  final String prUrl;
+  final bool isFork;
+
+  /// `owner/repo` on GitHub, `path/to/project` on GitLab, repository name
+  /// on Azure DevOps.
+  final String repoSlug;
+  final String runUrl;
+
+  /// Token used for PR feedback. Never printed.
+  final String token;
+
+  /// REST base URL for the provider API.
+  final String apiUrl;
+
+  /// GitLab project id, Azure repository id.
+  final String projectId;
+
+  bool get isPullRequest =>
+      event == CiEvent.pullRequest ||
+      event == CiEvent.pullRequestClosed ||
+      event == CiEvent.label ||
+      event == CiEvent.comment;
+
+  String get branchSlug => slugify(branch);
+  String get baseSlug => slugify(baseBranch);
+  String get shortSha => sha.length > 12 ? sha.substring(0, 12) : sha;
+  String get baseShortSha =>
+      baseSha.length > 12 ? baseSha.substring(0, 12) : baseSha;
+
+  /// Detects the provider from [env] (defaults to the process environment).
+  static CiContext detect({
+    Map<String, String>? env,
+    String defaultBranch = 'main',
+  }) {
+    final e = env ?? Platform.environment;
+    if (e['GITHUB_ACTIONS'] == 'true') return _github(e, defaultBranch);
+    if (e['TF_BUILD'] == 'True' || e['TF_BUILD'] == 'true') {
+      return _azure(e, defaultBranch);
+    }
+    if (e['GITLAB_CI'] == 'true') return _gitlab(e, defaultBranch);
+    return _local(e, defaultBranch);
+  }
+
+  static CiContext _github(Map<String, String> e, String defaultBranch) {
+    final eventName = e['GITHUB_EVENT_NAME'] ?? '';
+    Map<String, Object?> payload = const {};
+    final eventPath = e['GITHUB_EVENT_PATH'];
+    if (eventPath != null && File(eventPath).existsSync()) {
+      try {
+        payload =
+            jsonDecode(File(eventPath).readAsStringSync())
+                as Map<String, Object?>;
+      } on FormatException {
+        payload = const {};
+      }
+    }
+    final repo = e['GITHUB_REPOSITORY'] ?? '';
+    final server = e['GITHUB_SERVER_URL'] ?? 'https://github.com';
+    final runUrl = '$server/$repo/actions/runs/${e['GITHUB_RUN_ID'] ?? ''}';
+    final token = e['MORPHIX_TOKEN'] ?? e['GITHUB_TOKEN'] ?? '';
+    final api = e['GITHUB_API_URL'] ?? 'https://api.github.com';
+
+    final pr = _obj(payload['pull_request']);
+    if (eventName.startsWith('pull_request') && pr.isNotEmpty) {
+      final head = _obj(pr['head']);
+      final base = _obj(pr['base']);
+      final headRepo = _obj(head['repo']);
+      final action = payload['action'];
+      final event = switch (action) {
+        'closed' => CiEvent.pullRequestClosed,
+        'labeled' || 'unlabeled' => CiEvent.label,
+        _ => CiEvent.pullRequest,
+      };
+      return CiContext(
+        provider: CiProvider.github,
+        event: event,
+        branch: '${head['ref'] ?? e['GITHUB_HEAD_REF'] ?? ''}',
+        sha: '${head['sha'] ?? e['GITHUB_SHA'] ?? ''}',
+        baseBranch: '${base['ref'] ?? e['GITHUB_BASE_REF'] ?? defaultBranch}',
+        baseSha: '${base['sha'] ?? ''}',
+        prNumber: '${pr['number'] ?? ''}',
+        prUrl: '${pr['html_url'] ?? ''}',
+        isFork: headRepo.isNotEmpty && headRepo['full_name'] != repo,
+        repoSlug: repo,
+        runUrl: runUrl,
+        token: token,
+        apiUrl: api,
+      );
+    }
+
+    final issue = _obj(payload['issue']);
+    if (eventName == 'issue_comment' && issue['pull_request'] != null) {
+      return CiContext(
+        provider: CiProvider.github,
+        event: CiEvent.comment,
+        branch: e['GITHUB_REF_NAME'] ?? defaultBranch,
+        sha: e['GITHUB_SHA'] ?? '',
+        prNumber: '${issue['number'] ?? ''}',
+        prUrl: '${issue['html_url'] ?? ''}',
+        repoSlug: repo,
+        runUrl: runUrl,
+        token: token,
+        apiUrl: api,
+      );
+    }
+
+    return CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.push,
+      branch: e['GITHUB_REF_NAME'] ?? defaultBranch,
+      sha: e['GITHUB_SHA'] ?? '',
+      repoSlug: repo,
+      runUrl: runUrl,
+      token: token,
+      apiUrl: api,
+    );
+  }
+
+  static CiContext _azure(Map<String, String> e, String defaultBranch) {
+    final collection = (e['SYSTEM_COLLECTIONURI'] ?? '').replaceAll(
+      RegExp(r'/+$'),
+      '',
+    );
+    final project = e['SYSTEM_TEAMPROJECT'] ?? '';
+    final repoId = e['BUILD_REPOSITORY_ID'] ?? '';
+    final repoName = e['BUILD_REPOSITORY_NAME'] ?? '';
+    final buildId = e['BUILD_BUILDID'] ?? '';
+    final runUrl =
+        '$collection/${Uri.encodeComponent(project)}'
+        '/_build/results?buildId=$buildId';
+    final token = e['MORPHIX_TOKEN'] ?? e['SYSTEM_ACCESSTOKEN'] ?? '';
+    final api = '$collection/${Uri.encodeComponent(project)}/_apis';
+
+    final prId = e['SYSTEM_PULLREQUEST_PULLREQUESTID'] ?? '';
+    if ((e['BUILD_REASON'] ?? '') == 'PullRequest' && prId.isNotEmpty) {
+      final source = _stripRefs(e['SYSTEM_PULLREQUEST_SOURCEBRANCH'] ?? '');
+      final target = _stripRefs(e['SYSTEM_PULLREQUEST_TARGETBRANCH'] ?? '');
+      return CiContext(
+        provider: CiProvider.azure,
+        event: CiEvent.pullRequest,
+        branch: source,
+        // Azure builds a merge commit; the PR head is the source commit.
+        sha:
+            e['SYSTEM_PULLREQUEST_SOURCECOMMITID'] ??
+            e['BUILD_SOURCEVERSION'] ??
+            '',
+        baseBranch: target.isEmpty ? defaultBranch : target,
+        prNumber: prId,
+        prUrl:
+            '$collection/${Uri.encodeComponent(project)}/_git/'
+            '${Uri.encodeComponent(repoName)}/pullrequest/$prId',
+        isFork: (e['SYSTEM_PULLREQUEST_ISFORK'] ?? '').toLowerCase() == 'true',
+        repoSlug: repoName,
+        runUrl: runUrl,
+        token: token,
+        apiUrl: api,
+        projectId: repoId,
+      );
+    }
+
+    return CiContext(
+      provider: CiProvider.azure,
+      event: CiEvent.push,
+      branch: _stripRefs(e['BUILD_SOURCEBRANCH'] ?? defaultBranch),
+      sha: e['BUILD_SOURCEVERSION'] ?? '',
+      repoSlug: repoName,
+      runUrl: runUrl,
+      token: token,
+      apiUrl: api,
+      projectId: repoId,
+    );
+  }
+
+  static CiContext _gitlab(Map<String, String> e, String defaultBranch) {
+    final token = e['MORPHIX_GITLAB_TOKEN'] ?? e['MORPHIX_TOKEN'] ?? '';
+    final common = (
+      repoSlug: e['CI_PROJECT_PATH'] ?? '',
+      runUrl: e['CI_PIPELINE_URL'] ?? '',
+      api: e['CI_API_V4_URL'] ?? 'https://gitlab.com/api/v4',
+      projectId: e['CI_PROJECT_ID'] ?? '',
+    );
+    final iid = e['CI_MERGE_REQUEST_IID'] ?? '';
+    if (iid.isNotEmpty) {
+      final projectUrl = e['CI_PROJECT_URL'] ?? '';
+      return CiContext(
+        provider: CiProvider.gitlab,
+        event: CiEvent.pullRequest,
+        branch: e['CI_MERGE_REQUEST_SOURCE_BRANCH_NAME'] ?? '',
+        sha: e['CI_COMMIT_SHA'] ?? '',
+        baseBranch: e['CI_MERGE_REQUEST_TARGET_BRANCH_NAME'] ?? defaultBranch,
+        baseSha: e['CI_MERGE_REQUEST_DIFF_BASE_SHA'] ?? '',
+        prNumber: iid,
+        prUrl: '$projectUrl/-/merge_requests/$iid',
+        isFork:
+            (e['CI_MERGE_REQUEST_SOURCE_PROJECT_ID'] ?? '').isNotEmpty &&
+            e['CI_MERGE_REQUEST_SOURCE_PROJECT_ID'] != e['CI_PROJECT_ID'],
+        repoSlug: common.repoSlug,
+        runUrl: common.runUrl,
+        token: token,
+        apiUrl: common.api,
+        projectId: common.projectId,
+      );
+    }
+    return CiContext(
+      provider: CiProvider.gitlab,
+      event: CiEvent.push,
+      branch: e['CI_COMMIT_BRANCH'] ?? e['CI_COMMIT_REF_NAME'] ?? defaultBranch,
+      sha: e['CI_COMMIT_SHA'] ?? '',
+      repoSlug: common.repoSlug,
+      runUrl: common.runUrl,
+      token: token,
+      apiUrl: common.api,
+      projectId: common.projectId,
+    );
+  }
+
+  static CiContext _local(Map<String, String> e, String defaultBranch) {
+    String git(List<String> args) {
+      try {
+        final r = Process.runSync('git', args);
+        return r.exitCode == 0 ? (r.stdout as String).trim() : '';
+      } on ProcessException {
+        return '';
+      }
+    }
+
+    final branch =
+        e['MORPHIX_BRANCH'] ?? git(['rev-parse', '--abbrev-ref', 'HEAD']);
+    final base = e['MORPHIX_BASE_BRANCH'] ?? '';
+    return CiContext(
+      provider: CiProvider.local,
+      event: base.isNotEmpty ? CiEvent.pullRequest : CiEvent.push,
+      branch: branch.isEmpty ? defaultBranch : branch,
+      sha: e['MORPHIX_SHA'] ?? git(['rev-parse', 'HEAD']),
+      baseBranch: base,
+      baseSha: e['MORPHIX_BASE_SHA'] ?? '',
+      prNumber: e['MORPHIX_PR_NUMBER'] ?? '',
+      prUrl: e['MORPHIX_PR_URL'] ?? '',
+      token: e['MORPHIX_TOKEN'] ?? '',
+    );
+  }
+
+  /// Returns a copy with fields replaced (used by tests and CLI flags).
+  CiContext copyWith({String? sha, String? baseSha, CiEvent? event}) =>
+      CiContext(
+        provider: provider,
+        event: event ?? this.event,
+        branch: branch,
+        sha: sha ?? this.sha,
+        baseBranch: baseBranch,
+        baseSha: baseSha ?? this.baseSha,
+        prNumber: prNumber,
+        prUrl: prUrl,
+        isFork: isFork,
+        repoSlug: repoSlug,
+        runUrl: runUrl,
+        token: token,
+        apiUrl: apiUrl,
+        projectId: projectId,
+      );
+}
+
+/// Folder-safe branch name, shared by every destination and the Studio.
+String slugify(String name) =>
+    name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '-');
+
+String _stripRefs(String ref) => ref.replaceFirst(RegExp(r'^refs/heads/'), '');
+
+Map<String, Object?> _obj(Object? value) =>
+    value is Map<String, Object?> ? value : const <String, Object?>{};

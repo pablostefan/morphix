@@ -1,3 +1,15 @@
+## Unreleased
+
+* New `dart run morphix ci`: the whole preview pipeline (build, Base, pixel diff, publish, PR feedback, review gate) now lives in the CLI and runs on any CI. Errors carry `MX-xxx` codes with the fix.
+* Single GitHub Action at the repository root (`uses: pablostefan/morphix@main`), plus templates for Azure Pipelines (`templates/azure-pipelines/morphix.yml`) and GitLab CI (`templates/gitlab/morphix.gitlab-ci.yml`).
+* PR feedback on GitHub (comment + Check Run), Azure DevOps (PR thread + PR status) and GitLab (MR note + commit status). Approval is the `approval_label` on the PR; GitHub also accepts `/morphix approve` and `/morphix reset`, and labels re-evaluate the status without rebuilding.
+* New `previews:` block in `morphix.yaml`: `target: gh-pages | bucket | artifact`, with S3, R2, Azure Blob and GCS buckets through the provider CLI and OIDC.
+* The Base can be built in the job when no published build exists (`diff.base_build: auto | published | local`).
+* Pull requests from forks are built but never published and get no secrets.
+* `morphix init --ci github|azure|gitlab|none` (detected from the repository by default) and the default ref is now `main`. `morphix doctor` checks the previews destination and the pipeline of each CI.
+* Studio accepts `prUrl` so the PR link works for Azure DevOps and GitLab.
+* The reusable workflows (`reusable-preview.yml`, `reusable-approve.yml`, `reusable-cleanup.yml`) are kept for existing users but are deprecated.
+
 ## 0.4.0
 
 * **Breaking:** `@MorphixPreview` was removed. Annotate the widget class with `@Morphix()` instead; hand-written stories use `@Story(MyWidget)`.

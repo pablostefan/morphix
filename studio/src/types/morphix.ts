@@ -112,6 +112,8 @@ export interface UrlState {
   brand?: string;
   prNumber?: number;
   repoSlug?: string;
+  /** PR / MR link from any CI (Azure DevOps, GitLab); wins over pr+repo. */
+  prUrl?: string;
   baseUrlOverride?: string;
   headUrlOverride?: string;
   localUrlOverride?: string;

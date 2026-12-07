@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../ci/ci_config.dart';
+import '../ci/ci_errors.dart';
 import 'morphix_generator.dart';
 
 /// Diagnostic check severity reported by [runMorphixDoctor].
@@ -22,20 +24,17 @@ class MorphixDoctorCheck {
   final String? hint;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'severity': severity.name,
-        'detail': detail,
-        if (hint != null && hint!.isNotEmpty) 'hint': hint,
-      };
+    'id': id,
+    'title': title,
+    'severity': severity.name,
+    'detail': detail,
+    if (hint != null && hint!.isNotEmpty) 'hint': hint,
+  };
 }
 
 /// Full diagnostic report returned by [runMorphixDoctor].
 class MorphixDoctorReport {
-  const MorphixDoctorReport({
-    required this.rootDir,
-    required this.checks,
-  });
+  const MorphixDoctorReport({required this.rootDir, required this.checks});
 
   final String rootDir;
   final List<MorphixDoctorCheck> checks;
@@ -49,12 +48,12 @@ class MorphixDoctorReport {
   bool get hasErrors => errorCount > 0;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'rootDir': rootDir,
-        'hasErrors': hasErrors,
-        'errorCount': errorCount,
-        'warningCount': warningCount,
-        'checks': checks.map((c) => c.toJson()).toList(),
-      };
+    'rootDir': rootDir,
+    'hasErrors': hasErrors,
+    'errorCount': errorCount,
+    'warningCount': warningCount,
+    'checks': checks.map((c) => c.toJson()).toList(),
+  };
 }
 
 class _ParsedMorphixYaml {
@@ -244,7 +243,8 @@ MorphixDoctorReport runMorphixDoctor({
   String configPath = 'morphix.yaml',
 }) {
   final checks = <MorphixDoctorCheck>[];
-  final resolvedConfigPath = configPath.startsWith('/') || configPath.contains(':')
+  final resolvedConfigPath =
+      configPath.startsWith('/') || configPath.contains(':')
       ? configPath
       : _joinPath(rootDir.path, configPath);
   final configFile = File(resolvedConfigPath);
@@ -292,6 +292,46 @@ MorphixDoctorReport runMorphixDoctor({
     ),
   );
 
+  // 1b. previews destination (the same parser `morphix ci` uses)
+  var previewsTarget = 'gh-pages';
+  try {
+    final ci = MorphixCiConfig.fromYaml(
+      configFile.readAsStringSync(),
+      rootDir: rootDir.path,
+    );
+    previewsTarget = switch (ci.previews.target) {
+      PreviewTargetKind.ghPages => 'gh-pages',
+      PreviewTargetKind.bucket => 'bucket',
+      PreviewTargetKind.artifact => 'artifact',
+    };
+    final bucket = ci.previews.bucket;
+    checks.add(
+      MorphixDoctorCheck(
+        id: 'previews',
+        title: 'Destino dos previews',
+        severity: MorphixCheckSeverity.ok,
+        detail: bucket == null
+            ? previewsTarget
+            : 'bucket ${bucket.provider.name}://${bucket.name} -> '
+                  '${ci.previews.publicUrl}',
+        hint: previewsTarget == 'artifact'
+            ? 'Sem link publico na PR: os previews ficam no artifact '
+                  'morphix-site da execucao.'
+            : null,
+      ),
+    );
+  } on MorphixCiError catch (e) {
+    checks.add(
+      MorphixDoctorCheck(
+        id: 'previews',
+        title: 'Destino dos previews',
+        severity: MorphixCheckSeverity.error,
+        detail: e.message,
+        hint: e.code.fix,
+      ),
+    );
+  }
+
   // 2. widgets_dirs
   if (config.widgetsDirs.isEmpty) {
     checks.add(
@@ -318,7 +358,8 @@ MorphixDoctorReport runMorphixDoctor({
           title: 'Diretorios de widgets (widgets_dirs)',
           severity: MorphixCheckSeverity.warning,
           detail: 'Diretorio(s) ausente(s): ${missing.join(', ')}.',
-          hint: 'Ajuste widgets_dirs em $configPath para apontar para os caminhos reais.',
+          hint:
+              'Ajuste widgets_dirs em $configPath para apontar para os caminhos reais.',
         ),
       );
     } else {
@@ -344,7 +385,8 @@ MorphixDoctorReport runMorphixDoctor({
         title: 'Pacote do catalogo (${config.catalogDir})',
         severity: MorphixCheckSeverity.error,
         detail: '${config.catalogDir}/pubspec.yaml nao encontrado.',
-        hint: 'Crie o app Flutter do catalogo ou ajuste catalog_dir em $configPath.',
+        hint:
+            'Crie o app Flutter do catalogo ou ajuste catalog_dir em $configPath.',
       ),
     );
   } else {
@@ -361,7 +403,8 @@ MorphixDoctorReport runMorphixDoctor({
           severity: MorphixCheckSeverity.warning,
           detail:
               '${config.catalogDir}/pubspec.yaml encontrado, mas a dependencia "morphix:" nao foi detectada.',
-          hint: 'Adicione "morphix" nas dependencias de ${config.catalogDir}/pubspec.yaml.',
+          hint:
+              'Adicione "morphix" nas dependencias de ${config.catalogDir}/pubspec.yaml.',
         ),
       );
     } else {
@@ -370,7 +413,8 @@ MorphixDoctorReport runMorphixDoctor({
           id: 'catalog_pubspec',
           title: 'Pacote do catalogo (${config.catalogDir})',
           severity: MorphixCheckSeverity.ok,
-          detail: '${config.catalogDir}/pubspec.yaml configurado com dependencia morphix.',
+          detail:
+              '${config.catalogDir}/pubspec.yaml configurado com dependencia morphix.',
         ),
       );
     }
@@ -385,7 +429,8 @@ MorphixDoctorReport runMorphixDoctor({
         title: 'Suporte Flutter Web',
         severity: MorphixCheckSeverity.error,
         detail: '${config.catalogDir}/web/index.html nao encontrado.',
-        hint: 'Execute "cd ${config.catalogDir} && flutter create --platforms=web ."',
+        hint:
+            'Execute "cd ${config.catalogDir} && flutter create --platforms=web ."',
       ),
     );
   } else {
@@ -407,7 +452,8 @@ MorphixDoctorReport runMorphixDoctor({
         title: 'Sincronizacao de catalogo & manifesto',
         severity: MorphixCheckSeverity.error,
         detail: 'Diretorio ${config.catalogDir}/lib nao encontrado.',
-        hint: 'Crie o app de catalogo em ${config.catalogDir} (ou use --with-example no init).',
+        hint:
+            'Crie o app de catalogo em ${config.catalogDir} (ou use --with-example no init).',
       ),
     );
   } else {
@@ -444,9 +490,9 @@ MorphixDoctorReport runMorphixDoctor({
             id: 'registry_sync',
             title: 'Sincronizacao de catalogo & manifesto',
             severity: MorphixCheckSeverity.error,
-            detail:
-                'Desatualizado ou ausente: ${outOfSyncFiles.join(', ')}.',
-            hint: 'Execute "cd ${config.catalogDir} && dart run morphix generate".',
+            detail: 'Desatualizado ou ausente: ${outOfSyncFiles.join(', ')}.',
+            hint:
+                'Execute "cd ${config.catalogDir} && dart run morphix generate".',
           ),
         );
       } else {
@@ -467,69 +513,118 @@ MorphixDoctorReport runMorphixDoctor({
           title: 'Sincronizacao de catalogo & manifesto',
           severity: MorphixCheckSeverity.error,
           detail: e.message,
-          hint: 'Corrija as anotacoes @Morphix / @Story e rode "dart run morphix generate".',
+          hint:
+              'Corrija as anotacoes @Morphix / @Story e rode "dart run morphix generate".',
         ),
       );
     }
   }
 
-  // 6. workflows
-  final workflowsDir = Directory(_joinPath(rootDir.path, '.github/workflows'));
-  if (!workflowsDir.existsSync()) {
-    checks.add(
-      const MorphixDoctorCheck(
-        id: 'workflows',
-        title: 'GitHub Actions Workflows',
-        severity: MorphixCheckSeverity.warning,
-        detail: 'Pasta .github/workflows nao encontrada.',
-        hint: 'Execute "dart run morphix init" para gerar o workflow do Morphix.',
-      ),
-    );
-  } else {
-    final workflowContents = <String>[];
+  // 6. CI pipeline (GitHub Actions, Azure Pipelines or GitLab CI)
+  checks.add(_checkCiPipeline(rootDir, previewsTarget));
+
+  return MorphixDoctorReport(rootDir: rootDir.path, checks: checks);
+}
+
+String _readIfExists(String path) {
+  final f = File(path);
+  return f.existsSync() ? f.readAsStringSync() : '';
+}
+
+MorphixDoctorCheck _checkCiPipeline(Directory rootDir, String previewsTarget) {
+  final root = rootDir.path;
+  final workflowsDir = Directory(_joinPath(root, '.github/workflows'));
+  final github = <String>[];
+  if (workflowsDir.existsSync()) {
     for (final entity in workflowsDir.listSync(followLinks: false)) {
       if (entity is File &&
           (entity.path.endsWith('.yml') || entity.path.endsWith('.yaml'))) {
-        workflowContents.add(entity.readAsStringSync());
+        github.add(entity.readAsStringSync());
       }
     }
-    final combined = workflowContents.join('\n');
-    final hasPreview = combined.contains('reusable-preview.yml');
-    final hasCleanup = combined.contains('reusable-cleanup.yml');
-    final hasChecksPerm = RegExp(
-      r'^\s*checks\s*:\s*write',
-      multiLine: true,
-    ).hasMatch(combined);
-
-    final warnings = <String>[];
-    if (!hasPreview) warnings.add('reusable-preview.yml ausente');
-    if (!hasCleanup) warnings.add('reusable-cleanup.yml ausente');
-    if (!hasChecksPerm) warnings.add('permissao "checks: write" ausente');
-
-    if (warnings.isEmpty) {
-      checks.add(
-        const MorphixDoctorCheck(
-          id: 'workflows',
-          title: 'GitHub Actions Workflows',
-          severity: MorphixCheckSeverity.ok,
-          detail:
-              'Workflows Morphix (preview, cleanup e permissao checks: write) configurados.',
-        ),
-      );
-    } else {
-      checks.add(
-        MorphixDoctorCheck(
-          id: 'workflows',
-          title: 'GitHub Actions Workflows',
-          severity: MorphixCheckSeverity.warning,
-          detail: warnings.join('; '),
-          hint: !hasPreview || !hasCleanup
-              ? 'Execute "dart run morphix init --force" ou adicione os reusable workflows do Morphix.'
-              : 'Adicione "checks: write" e "issues: write" em permissions para habilitar Check Runs e "/morphix approve".',
-        ),
-      );
-    }
   }
+  final gh = github.join('\n');
+  final azure = [
+    for (final entity
+        in rootDir.existsSync()
+            ? rootDir.listSync(followLinks: false)
+            : const <FileSystemEntity>[])
+      if (entity is File &&
+          RegExp(r'azure-pipelines.*\.ya?ml$').hasMatch(entity.path))
+        entity.readAsStringSync(),
+  ].join('\n');
+  final gitlab = _readIfExists(_joinPath(root, '.gitlab-ci.yml'));
 
-  return MorphixDoctorReport(rootDir: rootDir.path, checks: checks);
+  const title = 'Pipeline de CI';
+  final usesAction = RegExp(
+    r'uses:\s*(pablostefan/morphix@|\./\s*$)',
+    multiLine: true,
+  ).hasMatch(gh);
+  if (usesAction || gh.contains('reusable-preview.yml')) {
+    final warnings = <String>[
+      if (!usesAction)
+        'usa os reusable workflows antigos (troque por "uses: pablostefan/morphix@main")',
+      if (!RegExp(r'^\s*checks\s*:\s*write', multiLine: true).hasMatch(gh))
+        'permissao "checks: write" ausente',
+      if (!RegExp(
+        r'^\s*pull-requests\s*:\s*write',
+        multiLine: true,
+      ).hasMatch(gh))
+        'permissao "pull-requests: write" ausente',
+      if (previewsTarget == 'gh-pages' &&
+          !RegExp(r'^\s*contents\s*:\s*write', multiLine: true).hasMatch(gh))
+        'permissao "contents: write" ausente (necessaria para gh-pages)',
+      if (usesAction && !gh.contains('fetch-depth: 0'))
+        'actions/checkout sem "fetch-depth: 0" (a deteccao de componentes alterados fica limitada)',
+    ];
+    return MorphixDoctorCheck(
+      id: 'workflows',
+      title: '$title (GitHub Actions)',
+      severity: warnings.isEmpty
+          ? MorphixCheckSeverity.ok
+          : MorphixCheckSeverity.warning,
+      detail: warnings.isEmpty
+          ? 'Morphix configurado com as permissoes necessarias.'
+          : warnings.join('; '),
+      hint: warnings.isEmpty
+          ? null
+          : 'Compare com o workflow de "dart run morphix init --ci github --force".',
+    );
+  }
+  if (azure.contains('templates/azure-pipelines/morphix.yml')) {
+    return MorphixDoctorCheck(
+      id: 'workflows',
+      title: '$title (Azure Pipelines)',
+      severity: azure.contains('<github-connection>')
+          ? MorphixCheckSeverity.warning
+          : MorphixCheckSeverity.ok,
+      detail: azure.contains('<github-connection>')
+          ? 'Troque <github-connection> pelo nome da service connection do GitHub.'
+          : 'Template do Morphix configurado.',
+      hint:
+          'Para PRs, o pipeline precisa estar em Branch policies > Build '
+          'validation e o Build Service precisa de "Contribute to pull requests".',
+    );
+  }
+  if (gitlab.contains('morphix.gitlab-ci.yml') ||
+      gitlab.contains('morphix ci')) {
+    return const MorphixDoctorCheck(
+      id: 'workflows',
+      title: '$title (GitLab CI)',
+      severity: MorphixCheckSeverity.ok,
+      detail: 'Template do Morphix incluido.',
+      hint:
+          'Confira a variavel MORPHIX_GITLAB_TOKEN (escopo api) para o '
+          'comentario e o status no MR.',
+    );
+  }
+  return const MorphixDoctorCheck(
+    id: 'workflows',
+    title: title,
+    severity: MorphixCheckSeverity.warning,
+    detail: 'Nenhuma CI chama o Morphix.',
+    hint:
+        'Execute "dart run morphix init --ci github|azure|gitlab" ou rode '
+        '"dart run morphix ci" na sua CI.',
+  );
 }

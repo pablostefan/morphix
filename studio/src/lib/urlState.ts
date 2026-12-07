@@ -100,7 +100,10 @@ export function parseUrlState(search: string): UrlState {
     .map((id) => id.trim())
     .filter((id) => id.length > 0);
 
-  const rawPr = Number(params.get('pr') ?? '');
+  const rawPrUrl = params.get('prUrl')?.trim() ?? '';
+  const prUrl = /^https:\/\/[^\s"'<>]+$/.test(rawPrUrl) ? rawPrUrl : undefined;
+  const prFromUrl = Number(prUrl?.match(/(\d+)\/?$/)?.[1] ?? '');
+  const rawPr = Number(params.get('pr') ?? '') || prFromUrl;
   const prNumber =
     Number.isInteger(rawPr) && rawPr > 0 ? rawPr : undefined;
   const rawRepo = params.get('repo')?.trim() ?? '';
@@ -130,6 +133,7 @@ export function parseUrlState(search: string): UrlState {
     brand,
     prNumber,
     repoSlug,
+    prUrl,
     baseUrlOverride: params.get('baseUrl')?.trim() || undefined,
     headUrlOverride: params.get('headUrl')?.trim() || undefined,
     localUrlOverride: params.get('localUrl')?.trim() || undefined,
@@ -180,6 +184,7 @@ export function serializeUrlState(state: UrlState): string {
   if (state.brand) params.set('brand', state.brand);
   if (state.prNumber) params.set('pr', String(state.prNumber));
   if (state.repoSlug) params.set('repo', state.repoSlug);
+  if (state.prUrl) params.set('prUrl', state.prUrl);
 
   if (state.baseUrlOverride) params.set('baseUrl', state.baseUrlOverride);
   if (state.headUrlOverride) params.set('headUrl', state.headUrlOverride);
@@ -219,4 +224,17 @@ export function resolveViewportDimensions(state: UrlState): ViewportDimensions {
   const w = state.rotated ? preset.height : preset.width;
   const h = state.rotated ? preset.width : preset.height;
   return { width: w, height: h, label: `${w} × ${h}` };
+}
+
+/** Link to the pull / merge request: GitHub from pr+repo, or any CI's prUrl. */
+export function pullRequestUrl(state: {
+  prNumber?: number;
+  repoSlug?: string;
+  prUrl?: string;
+}): string | null {
+  if (state.prUrl) return state.prUrl;
+  if (state.prNumber && state.repoSlug) {
+    return `https://github.com/${state.repoSlug}/pull/${state.prNumber}`;
+  }
+  return null;
 }

@@ -1,0 +1,271 @@
+import 'dart:io';
+
+import 'ci_errors.dart';
+import 'ci_yaml.dart';
+
+/// Where branch previews (Studio + Flutter build + diff images) are stored.
+enum PreviewTargetKind { ghPages, bucket, artifact }
+
+/// Storage service behind a `bucket` target.
+enum BucketProvider { s3, r2, azure, gcs }
+
+class BucketConfig {
+  const BucketConfig({
+    required this.provider,
+    required this.name,
+    this.prefix = '',
+    this.region = '',
+    this.endpoint = '',
+    this.account = '',
+  });
+
+  final BucketProvider provider;
+
+  /// Bucket name (S3, R2, GCS) or container name (Azure Blob).
+  final String name;
+
+  /// Optional folder inside the bucket, without leading or trailing slash.
+  final String prefix;
+  final String region;
+
+  /// Custom S3 endpoint. Required for R2:
+  /// `https://<account-id>.r2.cloudflarestorage.com`.
+  final String endpoint;
+
+  /// Azure storage account name.
+  final String account;
+}
+
+class PreviewsConfig {
+  const PreviewsConfig({
+    this.target = PreviewTargetKind.ghPages,
+    this.publicUrl = '',
+    this.ghPagesBranch = 'gh-pages',
+    this.bucket,
+    this.retentionDays = 14,
+  });
+
+  final PreviewTargetKind target;
+
+  /// Public base URL where the previews are served (no trailing slash).
+  /// Empty for gh-pages means `https://<owner>.github.io/<repo>`.
+  final String publicUrl;
+  final String ghPagesBranch;
+  final BucketConfig? bucket;
+  final int retentionDays;
+}
+
+class DiffConfig {
+  const DiffConfig({
+    this.enabled = true,
+    this.themes = const ['light', 'dark'],
+    this.width = 600,
+    this.height = 380,
+    this.textScale = 1.0,
+    this.threshold = 0.12,
+    this.minDiffPercent = 0.01,
+    this.maxAllowedPercent = 0,
+    this.failOnChanges = false,
+    this.approvalLabel = 'morphix-approved',
+    this.scope = 'auto',
+    this.baseBuild = 'auto',
+  });
+
+  final bool enabled;
+  final List<String> themes;
+  final int width;
+  final int height;
+  final double textScale;
+  final double threshold;
+  final double minDiffPercent;
+  final double maxAllowedPercent;
+  final bool failOnChanges;
+  final String approvalLabel;
+
+  /// `auto`, `changed` or `all`.
+  final String scope;
+
+  /// How the Base build is obtained: `published` (from the preview target),
+  /// `local` (build the base commit in a git worktree) or `auto` (published,
+  /// falling back to local).
+  final String baseBuild;
+}
+
+class MorphixCiConfig {
+  const MorphixCiConfig({
+    required this.rootDir,
+    this.catalogDir = 'morphix_ds_catalog',
+    this.defaultBranch = 'main',
+    this.flutterChannel = 'stable',
+    this.widgetsDirs = const [],
+    this.diff = const DiffConfig(),
+    this.previews = const PreviewsConfig(),
+  });
+
+  /// Repository root (where `morphix.yaml` lives).
+  final String rootDir;
+  final String catalogDir;
+  final String defaultBranch;
+  final String flutterChannel;
+  final List<String> widgetsDirs;
+  final DiffConfig diff;
+  final PreviewsConfig previews;
+
+  String get catalogPath => _join(rootDir, catalogDir);
+
+  static MorphixCiConfig load(String configPath) {
+    final file = File(configPath);
+    if (!file.existsSync()) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configMissing,
+        detail: 'Not found: $configPath',
+      );
+    }
+    final root = file.parent.absolute.path;
+    return fromYaml(file.readAsStringSync(), rootDir: root);
+  }
+
+  static MorphixCiConfig fromYaml(String yaml, {required String rootDir}) {
+    final map = parseYamlSubset(yaml);
+    final diff = _map(map['diff']);
+    final previews = _map(map['previews']);
+
+    final themes = _list(diff['themes'])
+        .map((e) => e.toLowerCase())
+        .where((e) => e == 'light' || e == 'dark')
+        .toSet()
+        .toList();
+    final viewport = RegExp(
+      r'^(\d+)\s*[xX×]\s*(\d+)$',
+    ).firstMatch(_str(diff['viewport']));
+
+    final targetRaw = _str(previews['target'], 'gh-pages').toLowerCase();
+    final target = switch (targetRaw) {
+      'gh-pages' || 'pages' || 'github-pages' => PreviewTargetKind.ghPages,
+      'bucket' => PreviewTargetKind.bucket,
+      'artifact' || 'artifacts' => PreviewTargetKind.artifact,
+      _ => throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail:
+            'previews.target "$targetRaw" must be gh-pages, bucket or '
+            'artifact.',
+      ),
+    };
+
+    BucketConfig? bucket;
+    final bucketMap = _map(previews['bucket']);
+    if (target == PreviewTargetKind.bucket) {
+      final providerRaw = _str(bucketMap['provider'], 's3').toLowerCase();
+      final provider = switch (providerRaw) {
+        's3' || 'aws' => BucketProvider.s3,
+        'r2' || 'cloudflare-r2' || 'cloudflare' => BucketProvider.r2,
+        'azure' || 'azure-blob' => BucketProvider.azure,
+        'gcs' || 'google' => BucketProvider.gcs,
+        _ => throw MorphixCiError.of(
+          MorphixCiCode.configInvalid,
+          detail:
+              'previews.bucket.provider "$providerRaw" must be s3, r2, '
+              'azure or gcs.',
+        ),
+      };
+      final name = _str(bucketMap['name']);
+      if (name.isEmpty) {
+        throw MorphixCiError.of(
+          MorphixCiCode.configInvalid,
+          detail: 'previews.bucket.name is required for target bucket.',
+        );
+      }
+      if (_str(previews['public_url']).isEmpty) {
+        throw MorphixCiError.of(
+          MorphixCiCode.configInvalid,
+          detail:
+              'previews.public_url is required for target bucket, so the '
+              'PR comment can link to the previews.',
+        );
+      }
+      bucket = BucketConfig(
+        provider: provider,
+        name: name,
+        prefix: _trimSlashes(_str(bucketMap['prefix'])),
+        region: _str(bucketMap['region']),
+        endpoint: _str(bucketMap['endpoint']),
+        account: _str(bucketMap['account']),
+      );
+    }
+
+    return MorphixCiConfig(
+      rootDir: rootDir,
+      catalogDir: _trimSlashes(_str(map['catalog_dir'], 'morphix_ds_catalog')),
+      defaultBranch: _str(map['default_branch'], 'main'),
+      flutterChannel: _str(map['flutter_channel'], 'stable'),
+      widgetsDirs: _list(map['widgets_dirs']).map(_trimSlashes).toList(),
+      diff: DiffConfig(
+        enabled: _bool(diff['enabled'], true),
+        themes: themes.isEmpty ? const ['light', 'dark'] : themes,
+        width: int.tryParse(viewport?.group(1) ?? '') ?? 600,
+        height: int.tryParse(viewport?.group(2) ?? '') ?? 380,
+        textScale: _double(diff['text_scale'], 1),
+        threshold: _double(diff['threshold'], 0.12),
+        minDiffPercent: _double(diff['min_diff_percent'], 0.01),
+        maxAllowedPercent: _double(diff['max_allowed_percent'], 0),
+        failOnChanges: _bool(diff['fail_on_changes'], false),
+        approvalLabel: _str(diff['approval_label'], 'morphix-approved'),
+        scope: switch (_str(diff['scope'], 'auto')) {
+          'changed' => 'changed',
+          'all' => 'all',
+          _ => 'auto',
+        },
+        baseBuild: switch (_str(diff['base_build'], 'auto')) {
+          'published' => 'published',
+          'local' => 'local',
+          _ => 'auto',
+        },
+      ),
+      previews: PreviewsConfig(
+        target: target,
+        publicUrl: _str(previews['public_url']).replaceAll(RegExp(r'/+$'), ''),
+        ghPagesBranch: _str(previews['branch'], 'gh-pages'),
+        bucket: bucket,
+        retentionDays: int.tryParse(_str(previews['retention_days'])) ?? 14,
+      ),
+    );
+  }
+}
+
+Map<String, Object?> _map(Object? value) =>
+    value is Map<String, Object?> ? value : const <String, Object?>{};
+
+List<String> _list(Object? value) {
+  if (value is List) {
+    return value
+        .map((e) => e?.toString().trim() ?? '')
+        .where((e) => e.isNotEmpty)
+        .toList();
+  }
+  if (value is String && value.trim().isNotEmpty) return [value.trim()];
+  return const [];
+}
+
+String _str(Object? value, [String fallback = '']) {
+  if (value == null || value is Map || value is List) return fallback;
+  final s = value.toString().trim();
+  return s.isEmpty ? fallback : s;
+}
+
+bool _bool(Object? value, bool fallback) {
+  final s = _str(value).toLowerCase();
+  if (s.isEmpty) return fallback;
+  return s == 'true' || s == 'yes' || s == '1' || s == 'on';
+}
+
+double _double(Object? value, double fallback) =>
+    double.tryParse(_str(value)) ?? fallback;
+
+String _trimSlashes(String s) =>
+    s.replaceAll(RegExp(r'^\./'), '').replaceAll(RegExp(r'^/+|/+$'), '');
+
+String _join(String a, String b) {
+  if (b.isEmpty) return a;
+  if (b.startsWith('/')) return b;
+  return a.endsWith('/') ? '$a$b' : '$a/$b';
+}

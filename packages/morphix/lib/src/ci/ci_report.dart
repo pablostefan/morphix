@@ -1,0 +1,468 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'ci_config.dart';
+import 'ci_context.dart';
+import 'ci_diff.dart';
+import 'ci_errors.dart';
+
+/// Marker that identifies the Morphix comment on a PR, so it is updated
+/// instead of duplicated.
+const prCommentMarker = '<!-- morphix-pr-compare -->';
+
+/// Name of the status / check shown on the PR.
+const reviewStatusName = 'Morphix Visual Review';
+
+enum GateState {
+  /// No visual change, or within `max_allowed_percent`.
+  passed,
+
+  /// Visual changes approved with the label.
+  approved,
+
+  /// Visual changes waiting for review and `fail_on_changes: true`.
+  blocked,
+
+  /// Visual changes waiting for review, informational only.
+  pending,
+
+  /// No diff ran (no Base yet, diff disabled, fork).
+  skipped,
+
+  /// The pipeline failed with an MX code.
+  failed,
+}
+
+class GateVerdict {
+  const GateVerdict(this.state, this.title, this.summary);
+
+  final GateState state;
+  final String title;
+  final String summary;
+
+  /// Whether the PR may merge as far as Morphix is concerned.
+  bool get ok => state != GateState.blocked && state != GateState.failed;
+}
+
+/// Summary numbers of `morphix-diff/report.json`.
+class DiffSummary {
+  const DiffSummary({
+    required this.changedComponents,
+    required this.changedStories,
+    required this.totalStories,
+    required this.maxPercent,
+  });
+
+  factory DiffSummary.fromReport(Map<String, Object?> report) {
+    final s = (report['summary'] as Map?) ?? const {};
+    num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
+    return DiffSummary(
+      changedComponents: n(s['changedComponents']).toInt(),
+      changedStories: n(s['changedStories']).toInt(),
+      totalStories: n(s['totalStories']).toInt(),
+      maxPercent: n(
+        s['maxContentDiffPercent'] ?? s['maxDiffPercent'],
+      ).toDouble(),
+    );
+  }
+
+  final int changedComponents;
+  final int changedStories;
+  final int totalStories;
+  final double maxPercent;
+}
+
+Map<String, Object?>? readDiffReport(String path) {
+  final file = File(path);
+  if (!file.existsSync()) return null;
+  try {
+    final json = jsonDecode(file.readAsStringSync());
+    return json is Map<String, Object?> ? json : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+GateVerdict evaluateGate({
+  required DiffConfig diff,
+  required DiffSummary? summary,
+  required bool approved,
+  MorphixCiError? error,
+}) {
+  if (error != null) {
+    return GateVerdict(GateState.failed, error.message, error.code.fix);
+  }
+  if (summary == null) {
+    return const GateVerdict(
+      GateState.skipped,
+      'No visual diff in this run',
+      'The Base has no published build yet, or the diff is disabled.',
+    );
+  }
+  final pct = summary.maxPercent.toStringAsFixed(2);
+  final exceeds =
+      summary.changedComponents > 0 &&
+      summary.maxPercent > diff.maxAllowedPercent;
+  if (!exceeds) {
+    return GateVerdict(
+      GateState.passed,
+      'No visual regressions',
+      '${summary.changedStories}/${summary.totalStories} stories changed '
+          '(max $pct%).',
+    );
+  }
+  final what =
+      '${summary.changedComponents} component(s), '
+      '${summary.changedStories} story(ies), up to $pct%';
+  if (approved) {
+    return GateVerdict(
+      GateState.approved,
+      'Visual changes approved',
+      '$what. Approved with the "${diff.approvalLabel}" label.',
+    );
+  }
+  final how =
+      'Review them in Morphix Studio and add the '
+      '"${diff.approvalLabel}" label to approve.';
+  return diff.failOnChanges
+      ? GateVerdict(
+          GateState.blocked,
+          '${MorphixCiCode.visualChanges.code}: visual changes need review',
+          '$what (limit ${diff.maxAllowedPercent}%). $how',
+        )
+      : GateVerdict(
+          GateState.pending,
+          'Visual changes detected (informational)',
+          '$what. $how',
+        );
+}
+
+/// First line of the PR comment: icon, title and summary of the gate.
+String verdictLine(GateVerdict verdict) {
+  final icon = switch (verdict.state) {
+    GateState.passed || GateState.approved => '✅',
+    GateState.blocked || GateState.failed => '⛔',
+    GateState.pending => '👀',
+    GateState.skipped => 'ℹ️',
+  };
+  return '$icon **${verdict.title}.** ${verdict.summary}';
+}
+
+/// Replaces the verdict line of an existing comment (after an approval).
+String replaceVerdictLine(String body, GateVerdict verdict) {
+  final lines = body.split('\n');
+  final i = lines.indexOf('## Morphix Visual Review');
+  if (i < 0 || i + 2 >= lines.length) return body;
+  lines[i + 2] = verdictLine(verdict);
+  return lines.join('\n');
+}
+
+/// Builds the Studio and preview URLs of one comparison.
+class StudioLinks {
+  StudioLinks({
+    required this.siteUrl,
+    required this.ctx,
+    required this.changedIds,
+  });
+
+  final String siteUrl;
+  final CiContext ctx;
+  final List<String> changedIds;
+
+  bool get hasSite => siteUrl.isNotEmpty;
+
+  String get _pr {
+    if (!ctx.isPullRequest) return '';
+    if (ctx.provider == CiProvider.github) {
+      return '&pr=${ctx.prNumber}&repo=${Uri.encodeQueryComponent(ctx.repoSlug)}';
+    }
+    return ctx.prUrl.isEmpty
+        ? ''
+        : '&prUrl=${Uri.encodeQueryComponent(ctx.prUrl)}';
+  }
+
+  String compare({String? component, String? story, bool diff = false}) {
+    final id = component ?? (changedIds.isEmpty ? '' : changedIds.first);
+    return '$siteUrl/?compare=1&component=$id'
+        '${story == null ? '' : '&story=$story'}'
+        '&base=${ctx.baseSlug}&head=${ctx.branchSlug}'
+        '&vbase=${ctx.baseShortSha}&vhead=${ctx.shortSha}'
+        '&changed=${changedIds.join(',')}$_pr'
+        '${diff ? '&mode=diff' : ''}';
+  }
+
+  String direct(String slug, String id, String version) =>
+      '$siteUrl/$slug/$id?v=$version';
+
+  String asset(String path) =>
+      '$siteUrl/${ctx.branchSlug}/$path?v=${ctx.shortSha}';
+
+  String get branchStudio =>
+      '$siteUrl/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}';
+}
+
+String _pct(double v) =>
+    v >= 10 ? '${v.toStringAsFixed(1)}%' : '${v.toStringAsFixed(2)}%';
+
+/// Markdown of the PR comment. Same text on GitHub, Azure DevOps and GitLab.
+String buildPrComment({
+  required CiContext ctx,
+  required MorphixCiConfig config,
+  required List<Map<String, Object?>> head,
+  required List<Map<String, Object?>> base,
+  required Map<String, ComponentChange> changes,
+  required Map<String, Object?>? report,
+  required GateVerdict verdict,
+  required StudioLinks links,
+  List<String> notes = const [],
+}) {
+  final headById = {for (final c in head) '${c['id']}': c};
+  final baseById = {for (final c in base) '${c['id']}': c};
+  final diffComps = (report?['components'] as Map?) ?? const {};
+
+  final summary = report == null ? null : DiffSummary.fromReport(report);
+  final state = CommentState(
+    sha: ctx.sha,
+    summary: summary,
+    studioUrl: links.hasSite ? links.compare(diff: true) : '',
+  );
+  final out = StringBuffer()
+    ..writeln(prCommentMarker)
+    ..writeln(state.encode())
+    ..writeln('## Morphix Visual Review')
+    ..writeln()
+    ..writeln(verdictLine(verdict))
+    ..writeln()
+    ..writeln(
+      '**Base** `${ctx.baseBranch}` (`${ctx.baseShortSha}`) → '
+      '**Head** `${ctx.branch}` (`${ctx.shortSha}`)',
+    )
+    ..writeln();
+
+  if (links.hasSite && changes.isNotEmpty) {
+    out
+      ..writeln('👉 [**Open in Morphix Studio**](${links.compare(diff: true)})')
+      ..writeln();
+  } else if (!links.hasSite) {
+    out
+      ..writeln(
+        'Previews were saved as the `morphix-site` artifact of this run. '
+        'Download it and open `index.html` with any static server.',
+      )
+      ..writeln();
+  }
+
+  if (changes.isEmpty) {
+    out.writeln('No component changed in this pull request.');
+  } else {
+    out
+      ..writeln('| Component | Change | Stories | Visual diff | Links |')
+      ..writeln('| --- | :---: | :---: | :---: | --- |');
+    final thumbs = <_Thumb>[];
+    for (final id in changes.keys.toList()..sort()) {
+      final change = changes[id]!;
+      final comp = headById[id] ?? baseById[id] ?? const {};
+      final title = '${comp['title'] ?? id}';
+      int count(Map<String, Object?>? c) =>
+          (c?['stories'] as List?)?.length ?? 0;
+      final b = count(baseById[id]);
+      final h = count(headById[id]);
+      final stories = baseById[id] != null && headById[id] != null && b != h
+          ? '$b → $h'
+          : '${headById[id] != null ? h : b}';
+      final cd = diffComps[id];
+      var cell = '—';
+      if (cd is Map) {
+        final status = cd['status'];
+        if (status == 'changed') {
+          final p =
+              (cd['maxContentDiffPercent'] ?? cd['maxDiffPercent'] ?? 0) as num;
+          cell =
+              '🔴 ${_pct(p.toDouble())} (${cd['changedStories'] ?? 0}/${cd['totalStories'] ?? 0})';
+          final storyNames = {
+            for (final s in (comp['stories'] as List?) ?? const [])
+              if (s is Map) '${s['id']}': '${s['name'] ?? s['id']}',
+          };
+          final storyDiffs = (cd['stories'] as Map?) ?? const {};
+          for (final e in storyDiffs.entries) {
+            final s = e.value;
+            if (s is Map &&
+                s['status'] == 'changed' &&
+                s['diffImage'] != null) {
+              final c =
+                  (s['contentDiffPercent'] ?? s['diffPercent'] ?? 0) as num;
+              thumbs.add(
+                _Thumb(
+                  pct: c.toDouble(),
+                  title: title,
+                  id: id,
+                  story: '${e.key}',
+                  storyName: storyNames['${e.key}'] ?? '${e.key}',
+                  base: '${s['baseImage']}',
+                  diff: '${s['diffImage']}',
+                  head: '${s['headImage']}',
+                ),
+              );
+            }
+          }
+        } else if (status == 'added') {
+          cell = '🆕 new';
+        } else if (status == 'removed') {
+          cell = '🗑️ removed';
+        } else {
+          cell = '🟢 0.00%';
+        }
+      }
+      final linkCell = links.hasSite
+          ? [
+              '[Compare](${links.compare(component: id, diff: cell.startsWith('🔴'))})',
+              if (change != ComponentChange.added)
+                '[Base](${links.direct(ctx.baseSlug, id, ctx.baseShortSha)})',
+              if (change != ComponentChange.removed)
+                '[Head](${links.direct(ctx.branchSlug, id, ctx.shortSha)})',
+            ].join(' · ')
+          : '—';
+      out.writeln(
+        '| **$title** (`$id`) | ${change.name} | $stories | $cell | $linkCell |',
+      );
+    }
+
+    if (thumbs.isNotEmpty && links.hasSite) {
+      thumbs.sort((a, b) => b.pct.compareTo(a.pct));
+      out
+        ..writeln()
+        ..writeln('### Biggest changes (Base · Diff · Head)')
+        ..writeln()
+        ..writeln('| Story | Diff | Base | Diff | Head |')
+        ..writeln('| --- | :---: | :---: | :---: | :---: |');
+      for (final t in thumbs.take(3)) {
+        final url = links.compare(component: t.id, story: t.story, diff: true);
+        String img(String p, String alt) =>
+            '<img src="${links.asset(p)}" width="200" alt="$alt ${t.id} ${t.story}" />';
+        out.writeln(
+          '| [**${t.title}** · `${t.storyName}`]($url) | **${_pct(t.pct)}** | '
+          '${img(t.base, 'Base')} | ${img(t.diff, 'Diff')} | ${img(t.head, 'Head')} |',
+        );
+      }
+    }
+  }
+
+  if (verdict.state == GateState.blocked ||
+      verdict.state == GateState.pending) {
+    final how = ctx.provider == CiProvider.github
+        ? 'comment `/morphix approve` or add the `${config.diff.approvalLabel}` label'
+        : 'add the `${config.diff.approvalLabel}` label';
+    out
+      ..writeln()
+      ..writeln('To approve these visual changes, $how.');
+  }
+  if (verdict.state == GateState.failed) {
+    out
+      ..writeln()
+      ..writeln('**Fix:** ${verdict.summary}');
+  }
+  for (final note in notes) {
+    out
+      ..writeln()
+      ..writeln('> $note');
+  }
+  if (ctx.runUrl.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('<sub>Published by [this run](${ctx.runUrl}).</sub>');
+  }
+  return out.toString();
+}
+
+/// Diff result stored in the PR comment, so approving (a label or
+/// `/morphix approve`) re-evaluates the gate without rebuilding anything.
+class CommentState {
+  const CommentState({required this.sha, this.summary, this.studioUrl = ''});
+
+  final String sha;
+  final DiffSummary? summary;
+  final String studioUrl;
+
+  static const _prefix = '<!-- morphix-state ';
+
+  String encode() =>
+      '$_prefix${jsonEncode({
+        'sha': sha,
+        'studioUrl': studioUrl,
+        if (summary != null) 'summary': {'changedComponents': summary!.changedComponents, 'changedStories': summary!.changedStories, 'totalStories': summary!.totalStories, 'maxContentDiffPercent': summary!.maxPercent},
+      })} -->';
+
+  static CommentState? parse(String body) {
+    final start = body.indexOf(_prefix);
+    if (start < 0) return null;
+    final end = body.indexOf(' -->', start);
+    if (end < 0) return null;
+    try {
+      final json = jsonDecode(body.substring(start + _prefix.length, end));
+      if (json is! Map<String, Object?>) return null;
+      return CommentState(
+        sha: '${json['sha'] ?? ''}',
+        studioUrl: '${json['studioUrl'] ?? ''}',
+        summary: json['summary'] is Map
+            ? DiffSummary.fromReport({'summary': json['summary']})
+            : null,
+      );
+    } on FormatException {
+      return null;
+    }
+  }
+}
+
+class _Thumb {
+  _Thumb({
+    required this.pct,
+    required this.title,
+    required this.id,
+    required this.story,
+    required this.storyName,
+    required this.base,
+    required this.diff,
+    required this.head,
+  });
+
+  final double pct;
+  final String title;
+  final String id;
+  final String story;
+  final String storyName;
+  final String base;
+  final String diff;
+  final String head;
+}
+
+/// Comment shown when the pipeline stops with an MX error.
+String buildErrorComment(CiContext ctx, MorphixCiError error) {
+  final out = StringBuffer()
+    ..writeln(prCommentMarker)
+    ..writeln('## Morphix Visual Review')
+    ..writeln()
+    ..writeln('⛔ **${error.message}**')
+    ..writeln()
+    ..writeln('**Fix:** ${error.code.fix}');
+  if (ctx.runUrl.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('<sub>See [the run log](${ctx.runUrl}).</sub>');
+  }
+  return out.toString();
+}
+
+/// Appends [markdown] to the CI's job summary when the CI has one.
+void writeJobSummary(String markdown, {Map<String, String>? env}) {
+  final e = env ?? Platform.environment;
+  final gh = e['GITHUB_STEP_SUMMARY'];
+  if (gh != null && gh.isNotEmpty) {
+    File(gh).writeAsStringSync('$markdown\n', mode: FileMode.append);
+    return;
+  }
+  if (e['TF_BUILD'] != null) {
+    final dir = e['AGENT_TEMPDIRECTORY'] ?? Directory.systemTemp.path;
+    final file = File('$dir/morphix-summary.md')..writeAsStringSync(markdown);
+    stdout.writeln('##vso[task.uploadsummary]${file.path}');
+  }
+}

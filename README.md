@@ -283,50 +283,29 @@ void main() {
 }
 ```
 
-### 4. Gerar CI, configuração e validar o ambiente com `morphix doctor`
+### 4. Gerar a CI e validar com `morphix doctor`
 
 ```bash
-dart run morphix init --with-example
+dart run morphix init --with-example     # detecta GitHub, Azure ou GitLab (ou --ci <nome>)
 cd morphix_ds_catalog && dart run morphix generate
 cd .. && dart run morphix doctor
 ```
 
-O comando `morphix init` detecta automaticamente `widgets_dirs`, cria o `morphix.yaml` e gera `.github/workflows/morphix.yml` pronto para preview, pixel diff, cleanup e `/morphix approve`:
+Toda a pipeline está na CLI `dart run morphix ci`, então ela roda na CI do próprio time. No GitHub, o arquivo gerado chama a Action:
 
 ```yaml
-# .github/workflows/morphix.yml
-name: Morphix
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-  issue_comment:
-    types: [created]
-permissions:
-  contents: write
-  pull-requests: write
-  checks: write
-  issues: write
+# .github/workflows/morphix.yml (trecho)
 jobs:
   morphix:
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
-    uses: pablostefan/morphix/.github/workflows/reusable-preview.yml@v0.3.0
-    with:
-      config_path: morphix.yaml
-      studio_ref: v0.3.0
-  morphix-cleanup:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
-    uses: pablostefan/morphix/.github/workflows/reusable-cleanup.yml@v0.3.0
-    with:
-      config_path: morphix.yaml
-  morphix-approve:
-    if: github.event_name == 'issue_comment' && github.event.issue.pull_request != null
-    uses: pablostefan/morphix/.github/workflows/reusable-approve.yml@v0.3.0
-    with:
-      config_path: morphix.yaml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pablostefan/morphix@main
 ```
+
+Para Azure Pipelines e GitLab CI há templates prontos em `templates/`. Os previews podem ir para o `gh-pages`, para um bucket (S3, R2, Azure Blob, GCS) ou ficar como artifact da execução. Tudo isso, as permissões e os códigos de erro `MX-xxx` estão em [docs/ci.md](docs/ci.md).
 
 ---
 
@@ -334,7 +313,7 @@ jobs:
 
 ```yaml
 catalog_dir: morphix_ds_catalog
-base_branch: main
+default_branch: main
 widgets_dirs:
   - morphix_design_system
   - morphix_ds_catalog/lib
@@ -351,6 +330,8 @@ diff:
   max_allowed_percent: 0
   fail_on_changes: false
   approval_label: morphix-approved
+previews:
+  target: gh-pages   # gh-pages | bucket | artifact (veja docs/ci.md)
 ```
 
 | Chave em `diff` | Padrão | Descrição |

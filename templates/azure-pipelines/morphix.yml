@@ -1,0 +1,112 @@
+# Morphix for Azure Pipelines (steps template).
+#
+# In the team's azure-pipelines.yml:
+#
+#   resources:
+#     repositories:
+#       - repository: morphix
+#         type: github
+#         name: pablostefan/morphix
+#         ref: refs/heads/main
+#         endpoint: <your GitHub service connection>
+#   trigger: [main]
+#   steps:
+#     - template: templates/azure-pipelines/morphix.yml@morphix
+#
+# PR builds come from the branch policy "Build validation" on main.
+# The build service needs "Contribute to pull requests" on the repository.
+parameters:
+  - name: config
+    type: string
+    default: morphix.yaml
+  - name: flutterChannel
+    type: string
+    default: stable
+  - name: nodeVersion
+    type: string
+    default: '22.x'
+  - name: studioRef
+    type: string
+    default: ''
+  # Set to an Azure Resource Manager service connection when previews go to
+  # an Azure Blob bucket; Morphix then runs inside AzureCLI@2.
+  - name: azureSubscription
+    type: string
+    default: ''
+
+steps:
+  - checkout: self
+    fetchDepth: 0
+    persistCredentials: true
+
+  - task: NodeTool@0
+    displayName: Set up Node.js
+    inputs:
+      versionSpec: ${{ parameters.nodeVersion }}
+
+  - bash: |
+      set -euo pipefail
+      FLUTTER_DIR="$(Agent.ToolsDirectory)/flutter-${{ parameters.flutterChannel }}"
+      if [[ ! -x "$FLUTTER_DIR/bin/flutter" ]]; then
+        git clone --depth 1 --branch "${{ parameters.flutterChannel }}" https://github.com/flutter/flutter.git "$FLUTTER_DIR"
+      fi
+      echo "##vso[task.prependpath]$FLUTTER_DIR/bin"
+      "$FLUTTER_DIR/bin/flutter" --version
+    displayName: Set up Flutter
+
+  - bash: |
+      set -euo pipefail
+      CONFIG="$(Build.SourcesDirectory)/${{ parameters.config }}"
+      if [[ ! -f "$CONFIG" ]]; then
+        echo "##vso[task.logissue type=error]MX-101: morphix.yaml was not found at $CONFIG."
+        exit 1
+      fi
+      ROOT="$(dirname "$CONFIG")"
+      CATALOG="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+      echo "##vso[task.setvariable variable=MORPHIX_CONFIG]$CONFIG"
+      echo "##vso[task.setvariable variable=MORPHIX_ROOT]$ROOT"
+      echo "##vso[task.setvariable variable=MORPHIX_CATALOG]$ROOT/${CATALOG:-.}"
+    displayName: Read morphix.yaml
+
+  - ${{ if eq(parameters.azureSubscription, '') }}:
+    - bash: |
+        set -euo pipefail
+        cd "$(MORPHIX_CATALOG)"
+        flutter pub get
+        args=(ci run --config "$(MORPHIX_CONFIG)")
+        if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi
+        dart run morphix "${args[@]}"
+      displayName: Run Morphix
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+  - ${{ if ne(parameters.azureSubscription, '') }}:
+    - task: AzureCLI@2
+      displayName: Run Morphix
+      inputs:
+        azureSubscription: ${{ parameters.azureSubscription }}
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -euo pipefail
+          cd "$(MORPHIX_CATALOG)"
+          flutter pub get
+          args=(ci run --config "$(MORPHIX_CONFIG)")
+          if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi
+          dart run morphix "${args[@]}"
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+  - bash: |
+      if [[ -f "$(MORPHIX_ROOT)/.morphix/site/index.html" ]]; then
+        echo "##vso[task.setvariable variable=MORPHIX_HAS_SITE]true"
+      fi
+    displayName: Check preview artifact
+    condition: always()
+
+  - task: PublishPipelineArtifact@1
+    displayName: Upload previews (artifact target)
+    condition: and(always(), eq(variables['MORPHIX_HAS_SITE'], 'true'))
+    inputs:
+      targetPath: $(MORPHIX_ROOT)/.morphix/site
+      artifact: morphix-site

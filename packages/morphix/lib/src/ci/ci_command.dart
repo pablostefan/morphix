@@ -1,0 +1,602 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'ci_assets.dart';
+import 'ci_build.dart';
+import 'ci_config.dart';
+import 'ci_context.dart';
+import 'ci_diff.dart';
+import 'ci_errors.dart';
+import 'ci_feedback.dart';
+import 'ci_process.dart';
+import 'ci_report.dart';
+import 'ci_targets.dart';
+
+const _usage =
+    '''
+Usage: dart run morphix ci [run|context] [options]
+
+  run (default)   Does what the CI event needs:
+                    push            build and publish the branch preview
+                    pull request    build Head, get Base, pixel diff, publish,
+                                    comment and set the review status
+                    PR closed       remove the branch preview
+                    label/comment   re-evaluate the review status
+  context         Prints what Morphix detected about this CI run.
+
+Options:
+  --config <path>     morphix.yaml (default: ./morphix.yaml, then parents)
+  --work-dir <path>   scratch folder (default: <root>/.morphix/work)
+  --studio-ref <ref>  release tag of the Studio and diff runner
+                      (default: v$morphixAssetsVersion)
+''';
+
+/// Entry point of `morphix ci`. Returns the process exit code.
+Future<int> runCiCommand(List<String> args) async {
+  var sub = 'run';
+  String? configPath;
+  String? workDir;
+  String? studioRef;
+  for (var i = 0; i < args.length; i++) {
+    final a = args[i];
+    String next() {
+      if (i + 1 >= args.length) {
+        stderr.writeln('Missing value for $a.');
+        exit(64);
+      }
+      return args[++i];
+    }
+
+    switch (a) {
+      case 'run' || 'context':
+        sub = a;
+      case '--config':
+        configPath = next();
+      case '--work-dir':
+        workDir = next();
+      case '--studio-ref':
+        studioRef = next();
+      case '-h' || '--help':
+        stdout.write(_usage);
+        return 0;
+      default:
+        stderr
+          ..writeln('Unknown argument for ci: "$a".')
+          ..write(_usage);
+        return 64;
+    }
+  }
+
+  MorphixCiConfig config;
+  try {
+    config = MorphixCiConfig.load(configPath ?? _findConfig());
+  } on MorphixCiError catch (e) {
+    stderr.writeln(e);
+    return 1;
+  }
+  final ctx = CiContext.detect(defaultBranch: config.defaultBranch);
+
+  if (sub == 'context') {
+    stdout.writeln(
+      const JsonEncoder.withIndent('  ').convert({
+        'provider': ctx.provider.name,
+        'event': ctx.event.name,
+        'branch': ctx.branch,
+        'branchSlug': ctx.branchSlug,
+        'sha': ctx.sha,
+        'baseBranch': ctx.baseBranch,
+        'baseSha': ctx.baseSha,
+        'pr': ctx.prNumber,
+        'prUrl': ctx.prUrl,
+        'isFork': ctx.isFork,
+        'repo': ctx.repoSlug,
+        'hasToken': ctx.token.isNotEmpty,
+        'previews': config.previews.target.name,
+      }),
+    );
+    return 0;
+  }
+
+  final runner = CiRunner(
+    config: config,
+    ctx: ctx,
+    workDir: workDir ?? '${config.rootDir}/.morphix/work',
+    studioRef: studioRef,
+  );
+  return runner.run();
+}
+
+String _findConfig() {
+  var dir = Directory.current.absolute;
+  while (true) {
+    final f = File('${dir.path}/morphix.yaml');
+    if (f.existsSync()) return f.path;
+    final parent = dir.parent;
+    if (parent.path == dir.path) return 'morphix.yaml';
+    dir = parent;
+  }
+}
+
+class CiRunner {
+  CiRunner({
+    required this.config,
+    required this.ctx,
+    required this.workDir,
+    this.studioRef,
+  });
+
+  final MorphixCiConfig config;
+  CiContext ctx;
+  final String workDir;
+  final String? studioRef;
+
+  late final PreviewTarget target = PreviewTarget.create(
+    config,
+    ctx,
+    workDir: workDir,
+  );
+  late final PrFeedback? feedback = PrFeedback.create(ctx);
+
+  String get _outDir => '${config.rootDir}/.morphix';
+
+  Future<int> run() async {
+    logStep(
+      'Morphix CI · ${ctx.provider.name} · ${ctx.event.name} · '
+      '${ctx.branch}@${ctx.shortSha}',
+    );
+    Directory(workDir).createSync(recursive: true);
+    try {
+      return switch (ctx.event) {
+        CiEvent.push => await _push(),
+        CiEvent.pullRequestClosed => await _closed(),
+        CiEvent.pullRequest => await _review(),
+        CiEvent.label || CiEvent.comment => await _regate(),
+      };
+    } on MorphixCiError catch (e) {
+      stderr.writeln('\n$e');
+      writeJobSummary(
+        '## Morphix\n\n⛔ **${e.message}**\n\n**Fix:** ${e.code.fix}',
+      );
+      final fb = feedback;
+      if (fb != null && ctx.event == CiEvent.pullRequest && !ctx.isFork) {
+        await tryFeedback('PR comment', () async {
+          await fb.upsertComment(buildErrorComment(ctx, e), resolved: false);
+        });
+        await tryFeedback('PR status', () async {
+          await fb.setStatus(
+            evaluateGate(
+              diff: config.diff,
+              summary: null,
+              approved: false,
+              error: e,
+            ),
+          );
+        });
+      }
+      return 1;
+    } finally {
+      deleteIfExists(workDir);
+    }
+  }
+
+  BuildStamp _stamp(String branch, String sha) =>
+      BuildStamp(branch: branch, branchSlug: slugify(branch), sha: sha);
+
+  /// Builds the catalog of the checked-out commit into [dest].
+  Future<Directory> _buildHead(Directory dest) async {
+    final web = await buildCatalogWeb(
+      catalogPath: config.catalogPath,
+      baseHref: target.baseHref(ctx.branchSlug),
+      stamp: _stamp(ctx.branch, ctx.sha),
+    );
+    deleteIfExists(dest.path);
+    copyDirectory(web, dest);
+    return dest;
+  }
+
+  Future<Directory?> _studio() async {
+    try {
+      return await resolveStudioDist(
+        rootDir: config.rootDir,
+        workDir: workDir,
+        ref: studioRef,
+      );
+    } on MorphixCiError catch (e) {
+      logWarn('Studio not updated: $e');
+      return null;
+    }
+  }
+
+  Future<int> _push() async {
+    final head = await _buildHead(Directory('$workDir/head'));
+    logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
+    await target.publish(
+      site: head,
+      slug: ctx.branchSlug,
+      studio: await _studio(),
+    );
+    final url = target.baseUrl;
+    writeJobSummary(
+      '## Morphix preview published\n\n'
+      '${url.isEmpty ? 'Saved as the `morphix-site` artifact.' : '- Studio: $url/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}'}',
+    );
+    return 0;
+  }
+
+  Future<int> _closed() async {
+    logStep('Removing preview ${ctx.branchSlug}');
+    if (ctx.branchSlug == slugify(config.defaultBranch)) return 0;
+    await target.remove(ctx.branchSlug);
+    return 0;
+  }
+
+  Future<int> _review() async {
+    final notes = <String>[];
+    final headDir = Directory('$workDir/head');
+
+    if (ctx.isFork) {
+      await _buildHead(headDir);
+      final e = MorphixCiError.of(MorphixCiCode.forkPullRequest);
+      logWarn(e.toString());
+      writeJobSummary('## Morphix\n\nℹ️ ${e.message}\n\n${e.code.fix}');
+      return 0;
+    }
+
+    await _buildHead(headDir);
+    final headComps = readManifestComponents(
+      '${headDir.path}/morphix_manifest.json',
+    );
+
+    // Base build: published by the default branch, or built here.
+    final baseDir = Directory('$workDir/base');
+    var hasBase = false;
+    var publishBase = false;
+    if (config.diff.enabled) {
+      final mode = config.diff.baseBuild;
+      if (mode != 'local') {
+        logStep('Fetching published Base (${ctx.baseSlug})');
+        hasBase = await target.fetchBranch(ctx.baseSlug, baseDir);
+        if (!hasBase) logInfo('No published Base for ${ctx.baseBranch}.');
+      }
+      if (!hasBase && mode != 'published') {
+        hasBase = await _buildBaseLocally(baseDir, notes);
+        publishBase = hasBase;
+      } else if (!hasBase) {
+        final e = MorphixCiError.of(MorphixCiCode.baseUnavailable);
+        logWarn(e.toString());
+        notes.add('${e.message} ${e.code.fix}');
+      }
+    }
+    final baseComps = hasBase
+        ? readManifestComponents('${baseDir.path}/morphix_manifest.json')
+        : const <Map<String, Object?>>[];
+    if (ctx.baseSha.isEmpty && hasBase) {
+      ctx = ctx.copyWith(baseSha: _manifestSha(baseDir));
+    }
+
+    // Which components changed.
+    final files = gitChangedFiles(config.rootDir, ctx.baseSha, ctx.sha);
+    final changes = detectChangedComponents(
+      head: headComps,
+      base: baseComps,
+      changedFiles: files,
+      catalogDir: config.catalogDir,
+      widgetsDirs: config.widgetsDirs,
+    );
+
+    // Pixel diff.
+    Map<String, Object?>? report;
+    if (hasBase) {
+      final ids = config.diff.scope == 'all'
+          ? [for (final c in headComps) '${c['id']}']
+          : [
+              for (final e in changes.entries)
+                if (e.value != ComponentChange.removed) e.key,
+            ];
+      if (ids.isNotEmpty || config.diff.scope == 'all') {
+        try {
+          final runner = await resolveDiffRunner(
+            rootDir: config.rootDir,
+            workDir: workDir,
+            ref: studioRef,
+          );
+          await runVisualDiff(
+            runnerDir: runner.path,
+            baseDir: baseDir.path,
+            headDir: headDir.path,
+            outDir: '${headDir.path}/morphix-diff',
+            diff: config.diff,
+            componentIds: ids,
+            meta: {
+              'base-branch': ctx.baseBranch,
+              'base-slug': ctx.baseSlug,
+              'base-sha': ctx.baseSha,
+              'head-branch': ctx.branch,
+              'head-slug': ctx.branchSlug,
+              'head-sha': ctx.sha,
+            },
+          );
+          report = readDiffReport('${headDir.path}/morphix-diff/report.json');
+        } on MorphixCiError catch (e) {
+          if (e.code == MorphixCiCode.toolMissing ||
+              e.code == MorphixCiCode.diffFailed) {
+            logWarn(e.toString());
+            notes.add('${e.message} ${e.code.fix}');
+          } else {
+            rethrow;
+          }
+        }
+      } else {
+        report = _emptyReport();
+      }
+    }
+    for (final e in ((report?['components'] as Map?) ?? const {}).entries) {
+      final v = e.value;
+      if (v is Map && v['status'] == 'changed') {
+        changes.putIfAbsent('${e.key}', () => ComponentChange.modified);
+      }
+    }
+
+    // Publish.
+    final studio = await _studio();
+    logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
+    if (publishBase) {
+      await target.publish(site: baseDir, slug: ctx.baseSlug, studio: null);
+    }
+    await target.publish(site: headDir, slug: ctx.branchSlug, studio: studio);
+
+    // Feedback.
+    final fb = feedback;
+    final labels = fb == null ? <String>{} : await _orEmpty(fb.labels);
+    final summary = report == null ? null : DiffSummary.fromReport(report);
+    final verdict = evaluateGate(
+      diff: config.diff,
+      summary: summary,
+      approved: labels.contains(config.diff.approvalLabel),
+    );
+    final links = StudioLinks(
+      siteUrl: target.baseUrl,
+      ctx: ctx,
+      changedIds: changes.keys.toList()..sort(),
+    );
+    final comment = buildPrComment(
+      ctx: ctx,
+      config: config,
+      head: headComps,
+      base: baseComps,
+      changes: changes,
+      report: report,
+      verdict: verdict,
+      links: links,
+      notes: notes,
+    );
+    _writeOutputs(comment, verdict, report);
+    writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
+
+    if (fb == null) {
+      final e = MorphixCiError.of(MorphixCiCode.feedbackUnsupported);
+      logWarn(e.toString());
+      stdout.writeln('\n$comment');
+    } else {
+      final resolved =
+          verdict.state == GateState.passed ||
+          verdict.state == GateState.approved;
+      await tryFeedback('PR comment', () async {
+        await fb.upsertComment(comment, resolved: resolved);
+      });
+      await tryFeedback('PR status', () async {
+        await fb.setStatus(
+          verdict,
+          targetUrl: links.hasSite ? links.compare(diff: true) : ctx.runUrl,
+        );
+      });
+    }
+    logStep(verdict.title);
+    logInfo(verdict.summary);
+    return verdict.state == GateState.blocked ? 1 : 0;
+  }
+
+  Future<bool> _buildBaseLocally(Directory dest, List<String> notes) async {
+    logStep('Building Base locally (${ctx.baseBranch})');
+    var sha = ctx.baseSha;
+    if (sha.isEmpty && ctx.baseBranch.isNotEmpty) {
+      runCapture('git', [
+        'fetch',
+        '--no-tags',
+        '--depth',
+        '200',
+        'origin',
+        ctx.baseBranch,
+      ], workingDirectory: config.rootDir);
+      sha =
+          runCapture('git', [
+            'merge-base',
+            'FETCH_HEAD',
+            'HEAD',
+          ], workingDirectory: config.rootDir) ??
+          runCapture('git', [
+            'rev-parse',
+            'FETCH_HEAD',
+          ], workingDirectory: config.rootDir) ??
+          '';
+      if (sha.isNotEmpty) ctx = ctx.copyWith(baseSha: sha);
+    } else if (sha.isNotEmpty) {
+      runCapture('git', [
+        'fetch',
+        '--no-tags',
+        '--depth',
+        '200',
+        'origin',
+        sha,
+      ], workingDirectory: config.rootDir);
+    }
+    if (sha.isEmpty) {
+      final e = MorphixCiError.of(
+        MorphixCiCode.baseUnavailable,
+        detail: 'Could not find the ${ctx.baseBranch} commit.',
+      );
+      logWarn(e.toString());
+      notes.add('${e.message} ${e.code.fix}');
+      return false;
+    }
+    final tree = '$workDir/base-src';
+    try {
+      deleteIfExists(tree);
+      await runStreaming(
+        'git',
+        ['worktree', 'add', '--detach', tree, sha],
+        workingDirectory: config.rootDir,
+        failCode: MorphixCiCode.baseBuildFailed,
+      );
+      final rel = config.catalogPath.substring(config.rootDir.length);
+      final web = await buildCatalogWeb(
+        catalogPath: '$tree$rel',
+        baseHref: target.baseHref(ctx.baseSlug),
+        stamp: _stamp(ctx.baseBranch, sha),
+        checkGenerated: false,
+      );
+      deleteIfExists(dest.path);
+      copyDirectory(web, dest);
+      return true;
+    } on MorphixCiError catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.baseBuildFailed,
+        detail: e.message,
+      );
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return false;
+    } finally {
+      runCapture('git', [
+        'worktree',
+        'remove',
+        '--force',
+        tree,
+      ], workingDirectory: config.rootDir);
+    }
+  }
+
+  /// Label added or removed, or `/morphix approve|reset`: re-evaluates the
+  /// status from the result stored in the PR comment.
+  Future<int> _regate() async {
+    final fb = feedback;
+    if (fb == null) return 0;
+    if (ctx.event == CiEvent.comment) {
+      if (fb is! GitHubFeedback) return 0;
+      final handled = await _approveCommand(fb);
+      if (!handled) return 0;
+    }
+    if (ctx.provider == CiProvider.github && fb is GitHubFeedback) {
+      final sha = await fb.headSha();
+      if (sha.isNotEmpty) ctx = ctx.copyWith(sha: sha);
+    }
+    final body = await fb.existingComment();
+    final state = body == null ? null : CommentState.parse(body);
+    if (body == null || state == null || state.sha != ctx.sha) {
+      logInfo('No Morphix result for ${ctx.shortSha} yet; nothing to update.');
+      return 0;
+    }
+    final labels = await fb.labels();
+    final verdict = evaluateGate(
+      diff: config.diff,
+      summary: state.summary,
+      approved: labels.contains(config.diff.approvalLabel),
+    );
+    final resolved =
+        verdict.state == GateState.passed ||
+        verdict.state == GateState.approved;
+    await fb.upsertComment(
+      replaceVerdictLine(body, verdict),
+      resolved: resolved,
+    );
+    await fb.setStatus(verdict, targetUrl: state.studioUrl);
+    logStep(verdict.title);
+    return 0;
+  }
+
+  /// Handles `/morphix approve` and `/morphix reset` on GitHub. Returns
+  /// whether the comment was a Morphix command run by someone allowed.
+  Future<bool> _approveCommand(GitHubFeedback fb) async {
+    final payloadPath = Platform.environment['GITHUB_EVENT_PATH'];
+    if (payloadPath == null || !File(payloadPath).existsSync()) return false;
+    final payload = jsonDecode(File(payloadPath).readAsStringSync()) as Map;
+    final comment = (payload['comment'] as Map?) ?? const {};
+    final body = '${comment['body'] ?? ''}'.trim();
+    final match = RegExp(
+      r'^/morphix\s+(approve|reset)\b',
+      caseSensitive: false,
+    ).firstMatch(body);
+    if (match == null) return false;
+    final action = match.group(1)!.toLowerCase();
+    final user = '${(comment['user'] as Map?)?['login'] ?? ''}';
+    final commentId = '${comment['id'] ?? ''}';
+
+    final permission = await fb.permissionOf(user);
+    if (!const {'admin', 'maintain', 'write'}.contains(permission)) {
+      await fb.react(commentId, 'confused');
+      await fb.reply(
+        '@$user, only collaborators with write access can run '
+        '`/morphix $action`.',
+      );
+      return false;
+    }
+    if (action == 'approve') {
+      await fb.addLabel(config.diff.approvalLabel);
+      await fb.react(commentId, '+1');
+    } else {
+      await fb.removeLabel(config.diff.approvalLabel);
+      await fb.react(commentId, 'eyes');
+    }
+    return true;
+  }
+
+  void _writeOutputs(
+    String comment,
+    GateVerdict verdict,
+    Map<String, Object?>? report,
+  ) {
+    Directory(_outDir).createSync(recursive: true);
+    File('$_outDir/comment.md').writeAsStringSync(comment);
+    File('$_outDir/report.json').writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert({
+        'verdict': verdict.state.name,
+        'title': verdict.title,
+        'summary': verdict.summary,
+        'previewUrl': target.baseUrl,
+        'branch': ctx.branchSlug,
+        'sha': ctx.sha,
+        'diff': report,
+      }),
+    );
+  }
+}
+
+Future<Set<String>> _orEmpty(Future<Set<String>> Function() read) async {
+  try {
+    return await read();
+  } on MorphixCiError catch (e) {
+    logWarn('Could not read PR labels: $e');
+    return <String>{};
+  }
+}
+
+String _manifestSha(Directory dir) {
+  final f = File('${dir.path}/morphix_manifest.json');
+  if (!f.existsSync()) return '';
+  try {
+    final m = jsonDecode(f.readAsStringSync()) as Map;
+    return '${(m['build'] as Map?)?['sha'] ?? ''}';
+  } on Object {
+    return '';
+  }
+}
+
+Map<String, Object?> _emptyReport() => {
+  'summary': {
+    'changedComponents': 0,
+    'changedStories': 0,
+    'totalStories': 0,
+    'maxContentDiffPercent': 0,
+  },
+  'components': <String, Object?>{},
+};

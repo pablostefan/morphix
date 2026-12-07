@@ -14,7 +14,12 @@ import {
   loadStudioData,
   type StudioLoadResult,
 } from './lib/manifestLoader';
-import { buildShareUrl, parseUrlState, writeUrlState } from './lib/urlState';
+import {
+  buildShareUrl,
+  parseUrlState,
+  pullRequestUrl,
+  writeUrlState,
+} from './lib/urlState';
 import {
   ALL_STORIES_ID,
   type BrandPresetOption,
@@ -346,10 +351,7 @@ export const App: React.FC = () => {
     [diffItems, selectedComponent],
   );
 
-  const prUrl =
-    urlState.prNumber && urlState.repoSlug
-      ? `https://github.com/${urlState.repoSlug}/pull/${urlState.prNumber}`
-      : null;
+  const prUrl = pullRequestUrl(urlState);
 
   const handleApprove = useCallback(() => {
     copyText(
@@ -506,6 +508,7 @@ export const App: React.FC = () => {
         totalTargetsCount={reviewTargets.length}
         prNumber={urlState.prNumber}
         repoSlug={urlState.repoSlug}
+        prUrl={prUrl}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onChangeView={(view) => setUrlState((prev) => ({ ...prev, view }))}
         onChangeBaseBranch={(slug) =>

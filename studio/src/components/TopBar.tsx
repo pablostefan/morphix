@@ -30,6 +30,7 @@ interface TopBarProps {
   totalTargetsCount: number;
   prNumber?: number;
   repoSlug?: string;
+  prUrl?: string | null;
   onToggleSidebar: () => void;
   onChangeView: (view: StudioView) => void;
   onChangeBaseBranch: (slug: string) => void;
@@ -94,6 +95,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   totalTargetsCount,
   prNumber,
   repoSlug,
+  prUrl: prUrlProp,
   onToggleSidebar,
   onChangeView,
   onChangeBaseBranch,
@@ -106,9 +108,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenGuide,
 }) => {
   const prUrl =
-    prNumber && repoSlug
+    prUrlProp ??
+    (prNumber && repoSlug
       ? `https://github.com/${repoSlug}/pull/${prNumber}`
-      : null;
+      : null);
   const progress =
     totalTargetsCount > 0
       ? Math.min(100, Math.round((reviewedCount / totalTargetsCount) * 100))

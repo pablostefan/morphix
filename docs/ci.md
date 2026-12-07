@@ -1,0 +1,178 @@
+# Morphix na CI
+
+Toda a pipeline do Morphix está na CLI: `dart run morphix ci`. Ela roda em qualquer CI que tenha Flutter e Node.js 20+. GitHub Actions, Azure Pipelines e GitLab CI têm um adaptador pronto de poucas linhas. O fluxo completo, com fluxogramas, está no doc [Como o Morphix funciona](https://claude.ai/artifact/GQBzPDBUQr8Wkr9FAZryi2).
+
+| Evento | O que o `morphix ci` faz |
+| --- | --- |
+| Push na branch principal | Compila o catálogo, publica em `<destino>/<branch>/` e atualiza o Studio na raiz. Esse build vira a **Base** das PRs. |
+| PR aberta ou atualizada | Compila o **Head**, pega a Base publicada (ou compila a Base na hora), faz o pixel diff em Light e Dark, publica o preview, comenta na PR e marca o status **Morphix Visual Review**. |
+| PR de fork | Só compila. Não publica e não usa segredos (aviso `MX-304`). |
+| PR fechada | Remove o preview da branch. |
+| Label de aprovação ou `/morphix approve` | Reavalia o status com o resultado guardado no comentário, sem recompilar. |
+
+## Instalação por CI
+
+`dart run morphix init` detecta a CI pelo repositório. Para escolher, use `--ci github|azure|gitlab|none`.
+
+### GitHub Actions
+
+```yaml
+# .github/workflows/morphix.yml
+name: Morphix
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, closed, labeled, unlabeled]
+  issue_comment:
+    types: [created]
+permissions:
+  contents: write       # gh-pages
+  pull-requests: write  # comentário
+  checks: write         # status Morphix Visual Review
+  issues: write         # labels e /morphix approve
+jobs:
+  morphix:
+    if: >-
+      (github.event_name != 'issue_comment' && github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && startsWith(github.event.comment.body, '/morphix')) ||
+      github.event.label.name == 'morphix-approved'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pablostefan/morphix@main
+```
+
+Entradas da Action: `config`, `token`, `flutter-channel`, `flutter-version`, `node-version` e `studio-ref`. Saídas: `verdict` e `preview-url`.
+
+### Azure Pipelines
+
+```yaml
+# azure-pipelines-morphix.yml
+trigger:
+  branches:
+    include: [main]
+resources:
+  repositories:
+    - repository: morphix
+      type: github
+      name: pablostefan/morphix
+      ref: refs/heads/main
+      endpoint: <sua service connection do GitHub>
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - template: templates/azure-pipelines/morphix.yml@morphix
+    # parameters:
+    #   azureSubscription: <service connection ARM>  # previews em Azure Blob
+```
+
+1. Crie o pipeline apontando para esse arquivo.
+2. Em **Branch policies** da `main`, adicione-o em **Build validation**. É isso que roda o Morphix nas PRs.
+3. Dê ao **Build Service** do projeto a permissão **Contribute to pull requests**. O Morphix usa o `System.AccessToken` para comentar e marcar o status.
+
+### GitLab CI
+
+```yaml
+# .gitlab-ci.yml
+include:
+  - remote: https://raw.githubusercontent.com/pablostefan/morphix/main/templates/gitlab/morphix.gitlab-ci.yml
+```
+
+Crie a variável mascarada `MORPHIX_GITLAB_TOKEN` com um project access token de escopo `api`. O `CI_JOB_TOKEN` não pode escrever no MR.
+
+### Outra CI
+
+Instale Flutter e Node.js 20+ e rode dentro do app de catálogo:
+
+```bash
+flutter pub get
+dart run morphix ci --config ../morphix.yaml
+```
+
+Sem integração de PR, o comentário sai no log e em `.morphix/comment.md` (aviso `MX-402`). Variáveis como `MORPHIX_BRANCH`, `MORPHIX_BASE_BRANCH`, `MORPHIX_SHA` e `MORPHIX_PR_URL` descrevem a execução. `dart run morphix ci context` mostra o que foi detectado.
+
+## Destino dos previews
+
+```yaml
+# morphix.yaml
+previews:
+  target: gh-pages   # gh-pages | bucket | artifact
+```
+
+| Destino | Quando usar | Link na PR |
+| --- | --- | --- |
+| `gh-pages` | Repo público no GitHub, ou GitHub Enterprise com Pages privado | Sim |
+| `bucket` | Repos privados, Azure DevOps e GitLab. Fica atrás do CDN ou da rede da empresa | Sim |
+| `artifact` | Nada pode ser publicado. Os previews ficam no artifact `morphix-site` da execução | Não |
+
+### Bucket
+
+```yaml
+previews:
+  target: bucket
+  public_url: https://previews.empresa.com/design-system
+  bucket:
+    provider: s3        # s3, r2, azure ou gcs
+    name: ds-previews
+    prefix: morphix     # opcional
+    region: us-east-1   # s3
+    endpoint: https://<conta>.r2.cloudflarestorage.com   # r2
+    account: minhaconta # azure
+```
+
+O Morphix usa a CLI do provedor que já estiver logada no job: `aws` (S3 e R2), `az` (Azure Blob) ou `gcloud` (GCS). As credenciais nunca vão no `morphix.yaml`. Prefira OIDC:
+
+- **S3:** `aws-actions/configure-aws-credentials` com `role-to-assume`.
+- **R2:** chaves em `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`, mais o `endpoint`.
+- **Azure Blob:** `azure/login` no GitHub ou o parâmetro `azureSubscription` no template do Azure. A identidade precisa de **Storage Blob Data Contributor**.
+- **GCS:** `google-github-actions/auth` com Workload Identity Federation.
+
+O bucket precisa servir arquivos estáticos em `public_url`. O Studio fica na raiz e cada branch em `<prefix>/<branch>/`.
+
+## Aprovação
+
+A aprovação é a label `diff.approval_label` (padrão `morphix-approved`) na PR. Ela funciona igual nas três plataformas:
+
+- **GitHub:** a label ou o comentário `/morphix approve` (`/morphix reset` remove). Só quem tem permissão de escrita pode usar o comando.
+- **GitLab:** a label no MR, inclusive pelo `/label ~morphix-approved` nativo. O status é atualizado na próxima execução do pipeline.
+- **Azure DevOps:** a tag na PR. O status é atualizado na próxima execução da build validation.
+
+Com `diff.fail_on_changes: true`, o status falha até a aprovação. Com `false`, ele só informa.
+
+## Códigos de erro
+
+Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR, e diz como resolver.
+
+| Código | Problema | Como resolver |
+| --- | --- | --- |
+| MX-101 | `morphix.yaml` não encontrado | `dart run morphix init` na raiz, ou `--config` |
+| MX-102 | Valor inválido no `morphix.yaml` | Corrija a chave citada; `dart run morphix doctor` confere |
+| MX-103 | App de catálogo não encontrado | Ajuste `catalog_dir` |
+| MX-104 | Arquivos gerados desatualizados | `dart run morphix generate` no catálogo e commit |
+| MX-201 | `flutter build web` falhou | Veja o log do build |
+| MX-202 | Sem Base para comparar | Rode o Morphix na branch principal, ou `diff.base_build: local` |
+| MX-203 | O build da Base falhou | A branch principal precisa compilar sozinha |
+| MX-204 | O runner de diff falhou | Node.js 20+ e download do Chromium |
+| MX-205 | Comando obrigatório não instalado | Instale o comando citado ou use o template da sua CI |
+| MX-301 | A publicação falhou | Credenciais e permissões do destino |
+| MX-302 | Push no gh-pages recusado | `contents: write`, ou outro `previews.target` |
+| MX-303 | Credenciais do bucket ausentes ou recusadas | Configure OIDC ou as chaves do provedor |
+| MX-304 | PR de fork: compilado mas não publicado | Um mantenedor roda de uma branch do repo |
+| MX-401 | Sem permissão para comentar ou marcar status | Permissões de PR da sua CI (veja acima) |
+| MX-402 | CI sem integração de PR | O resultado está no log e em `.morphix/` |
+| MX-501 | Mudanças visuais aguardando revisão | Revise no Studio e aplique a label |
+
+## Segurança
+
+- O token da CI só é usado para publicar o preview e escrever na PR. Ele nunca aparece no log.
+- PRs de fork não recebem segredos e não publicam nada.
+- O `/morphix approve` confere a permissão de quem comentou.
+- Cada job recebe só as permissões listadas acima.
+
+## Limites desta versão
+
+- No Azure DevOps e no GitLab, o preview de uma PR fechada não é removido automaticamente: o pipeline não roda nesse evento. Ele é sobrescrito no próximo push da branch.
+- A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.

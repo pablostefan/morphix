@@ -1,0 +1,110 @@
+name: Morphix
+description: >-
+  Flutter design system previews and visual review on pull requests:
+  builds the catalog, compares it pixel by pixel with the base branch,
+  publishes the previews and comments on the PR.
+author: pablostefan
+branding:
+  icon: eye
+  color: purple
+
+inputs:
+  config:
+    description: Path to morphix.yaml, relative to the repository root.
+    required: false
+    default: morphix.yaml
+  token:
+    description: Token used to publish gh-pages and write the PR comment and check.
+    required: false
+    default: ${{ github.token }}
+  flutter-channel:
+    description: Flutter channel (ignored when flutter-version is set).
+    required: false
+    default: stable
+  flutter-version:
+    description: Exact Flutter version, for example 3.38.0.
+    required: false
+    default: ''
+  node-version:
+    description: Node.js version for the visual diff runner.
+    required: false
+    default: '22'
+  studio-ref:
+    description: Release tag of Morphix Studio and the diff runner. Empty uses the one that matches the CLI.
+    required: false
+    default: ''
+
+outputs:
+  verdict:
+    description: passed, approved, blocked, pending, skipped or failed.
+    value: ${{ steps.result.outputs.verdict }}
+  preview-url:
+    description: Public URL of the previews (empty for the artifact target).
+    value: ${{ steps.result.outputs.preview-url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read morphix.yaml
+      id: cfg
+      shell: bash
+      env:
+        CONFIG: ${{ inputs.config }}
+      run: |
+        if [[ ! -f "$CONFIG" ]]; then
+          echo "::error::MX-101: morphix.yaml was not found at $CONFIG. Run \"dart run morphix init\" at the repository root."
+          exit 1
+        fi
+        root="$(cd "$(dirname "$CONFIG")" && pwd)"
+        catalog="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+        catalog="${catalog:-.}"
+        echo "root=$root" >> "$GITHUB_OUTPUT"
+        echo "catalog=$root/$catalog" >> "$GITHUB_OUTPUT"
+        echo "config=$root/$(basename "$CONFIG")" >> "$GITHUB_OUTPUT"
+
+    - name: Set up Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: ${{ inputs.flutter-channel }}
+        flutter-version: ${{ inputs.flutter-version }}
+        cache: true
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run Morphix
+      shell: bash
+      working-directory: ${{ steps.cfg.outputs.catalog }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        MORPHIX_TOKEN: ${{ inputs.token }}
+        STUDIO_REF: ${{ inputs.studio-ref }}
+        CONFIG: ${{ steps.cfg.outputs.config }}
+      run: |
+        flutter pub get
+        args=(ci run --config "$CONFIG")
+        if [[ -n "$STUDIO_REF" ]]; then args+=(--studio-ref "$STUDIO_REF"); fi
+        dart run morphix "${args[@]}"
+
+    - name: Read result
+      id: result
+      if: always()
+      shell: bash
+      env:
+        REPORT: ${{ steps.cfg.outputs.root }}/.morphix/report.json
+        SITE: ${{ steps.cfg.outputs.root }}/.morphix/site
+      run: |
+        if [[ -f "$SITE/index.html" ]]; then echo "has-site=true" >> "$GITHUB_OUTPUT"; fi
+        if [[ -f "$REPORT" ]]; then
+          node -e 'const r=require(process.env.REPORT);console.log(`verdict=${r.verdict}`);console.log(`preview-url=${r.previewUrl||""}`)' >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Upload previews (artifact target)
+      if: always() && steps.result.outputs.has-site == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: morphix-site
+        path: ${{ steps.cfg.outputs.root }}/.morphix/site
+        retention-days: 14
