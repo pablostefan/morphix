@@ -7,6 +7,7 @@ import {
   Moon,
   RotateCw,
   Rows2,
+  SlidersHorizontal,
   Smartphone,
   SplitSquareHorizontal,
   Sun,
@@ -25,6 +26,9 @@ import { resolveViewportDimensions } from '../lib/urlState';
 interface CompareToolbarProps {
   view: StudioView;
   urlState: UrlState;
+  knobsCount: number;
+  knobsOpen: boolean;
+  onToggleKnobs: () => void;
   onChangeMode: (mode: CompareMode) => void;
   onChangeViewport: (preset: ViewportPreset) => void;
   onToggleRotate: () => void;
@@ -55,6 +59,9 @@ const COMPARE_MODES: Array<{
 export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   view,
   urlState,
+  knobsCount,
+  knobsOpen,
+  onToggleKnobs,
   onChangeMode,
   onChangeViewport,
   onToggleRotate,
@@ -66,7 +73,11 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   const dims = resolveViewportDimensions(urlState);
 
   return (
-    <div className="compare-toolbar" role="toolbar" aria-label="Controles de inspeção">
+    <div
+      className="compare-toolbar"
+      role="toolbar"
+      aria-label="Controles de inspeção"
+    >
       <div className="toolbar-group">
         {view === 'compare' && (
           <div className="segmented" aria-label="Modo de comparação">
@@ -211,6 +222,20 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
           <option value="1.25">Zoom 125%</option>
           <option value="1.5">Zoom 150%</option>
         </select>
+
+        {knobsCount > 0 && (
+          <button
+            id="toggle-knobs-btn"
+            type="button"
+            className={`action-btn ${knobsOpen ? 'primary' : ''}`}
+            title="Abrir/fechar controles interativos (Knobs)"
+            aria-pressed={knobsOpen}
+            onClick={onToggleKnobs}
+          >
+            <SlidersHorizontal size={13} />
+            Knobs ({knobsCount})
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../bridge/morphix_bridge.dart';
+import '../model/morphix_knobs.dart';
 import '../model/morphix_models.dart';
 import 'morphix_stage_canvas.dart';
 
@@ -49,6 +52,8 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
   late MorphixStageState _state;
   String _searchQuery = '';
   _LocalViewportPreset _viewport = _LocalViewportPreset.auto;
+  List<MorphixKnobDescriptor> _discoveredKnobs = const <MorphixKnobDescriptor>[];
+  String _knobsSignature = '';
 
   @override
   void initState() {
@@ -67,30 +72,64 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
   }
 
   void _selectComponent(MorphixComponent component, {String? storyId}) {
-    final story = component.storyById(storyId);
+    final isAll = storyId == morphixAllStoriesId;
+    final story = isAll ? null : component.storyById(storyId);
+    final nextStoryId = isAll ? morphixAllStoriesId : story!.id;
+
     setState(() {
       _state = _state.copyWith(
         componentId: component.id,
-        storyId: story.id,
-        isDark: story.defaultDark ? true : _state.isDark,
+        storyId: nextStoryId,
+        isDark: (story?.defaultDark ?? false) ? true : _state.isDark,
+        knobValues: const <String, dynamic>{},
       );
     });
     _bridge.replaceUrlQuery(<String, String>{
       'component': component.id,
-      'story': story.id,
+      'story': nextStoryId,
     });
   }
 
-  void _selectStory(MorphixStory story) {
+  void _selectStoryId(MorphixComponent component, String storyId) {
+    final isAll = storyId == morphixAllStoriesId;
+    final story = isAll ? null : component.storyById(storyId);
+    final nextStoryId = isAll ? morphixAllStoriesId : story!.id;
+
     setState(() {
       _state = _state.copyWith(
-        storyId: story.id,
-        isDark: story.defaultDark ? true : _state.isDark,
+        storyId: nextStoryId,
+        isDark: (story?.defaultDark ?? false) ? true : _state.isDark,
+        knobValues: const <String, dynamic>{},
       );
     });
     _bridge.replaceUrlQuery(<String, String>{
       'component': _state.componentId,
-      'story': story.id,
+      'story': nextStoryId,
+    });
+  }
+
+  void _onKnobsDiscovered(List<MorphixKnobDescriptor> descriptors) {
+    final sig = jsonEncode(descriptors.map((d) => d.toJson()).toList());
+    if (sig == _knobsSignature || !mounted) {
+      return;
+    }
+    setState(() {
+      _knobsSignature = sig;
+      _discoveredKnobs = descriptors;
+    });
+  }
+
+  void _updateKnobValue(String id, dynamic value) {
+    final nextValues = Map<String, dynamic>.from(_state.knobValues);
+    nextValues[id] = value;
+    setState(() {
+      _state = _state.copyWith(knobValues: nextValues);
+    });
+  }
+
+  void _resetKnobs() {
+    setState(() {
+      _state = _state.copyWith(knobValues: const <String, dynamic>{});
     });
   }
 
@@ -114,11 +153,20 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
   Widget build(BuildContext context) {
     final selected = widget.componentById[_state.componentId] ??
         (widget.components.isNotEmpty ? widget.components.first : null);
-    final selectedStory = selected?.storyById(_state.storyId);
+    final isAllStories = _state.storyId == morphixAllStoriesId;
+    final selectedStory = selected == null
+        ? null
+        : (isAllStories
+            ? selected.stories.first
+            : selected.storyById(_state.storyId));
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 880;
+        final showKnobsAside =
+            constraints.maxWidth >= 1120 &&
+            _discoveredKnobs.isNotEmpty &&
+            !isAllStories;
         final sidebar = _buildSidebar(closeDrawerOnSelect: !isWide);
 
         return Scaffold(
@@ -154,9 +202,8 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                 SizedBox(
                   width: 280,
                   child: Material(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerLow,
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerLow,
                     child: sidebar,
                   ),
                 ),
@@ -164,10 +211,32 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
               Expanded(
                 child: selected == null || selectedStory == null
                     ? const Center(
-                        child: Text('Nenhum componente registrado no catálogo.'),
+                        child: Text(
+                          'Nenhum componente registrado no catálogo.',
+                        ),
                       )
-                    : _buildWorkspace(context, selected, selectedStory),
+                    : _buildWorkspace(
+                        context,
+                        selected,
+                        selectedStory,
+                        isAllStories: isAllStories,
+                        showBottomKnobs:
+                            !showKnobsAside &&
+                            _discoveredKnobs.isNotEmpty &&
+                            !isAllStories,
+                      ),
               ),
+              if (showKnobsAside) ...[
+                const VerticalDivider(width: 1),
+                SizedBox(
+                  width: 280,
+                  child: _LocalKnobsPanel(
+                    knobs: _discoveredKnobs,
+                    onChanged: _updateKnobValue,
+                    onReset: _resetKnobs,
+                  ),
+                ),
+              ],
             ],
           ),
         );
@@ -179,7 +248,9 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
     final filtered = _filteredComponents;
     final grouped = <String, List<MorphixComponent>>{};
     for (final component in filtered) {
-      grouped.putIfAbsent(component.category, () => <MorphixComponent>[]).add(component);
+      grouped
+          .putIfAbsent(component.category, () => <MorphixComponent>[])
+          .add(component);
     }
     final categories = grouped.keys.toList()..sort();
 
@@ -207,20 +278,24 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                   ),
                 )
               : ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   children: [
                     for (final category in categories) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
                         child: Text(
                           category.toUpperCase(),
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                letterSpacing: 0.8,
-                                fontWeight: FontWeight.w700,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    letterSpacing: 0.8,
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
+                                  ),
                         ),
                       ),
                       for (final component in grouped[category]!)
@@ -230,7 +305,8 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                           isSelected: component.id == _state.componentId,
                           onTap: () {
                             _selectComponent(component);
-                            if (closeDrawerOnSelect && Navigator.of(context).canPop()) {
+                            if (closeDrawerOnSelect &&
+                                Navigator.of(context).canPop()) {
                               Navigator.of(context).pop();
                             }
                           },
@@ -246,10 +322,14 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
   Widget _buildWorkspace(
     BuildContext context,
     MorphixComponent component,
-    MorphixStory story,
-  ) {
+    MorphixStory story, {
+    required bool isAllStories,
+    required bool showBottomKnobs,
+  }) {
     final theme = Theme.of(context);
     final viewportSize = _viewport.size;
+    final activeStoryId = isAllStories ? morphixAllStoriesId : story.id;
+    final effectiveState = _state.copyWith(storyId: activeStoryId);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -265,7 +345,10 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   Text(
                     component.title,
@@ -273,7 +356,6 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
@@ -290,6 +372,28 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                       ),
                     ),
                   ),
+                  if (component.figmaUrl != null &&
+                      component.figmaUrl!.isNotEmpty)
+                    Tooltip(
+                      message: component.figmaUrl!,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'Figma',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onPrimaryContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
               if (component.description.isNotEmpty) ...[
@@ -310,8 +414,17 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                     ChoiceChip(
                       key: Key('morphix-story-${candidate.id}'),
                       label: Text(candidate.name),
-                      selected: candidate.id == story.id,
-                      onSelected: (_) => _selectStory(candidate),
+                      selected: !isAllStories && candidate.id == story.id,
+                      onSelected: (_) =>
+                          _selectStoryId(component, candidate.id),
+                    ),
+                  if (component.stories.length > 1)
+                    ChoiceChip(
+                      key: const Key('morphix-story-__all__'),
+                      label: Text('Todas (${component.stories.length})'),
+                      selected: isAllStories,
+                      onSelected: (_) =>
+                          _selectStoryId(component, morphixAllStoriesId),
                     ),
                 ],
               ),
@@ -336,9 +449,10 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                         child: MorphixStageCanvas(
                           component: component,
                           story: story,
-                          stageState: _state,
+                          stageState: effectiveState,
                           lightTheme: widget.lightTheme,
                           darkTheme: widget.darkTheme,
+                          onKnobsDiscovered: _onKnobsDiscovered,
                         ),
                       ),
                     )
@@ -374,9 +488,10 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                                   child: MorphixStageCanvas(
                                     component: component,
                                     story: story,
-                                    stageState: _state,
+                                    stageState: effectiveState,
                                     lightTheme: widget.lightTheme,
                                     darkTheme: widget.darkTheme,
+                                    onKnobsDiscovered: _onKnobsDiscovered,
                                   ),
                                 ),
                               ),
@@ -388,7 +503,167 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
             ),
           ),
         ),
+        if (showBottomKnobs)
+          SizedBox(
+            height: 220,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: theme.colorScheme.outlineVariant),
+                ),
+              ),
+              child: _LocalKnobsPanel(
+                knobs: _discoveredKnobs,
+                onChanged: _updateKnobValue,
+                onReset: _resetKnobs,
+              ),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+class _LocalKnobsPanel extends StatelessWidget {
+  const _LocalKnobsPanel({
+    required this.knobs,
+    required this.onChanged,
+    required this.onReset,
+  });
+
+  final List<MorphixKnobDescriptor> knobs;
+  final void Function(String id, dynamic value) onChanged;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 8, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Knobs (${knobs.length})',
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onReset,
+                  child: const Text('Resetar'),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.all(14),
+              itemCount: knobs.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 14),
+              itemBuilder: (context, index) {
+                final knob = knobs[index];
+                switch (knob.type) {
+                  case MorphixKnobType.text:
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(knob.label, style: theme.textTheme.labelMedium),
+                        const SizedBox(height: 6),
+                        TextFormField(
+                          key: ValueKey('local-knob-${knob.id}'),
+                          initialValue: knob.value.toString(),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                          onChanged: (v) => onChanged(knob.id, v),
+                        ),
+                      ],
+                    );
+                  case MorphixKnobType.boolean:
+                    final current = knob.value == true;
+                    return SwitchListTile(
+                      key: Key('local-knob-${knob.id}'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(knob.label, style: theme.textTheme.labelMedium),
+                      value: current,
+                      onChanged: (v) => onChanged(knob.id, v),
+                    );
+                  case MorphixKnobType.number:
+                    final min = knob.min ?? 0;
+                    final max = knob.max ?? 100;
+                    final val = (knob.value as num).toDouble().clamp(min, max);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                knob.label,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelMedium,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              val.toStringAsFixed(1),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          ],
+                        ),
+                        Slider(
+                          key: Key('local-knob-${knob.id}'),
+                          min: min,
+                          max: max,
+                          value: val,
+                          onChanged: (v) => onChanged(knob.id, v),
+                        ),
+                      ],
+                    );
+                  case MorphixKnobType.options:
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(knob.label, style: theme.textTheme.labelMedium),
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<String>(
+                          key: Key('local-knob-${knob.id}'),
+                          initialValue: knob.value.toString(),
+                          isDense: true,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final opt in knob.options)
+                              DropdownMenuItem(value: opt, child: Text(opt)),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) onChanged(knob.id, v);
+                          },
+                        ),
+                      ],
+                    );
+                }
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

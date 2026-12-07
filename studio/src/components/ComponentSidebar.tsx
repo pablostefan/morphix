@@ -205,6 +205,19 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             </button>
                           );
                         })}
+                        {component.stories.length > 1 && (
+                          <button
+                            id={`nav-story-${component.id}-__all__`}
+                            type="button"
+                            className={`story-item ${selectedStoryId === '__all__' ? 'active' : ''}`}
+                            onClick={() =>
+                              onSelectComponent(component.id, '__all__')
+                            }
+                          >
+                            <span>•</span>
+                            <span>Todas ({component.stories.length})</span>
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>

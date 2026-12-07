@@ -8,10 +8,13 @@ import {
 } from 'lucide-react';
 import { buildDirectComponentUrl } from '../lib/iframeBridge';
 import { resolveViewportDimensions } from '../lib/urlState';
-import type {
-  FrameLoadInfo,
-  ManifestComponent,
-  UrlState,
+import {
+  ALL_STORIES_ID,
+  type FrameLoadInfo,
+  type KnobDescriptor,
+  type KnobValues,
+  type ManifestComponent,
+  type UrlState,
 } from '../types/morphix';
 import { PreviewFrame } from './PreviewFrame';
 
@@ -22,6 +25,12 @@ interface CompareStageProps {
   reloadKey: number;
   isStandaloneDemo: boolean;
   blinkShowHead: boolean;
+  knobValues: KnobValues;
+  onKnobsDiscovered: (
+    componentId: string,
+    storyId: string,
+    knobs: KnobDescriptor[],
+  ) => void;
   onToggleBlink: () => void;
   onSelectStory: (storyId: string) => void;
   onResizeCustomViewport: (width: number, height: number) => void;
@@ -50,6 +59,8 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   reloadKey,
   isStandaloneDemo,
   blinkShowHead,
+  knobValues,
+  onKnobsDiscovered,
   onToggleBlink,
   onSelectStory,
   onResizeCustomViewport,
@@ -67,7 +78,11 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     null,
   );
   const curtainContainerRef = useRef<HTMLDivElement | null>(null);
-  const resizeStartRef = useRef<{ startX: number; startW: number; height: number }>({
+  const resizeStartRef = useRef<{
+    startX: number;
+    startW: number;
+    height: number;
+  }>({
     startX: 0,
     startW: 375,
     height: 667,
@@ -171,6 +186,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     version: string,
     loadInfo: FrameLoadInfo,
     onLoadInfoChange: (info: FrameLoadInfo) => void,
+    reportKnobs: boolean,
   ) => (
     <div
       className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
@@ -189,8 +205,15 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         textScale={urlState.textScale}
         background={urlState.background}
         zoom={urlState.zoom}
+        knobValues={knobValues}
         loadInfo={loadInfo}
         onLoadInfoChange={onLoadInfoChange}
+        onKnobsDiscovered={
+          reportKnobs
+            ? (knobs) =>
+                onKnobsDiscovered(component.id, effectiveStoryId, knobs)
+            : undefined
+        }
         onRetry={onRetryFrames}
       />
       <div
@@ -214,6 +237,35 @@ export const CompareStage: React.FC<CompareStageProps> = ({
           {component.description && (
             <span className="stage-comp-desc">{component.description}</span>
           )}
+          {component.figmaUrl && (
+            <a
+              id="figma-design-link"
+              className="action-btn"
+              href={component.figmaUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="Abrir especificação no Figma"
+            >
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z" />
+                <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z" />
+                <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z" />
+                <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z" />
+                <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z" />
+              </svg>
+              Figma
+            </a>
+          )}
         </div>
 
         {component.stories.length > 0 && (
@@ -234,6 +286,18 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 </button>
               );
             })}
+            {component.stories.length > 1 && (
+              <button
+                id="story-chip-__all__"
+                type="button"
+                role="tab"
+                aria-selected={effectiveStoryId === ALL_STORIES_ID}
+                className={`story-chip-btn ${effectiveStoryId === ALL_STORIES_ID ? 'active' : ''}`}
+                onClick={() => onSelectStory(ALL_STORIES_ID)}
+              >
+                Todas ({component.stories.length})
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -282,6 +346,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 urlState.baseVersion,
                 baseInfo,
                 setBaseInfo,
+                false,
               )}
             </div>
           </section>
@@ -328,6 +393,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 urlState.headVersion,
                 headInfo,
                 setHeadInfo,
+                true,
               )}
             </div>
           </section>
@@ -473,6 +539,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     textScale={urlState.textScale}
                     background={urlState.background}
                     zoom={urlState.zoom}
+                    knobValues={knobValues}
                     loadInfo={baseInfo}
                     onLoadInfoChange={setBaseInfo}
                     onRetry={onRetryFrames}
@@ -513,8 +580,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     textScale={urlState.textScale}
                     background={urlState.background}
                     zoom={urlState.zoom}
+                    knobValues={knobValues}
                     loadInfo={headInfo}
                     onLoadInfoChange={setHeadInfo}
+                    onKnobsDiscovered={(knobs) =>
+                      onKnobsDiscovered(component.id, effectiveStoryId, knobs)
+                    }
                     onRetry={onRetryFrames}
                   />
                 </div>

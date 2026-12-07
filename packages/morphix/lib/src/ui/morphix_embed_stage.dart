@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../bridge/morphix_bridge.dart';
+import '../model/morphix_knobs.dart';
 import '../model/morphix_models.dart';
 import 'morphix_stage_canvas.dart';
 
@@ -32,6 +35,8 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   late final MorphixBridge _bridge;
   late final bool _ownsBridge;
   late MorphixStageState _state;
+  List<MorphixKnobDescriptor> _discoveredKnobs = const <MorphixKnobDescriptor>[];
+  String _lastKnobsSchemaSignature = '';
 
   @override
   void initState() {
@@ -69,7 +74,13 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     final requestedStoryId = message['storyId'] is String
         ? message['storyId'] as String
         : _state.storyId;
-    final nextStory = component?.storyById(requestedStoryId);
+    final bool isAllStories =
+        requestedStoryId == morphixAllStoriesId && component != null;
+    final nextStory =
+        isAllStories ? null : component?.storyById(requestedStoryId);
+    final resolvedStoryId = isAllStories
+        ? morphixAllStoriesId
+        : (nextStory?.id ?? requestedStoryId);
 
     final themeValue = message['theme'];
     final nextIsDark = themeValue is String
@@ -92,6 +103,20 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         ? rawZoom.toDouble()
         : (rawZoom is String ? double.tryParse(rawZoom) : null) ?? _state.zoom;
 
+    final componentOrStoryChanged =
+        nextComponentId != _state.componentId ||
+            resolvedStoryId != _state.storyId;
+
+    Map<String, dynamic> nextKnobValues;
+    final rawKnobs = message['knobs'];
+    if (rawKnobs is Map) {
+      nextKnobValues = Map<String, dynamic>.from(rawKnobs);
+    } else if (componentOrStoryChanged) {
+      nextKnobValues = const <String, dynamic>{};
+    } else {
+      nextKnobValues = _state.knobValues;
+    }
+
     if (!mounted) {
       return;
     }
@@ -99,14 +124,44 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     setState(() {
       _state = _state.copyWith(
         componentId: nextComponentId,
-        storyId: nextStory?.id ?? requestedStoryId,
+        storyId: resolvedStoryId,
         isDark: nextIsDark,
         textScale: nextScale,
         background: nextBg,
         zoom: nextZoom,
+        knobValues: nextKnobValues,
       );
     });
     _scheduleReadyNotification();
+  }
+
+  void _onKnobsDiscovered(List<MorphixKnobDescriptor> descriptors) {
+    final schemaSig = jsonEncode(
+      <String, dynamic>{
+        'componentId': _state.componentId,
+        'storyId': _state.storyId,
+        'knobs': descriptors
+            .map(
+              (d) => <String, dynamic>{
+                'id': d.id,
+                'label': d.label,
+                'type': d.type.name,
+                'defaultValue': d.defaultValue,
+                'min': d.min,
+                'max': d.max,
+                'step': d.step,
+                'options': d.options,
+              },
+            )
+            .toList(),
+      },
+    );
+
+    _discoveredKnobs = descriptors;
+    if (schemaSig != _lastKnobsSchemaSignature) {
+      _lastKnobsSchemaSignature = schemaSig;
+      _sendReady();
+    }
   }
 
   void _scheduleReadyNotification() {
@@ -120,12 +175,16 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
 
   void _sendReady() {
     final component = widget.componentById[_state.componentId];
-    final story = component?.storyById(_state.storyId);
+    final isAllStories = _state.storyId == morphixAllStoriesId;
+    final story = isAllStories ? null : component?.storyById(_state.storyId);
     _bridge.postReady(<String, dynamic>{
       'type': 'ready',
       'componentId': _state.componentId,
-      'storyId': story?.id ?? _state.storyId,
+      'storyId': isAllStories
+          ? morphixAllStoriesId
+          : (story?.id ?? _state.storyId),
       'found': component != null,
+      'knobs': _discoveredKnobs.map((k) => k.toJson()).toList(),
       'components': widget.components.map((c) => c.toManifestJson()).toList(),
     });
   }
@@ -133,10 +192,16 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   @override
   Widget build(BuildContext context) {
     final component = widget.componentById[_state.componentId];
-    final story = component?.storyById(_state.storyId);
-    final effectiveState = story == null
-        ? _state
-        : _state.copyWith(storyId: story.id);
+    final isAllStories = _state.storyId == morphixAllStoriesId;
+    final story = component == null
+        ? null
+        : (isAllStories
+            ? component.stories.first
+            : component.storyById(_state.storyId));
+    final effectiveStoryId = isAllStories
+        ? morphixAllStoriesId
+        : (story?.id ?? _state.storyId);
+    final effectiveState = _state.copyWith(storyId: effectiveStoryId);
 
     return Scaffold(
       body: MorphixStageCanvas(
@@ -145,6 +210,7 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         stageState: effectiveState,
         lightTheme: widget.lightTheme,
         darkTheme: widget.darkTheme,
+        onKnobsDiscovered: _onKnobsDiscovered,
       ),
     );
   }

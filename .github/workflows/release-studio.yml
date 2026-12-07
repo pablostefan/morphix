@@ -1,0 +1,65 @@
+name: Release Morphix Studio
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag name (e.g. v0.1.0)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release-studio:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            TAG_NAME="${{ inputs.tag }}"
+            if [[ -z "${TAG_NAME}" ]]; then
+              TAG_NAME="v0.1.0"
+            fi
+          else
+            TAG_NAME="${GITHUB_REF_NAME}"
+          fi
+          echo "TAG_NAME=${TAG_NAME}" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build and archive Morphix Studio
+        shell: bash
+        run: |
+          cd studio
+          npm ci
+          npm run lint
+          npx tsc --noEmit
+          npm run build
+          cd ..
+          tar -czf morphix-studio-dist.tar.gz -C studio/dist .
+
+      - name: Publish Studio bundle to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${TAG_NAME}" >/dev/null 2>&1; then
+            gh release upload "${TAG_NAME}" morphix-studio-dist.tar.gz --clobber
+          else
+            gh release create "${TAG_NAME}" morphix-studio-dist.tar.gz \
+              --title "Morphix ${TAG_NAME}" \
+              --notes "Prebuilt Morphix Studio static bundle for pablostefan/morphix reusable workflows."
+          fi

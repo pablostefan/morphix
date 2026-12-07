@@ -1,7 +1,17 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'morphix_knobs.dart';
+
 typedef MorphixWidgetBuilder = Widget Function(BuildContext context);
+typedef MorphixKnobsWidgetBuilder = Widget Function(
+  BuildContext context,
+  MorphixKnobs knobs,
+);
+
+/// Special story ID that renders all stories of a component together in a
+/// gallery grid.
+const String morphixAllStoriesId = '__all__';
 
 /// Converts any display string (e.g., `"Primary Action"`) into a URL-safe
 /// snake_case identifier (`"primary_action"`).
@@ -54,14 +64,28 @@ class MorphixStory {
   const MorphixStory({
     required this.id,
     required this.name,
-    required this.builder,
+    this.builder,
+    this.knobsBuilder,
     this.defaultDark = false,
-  });
+  }) : assert(
+          builder != null || knobsBuilder != null,
+          'MorphixStory requires either builder or knobsBuilder.',
+        );
 
   final String id;
   final String name;
-  final MorphixWidgetBuilder builder;
+  final MorphixWidgetBuilder? builder;
+  final MorphixKnobsWidgetBuilder? knobsBuilder;
   final bool defaultDark;
+
+  bool get hasKnobs => knobsBuilder != null;
+
+  Widget buildWidget(BuildContext context, MorphixKnobs knobs) {
+    if (knobsBuilder != null) {
+      return knobsBuilder!(context, knobs);
+    }
+    return builder!(context);
+  }
 
   Map<String, dynamic> toManifestJson() => <String, dynamic>{
         'id': id,
@@ -80,6 +104,7 @@ class MorphixComponent {
     this.category = 'General',
     this.tags = const <String>[],
     this.sourcePaths = const <String>[],
+    this.figmaUrl,
   }) : assert(stories.length > 0, 'MorphixComponent requires at least one story.');
 
   final String id;
@@ -88,6 +113,7 @@ class MorphixComponent {
   final String category;
   final List<String> tags;
   final List<String> sourcePaths;
+  final String? figmaUrl;
   final List<MorphixStory> stories;
 
   MorphixStory storyById(String? storyId) {
@@ -110,6 +136,7 @@ class MorphixComponent {
         'category': category,
         'tags': tags,
         'sourcePaths': sourcePaths,
+        if (figmaUrl != null && figmaUrl!.isNotEmpty) 'figmaUrl': figmaUrl,
         'stories': stories.map((story) => story.toManifestJson()).toList(),
       };
 }
@@ -123,6 +150,7 @@ class MorphixStageState {
     double textScale = 1.0,
     this.background = MorphixCanvasBackground.surface,
     double zoom = 1.0,
+    this.knobValues = const <String, dynamic>{},
   })  : textScale = textScale.clamp(0.5, 3.0).toDouble(),
         zoom = zoom.clamp(0.5, 2.5).toDouble();
 
@@ -132,6 +160,7 @@ class MorphixStageState {
   final double textScale;
   final MorphixCanvasBackground background;
   final double zoom;
+  final Map<String, dynamic> knobValues;
 
   MorphixStageState copyWith({
     String? componentId,
@@ -140,6 +169,7 @@ class MorphixStageState {
     double? textScale,
     MorphixCanvasBackground? background,
     double? zoom,
+    Map<String, dynamic>? knobValues,
   }) {
     return MorphixStageState(
       componentId: componentId ?? this.componentId,
@@ -148,6 +178,7 @@ class MorphixStageState {
       textScale: textScale ?? this.textScale,
       background: background ?? this.background,
       zoom: zoom ?? this.zoom,
+      knobValues: knobValues ?? this.knobValues,
     );
   }
 }

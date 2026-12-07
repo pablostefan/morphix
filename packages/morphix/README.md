@@ -1,13 +1,15 @@
 # morphix
 
-Lightweight Flutter design system catalog SDK and PR visual comparison runtime.
+Lightweight Flutter design system catalog SDK and visual PR comparison runtime.
 
 ## Features
 
-- `@MorphixPreview` annotation for zero-`build_runner` preview discovery
-- `dart run morphix generate` CLI producing `lib/morphix_catalog.g.dart` and `web/morphix_manifest.json`
-- `MorphixApp` with automatic local developer catalog UI and clean `?embed=1` stage for Morphix Studio
-- `postMessage` synchronization (component, story, light/dark theme, text scale, background, zoom) via `package:web`
+- `@MorphixPreview` annotation with zero-`build_runner` pure-Dart scanner (`dart run morphix generate`)
+- Interactive `MorphixKnobs` (`text`, `boolean`, `number`, `options`) synchronized live between Morphix Studio and Flutter Web embeds
+- All-stories overview gallery (`Todas`) and optional `figmaUrl` component links
+- `MorphixApp` with automatic local developer catalog UI and clean `?embed=1` stage
+- `postMessage` synchronization via `package:web` + `dart:js_interop`
+- `dart run morphix init` to scaffold `morphix.yaml` and a minimal reusable GitHub Actions workflow
 
 ## Usage
 
@@ -21,10 +23,22 @@ import 'package:morphix/morphix.dart';
   description: 'Primary design system action button.',
   category: 'Actions',
   story: 'Primary',
+  figmaUrl: 'https://www.figma.com/design/example/Morphix-DS',
   sourcePaths: ['my_ds/lib/src/widgets/ds_button.dart'],
 )
 Widget dsButtonPrimary(BuildContext context) {
   return DsButton(label: 'Continue', onPressed: () {});
+}
+
+@MorphixPreview(
+  id: 'ds_button',
+  story: 'Playground',
+)
+Widget dsButtonPlayground(BuildContext context, MorphixKnobs knobs) {
+  return DsButton(
+    label: knobs.text('label', initial: 'Continue', label: 'Label'),
+    onPressed: knobs.boolean('disabled', initial: false) ? null : () {},
+  );
 }
 ```
 

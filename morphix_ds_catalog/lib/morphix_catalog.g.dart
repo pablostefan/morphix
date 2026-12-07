@@ -42,6 +42,12 @@ final List<MorphixComponent> morphixGeneratedComponents = <MorphixComponent>[
         defaultDark: false,
         builder: (context) => _m0.dsBadgeError(context),
       ),
+      MorphixStory(
+        id: 'playground',
+        name: 'Playground',
+        defaultDark: false,
+        knobsBuilder: (context, knobs) => _m0.dsBadgePlayground(context, knobs),
+      ),
     ],
   ),
   MorphixComponent(
@@ -81,6 +87,12 @@ final List<MorphixComponent> morphixGeneratedComponents = <MorphixComponent>[
         name: 'Loading',
         defaultDark: false,
         builder: (context) => _m1.dsButtonLoading(context),
+      ),
+      MorphixStory(
+        id: 'playground',
+        name: 'Playground',
+        defaultDark: false,
+        knobsBuilder: (context, knobs) => _m1.dsButtonPlayground(context, knobs),
       ),
     ],
   ),

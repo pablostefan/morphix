@@ -16,7 +16,8 @@ O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web 
    - Sincroniza estado com os iframes Base e Head sem recarregar o CanvasKit usando `postMessage`.
 3. **Pipeline Reutilizavel (`.github/workflows/reusable-preview.yml`)**:
    - Lida com `morphix.yaml` do repositorio consumidor.
-   - Roda checks (`dart run morphix generate --check`, `flutter analyze`, `flutter test`), builda Flutter Web e React Studio, publica atomicamente no `gh-pages` e comenta na PR somente apos o publish concluir.
+   - Em repositorios externos, baixa primeiro o bundle pre-compilado `morphix-studio-dist.tar.gz` publicado via `.github/workflows/release-studio.yml` (sem precisar rodar `npm ci` no repo cliente), com fallback automatico para build de `studio/`.
+   - Roda checks (`dart run morphix generate --check`, `flutter analyze`, `flutter test`), builda Flutter Web, publica atomicamente no `gh-pages` e comenta na PR somente apos o publish concluir (com status `Novo`, `Alterado`, `Removido`).
 
 ## 2. Contrato de Manifesto (`web/morphix_manifest.json`)
 
@@ -39,8 +40,10 @@ O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web 
       "tags": ["button", "cta"],
       "sourcePaths": ["morphix_design_system/lib/src/widgets/ds_button.dart"],
       "previewFiles": ["lib/src/components/ds_button_preview.dart"],
+      "figmaUrl": "https://www.figma.com/design/example/Morphix-DS",
       "stories": [
-        { "id": "primary", "name": "Primary", "defaultDark": false }
+        { "id": "primary", "name": "Primary", "defaultDark": false },
+        { "id": "playground", "name": "Playground", "defaultDark": false }
       ]
     }
   ]
@@ -50,11 +53,12 @@ O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web 
 ## 3. Contrato `postMessage` (Studio ↔ Flutter Embed)
 
 - **Studio → Flutter (`sync`)**:
-  `JSON.stringify({ source: 'morphix-studio', type: 'sync', componentId, storyId, theme, textScale, bg, zoom })`
+  `JSON.stringify({ source: 'morphix-studio', type: 'sync', componentId, storyId, theme, textScale, bg, zoom, knobs })`
+  (onde `storyId: '__all__'` renderiza todas as stories do componente em grade e `knobs` carrega overrides `{ [knobId]: value }`).
 - **Studio → Flutter (`ping`)**:
   `JSON.stringify({ source: 'morphix-studio', type: 'ping' })`
 - **Flutter → Studio (`ready`)**:
-  `JSON.stringify({ source: 'morphix-flutter', type: 'ready', componentId, storyId, found, components })`
+  `JSON.stringify({ source: 'morphix-flutter', type: 'ready', componentId, storyId, found, knobs, components })`
 
 ## 4. Layout do `gh-pages`
 

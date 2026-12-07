@@ -13,6 +13,7 @@ class MorphixPreview {
     this.sourcePaths = const <String>[],
     this.tags = const <String>[],
     this.defaultDark = false,
+    this.figmaUrl,
   });
 
   /// Canonical component ID (snake_case). When omitted, derived from the
@@ -40,4 +41,7 @@ class MorphixPreview {
 
   /// Whether this story prefers dark mode when no explicit theme override is set.
   final bool defaultDark;
+
+  /// Optional Figma frame/file URL linked in Morphix Studio and local catalog.
+  final String? figmaUrl;
 }

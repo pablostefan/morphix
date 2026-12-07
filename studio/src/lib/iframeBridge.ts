@@ -1,4 +1,9 @@
-import type { StageBackground, StageTheme } from '../types/morphix';
+import type {
+  KnobDescriptor,
+  KnobValues,
+  StageBackground,
+  StageTheme,
+} from '../types/morphix';
 
 export function resolveBranchBaseUrl(
   branchSlug: string,
@@ -82,6 +87,7 @@ export interface SyncMessagePayload {
   textScale: number;
   bg: StageBackground;
   zoom: number;
+  knobs?: KnobValues;
 }
 
 export function postSyncToIframe(
@@ -95,6 +101,7 @@ export function postSyncToIframe(
       source: 'morphix-studio',
       type: 'sync',
       ...payload,
+      knobs: payload.knobs ?? {},
     }),
     '*',
   );
@@ -118,6 +125,7 @@ export interface FlutterReadyMessage {
   componentId?: string;
   storyId?: string;
   found?: boolean;
+  knobs?: KnobDescriptor[];
   components?: unknown[];
 }
 

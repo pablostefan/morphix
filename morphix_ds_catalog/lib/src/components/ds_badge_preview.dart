@@ -51,3 +51,22 @@ Widget dsBadgeError(BuildContext context) {
     tone: DsBadgeTone.error,
   );
 }
+
+@MorphixPreview(
+  id: 'ds_badge',
+  story: 'Playground',
+)
+Widget dsBadgePlayground(BuildContext context, MorphixKnobs knobs) {
+  final label = knobs.text('label', initial: 'Beta', label: 'Texto');
+  final tone = knobs.options<DsBadgeTone>(
+    'tone',
+    initial: DsBadgeTone.neutral,
+    options: DsBadgeTone.values,
+    label: 'Tom',
+  );
+
+  return DsBadge(
+    label: label,
+    tone: tone,
+  );
+}

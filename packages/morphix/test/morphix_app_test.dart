@@ -23,6 +23,8 @@ class _FakeBridge extends MorphixBridge {
   }
 }
 
+enum _SampleTone { info, alert }
+
 List<MorphixComponent> _sampleComponents() {
   return <MorphixComponent>[
     MorphixComponent(
@@ -30,6 +32,7 @@ List<MorphixComponent> _sampleComponents() {
       title: 'DS Button',
       description: 'Action button',
       category: 'Actions',
+      figmaUrl: 'https://www.figma.com/design/demo',
       stories: <MorphixStory>[
         MorphixStory(
           id: 'primary',
@@ -40,6 +43,21 @@ List<MorphixComponent> _sampleComponents() {
           id: 'disabled',
           name: 'Disabled',
           builder: (_) => const Text('Button Disabled'),
+        ),
+        MorphixStory(
+          id: 'playground',
+          name: 'Playground',
+          knobsBuilder: (_, knobs) {
+            final label = knobs.text('label', initial: 'Continuar', label: 'Label');
+            final disabled = knobs.boolean('disabled', initial: false);
+            final count = knobs.number('count', initial: 1, min: 0, max: 10);
+            final tone = knobs.options<_SampleTone>(
+              'tone',
+              initial: _SampleTone.info,
+              options: _SampleTone.values,
+            );
+            return Text('$label|disabled=$disabled|n=${count.toInt()}|${tone.name}');
+          },
         ),
       ],
     ),
@@ -62,86 +80,126 @@ List<MorphixComponent> _sampleComponents() {
 }
 
 void main() {
-  testWidgets('local catalog supports search, component navigation, and story switching', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1200, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'local catalog supports navigation, story switching, gallery (__all__), figma chip, and live knobs',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      MorphixApp(
-        title: 'Test Catalog',
-        components: _sampleComponents(),
-        initialUri: Uri.parse('http://localhost:8080/'),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Button Primary'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('morphix-story-disabled')));
-    await tester.pumpAndSettle();
-    expect(find.text('Button Disabled'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('morphix-nav-ds_badge')));
-    await tester.pumpAndSettle();
-    expect(find.text('Badge Neutral light'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('morphix-toggle-theme')));
-    await tester.pumpAndSettle();
-    expect(find.text('Badge Neutral dark'), findsOneWidget);
-  });
-
-  testWidgets('embed stage hides catalog chrome and responds to postMessage sync', (tester) async {
-    final fakeBridge = _FakeBridge();
-
-    await tester.pumpWidget(
-      MorphixApp(
-        title: 'Test Catalog',
-        components: _sampleComponents(),
-        initialUri: Uri.parse(
-          'http://localhost:8080/?embed=1&component=ds_button&story=primary&theme=light',
+      await tester.pumpWidget(
+        MorphixApp(
+          title: 'Test Catalog',
+          components: _sampleComponents(),
+          initialUri: Uri.parse('http://localhost:8080/'),
         ),
-        bridge: fakeBridge,
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // No AppBar or sidebar search in embed mode.
-    expect(find.byType(AppBar), findsNothing);
-    expect(find.byKey(const Key('morphix-sidebar-search')), findsNothing);
-    expect(find.text('Button Primary'), findsOneWidget);
-    expect(fakeBridge.postedMessages, isNotEmpty);
-    expect(fakeBridge.postedMessages.last['type'], 'ready');
-    expect(fakeBridge.postedMessages.last['componentId'], 'ds_button');
+      expect(find.text('Button Primary'), findsOneWidget);
+      expect(find.text('Figma'), findsOneWidget);
 
-    // Simulate Morphix Studio postMessage syncing to ds_badge in dark mode.
-    fakeBridge.simulateStudioSync(<String, dynamic>{
-      'source': 'morphix-studio',
-      'type': 'sync',
-      'componentId': 'ds_badge',
-      'storyId': 'neutral',
-      'theme': 'dark',
-      'textScale': 1.25,
-      'bg': 'grid',
-      'zoom': 1.0,
-    });
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('morphix-story-disabled')));
+      await tester.pumpAndSettle();
+      expect(find.text('Button Disabled'), findsOneWidget);
 
-    expect(find.text('Badge Neutral dark'), findsOneWidget);
-    expect(fakeBridge.postedMessages.last['componentId'], 'ds_badge');
+      // Switch to Todas (__all__) story gallery
+      await tester.tap(find.byKey(const Key('morphix-story-__all__')));
+      await tester.pumpAndSettle();
+      expect(find.text('Button Primary'), findsOneWidget);
+      expect(find.text('Button Disabled'), findsOneWidget);
 
-    // Unknown component in Base vs Head renders friendly notice without crash.
-    fakeBridge.simulateStudioSync(<String, dynamic>{
-      'source': 'morphix-studio',
-      'type': 'sync',
-      'componentId': 'new_in_pr_widget',
-      'storyId': 'default',
-    });
-    await tester.pumpAndSettle();
+      // Switch to Playground with knobs
+      await tester.tap(find.byKey(const Key('morphix-story-playground')));
+      await tester.pumpAndSettle();
+      expect(find.text('Continuar|disabled=false|n=1|info'), findsOneWidget);
+      expect(find.text('Knobs (4)'), findsOneWidget);
 
-    expect(
-      find.text('Componente "new_in_pr_widget" não existe neste build.'),
-      findsOneWidget,
-    );
-    expect(fakeBridge.postedMessages.last['found'], isFalse);
-  });
+      await tester.enterText(
+        find.byKey(const ValueKey('local-knob-label')),
+        'Avancar',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Avancar|disabled=false|n=1|info'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('morphix-nav-ds_badge')));
+      await tester.pumpAndSettle();
+      expect(find.text('Badge Neutral light'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('morphix-toggle-theme')));
+      await tester.pumpAndSettle();
+      expect(find.text('Badge Neutral dark'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'embed stage discovers knobs, updates via postMessage, and supports __all__ story gallery',
+    (tester) async {
+      final fakeBridge = _FakeBridge();
+
+      await tester.pumpWidget(
+        MorphixApp(
+          title: 'Test Catalog',
+          components: _sampleComponents(),
+          initialUri: Uri.parse(
+            'http://localhost:8080/?embed=1&component=ds_button&story=playground&theme=light',
+          ),
+          bridge: fakeBridge,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppBar), findsNothing);
+      expect(find.text('Continuar|disabled=false|n=1|info'), findsOneWidget);
+
+      final lastReady = fakeBridge.postedMessages.last;
+      expect(lastReady['type'], 'ready');
+      expect(lastReady['componentId'], 'ds_button');
+      expect((lastReady['knobs'] as List).length, 4);
+
+      // Update knobs via Studio postMessage without reloading
+      fakeBridge.simulateStudioSync(<String, dynamic>{
+        'source': 'morphix-studio',
+        'type': 'sync',
+        'componentId': 'ds_button',
+        'storyId': 'playground',
+        'theme': 'light',
+        'knobs': <String, dynamic>{
+          'label': 'Enviar',
+          'disabled': true,
+          'count': 5,
+          'tone': 'alert',
+        },
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Enviar|disabled=true|n=5|alert'), findsOneWidget);
+
+      // Switch to __all__ gallery mode via postMessage
+      fakeBridge.simulateStudioSync(<String, dynamic>{
+        'source': 'morphix-studio',
+        'type': 'sync',
+        'componentId': 'ds_button',
+        'storyId': morphixAllStoriesId,
+        'theme': 'light',
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Button Primary'), findsOneWidget);
+      expect(find.text('Button Disabled'), findsOneWidget);
+      expect(fakeBridge.postedMessages.last['storyId'], morphixAllStoriesId);
+      expect((fakeBridge.postedMessages.last['knobs'] as List), isEmpty);
+
+      // Unknown component in Base vs Head renders friendly notice without crash.
+      fakeBridge.simulateStudioSync(<String, dynamic>{
+        'source': 'morphix-studio',
+        'type': 'sync',
+        'componentId': 'new_in_pr_widget',
+        'storyId': 'default',
+      });
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Componente "new_in_pr_widget" não existe neste build.'),
+        findsOneWidget,
+      );
+      expect(fakeBridge.postedMessages.last['found'], isFalse);
+    },
+  );
 }

@@ -37,6 +37,11 @@
           "id": "error",
           "name": "Error",
           "defaultDark": false
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
         }
       ]
     },
@@ -80,6 +85,11 @@
         {
           "id": "loading",
           "name": "Loading",
+          "defaultDark": false
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
           "defaultDark": false
         }
       ]

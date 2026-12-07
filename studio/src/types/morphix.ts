@@ -17,6 +17,26 @@ export type StudioTheme = 'dark' | 'light';
 
 export type ComponentDiffStatus = 'modified' | 'added' | 'removed' | 'unchanged';
 
+export const ALL_STORIES_ID = '__all__';
+
+export type KnobType = 'text' | 'boolean' | 'number' | 'options';
+
+export type KnobValue = string | number | boolean;
+
+export type KnobValues = Record<string, KnobValue>;
+
+export interface KnobDescriptor {
+  id: string;
+  label: string;
+  type: KnobType;
+  defaultValue: KnobValue;
+  value: KnobValue;
+  min?: number;
+  max?: number;
+  step?: number;
+  options?: string[];
+}
+
 export interface ManifestStory {
   id: string;
   name: string;
@@ -31,6 +51,7 @@ export interface ManifestComponent {
   tags: string[];
   sourcePaths: string[];
   previewFiles: string[];
+  figmaUrl?: string;
   stories: ManifestStory[];
 }
 

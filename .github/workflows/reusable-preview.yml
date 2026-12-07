@@ -227,29 +227,56 @@ jobs:
                   f.write(html)
           PY
 
-      - name: Setup Node.js
+      - name: Resolve Morphix Studio bundle
         if: env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        run: |
+          STUDIO_REF="${{ inputs.studio_ref }}"
+          if [[ -f "studio/package.json" ]]; then
+            echo "STUDIO_NEEDS_BUILD=true" >> "$GITHUB_ENV"
+            echo "STUDIO_SOURCE_DIR=${GITHUB_WORKSPACE}/studio" >> "$GITHUB_ENV"
+            exit 0
+          fi
+
+          if [[ "${STUDIO_REF}" == "main" || "${STUDIO_REF}" == "latest" ]]; then
+            ASSET_URL="https://github.com/pablostefan/morphix/releases/latest/download/morphix-studio-dist.tar.gz"
+          else
+            ASSET_URL="https://github.com/pablostefan/morphix/releases/download/${STUDIO_REF}/morphix-studio-dist.tar.gz"
+          fi
+
+          rm -rf /tmp/morphix_studio_dist /tmp/morphix-studio-dist.tar.gz
+          if curl -fsSL "${ASSET_URL}" -o /tmp/morphix-studio-dist.tar.gz; then
+            mkdir -p /tmp/morphix_studio_dist
+            tar -xzf /tmp/morphix-studio-dist.tar.gz -C /tmp/morphix_studio_dist
+            if [[ -f "/tmp/morphix_studio_dist/index.html" ]]; then
+              echo "Downloaded prebuilt Morphix Studio from ${ASSET_URL}."
+              echo "STUDIO_NEEDS_BUILD=false" >> "$GITHUB_ENV"
+              echo "STUDIO_DIST_DIR=/tmp/morphix_studio_dist" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          fi
+
+          echo "Prebuilt Studio release asset not found at ${ASSET_URL}; falling back to source build."
+          rm -rf /tmp/morphix_studio_repo
+          git clone --depth 1 --filter=blob:none --sparse --branch "${STUDIO_REF}" https://github.com/pablostefan/morphix.git /tmp/morphix_studio_repo
+          (cd /tmp/morphix_studio_repo && git sparse-checkout set studio)
+          echo "STUDIO_NEEDS_BUILD=true" >> "$GITHUB_ENV"
+          echo "STUDIO_SOURCE_DIR=/tmp/morphix_studio_repo/studio" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js
+        if: env.SHOULD_PUBLISH == 'true' && env.STUDIO_NEEDS_BUILD == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Build Morphix Studio
-        if: env.SHOULD_PUBLISH == 'true'
+        if: env.SHOULD_PUBLISH == 'true' && env.STUDIO_NEEDS_BUILD == 'true'
         shell: bash
         run: |
-          if [[ -f "studio/package.json" ]]; then
-            STUDIO_DIR="${GITHUB_WORKSPACE}/studio"
-          else
-            rm -rf /tmp/morphix_studio_repo
-            git clone --depth 1 --filter=blob:none --sparse --branch "${{ inputs.studio_ref }}" https://github.com/pablostefan/morphix.git /tmp/morphix_studio_repo
-            (cd /tmp/morphix_studio_repo && git sparse-checkout set studio)
-            STUDIO_DIR="/tmp/morphix_studio_repo/studio"
-          fi
-
-          cd "${STUDIO_DIR}"
+          cd "${STUDIO_SOURCE_DIR}"
           npm ci
           npm run build
-          echo "STUDIO_DIST_DIR=${STUDIO_DIR}/dist" >> "$GITHUB_ENV"
+          echo "STUDIO_DIST_DIR=${STUDIO_SOURCE_DIR}/dist" >> "$GITHUB_ENV"
 
       - name: Publish atomic gh-pages bundle (Studio root + branch preview + branches index)
         if: env.SHOULD_PUBLISH == 'true'
@@ -259,6 +286,7 @@ jobs:
           WORK_DIR: /tmp/morphix_gh_pages
         run: |
           REPO_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rm -f /tmp/morphix_base_manifest.json
 
           for attempt in 1 2 3; do
             rm -rf "${WORK_DIR}"
@@ -268,6 +296,10 @@ jobs:
               mkdir -p "${WORK_DIR}"
               git -C "${WORK_DIR}" init
               git -C "${WORK_DIR}" checkout --orphan gh-pages
+            fi
+
+            if [[ -f "${WORK_DIR}/${BASE_SLUG}/morphix_manifest.json" ]]; then
+              cp "${WORK_DIR}/${BASE_SLUG}/morphix_manifest.json" /tmp/morphix_base_manifest.json
             fi
 
             # Update Morphix Studio at Pages root without deleting branch folders
@@ -343,7 +375,7 @@ jobs:
             sleep 2
           done
 
-          rm -rf "${WORK_DIR}" /tmp/morphix_studio_repo
+          rm -rf "${WORK_DIR}" /tmp/morphix_studio_repo /tmp/morphix_studio_dist /tmp/morphix-studio-dist.tar.gz
 
       - name: Detect changed components and build PR comment
         if: github.event_name == 'pull_request' && env.SHOULD_PUBLISH == 'true'
@@ -361,20 +393,36 @@ jobs:
           manifest_path = os.path.join(catalog_dir, 'build', 'web', 'morphix_manifest.json')
 
           with open(manifest_path, 'r', encoding='utf-8') as f:
-              manifest = json.load(f)
+              head_manifest = json.load(f)
 
-          components = manifest.get('components', [])
-          by_id = {c['id']: c for c in components}
+          head_components = head_manifest.get('components', [])
+          head_by_id = {c['id']: c for c in head_components}
+
+          base_by_id = {}
+          base_manifest_path = '/tmp/morphix_base_manifest.json'
+          if os.path.isfile(base_manifest_path):
+              try:
+                  with open(base_manifest_path, 'r', encoding='utf-8') as f:
+                      base_manifest = json.load(f)
+                  base_by_id = {c['id']: c for c in base_manifest.get('components', [])}
+              except Exception:
+                  base_by_id = {}
 
           diff_out = subprocess.check_output(
-              ['git', 'diff', '--name-only', '--diff-filter=ACMR', base_sha, head_sha],
+              ['git', 'diff', '--name-only', '--diff-filter=ACMRD', base_sha, head_sha],
               text=True,
           )
           changed_files = [line.strip().replace('\\', '/') for line in diff_out.splitlines() if line.strip()]
 
           matched_ids = set()
-          for comp in components:
-              cid = comp['id']
+          status_by_id = {}
+
+          for cid, comp in head_by_id.items():
+              if base_by_id and cid not in base_by_id:
+                  matched_ids.add(cid)
+                  status_by_id[cid] = 'Novo'
+                  continue
+
               preview_files = comp.get('previewFiles', [])
               source_paths = comp.get('sourcePaths', [])
 
@@ -392,18 +440,33 @@ jobs:
                   wd_norm = wd.replace('\\', '/').strip('/')
                   candidates.add(f"{wd_norm}/{cid}.dart")
 
-              for cf in changed_files:
-                  if cf in candidates:
-                      matched_ids.add(cid)
-                      break
+              stories_differ = (
+                  cid in base_by_id and
+                  (
+                      base_by_id[cid].get('stories', []) != comp.get('stories', []) or
+                      base_by_id[cid].get('title') != comp.get('title') or
+                      base_by_id[cid].get('description') != comp.get('description')
+                  )
+              )
+
+              if stories_differ or any(cf in candidates for cf in changed_files):
+                  matched_ids.add(cid)
+                  status_by_id[cid] = 'Alterado'
+
+          for cid in base_by_id:
+              if cid not in head_by_id:
+                  matched_ids.add(cid)
+                  status_by_id[cid] = 'Removido'
 
           if not matched_ids:
-              matched_ids = set(by_id.keys())
+              for cid in head_by_id:
+                  matched_ids.add(cid)
+                  status_by_id[cid] = 'Alterado'
 
           sorted_ids = sorted(matched_ids)
           if not sorted_ids:
               with open('pr-compare-comment.md', 'w', encoding='utf-8') as f:
-                  f.write('<!-- morphix-pr-compare -->\n## Morphix Component Compare\n\nNenhum componente registrado no manifesto.\n')
+                  f.write('<!-- morphix-pr-compare -->\n## Morphix Visual Compare\n\nNenhum componente registrado no manifesto.\n')
               raise SystemExit(0)
 
           pages_url = os.environ['PAGES_BASE_URL']
@@ -432,14 +495,26 @@ jobs:
               '',
               f'👉 [**Abrir Morphix Compare Studio**]({studio_url})',
               '',
-              '| Componente | Stories | Studio Compare | Base | Head |',
-              '| --- | :---: | --- | --- | --- |',
+              '| Componente | Status | Stories | Studio Compare | Base | Head |',
+              '| --- | :---: | :---: | --- | --- | --- |',
           ]
 
           for cid in sorted_ids:
-              comp = by_id[cid]
+              comp = head_by_id.get(cid) or base_by_id.get(cid, {})
+              base_comp = base_by_id.get(cid)
+              head_comp = head_by_id.get(cid)
               title = comp.get('title', cid)
-              stories_count = len(comp.get('stories', []))
+              status = status_by_id.get(cid, 'Alterado')
+
+              if base_comp and head_comp:
+                  b_count = len(base_comp.get('stories', []))
+                  h_count = len(head_comp.get('stories', []))
+                  stories_label = f'{b_count} → {h_count}' if b_count != h_count else str(h_count)
+              elif head_comp:
+                  stories_label = str(len(head_comp.get('stories', [])))
+              else:
+                  stories_label = str(len(base_comp.get('stories', [])))
+
               comp_studio_url = (
                   f"{pages_url}/?compare=1&component={cid}"
                   f"&base={base_slug}&head={head_slug}"
@@ -448,7 +523,7 @@ jobs:
               base_direct = f"{pages_url}/{base_slug}/{cid}?v={vbase}"
               head_direct = f"{pages_url}/{head_slug}/{cid}?v={vhead}"
               lines.append(
-                  f"| **{title}** (`{cid}`) | {stories_count} | [Comparar]({comp_studio_url}) | [Base]({base_direct}) | [Head]({head_direct}) |"
+                  f"| **{title}** (`{cid}`) | `{status}` | {stories_label} | [Comparar]({comp_studio_url}) | [Base]({base_direct}) | [Head]({head_direct}) |"
               )
 
           lines.extend([

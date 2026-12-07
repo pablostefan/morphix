@@ -8,9 +8,12 @@ import {
 } from '../lib/iframeBridge';
 import type {
   FrameLoadInfo,
+  KnobDescriptor,
+  KnobValues,
   StageBackground,
   StageTheme,
 } from '../types/morphix';
+import { DEMO_KNOBS_BY_KEY } from '../lib/demoKnobs';
 import { StandaloneDemoRenderer } from './StandaloneDemoRenderer';
 
 interface PreviewFrameProps {
@@ -26,8 +29,10 @@ interface PreviewFrameProps {
   textScale: number;
   background: StageBackground;
   zoom: number;
+  knobValues: KnobValues;
   loadInfo: FrameLoadInfo;
   onLoadInfoChange: (info: FrameLoadInfo) => void;
+  onKnobsDiscovered?: (knobs: KnobDescriptor[]) => void;
   onRetry: () => void;
 }
 
@@ -57,14 +62,17 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   textScale,
   background,
   zoom,
+  knobValues,
   loadInfo,
   onLoadInfoChange,
+  onKnobsDiscovered,
   onRetry,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const startTimeRef = useRef<number>(0);
   const timeoutRef = useRef<number | null>(null);
   const onLoadInfoRef = useRef(onLoadInfoChange);
+  const onKnobsDiscoveredRef = useRef(onKnobsDiscovered);
 
   const latestSyncRef = useRef({
     componentId,
@@ -73,10 +81,11 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     textScale,
     bg: background,
     zoom,
+    knobs: knobValues,
   });
 
   // Seed iframe URL once per mounted frameKey; all subsequent component, story,
-  // theme, textScale, bg, and zoom changes flow via postMessage without reload.
+  // theme, textScale, bg, zoom, and knob changes flow via postMessage without reload.
   const [iframeSrc] = useState<string>(() =>
     isStandaloneDemo
       ? ''
@@ -99,6 +108,10 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   }, [onLoadInfoChange]);
 
   useEffect(() => {
+    onKnobsDiscoveredRef.current = onKnobsDiscovered;
+  }, [onKnobsDiscovered]);
+
+  useEffect(() => {
     latestSyncRef.current = {
       componentId,
       storyId,
@@ -106,8 +119,17 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
       textScale,
       bg: background,
       zoom,
+      knobs: knobValues,
     };
-  }, [componentId, storyId, stageTheme, textScale, background, zoom]);
+  }, [
+    componentId,
+    storyId,
+    stageTheme,
+    textScale,
+    background,
+    zoom,
+    knobValues,
+  ]);
 
   useEffect(() => {
     if (isStandaloneDemo) {
@@ -134,6 +156,13 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
       }
     };
   }, [isStandaloneDemo]);
+
+  // Report demo knobs when in Standalone Demo mode
+  useEffect(() => {
+    if (!isStandaloneDemo) return;
+    const key = `${componentId}::${storyId}`;
+    onKnobsDiscoveredRef.current?.(DEMO_KNOBS_BY_KEY[key] ?? []);
+  }, [isStandaloneDemo, componentId, storyId]);
 
   // Listen to ready messages coming strictly from THIS iframe's contentWindow
   useEffect(() => {
@@ -167,6 +196,8 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
         (current.storyId && msg.storyId !== current.storyId)
       ) {
         postSyncToIframe(iframeRef.current, current);
+      } else if (Array.isArray(msg.knobs)) {
+        onKnobsDiscoveredRef.current?.(msg.knobs);
       }
     };
 
@@ -184,6 +215,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
       textScale,
       bg: background,
       zoom,
+      knobs: knobValues,
     });
   }, [
     isStandaloneDemo,
@@ -193,6 +225,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     textScale,
     background,
     zoom,
+    knobValues,
   ]);
 
   if (isStandaloneDemo) {
@@ -206,6 +239,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
           textScale={textScale}
           background={background}
           zoom={zoom}
+          knobValues={knobValues}
         />
       </div>
     );

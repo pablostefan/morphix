@@ -46,6 +46,7 @@ export const DEMO_BASE_MANIFEST: MorphixManifest = {
         { id: 'danger', name: 'Danger', defaultDark: false },
         { id: 'disabled', name: 'Disabled', defaultDark: false },
         { id: 'loading', name: 'Loading', defaultDark: false },
+        { id: 'playground', name: 'Playground', defaultDark: false },
       ],
     },
     {
@@ -61,6 +62,7 @@ export const DEMO_BASE_MANIFEST: MorphixManifest = {
         { id: 'success', name: 'Success', defaultDark: false },
         { id: 'warning', name: 'Warning', defaultDark: false },
         { id: 'error', name: 'Error', defaultDark: false },
+        { id: 'playground', name: 'Playground', defaultDark: false },
       ],
     },
   ],
