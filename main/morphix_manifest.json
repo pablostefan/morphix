@@ -98,8 +98,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "ad9c76e68cd38e21590f455e61d895af0ee6f05a",
-    "shortSha": "ad9c76e68cd3",
-    "builtAt": "2026-12-07T13:00:05Z"
+    "sha": "f4cfc8865e9cb617d8dc7653da3977ad1f6fc7b9",
+    "shortSha": "f4cfc8865e9c",
+    "builtAt": "2026-12-07T13:59:30Z"
   }
 }
