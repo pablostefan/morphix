@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "id": "ds_badge",
+      "title": "DS Badge",
+      "description": "Badge semantico para destacar status curto em cards e listas.",
+      "category": "Feedback",
+      "tags": [
+        "badge",
+        "pill",
+        "status"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/ds_badge.dart"
+      ],
+      "previewFiles": [
+        "lib/src/components/ds_badge_preview.dart"
+      ],
+      "stories": [
+        {
+          "id": "neutral",
+          "name": "Neutral",
+          "defaultDark": false
+        },
+        {
+          "id": "success",
+          "name": "Success",
+          "defaultDark": false
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "defaultDark": false
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false
+        }
+      ]
+    },
+    {
+      "id": "ds_button",
+      "title": "DS Button",
+      "description": "Botao de acao principal do design system com variantes e estados.",
+      "category": "Actions",
+      "tags": [
+        "actions",
+        "button",
+        "cta"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/ds_button.dart"
+      ],
+      "previewFiles": [
+        "lib/src/components/ds_button_preview.dart"
+      ],
+      "stories": [
+        {
+          "id": "primary",
+          "name": "Primary",
+          "defaultDark": false
+        },
+        {
+          "id": "secondary",
+          "name": "Secondary",
+          "defaultDark": false
+        },
+        {
+          "id": "danger",
+          "name": "Danger",
+          "defaultDark": false
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false
+        },
+        {
+          "id": "loading",
+          "name": "Loading",
+          "defaultDark": false
+        }
+      ]
+    }
+  ],
+  "build": {
+    "branch": "feat/demo-ds-button-refresh",
+    "branchSlug": "feat-demo-ds-button-refresh",
+    "sha": "b24553bbd2e7b42bfe6aec9e0b8f5a03022f8fc2",
+    "shortSha": "b24553bbd2e7",
+    "builtAt": "2026-12-07T12:40:57Z"
+  }
+}
