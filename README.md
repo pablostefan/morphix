@@ -1,65 +1,195 @@
 # Morphix
 
 [![DS Preview](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml/badge.svg)](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml)
+[![Release v0.3.0](https://img.shields.io/github/v/release/pablostefan/morphix?display_name=tag&color=14b8a6)](https://github.com/pablostefan/morphix/releases/tag/v0.3.0)
+[![Flutter](https://img.shields.io/badge/Flutter-Web%20%26%20Mobile-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**Visual PR Compare & Design System Studio for Flutter.**
+**Visual PR Compare, Pixel Diff Automático e Design System Studio para Flutter.**
 
-Morphix combines a lightweight Flutter SDK (`packages/morphix`) with `@MorphixPreview` annotations, a fast **React Compare Studio** (`studio/`), and a zero-maintenance **Reusable GitHub Actions pipeline** so teams can inspect Flutter UI changes side-by-side in every Pull Request.
+O **Morphix** une um SDK Flutter leve (`packages/morphix`) com anotações `@MorphixPreview`, um **Compare Studio em React** (`studio/`) e uma pipeline reutilizável no GitHub Actions para que times de engenharia e design inspecionem mudanças visuais em componentes Flutter pixel a pixel antes do merge — sem `build_runner` e sem infraestrutura paga.
 
-- **Live Morphix Studio (`main`)**: https://pablostefan.github.io/morphix/
+- **Morphix Studio ao vivo (`main`)**: https://pablostefan.github.io/morphix/
+- **Demo interativa de PR (Base `main` vs Head PR #5)**: https://pablostefan.github.io/morphix/?compare=1&component=ds_button&story=primary&base=main&head=feat-demo-ds-button-refresh&pr=5&repo=pablostefan/morphix
+- **Navegação rápida**: [Por que Morphix](#por-que-morphix) · [Galeria Visual](#como-funciona-na-prática) · [Fluxo de Produto](#fluxograma-de-produto) · [Arquitetura Técnica](#fluxogramas-técnicos) · [Adoção Rápida](#adoção-rápida-em-qualquer-repositório-flutter-v030) · [Configuração](#configuração-morphixyaml)
 
----
-
-## Architecture
-
-1. **Flutter SDK (`packages/morphix`)**
-   - `@MorphixPreview` annotation & `dart run morphix generate` CLI (pure Dart — zero `build_runner` required).
-   - Interactive `MorphixKnobs` (`text`, `boolean`, `number`, `options`), `figmaUrl` links, multi-brand `MorphixThemePreset`, and all-stories gallery (`Todas`).
-   - `dart run morphix doctor` to diagnose config, Flutter Web, codegen sync, and GitHub Actions setup.
-   - Generates `lib/morphix_catalog.g.dart` and `web/morphix_manifest.json` automatically.
-   - `MorphixApp` renders an interactive local catalog (`flutter run`) or a chromeless `?embed=1` stage synchronized via `postMessage` (`package:web`).
-2. **Morphix Studio (`studio/`)**
-   - Lightweight React + TypeScript UI mounted at the root of GitHub Pages (`<owner>.github.io/<repo>/`).
-   - **6 compare modes**: **Side-by-Side (`1`)**, **Stacked (`2`)**, **Split Curtain (`3`)**, **Onion Skin (`4`)**, **A/B Blink (`5` / `Space`)**, and **Diff (`6`)** (with Light + Dark CI Pixel Diff Triptych/Heatmap/Curtain snapshots, bounding-box `%`, and live CSS `mix-blend-mode: difference` overlay).
-   - Live **Knobs** panel synchronizing text/boolean/number/options edits across Base and Head, **Multi-Brand** selector, inline **Figma** spec drawer, **Guia rápido** onboarding modal, visual diff `%` badges, and **Review Gate** popover (`/morphix approve` + PR deep link).
-   - Synchronized **Viewport presets** (`Auto`, `Mobile`, `Tablet`, `Desktop` + drag-resize), **Light/Dark** component theme, **Text Scale** (`1x`–`2x`), **Stage Backdrop** (`Theme`, `Light`, `Dark`, `Grid`), **Zoom**, `Pendentes` review filter, and session-persisted checklist.
-3. **Reusable CI/CD Pipelines (`.github/workflows/reusable-preview.yml`, `reusable-approve.yml`, `reusable-cleanup.yml`)**
-   - Driven by a minimal `morphix.yaml` in any Flutter repository — generated automatically by `dart run morphix init`.
-   - Downloads prebuilt `morphix-studio-dist.tar.gz` and `morphix-visual-diff.tar.gz` from GitHub Releases (no Studio build needed in client CI) with automatic source fallback.
-   - Validates `dart run morphix generate --check`, runs `flutter analyze` and `flutter test`, builds Flutter Web, computes headless **Base vs Head Light + Dark bounding-box pixel diffs** (`tools/visual-diff`), publishes atomically to `gh-pages`, comments on the PR, and publishes the native **`Morphix Visual Review`** Check Run (approvable via `/morphix approve` comment or PR label).
-   - Automatically removes closed-PR preview folders via `reusable-cleanup.yml`.
+<p align="center">
+  <img src="docs/assets/studio-hero-side-by-side.png" alt="Morphix Studio comparando Base main vs Head feat/demo-ds-button-refresh lado a lado com Knobs sincronizados" width="100%" />
+  <br />
+  <sub><b>Morphix Studio (v0.3.0)</b> comparando a branch Base (<code>main</code>) vs Head (PR #5) no modo <b>Lado a lado</b>, com árvore de diffs na lateral e painel <b>Knobs</b> sincronizado em tempo real.</sub>
+</p>
 
 ---
 
-## Monorepo Structure
+## Por que Morphix?
 
-```text
-morphix/
-├── packages/morphix/        # Reusable Flutter SDK (@MorphixPreview, MorphixKnobs, MorphixThemePreset, CLI generate/init/doctor)
-├── studio/                  # Morphix Compare Studio (React + TypeScript + Vite)
-├── tools/visual-diff/       # Headless Playwright + pixelmatch Base-vs-Head multi-theme & bounding-box diff runner
-├── morphix_design_system/   # Example Flutter DS package (DsButton, DsBadge)
-├── morphix_ds_catalog/      # Example Flutter catalog wired with @MorphixPreview & Knobs
-├── scripts/preview-local.sh # Local bundle builder (Studio + Flutter Web)
-├── morphix.yaml             # Pipeline & visual diff matrix configuration file
-├── .github/workflows/
-│   ├── reusable-preview.yml # Central reusable CI/CD preview, Light+Dark pixel diff & Check Run gate pipeline
-│   ├── reusable-approve.yml # Reusable /morphix approve & /morphix reset handler
-│   ├── reusable-cleanup.yml # Reusable PR-closed gh-pages cleanup workflow
-│   ├── release-studio.yml   # Publishes Studio & Visual Diff release bundles on v* tags
-│   ├── ds-preview.yml       # Dogfooding trigger workflow
-│   ├── morphix-approve.yml  # Dogfooding issue_comment trigger workflow
-│   └── cleanup-preview.yml  # Fallback cleanup when branches are deleted outside PRs
-└── docs/
-    ├── pr-compare.md
-    └── morphix-playbook.md
+Revisar mudanças de UI em Flutter costuma exigir rodar duas branches localmente, lidar com golden files frágeis ou depender de serviços externos caros. O Morphix resolve isso direto no seu repositório e no GitHub Pages:
+
+- **Foco real no componente**: calcula o percentual de alteração usando a **bounding-box do widget** (`contentDiffPercent`), evitando que uma mudança visual crítica pareça "0,5%" só porque o resto da tela é fundo vazio.
+- **Zero `build_runner`**: o CLI puro em Dart (`dart run morphix generate`) gera catálogo e manifesto em segundos, mantendo a DX leve no dia a dia.
+- **Zero manutenção na CI do cliente**: workflows reutilizáveis baixam bundles pré-compilados da release oficial, capturam snapshots Claro + Escuro, publicam no GitHub Pages, comentam na PR e geram Check Run nativo de revisão visual.
+
+| Pilar | Onde vive | Responsabilidade principal |
+| :--- | :--- | :--- |
+| **SDK Flutter (`morphix`)** | `packages/morphix/` | Anotações `@MorphixPreview`, `MorphixKnobs`, `MorphixThemePreset` (multi-brand), `MorphixApp` (local + `?embed=1`) e CLI (`generate`, `init`, `doctor`). |
+| **Morphix Studio** | `studio/` | Interface React + TypeScript hospedada na raiz do `gh-pages` com 6 modos de comparação, Diff CI Light/Dark, filtro `Pendentes`, painel Figma, Guia rápido e Review Gate. |
+| **Pipeline GitHub Actions** | `.github/workflows/` | Validação (`generate --check`, `analyze`, `test`), build Flutter Web, Pixel Diff headless (`tools/visual-diff`), deploy atômico no `gh-pages`, comentário na PR, Check Run `Morphix Visual Review` e `/morphix approve`. |
+
+---
+
+## Como funciona na prática
+
+### 1. Pixel Diff automático por componente (Light + Dark)
+
+O motor de diff captura snapshots headless das branches **Base** e **Head**, detecta a bounding-box exata do componente renderizado e publica um tríptico (`Base` · `Heatmap Diff` · `Head`) para cada tema configurado em `morphix.yaml`.
+
+| Tema Claro (`light` — 76.4% no componente / 1.18% da tela) | Tema Escuro (`dark` — 76.5% no componente / 1.18% da tela) |
+| :---: | :---: |
+| ![Pixel Diff CI Claro no Morphix Studio](docs/assets/studio-pixel-diff-light.png) | ![Pixel Diff CI Escuro no Morphix Studio](docs/assets/studio-pixel-diff-dark.png) |
+
+---
+
+### 2. Inspeção interativa em Cortina, Review Gate na PR e Guia integrado
+
+Além do snapshot gerado no CI, o revisor interage com os dois builds Flutter Web ao vivo no navegador (redimensionando viewport, trocando texto/estado via **Knobs**, comparando via **Cortina** ou **Live Diff**) e aprova a PR diretamente pelo fluxo de review.
+
+| Modo Cortina 50/50 (Split Curtain) | Review Gate na PR + Tema Claro do Studio |
+| :---: | :---: |
+| ![Modo Cortina comparando DsButton pixel a pixel](docs/assets/studio-curtain-compare.png) | ![Popover do Review Gate e Tema Claro do Studio](docs/assets/studio-review-gate-light.png) |
+
+<details>
+<summary><b>Ver modal de onboarding integrado (Guia rápido v0.3.0)</b></summary>
+<br />
+<p align="center">
+  <img src="docs/assets/studio-product-guide.png" alt="Modal Guia rápido de adoção no Morphix Studio" width="90%" />
+</p>
+</details>
+
+### Modos de comparação e atalhos
+
+| Atalho | Modo / Ação | Melhor uso |
+| :---: | :--- | :--- |
+| **`1`** | **Lado a lado** | Comparar Base e Head simultaneamente com viewport e Knobs sincronizados. |
+| **`2`** | **Empilhado** | Inspecionar componentes largos como headers, barras e tabelas. |
+| **`3`** | **Cortina** | Arrastar o divisor horizontal e verificar alinhamento, raio de borda e tipografia pixel a pixel. |
+| **`4`** | **Sobreposição** | Controlar opacidade (Onion Skin) de `0%` a `100%` para revelar desvios de `1–2 px`. |
+| **`5` / `Espaço`** | **Alternar A/B** | Alternar Base e Head no mesmo ponto manualmente ou em ciclo automático. |
+| **`6`** | **Diff** | Alternar entre **Snapshot CI** (Tríptico, Heatmap, Cortina em Light/Dark) e **Live Diff** (`mix-blend-mode: difference` com ganhos `1x`/`2x`/`4x`). |
+| **`T` · `B` · `R` · `K` · `?`** | **Controles rápidos** | Tema (`light`/`dark`), fundo do palco, rotacionar mobile, abrir/fechar Knobs e modal de atalhos. |
+
+---
+
+## Fluxograma de Produto
+
+Da alteração no código até a aprovação visual e limpeza automática do preview após o merge:
+
+```mermaid
+flowchart TD
+    Dev["1. Desenvolvedor altera widget ou token do Design System"] --> Local["2. Testa no catalogo local via flutter run e valida com dart run morphix doctor"]
+    Local --> PR["3. Abre Pull Request no GitHub"]
+    PR --> CI["4. Pipeline CI gera Flutter Web, Pixel Diff Light+Dark, comentario na PR e Check Run"]
+    CI --> OpenStudio["5. Revisor de Design ou Engenharia abre o link do Morphix Studio na PR"]
+    OpenStudio --> Filter["6. Filtra por Pendentes, compara modos 1-6, testa Knobs, Light/Dark e spec do Figma"]
+    Filter --> Decision{"Alteracoes visuais aprovadas?"}
+    Decision -->|"Nao - precisa ajuste"| Changes["Solicita alteracoes na PR e dev envia novo commit"]
+    Changes --> CI
+    Decision -->|"Sim - aprovar gate"| Approve["Comenta /morphix approve na PR ou adiciona label morphix-approved"]
+    Approve --> CheckGreen["Check Run Morphix Visual Review fica concluido (success)"]
+    CheckGreen --> Merge["Merge da PR na branch principal"]
+    Merge --> Cleanup["reusable-cleanup.yml remove preview da branch no gh-pages e atualiza comentario"]
 ```
 
 ---
 
-## Quick Adoption in Any Flutter Repository
+## Fluxogramas Técnicos
 
-### 1. Add `morphix` dependency
+### A. Arquitetura & Pipeline CI/CD Reutilizável
+
+```mermaid
+flowchart TD
+    subgraph ClientRepo["Repositorio Flutter do Time"]
+        Ann["Widgets com @MorphixPreview"] --> Gen["dart run morphix generate"]
+        Gen --> Generated["lib/morphix_catalog.g.dart e web/morphix_manifest.json"]
+        Config["morphix.yaml e .github/workflows/morphix.yml"]
+    end
+
+    subgraph ReleaseAssets["Release v0.3.0 (pablostefan/morphix)"]
+        StudioBundle["morphix-studio-dist.tar.gz"]
+        DiffBundle["morphix-visual-diff.tar.gz"]
+    end
+
+    subgraph PreviewWorkflow["reusable-preview.yml (push / pull_request)"]
+        Checks["1. Valida generate --check, flutter analyze e flutter test"]
+        WebBuild["2. Compila Flutter Web Head (--pwa-strategy=none) e baixa Base do gh-pages"]
+        VisualDiff["3. Executa Playwright + pixelmatch em Light e Dark"]
+        PublishPages["4. Publica atomicamente em gh-pages (raiz Studio + branch/ + morphix-branches.json)"]
+        PRFeedback["5. Publica ou atualiza comentario na PR e Check Run Morphix Visual Review"]
+
+        Checks --> WebBuild --> VisualDiff --> PublishPages --> PRFeedback
+    end
+
+    subgraph GateAndCleanup["reusable-approve.yml & reusable-cleanup.yml"]
+        CommentCmd["issue_comment /morphix approve ou reset"] --> PermCheck["Valida permissao write, maintain ou admin"]
+        PermCheck --> UpdateGate["Atualiza label morphix-approved e Check Run da PR"]
+        PRClosed["pull_request closed"] --> CleanPages["Remove diretorio da branch em gh-pages e atualiza branches.json"]
+    end
+
+    Generated --> Checks
+    Config --> Checks
+    StudioBundle --> PublishPages
+    DiffBundle --> VisualDiff
+    PRFeedback -.-> CommentCmd
+    PRFeedback -.-> PRClosed
+```
+
+---
+
+### B. Protocolo Runtime: Studio ↔ Iframes Flutter (`postMessage`)
+
+Depois que Base e Head inicializam CanvasKit uma única vez no navegador, todas as trocas de componente, story, viewport, tema, marca e Knobs trafegam em memória por `postMessage` sem recarregar o app Flutter:
+
+```mermaid
+sequenceDiagram
+    participant User as Revisor no Browser
+    participant Studio as Morphix Studio (React)
+    participant Artifacts as gh-pages (JSON e Snapshots)
+    participant Base as Iframe Base (?embed=1)
+    participant Head as Iframe Head (?embed=1)
+
+    User->>Studio: Abre URL com ?base=main&head=branch&component=...&pr=5
+    Studio->>Artifacts: Busca morphix-branches.json e morphix_manifest.json (Base/Head)
+    Studio->>Artifacts: Busca morphix-diff/report.json (percentuais Light/Dark e PNGs)
+    Studio->>Base: Monta iframe Flutter Web (?embed=1&component=...&story=...)
+    Studio->>Head: Monta iframe Flutter Web (?embed=1&component=...&story=...)
+    Base-->>Studio: postMessage ready (component, story, theme, brand, brands, knobs)
+    Head-->>Studio: postMessage ready (component, story, theme, brand, brands, knobs)
+    User->>Studio: Altera knob, tema (Light/Dark), marca ou story
+    Studio->>Base: postMessage sync (component, story, theme, textScale, bg, zoom, brand, knobs)
+    Studio->>Head: postMessage sync (component, story, theme, textScale, bg, zoom, brand, knobs)
+    Base-->>User: Re-renderiza widget sem reload de CanvasKit
+    Head-->>User: Re-renderiza widget sem reload de CanvasKit
+```
+
+---
+
+### C. Motor de Visual Diff v2 por Bounding-Box (`tools/visual-diff`)
+
+```mermaid
+flowchart LR
+    Capture["1. Captura Base PNG e Head PNG em Playwright (ex. 600x380 por tema)"] --> BgDetect["2. Detecta cor de fundo nos 4 cantos de cada screenshot"]
+    BgDetect --> BBox["3. Calcula bounding-box uniao dos pixels de conteudo (widget)"]
+    BBox --> Pixelmatch["4. Executa pixelmatch pixel a pixel com threshold configuravel"]
+    Pixelmatch --> DualMetric["5. Calcula contentDiffPercent (area do widget) e diffPercent (tela inteira)"]
+    DualMetric --> Output["6. Grava morphix-diff/report.json + base.png, diff.png e head.png por tema"]
+```
+
+---
+
+## Adoção rápida em qualquer repositório Flutter (`v0.3.0`)
+
+### 1. Adicionar a dependência `morphix`
+
+No `pubspec.yaml` do pacote de catálogo do seu Design System:
 
 ```yaml
 dependencies:
@@ -70,7 +200,9 @@ dependencies:
       ref: v0.3.0
 ```
 
-### 2. Annotate component previews (with optional `MorphixKnobs` & `figmaUrl`)
+### 2. Anotar seus componentes com `@MorphixPreview`
+
+Você pode declarar stories estáticas, associar o link do Figma (`figmaUrl`), apontar os arquivos-fonte (`sourcePaths`) para filtragem automática em PRs e criar playgrounds interativos com `MorphixKnobs`:
 
 ```dart
 import 'package:flutter/material.dart';
@@ -80,26 +212,26 @@ import 'package:my_ds/my_ds.dart';
 @MorphixPreview(
   id: 'ds_button',
   title: 'DS Button',
-  description: 'Primary design system button.',
+  description: 'Botão de ação principal do design system.',
   category: 'Actions',
   story: 'Primary',
   figmaUrl: 'https://www.figma.com/design/example/My-DS',
   sourcePaths: ['packages/my_ds/lib/src/widgets/ds_button.dart'],
 )
 Widget dsButtonPrimary(BuildContext context) {
-  return DsButton(label: 'Continue', onPressed: () {});
+  return DsButton(label: 'Continuar', onPressed: () {});
 }
 
 @MorphixPreview(id: 'ds_button', story: 'Playground')
 Widget dsButtonPlayground(BuildContext context, MorphixKnobs knobs) {
   return DsButton(
-    label: knobs.text('label', initial: 'Continue', label: 'Label'),
+    label: knobs.text('label', initial: 'Continuar', label: 'Label'),
     onPressed: knobs.boolean('disabled', initial: false) ? null : () {},
   );
 }
 ```
 
-### 3. Generate registry & wire `main.dart` (with optional multi-brand `themePresets`)
+### 3. Gerar o catálogo e configurar `main.dart` (com suporte opcional Multi-Brand)
 
 ```bash
 dart run morphix generate
@@ -115,7 +247,7 @@ void main() {
     MorphixApp(
       title: 'My DS Catalog',
       components: morphixGeneratedComponents,
-      // Optional multi-brand themes:
+      // Opcional: seletor de marca/tema sincronizado no catálogo local e no Studio
       // themePresets: [
       //   MorphixThemePreset(id: 'core', name: 'Core', lightTheme: coreLight, darkTheme: coreDark),
       //   MorphixThemePreset(id: 'alt', name: 'Alt Brand', lightTheme: altLight),
@@ -125,7 +257,7 @@ void main() {
 }
 ```
 
-### 4. Bootstrap CI & validate with `morphix init` and `morphix doctor`
+### 4. Gerar CI, configuração e validar o ambiente com `morphix doctor`
 
 ```bash
 dart run morphix init --with-example
@@ -133,7 +265,7 @@ cd morphix_ds_catalog && dart run morphix generate
 cd .. && dart run morphix doctor
 ```
 
-Auto-detects `widgets_dirs`, creates `morphix.yaml` (with `diff:` Light/Dark matrix & gate config) and `.github/workflows/morphix.yml`:
+O comando `morphix init` detecta automaticamente `widgets_dirs`, cria o `morphix.yaml` e gera `.github/workflows/morphix.yml` pronto para preview, pixel diff, cleanup e `/morphix approve`:
 
 ```yaml
 # .github/workflows/morphix.yml
@@ -172,11 +304,73 @@ jobs:
 
 ---
 
-## Run Locally
+## Configuração (`morphix.yaml`)
 
-Requires **Flutter (`stable`)**, **Dart `^3.11.4`**, and **Node.js 22**.
+```yaml
+catalog_dir: morphix_ds_catalog
+base_branch: main
+widgets_dirs:
+  - morphix_design_system
+  - morphix_ds_catalog/lib
+test_dirs:
+  - packages/morphix
+  - morphix_ds_catalog
+diff:
+  themes:
+    - light
+    - dark
+  viewport: 600x380
+  text_scale: 1.0
+  threshold: 0.12
+  max_allowed_percent: 0
+  fail_on_changes: false
+  approval_label: morphix-approved
+```
 
-### Flutter Developer Catalog
+| Chave em `diff` | Padrão | Descrição |
+| :--- | :--- | :--- |
+| `themes` | `[light, dark]` | Lista de temas capturados pelo CI (`light`, `dark`). |
+| `viewport` | `600x380` | Resolução fixa da captura Base vs Head. |
+| `text_scale` | `1.0` | Escala tipográfica aplicada na captura (`1.0`, `1.2`, etc.). |
+| `threshold` | `0.12` | Tolerância por canal RGB do `pixelmatch` (`0` a `1`). |
+| `max_allowed_percent` | `0` | Percentual máximo tolerado antes de sinalizar alteração visual. |
+| `fail_on_changes` | `false` | Se `true`, bloqueia o Check Run `Morphix Visual Review` até receber `/morphix approve` ou `approval_label`. |
+| `approval_label` | `morphix-approved` | Nome da label de aprovação visual na PR. |
+
+---
+
+## Estrutura do Monorepo
+
+```text
+morphix/
+├── packages/morphix/        # SDK Flutter reutilizável (@MorphixPreview, MorphixKnobs, MorphixThemePreset, CLI generate/init/doctor)
+├── studio/                  # Morphix Compare Studio (React + TypeScript + Vite)
+├── tools/visual-diff/       # Runner headless Playwright + pixelmatch (multi-tema + bounding-box contentDiffPercent)
+├── morphix_design_system/   # Pacote de exemplo do Design System em Flutter (DsButton, DsBadge)
+├── morphix_ds_catalog/      # Catálogo Flutter de exemplo configurado com @MorphixPreview & Knobs
+├── scripts/preview-local.sh # Script local para build completo (Studio + Flutter Web)
+├── morphix.yaml             # Configuração de diretórios e matriz do Visual Diff / Review Gate
+├── .github/workflows/
+│   ├── reusable-preview.yml # Pipeline reutilizável de CI/CD, Pixel Diff Light+Dark e Check Run Gate
+│   ├── reusable-approve.yml # Handler reutilizável de /morphix approve e /morphix reset
+│   ├── reusable-cleanup.yml # Limpeza automática de previews de PRs fechadas no gh-pages
+│   ├── release-studio.yml   # Publica morphix-studio-dist.tar.gz e morphix-visual-diff.tar.gz em tags v*
+│   ├── ds-preview.yml       # Workflow principal de dogfooding deste repositório
+│   ├── morphix-approve.yml  # Trigger issue_comment para aprovação visual neste repositório
+│   └── cleanup-preview.yml  # Limpeza fallback quando uma branch é deletada fora de uma PR
+└── docs/
+    ├── assets/              # Capturas reais do Morphix Studio exibidas no README
+    ├── pr-compare.md        # Guia de validação visual em PRs e modos de comparação
+    └── morphix-playbook.md  # Playbook técnico de arquitetura, manifesto e contratos
+```
+
+---
+
+## Execução Local
+
+Requer **Flutter (`stable`)**, **Dart `^3.11.4`** e **Node.js `22`**.
+
+### Catálogo Flutter para desenvolvimento diário
 
 ```bash
 cd morphix_ds_catalog
@@ -186,13 +380,13 @@ flutter test
 flutter run -d chrome
 ```
 
-### Full Morphix Studio + Flutter Web Compare Locally
+### Morphix Studio + Flutter Web completos em ambiente local
 
 ```bash
 ./scripts/preview-local.sh 4173
 ```
 
-Or run `studio/` standalone in interactive demo mode:
+Ou rode somente a interface do `studio/` em modo demo interativo:
 
 ```bash
 cd studio
@@ -202,7 +396,8 @@ npm run dev
 
 ---
 
-## Documentation
+## Documentação Adicional
 
-- [docs/pr-compare.md](docs/pr-compare.md): PR visual validation checklist, compare modes, keyboard shortcuts, and troubleshooting.
-- [docs/morphix-playbook.md](docs/morphix-playbook.md): Full product architecture, manifest/bridge contracts, and GitHub Pages setup guide.
+- [docs/pr-compare.md](docs/pr-compare.md) — Checklist de validação visual em Pull Requests, modos de comparação, atalhos e troubleshooting.
+- [docs/morphix-playbook.md](docs/morphix-playbook.md) — Playbook técnico detalhado: contratos de `morphix_manifest.json`, `postMessage` e publicação no GitHub Pages.
+- [packages/morphix/README.md](packages/morphix/README.md) — Referência do pacote Flutter `morphix` e seus comandos CLI.
