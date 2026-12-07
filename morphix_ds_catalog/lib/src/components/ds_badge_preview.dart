@@ -1,12 +1,53 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
 import 'package:morphix_design_system/morphix_design_system.dart';
 
-import '../engine/preview_engine.dart';
+@MorphixPreview(
+  id: 'ds_badge',
+  title: 'DS Badge',
+  description: 'Badge semantico para destacar status curto em cards e listas.',
+  category: 'Feedback',
+  story: 'Neutral',
+  sourcePaths: ['morphix_design_system/lib/src/widgets/ds_badge.dart'],
+  tags: ['badge', 'status', 'pill'],
+)
+Widget dsBadgeNeutral(BuildContext context) {
+  return const DsBadge(
+    label: 'Novo',
+    tone: DsBadgeTone.neutral,
+  );
+}
 
-CatalogPreview buildDsBadgePreview() {
-  return CatalogPreview(
-    id: 'ds_badge',
-    title: 'DS Badge',
-    description: 'Badge para destacar status curto.',
-    builder: (context) => const DsBadge(label: 'Novo'),
+@MorphixPreview(
+  id: 'ds_badge',
+  story: 'Success',
+)
+Widget dsBadgeSuccess(BuildContext context) {
+  return const DsBadge(
+    label: 'Aprovado',
+    tone: DsBadgeTone.success,
+  );
+}
+
+@MorphixPreview(
+  id: 'ds_badge',
+  story: 'Warning',
+)
+Widget dsBadgeWarning(BuildContext context) {
+  return const DsBadge(
+    label: 'Em revisao',
+    tone: DsBadgeTone.warning,
+  );
+}
+
+@MorphixPreview(
+  id: 'ds_badge',
+  story: 'Error',
+)
+Widget dsBadgeError(BuildContext context) {
+  return const DsBadge(
+    label: 'Bloqueado',
+    tone: DsBadgeTone.error,
   );
 }

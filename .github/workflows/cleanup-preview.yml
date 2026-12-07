@@ -1,0 +1,87 @@
+name: Cleanup Branch Preview
+
+on:
+  delete:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    if: github.event.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove deleted branch directory from gh-pages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DELETED_BRANCH: ${{ github.event.ref }}
+          WORK_DIR: /tmp/morphix_gh_pages_cleanup
+        run: |
+          BRANCH_SLUG="$(echo "${DELETED_BRANCH}" | tr '[:upper:]' '[:lower:]' | sed 's#[^a-z0-9._-]#-#g')"
+          if [[ -z "${BRANCH_SLUG}" || "${BRANCH_SLUG}" == "main" || "${BRANCH_SLUG}" == "master" || "${BRANCH_SLUG}" == "gh-pages" || "${BRANCH_SLUG}" == "assets" ]]; then
+            echo "Protected branch '${BRANCH_SLUG}', skipping cleanup."
+            exit 0
+          fi
+
+          REPO_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rm -rf "${WORK_DIR}"
+
+          if ! git ls-remote --exit-code --heads "${REPO_URL}" gh-pages >/dev/null 2>&1; then
+            echo "gh-pages branch not found, nothing to clean."
+            exit 0
+          fi
+
+          git clone --branch gh-pages --depth 1 "${REPO_URL}" "${WORK_DIR}"
+          if [[ ! -d "${WORK_DIR}/${BRANCH_SLUG}" ]]; then
+            echo "Directory '${BRANCH_SLUG}' does not exist in gh-pages."
+            exit 0
+          fi
+
+          rm -rf "${WORK_DIR:?}/${BRANCH_SLUG}"
+
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+
+          work_dir = os.environ['WORK_DIR']
+          branches = []
+          for entry in sorted(os.listdir(work_dir)):
+              if entry in ('assets', '.git') or entry.startswith('.'):
+                  continue
+              manifest_path = os.path.join(work_dir, entry, 'morphix_manifest.json')
+              if not os.path.isfile(manifest_path):
+                  continue
+              try:
+                  with open(manifest_path, 'r', encoding='utf-8') as f:
+                      manifest = json.load(f)
+                  build = manifest.get('build', {})
+                  branches.append({
+                      'slug': entry,
+                      'branch': build.get('branch', entry),
+                      'shortSha': build.get('shortSha', ''),
+                      'builtAt': build.get('builtAt', ''),
+                      'componentCount': len(manifest.get('components', [])),
+                  })
+              except Exception:
+                  pass
+
+          branches.sort(key=lambda b: (0 if b['slug'] == 'main' else 1, b['slug']))
+          with open(os.path.join(work_dir, 'morphix-branches.json'), 'w', encoding='utf-8') as f:
+              json.dump({
+                  'generatedAt': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+                  'defaultBranch': 'main',
+                  'branches': branches,
+              }, f, indent=2)
+              f.write('\n')
+          PY
+
+          git -C "${WORK_DIR}" config user.name "github-actions[bot]"
+          git -C "${WORK_DIR}" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "${WORK_DIR}" add -A
+          if ! git -C "${WORK_DIR}" diff --cached --quiet; then
+            git -C "${WORK_DIR}" commit -m "chore(morphix): cleanup deleted branch ${BRANCH_SLUG}"
+            git -C "${WORK_DIR}" push "${REPO_URL}" HEAD:gh-pages
+          fi
+          rm -rf "${WORK_DIR}"

@@ -2,84 +2,170 @@
 
 [![DS Preview](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml/badge.svg)](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml)
 
-Flutter design system monorepo with an automated web catalog that publishes per-branch previews and side-by-side PR component comparisons on GitHub Pages.
+**Visual PR Compare & Design System Studio for Flutter.**
 
-- **Live catalog (`main`)**: https://pablostefan.github.io/morphix/main/
+Morphix combines a lightweight Flutter SDK (`packages/morphix`) with `@MorphixPreview` annotations, a fast **React Compare Studio** (`studio/`), and a zero-maintenance **Reusable GitHub Actions pipeline** so teams can inspect Flutter UI changes side-by-side in every Pull Request.
 
-## Why Morphix
+- **Live Morphix Studio (`main`)**: https://pablostefan.github.io/morphix/
 
-Reviewing Flutter UI changes in a Pull Request usually means pulling the branch locally, running an emulator, or paying for SaaS visual regression tools. Morphix replaces that loop with a static Flutter Web build hosted on GitHub Pages:
+---
 
-- **Per-branch isolation**: every push builds `morphix_ds_catalog` under `/morphix/<branch-slug>/` with commit-SHA cache busting (`main.dart.js?v=<sha>`).
-- **Side-by-side PR compare**: on every PR, `.github/workflows/ds-preview.yml` detects changed widgets/previews from the git diff and posts a comment with direct **Base vs. Head** compare links.
-- **Registry validation in CI**: `tool/validate_registry.dart` fails the build if a `CatalogPreview` ID and `tool/component_ids.txt` drift out of sync.
+## Architecture
 
-## Status
+1. **Flutter SDK (`packages/morphix`)**
+   - `@MorphixPreview` annotation & `dart run morphix generate` CLI (pure Dart — zero `build_runner` required).
+   - Generates `lib/morphix_catalog.g.dart` and `web/morphix_manifest.json` automatically.
+   - `MorphixApp` renders an interactive local catalog (`flutter run`) or a chromeless `?embed=1` stage synchronized via `postMessage` (`package:web`).
+2. **Morphix Studio (`studio/`)**
+   - Lightweight React + TypeScript UI mounted at the root of GitHub Pages (`<owner>.github.io/<repo>/`).
+   - 5 compare modes: **Side-by-Side**, **Stacked**, **Split Curtain** (draggable slider), **Onion Skin** (opacity), and **A/B Blink** (`Space`).
+   - Synchronized **Viewport presets** (`Auto`, `Mobile`, `Tablet`, `Desktop` + drag-resize), **Light/Dark** component theme, **Text Scale** (`1x`–`2x`), **Stage Backdrop** (`Theme`, `Light`, `Dark`, `Grid`), **Zoom**, multi-component PR navigation, and session-persisted review checklist.
+3. **Reusable CI/CD Pipeline (`.github/workflows/reusable-preview.yml`)**
+   - Driven by a minimal `morphix.yaml` in any Flutter repository — caller repos only need a ~12-line trigger workflow.
+   - Validates `dart run morphix generate --check`, runs `flutter analyze` and `flutter test`, builds Flutter Web + Studio, publishes atomically to `gh-pages` (updating `morphix-branches.json`), and posts the PR compare comment **after** deployment succeeds.
 
-Active architecture reference for Flutter Design Systems using GitHub Pages + GitHub Actions. Currently ships with two sample components (`ds_button` and `ds_badge`) demonstrating the preview and PR compare pipeline. No root `LICENSE` file is currently defined.
+---
 
 ## Monorepo Structure
 
 ```text
 morphix/
-├── morphix_design_system/   # Flutter component package (ds_button, ds_badge)
-├── morphix_ds_catalog/      # Flutter Web catalog, preview engine & PR compare view
-├── .github/workflows/       # ds-preview.yml (validate, test, build web, gh-pages, PR comment)
+├── packages/morphix/        # Reusable Flutter SDK (@MorphixPreview, CLI generator, MorphixApp)
+├── studio/                  # Morphix Compare Studio (React + TypeScript + Vite)
+├── morphix_design_system/   # Example Flutter DS package (DsButton, DsBadge)
+├── morphix_ds_catalog/      # Example Flutter catalog wired with @MorphixPreview
+├── scripts/preview-local.sh # Local bundle builder (Studio + Flutter Web)
+├── morphix.yaml             # Pipeline configuration file
+├── .github/workflows/
+│   ├── reusable-preview.yml # Central reusable CI/CD pipeline
+│   ├── ds-preview.yml       # Dogfooding trigger workflow
+│   └── cleanup-preview.yml  # Removes deleted branch previews from gh-pages
 └── docs/
-    ├── pr-compare.md        # PR visual validation checklist & troubleshooting
-    └── morphix-playbook.md  # Full architecture & replication guide
+    ├── pr-compare.md
+    └── morphix-playbook.md
 ```
 
-## Run Locally
+---
 
-Requires **Flutter (`stable`)** and **Dart SDK `^3.11.4`**.
+## Quick Adoption in Any Flutter Repository
 
-```bash
-git clone https://github.com/pablostefan/morphix.git
-cd morphix/morphix_ds_catalog
-flutter pub get
-dart run tool/validate_registry.dart
-flutter test
-flutter run -d chrome
+### 1. Add `morphix` dependency
+
+```yaml
+dependencies:
+  morphix:
+    git:
+      url: https://github.com/pablostefan/morphix.git
+      path: packages/morphix
 ```
 
-## Branch Previews & PR Compare
-
-On push, the `DS Preview` workflow publishes:
-
-- **Branch catalog**: `https://pablostefan.github.io/morphix/<branch-slug>/?v=<short-sha>`
-- **Single component**: `https://pablostefan.github.io/morphix/<branch-slug>/<component-id>?v=<short-sha>`
-- **Side-by-side compare**: `https://pablostefan.github.io/morphix/<head-branch-slug>/?compare=1&component=<component-id>&base=<base-branch-slug>&head=<head-branch-slug>&vbase=<base-sha>&vhead=<head-sha>`
-
-## Add a New Component
-
-1. Create a preview builder in `morphix_ds_catalog/lib/src/components/` (for example, `ds_button_preview.dart`):
+### 2. Annotate component previews
 
 ```dart
-import 'package:morphix_design_system/morphix_design_system.dart';
-import '../engine/preview_engine.dart';
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+import 'package:my_ds/my_ds.dart';
 
-CatalogPreview buildDsButtonPreview() {
-  return CatalogPreview(
-    id: 'ds_button',
-    title: 'DS Button',
-    description: 'Botao base do design system.',
-    builder: (context) => DsButton(label: 'Continuar', onPressed: () {}),
+@MorphixPreview(
+  id: 'ds_button',
+  title: 'DS Button',
+  description: 'Primary design system button.',
+  category: 'Actions',
+  story: 'Primary',
+  sourcePaths: ['packages/my_ds/lib/src/widgets/ds_button.dart'],
+)
+Widget dsButtonPrimary(BuildContext context) {
+  return DsButton(label: 'Continue', onPressed: () {});
+}
+
+@MorphixPreview(id: 'ds_button', story: 'Disabled')
+Widget dsButtonDisabled(BuildContext context) {
+  return const DsButton(label: 'Unavailable', onPressed: null);
+}
+```
+
+### 3. Generate registry & wire `main.dart`
+
+```bash
+dart run morphix generate
+```
+
+```dart
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+import 'morphix_catalog.g.dart';
+
+void main() {
+  runApp(
+    MorphixApp(
+      title: 'My DS Catalog',
+      components: morphixGeneratedComponents,
+    ),
   );
 }
 ```
 
-2. Register it in `morphix_ds_catalog/lib/src/component_registry.dart`:
+### 4. Add `morphix.yaml` and a 12-line workflow
 
-```dart
-final catalogComponents = <CatalogPreview>[
-  buildDsButtonPreview(),
-];
+You can scaffold both with `dart run morphix init`:
+
+```yaml
+# morphix.yaml
+catalog_dir: morphix_ds_catalog
+default_branch: main
+flutter_channel: stable
+widgets_dirs:
+  - morphix_design_system/lib/src/widgets
 ```
 
-3. Add the component ID to `morphix_ds_catalog/tool/component_ids.txt`. CI verifies that registered previews and `component_ids.txt` match.
+```yaml
+# .github/workflows/morphix.yml
+name: Morphix
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  morphix:
+    uses: pablostefan/morphix/.github/workflows/reusable-preview.yml@main
+```
+
+---
+
+## Run Locally
+
+Requires **Flutter (`stable`)**, **Dart `^3.11.4`**, and **Node.js 22**.
+
+### Flutter Developer Catalog
+
+```bash
+cd morphix_ds_catalog
+flutter pub get
+dart run morphix generate
+flutter test
+flutter run -d chrome
+```
+
+### Full Morphix Studio + Flutter Web Compare Locally
+
+```bash
+./scripts/preview-local.sh 4173
+```
+
+Or run `studio/` standalone in interactive demo mode:
+
+```bash
+cd studio
+npm install
+npm run dev
+```
+
+---
 
 ## Documentation
 
-- [docs/pr-compare.md](docs/pr-compare.md): how PR compare links work and quick troubleshooting.
-- [docs/morphix-playbook.md](docs/morphix-playbook.md): detailed architecture, CI/CD pipeline, and guide to replicate this setup in another monorepo.
+- [docs/pr-compare.md](docs/pr-compare.md): PR visual validation checklist, compare modes, keyboard shortcuts, and troubleshooting.
+- [docs/morphix-playbook.md](docs/morphix-playbook.md): Full product architecture, manifest/bridge contracts, and GitHub Pages setup guide.

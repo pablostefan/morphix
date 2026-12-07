@@ -1,2 +1,0 @@
-ds_button
-ds_badge

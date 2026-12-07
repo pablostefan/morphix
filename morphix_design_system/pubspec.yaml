@@ -1,7 +1,7 @@
 name: morphix_design_system
-description: "A new Flutter package project."
-version: 0.0.1
-homepage:
+description: "Example Flutter design system package showcased in the Morphix visual catalog and PR Compare Studio."
+version: 0.1.0
+homepage: https://github.com/pablostefan/morphix
 
 environment:
   sdk: ^3.11.4

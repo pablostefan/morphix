@@ -1,0 +1,287 @@
+import type {
+  BranchesIndex,
+  ComponentDiffStatus,
+  ManifestComponent,
+  MorphixManifest,
+  UrlState,
+} from '../types/morphix';
+import { resolveBranchBaseUrl } from './iframeBridge';
+
+export interface ComponentWithDiff {
+  component: ManifestComponent;
+  status: ComponentDiffStatus;
+  inBase: boolean;
+  inHead: boolean;
+}
+
+export interface StudioLoadResult {
+  isStandaloneDemo: boolean;
+  branchesIndex: BranchesIndex;
+  baseManifest: MorphixManifest | null;
+  headManifest: MorphixManifest | null;
+  resolvedBaseBranch: string;
+  resolvedHeadBranch: string;
+}
+
+export const DEMO_BASE_MANIFEST: MorphixManifest = {
+  schemaVersion: 1,
+  build: {
+    branch: 'main',
+    branchSlug: 'main',
+    shortSha: '25d8cedb874f',
+  },
+  components: [
+    {
+      id: 'ds_button',
+      title: 'DS Button',
+      description:
+        'Botao de acao principal do design system com variantes e estados.',
+      category: 'Actions',
+      tags: ['button', 'cta', 'actions'],
+      sourcePaths: ['morphix_design_system/lib/src/widgets/ds_button.dart'],
+      previewFiles: ['lib/src/components/ds_button_preview.dart'],
+      stories: [
+        { id: 'primary', name: 'Primary', defaultDark: false },
+        { id: 'secondary', name: 'Secondary', defaultDark: false },
+        { id: 'danger', name: 'Danger', defaultDark: false },
+        { id: 'disabled', name: 'Disabled', defaultDark: false },
+        { id: 'loading', name: 'Loading', defaultDark: false },
+      ],
+    },
+    {
+      id: 'ds_badge',
+      title: 'DS Badge',
+      description: 'Badge semantico para destacar status curto em cards e listas.',
+      category: 'Feedback',
+      tags: ['badge', 'pill', 'status'],
+      sourcePaths: ['morphix_design_system/lib/src/widgets/ds_badge.dart'],
+      previewFiles: ['lib/src/components/ds_badge_preview.dart'],
+      stories: [
+        { id: 'neutral', name: 'Neutral', defaultDark: false },
+        { id: 'success', name: 'Success', defaultDark: false },
+        { id: 'warning', name: 'Warning', defaultDark: false },
+        { id: 'error', name: 'Error', defaultDark: false },
+      ],
+    },
+  ],
+};
+
+export const DEMO_HEAD_MANIFEST: MorphixManifest = {
+  schemaVersion: 1,
+  build: {
+    branch: 'feat/button-refresh',
+    branchSlug: 'feat-button-refresh',
+    shortSha: 'c8718b3f9a12',
+  },
+  components: DEMO_BASE_MANIFEST.components,
+};
+
+async function fetchJsonSafe<T>(url: string): Promise<T | null> {
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) return null;
+    const text = await response.text();
+    const trimmed = text.trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) {
+      return null;
+    }
+    return JSON.parse(trimmed) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchManifest(
+  branchSlug: string,
+  version: string,
+  overrideUrl?: string,
+): Promise<MorphixManifest | null> {
+  const baseUrl = resolveBranchBaseUrl(branchSlug, overrideUrl);
+  const manifestUrl = new URL('morphix_manifest.json', new URL(baseUrl, window.location.href));
+  if (version && version !== 'latest') {
+    manifestUrl.searchParams.set('v', version);
+  }
+  const parsed = await fetchJsonSafe<MorphixManifest>(manifestUrl.toString());
+  if (!parsed || parsed.schemaVersion !== 1 || !Array.isArray(parsed.components)) {
+    return null;
+  }
+  return parsed;
+}
+
+export async function loadStudioData(
+  state: Pick<
+    UrlState,
+    | 'baseBranch'
+    | 'headBranch'
+    | 'baseVersion'
+    | 'headVersion'
+    | 'baseUrlOverride'
+    | 'headUrlOverride'
+    | 'localUrlOverride'
+  >,
+): Promise<StudioLoadResult> {
+  const branchesRaw = await fetchJsonSafe<BranchesIndex>(
+    new URL('./morphix-branches.json', window.location.href).toString(),
+  );
+
+  const hasExplicitOverrides = Boolean(
+    state.baseUrlOverride || state.headUrlOverride || state.localUrlOverride,
+  );
+
+  const branches = branchesRaw?.branches ?? [];
+  const defaultBranch = branchesRaw?.defaultBranch || 'main';
+  const resolvedBaseBranch =
+    state.baseBranch ||
+    (branches.find((b) => b.slug === defaultBranch)?.slug ??
+      branches[0]?.slug ??
+      'main');
+
+  let resolvedHeadBranch = state.headBranch;
+  if (!resolvedHeadBranch || (resolvedHeadBranch === 'main' && !window.location.search.includes('head='))) {
+    const candidate = branches.find((b) => b.slug !== resolvedBaseBranch);
+    resolvedHeadBranch = candidate?.slug ?? resolvedBaseBranch;
+  }
+
+  const [baseManifest, headManifest] = await Promise.all([
+    fetchManifest(resolvedBaseBranch, state.baseVersion, state.baseUrlOverride),
+    fetchManifest(
+      resolvedHeadBranch,
+      state.headVersion,
+      state.headUrlOverride || state.localUrlOverride,
+    ),
+  ]);
+
+  if (!baseManifest && !headManifest && !hasExplicitOverrides) {
+    const demoBase = state.baseBranch || 'main';
+    const demoHead =
+      state.headBranch && state.headBranch !== 'main'
+        ? state.headBranch
+        : 'feat-button-refresh';
+
+    return {
+      isStandaloneDemo: true,
+      branchesIndex: {
+        defaultBranch: 'main',
+        branches: [
+          {
+            slug: demoBase,
+            branch: demoBase,
+            shortSha: state.baseVersion !== 'latest' ? state.baseVersion : '25d8cedb874f',
+            componentCount: DEMO_BASE_MANIFEST.components.length,
+          },
+          {
+            slug: demoHead,
+            branch: demoHead === 'feat-button-refresh' ? 'feat/button-refresh' : demoHead,
+            shortSha: state.headVersion !== 'latest' ? state.headVersion : 'c8718b3f9a12',
+            componentCount: DEMO_HEAD_MANIFEST.components.length,
+          },
+        ],
+      },
+      baseManifest: DEMO_BASE_MANIFEST,
+      headManifest: DEMO_HEAD_MANIFEST,
+      resolvedBaseBranch: demoBase,
+      resolvedHeadBranch: demoHead,
+    };
+  }
+
+  const fallbackBranches = [...branches];
+  if (!fallbackBranches.some((b) => b.slug === resolvedBaseBranch)) {
+    fallbackBranches.push({
+      slug: resolvedBaseBranch,
+      branch: baseManifest?.build?.branch ?? resolvedBaseBranch,
+      shortSha: baseManifest?.build?.shortSha ?? state.baseVersion,
+      componentCount: baseManifest?.components.length,
+    });
+  }
+  if (!fallbackBranches.some((b) => b.slug === resolvedHeadBranch)) {
+    fallbackBranches.push({
+      slug: resolvedHeadBranch,
+      branch: headManifest?.build?.branch ?? resolvedHeadBranch,
+      shortSha: headManifest?.build?.shortSha ?? state.headVersion,
+      componentCount: headManifest?.components.length,
+    });
+  }
+
+  return {
+    isStandaloneDemo: false,
+    branchesIndex: {
+      generatedAt: branchesRaw?.generatedAt,
+      defaultBranch,
+      branches: fallbackBranches,
+    },
+    baseManifest,
+    headManifest,
+    resolvedBaseBranch,
+    resolvedHeadBranch,
+  };
+}
+
+export function mergeAndDiffComponents(
+  baseManifest: MorphixManifest | null,
+  headManifest: MorphixManifest | null,
+  changedIds: string[],
+): ComponentWithDiff[] {
+  const baseById = new Map<string, ManifestComponent>();
+  const headById = new Map<string, ManifestComponent>();
+
+  for (const c of baseManifest?.components ?? []) {
+    baseById.set(c.id, c);
+  }
+  for (const c of headManifest?.components ?? []) {
+    headById.set(c.id, c);
+  }
+
+  const allIds = new Set<string>([...headById.keys(), ...baseById.keys()]);
+  const changedSet = new Set<string>(changedIds);
+
+  const items: ComponentWithDiff[] = [];
+  for (const id of allIds) {
+    const baseComp = baseById.get(id);
+    const headComp = headById.get(id);
+    const component = headComp ?? baseComp!;
+
+    let status: ComponentDiffStatus = 'unchanged';
+    if (baseComp && headComp) {
+      const storiesChanged =
+        JSON.stringify(baseComp.stories) !== JSON.stringify(headComp.stories) ||
+        baseComp.title !== headComp.title ||
+        baseComp.description !== headComp.description;
+      if (changedSet.has(id) || storiesChanged) {
+        status = 'modified';
+      }
+    } else if (!baseComp && headComp) {
+      status = 'added';
+    } else if (baseComp && !headComp) {
+      status = 'removed';
+    }
+
+    items.push({
+      component,
+      status,
+      inBase: Boolean(baseComp),
+      inHead: Boolean(headComp),
+    });
+  }
+
+  // Sort changed/added/removed first, then alphabetically by title.
+  const rank = (s: ComponentDiffStatus): number => {
+    switch (s) {
+      case 'modified':
+        return 0;
+      case 'added':
+        return 1;
+      case 'removed':
+        return 2;
+      case 'unchanged':
+        return 3;
+    }
+  };
+
+  items.sort((a, b) => {
+    const r = rank(a.status) - rank(b.status);
+    if (r !== 0) return r;
+    return a.component.title.localeCompare(b.component.title);
+  });
+
+  return items;
+}

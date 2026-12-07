@@ -1,68 +1,48 @@
-# PR Compare no Morphix
+# PR Compare no Morphix Studio
 
-Este documento descreve como validar visualmente componentes alterados em uma Pull Request.
+Este guia descreve como validar visualmente componentes alterados em Pull Requests usando o **Morphix Compare Studio**.
 
-## O que acontece automaticamente
+## Fluxo automatico na PR
 
-Quando uma PR e aberta ou atualizada, o workflow `DS Preview`:
+Quando uma PR e aberta ou atualizada, o workflow reutilizavel `reusable-preview.yml`:
 
-1. Detecta os componentes alterados no diff da PR.
-2. Gera links de compare lado a lado (base vs head).
-3. Cria ou atualiza um comentario da PR com esses links.
+1. Valida `dart run morphix generate --check`, `flutter analyze` e `flutter test`.
+2. Compila o catalogo Flutter Web da branch Head com `--pwa-strategy=none` e cache-busting em `flutter_bootstrap.js` e `main.dart.js`.
+3. Atualiza atomicamente o `gh-pages` (Morphix Studio na raiz + `<branch-slug>/` + `morphix-branches.json`).
+4. **Somente apos o publish concluir**, detecta os componentes afetados via `sourcePaths`, `previewFiles` e `widgets_dirs` do `morphix.yaml` e cria/atualiza o comentario `<!-- morphix-pr-compare -->`.
 
-Marcador do comentario automatico:
+## Modos de comparacao no Studio
 
-- `<!-- morphix-pr-compare -->`
+1. **Lado a lado (`1`)**: Base e Head simultaneos com redimensionamento sincronizado de viewport.
+2. **Empilhado (`2`)**: ideal para componentes largos (headers, barras, tabelas).
+3. **Cortina (`3`)**: Base e Head sobrepostos com divisor arrastavel em 60fps para comparar pixel a pixel.
+4. **Sobreposicao (`4`)**: controle de opacidade (Onion Skin) de `0%` a `100%` para revelar desvios de 1-2px.
+5. **Alternar A/B (`5` / `Espaco`)**: alternancia instantanea no mesmo ponto (manual ou auto-alternar).
 
-## Formato dos links
+## Controles sincronizados (zero reload via `postMessage`)
 
-O link principal de compare usa:
+- **Stories**: alterne variantes (`Primary`, `Secondary`, `Danger`, `Disabled`, `Loading`, etc.) sem recarregar o runtime CanvasKit.
+- **Viewports**: `Auto`, `Mobile (375x667)`, `Tablet (768x1024)`, `Desktop (1280x800)` + rotacao retrato/paisagem.
+- **Tema (`T`)**: `Light` e `Dark` sincronizados em Base e Head.
+- **Escala de fonte**: `1.0x`, `1.25x`, `1.5x`, `2.0x`.
+- **Fundo do palco**: `Tema`, `Claro`, `Escuro` ou `Grid` quadriculado.
+- **Checklist de revisao**: marque componentes revisados na sidebar (progresso salvo na sessao) e copie o link compartilhavel (`C`) preservando todo o estado atual.
 
-- `compare=1`
-- `component=<component-id>`
-- `base=<branch-base-slug>`
-- `head=<branch-head-slug>`
-- `vbase=<sha-curto-base>`
-- `vhead=<sha-curto-head>`
+## Atalhos de teclado
 
-Exemplo:
-
-- `https://pablostefan.github.io/morphix/feat-minha-branch/?compare=1&component=ds_button&base=main&head=feat-minha-branch&vbase=abc123def456&vhead=789abc123def`
-
-## Mapeamento de componente alterado
-
-A deteccao considera:
-
-- `morphix_ds_catalog/lib/src/components/*_preview.dart`
-- `morphix_design_system/lib/src/widgets/*.dart`
-
-Fallback:
-
-- Se nenhum componente for detectado pelo diff, o workflow usa todos os IDs de `morphix_ds_catalog/tool/component_ids.txt`.
-
-## Checklist de validacao
-
-1. Abrir PR para `main`.
-2. Aguardar o workflow `DS Preview` finalizar.
-3. Abrir comentario automatico com titulo `Morphix Component Compare`.
-4. Clicar no link `Compare` do componente alterado.
-5. Confirmar render lado a lado: base a esquerda e head a direita.
-6. Confirmar que a diferenca visual esperada esta visivel.
+| Tecla | Acao |
+| --- | --- |
+| `1` .. `5` | Trocar modo de comparacao |
+| `Espaco` | Alternar Base / Head no modo A/B |
+| `T` | Alternar Light / Dark do componente |
+| `J` / `K` | Proximo / anterior componente |
+| `[` | Recolher / expandir sidebar |
+| `R` | Recarregar builds Base e Head |
+| `C` | Copiar link preservando estado |
+| `?` | Abrir modal de atalhos |
 
 ## Troubleshooting rapido
 
-- Link abre sem diferenca visual:
-  - Verificar se `vbase` e `vhead` estao diferentes.
-  - Confirmar no run de `push` da branch se o passo `Patch web assets cache-busting` executou com sucesso.
-  - Forcar refresh do navegador.
-- Sem comentario na PR:
-  - Verificar permissao `pull-requests: write` no workflow.
-  - Verificar se o job `pr-compare-links` executou sem erro.
-
-## Nota de cache
-
-No job de `push`, o pipeline publica o web build com cache-busting de asset:
-
-- `main.dart.js?v=<sha-curto>`
-
-Isso reduz chance de o navegador reaproveitar bundle antigo da mesma branch durante comparacoes sucessivas em PR.
+- **Build mudou na PR mas o Studio mostra estado antigo**: verifique se o step `Patch cache-busting, manifest metadata, and component redirects` executou no workflow da branch e use `R` para recarregar os iframes com novo timestamp.
+- **Componente novo mostra "nao existe neste build" na Base**: comportamento esperado quando um componente acabou de ser criado na branch Head e ainda nao existe na `main`.
+- **PR de fork**: por seguranca do GitHub Actions, PRs vindas de forks executam validacao e testes (`generate --check`, `analyze`, `test`), mas nao publicam em `gh-pages`.

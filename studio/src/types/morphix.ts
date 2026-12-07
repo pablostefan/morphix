@@ -1,0 +1,108 @@
+export type StudioView = 'compare' | 'catalog';
+
+export type CompareMode =
+  | 'side-by-side'
+  | 'stacked'
+  | 'curtain'
+  | 'onion'
+  | 'blink';
+
+export type ViewportPreset = 'auto' | 'mobile' | 'tablet' | 'desktop' | 'custom';
+
+export type StageTheme = 'light' | 'dark';
+
+export type StageBackground = 'surface' | 'light' | 'dark' | 'grid';
+
+export type StudioTheme = 'dark' | 'light';
+
+export type ComponentDiffStatus = 'modified' | 'added' | 'removed' | 'unchanged';
+
+export interface ManifestStory {
+  id: string;
+  name: string;
+  defaultDark?: boolean;
+}
+
+export interface ManifestComponent {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  tags: string[];
+  sourcePaths: string[];
+  previewFiles: string[];
+  stories: ManifestStory[];
+}
+
+export interface ManifestBuildInfo {
+  branch?: string;
+  branchSlug?: string;
+  sha?: string;
+  shortSha?: string;
+  builtAt?: string;
+}
+
+export interface MorphixManifest {
+  schemaVersion: number;
+  build?: ManifestBuildInfo;
+  components: ManifestComponent[];
+}
+
+export interface BranchEntry {
+  slug: string;
+  branch: string;
+  shortSha?: string;
+  builtAt?: string;
+  componentCount?: number;
+}
+
+export interface BranchesIndex {
+  generatedAt?: string;
+  defaultBranch?: string;
+  branches: BranchEntry[];
+}
+
+export interface UrlState {
+  view: StudioView;
+  componentId: string;
+  storyId: string;
+  baseBranch: string;
+  headBranch: string;
+  baseVersion: string;
+  headVersion: string;
+  changedIds: string[];
+  mode: CompareMode;
+  viewport: ViewportPreset;
+  customWidth: number;
+  customHeight: number;
+  rotated: boolean;
+  stageTheme: StageTheme;
+  textScale: number;
+  background: StageBackground;
+  zoom: number;
+  baseUrlOverride?: string;
+  headUrlOverride?: string;
+  localUrlOverride?: string;
+}
+
+export interface ViewportDimensions {
+  width: number | null;
+  height: number | null;
+  label: string;
+}
+
+export const VIEWPORT_PRESETS: Record<
+  Exclude<ViewportPreset, 'custom'>,
+  { label: string; width: number | null; height: number | null }
+> = {
+  auto: { label: 'Auto', width: null, height: null },
+  mobile: { label: 'Mobile', width: 375, height: 667 },
+  tablet: { label: 'Tablet', width: 768, height: 1024 },
+  desktop: { label: 'Desktop', width: 1280, height: 800 },
+};
+
+export interface FrameLoadInfo {
+  status: 'loading' | 'ready' | 'timeout' | 'error';
+  latencyMs?: number;
+  foundInBuild?: boolean;
+}

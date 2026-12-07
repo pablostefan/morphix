@@ -1,0 +1,510 @@
+name: Morphix Reusable Preview
+
+on:
+  workflow_call:
+    inputs:
+      config_path:
+        description: Path to morphix.yaml inside the caller repository
+        required: false
+        type: string
+        default: morphix.yaml
+      studio_ref:
+        description: Git ref of pablostefan/morphix used to build Morphix Studio
+        required: false
+        type: string
+        default: main
+      flutter_channel:
+        description: Optional Flutter channel override
+        required: false
+        type: string
+        default: ''
+      publish_pages:
+        description: Whether to publish branch previews and Morphix Studio to gh-pages
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve Morphix config and GitHub context
+        id: ctx
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+
+          config_path = os.environ.get('INPUT_CONFIG_PATH', 'morphix.yaml')
+          cfg = {
+              'catalog_dir': 'morphix_ds_catalog',
+              'default_branch': 'main',
+              'flutter_channel': 'stable',
+              'widgets_dirs': [],
+          }
+
+          if os.path.exists(config_path):
+              current_list_key = None
+              with open(config_path, 'r', encoding='utf-8') as f:
+                  for raw_line in f:
+                      line = raw_line.split('#', 1)[0].rstrip()
+                      if not line.strip():
+                          continue
+                      stripped = line.strip()
+                      if stripped.startswith('- ') and current_list_key == 'widgets_dirs':
+                          val = stripped[2:].strip().strip('"\'')
+                          if val:
+                              cfg['widgets_dirs'].append(val.rstrip('/'))
+                          continue
+                      if ':' in line:
+                          key, val = line.split(':', 1)
+                          key = key.strip()
+                          val = val.strip().strip('"\'')
+                          if key == 'widgets_dirs':
+                              current_list_key = 'widgets_dirs'
+                              if val.startswith('[') and val.endswith(']'):
+                                  items = [x.strip().strip('"\'') for x in val[1:-1].split(',')]
+                                  cfg['widgets_dirs'] = [x.rstrip('/') for x in items if x]
+                                  current_list_key = None
+                          else:
+                              current_list_key = None
+                              if key in cfg and val:
+                                  cfg[key] = val
+
+          channel_override = os.environ.get('INPUT_FLUTTER_CHANNEL', '').strip()
+          if channel_override:
+              cfg['flutter_channel'] = channel_override
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          owner = os.environ['GITHUB_REPOSITORY_OWNER']
+          repo_name = repo.split('/', 1)[1]
+          event_name = os.environ['GITHUB_EVENT_NAME']
+
+          is_pr = event_name == 'pull_request'
+          is_fork_pr = False
+          if is_pr:
+              branch_name = os.environ.get('PR_HEAD_REF', '')
+              preview_sha = os.environ.get('PR_HEAD_SHA', os.environ['GITHUB_SHA'])
+              head_repo = os.environ.get('PR_HEAD_REPO', repo)
+              is_fork_pr = head_repo != repo
+          else:
+              branch_name = os.environ['GITHUB_REF_NAME']
+              preview_sha = os.environ['GITHUB_SHA']
+
+          def slugify(name: str) -> str:
+              return re.sub(r'[^a-z0-9._-]', '-', name.lower())
+
+          branch_slug = slugify(branch_name)
+          base_ref = os.environ.get('PR_BASE_REF', cfg['default_branch'])
+          base_slug = slugify(base_ref)
+          base_sha = os.environ.get('PR_BASE_SHA', '')
+          head_sha = os.environ.get('PR_HEAD_SHA', preview_sha)
+
+          publish_enabled = os.environ.get('INPUT_PUBLISH_PAGES', 'true').lower() == 'true'
+          should_publish = 'true' if (publish_enabled and not is_fork_pr) else 'false'
+
+          env_out = os.environ['GITHUB_ENV']
+          with open(env_out, 'a', encoding='utf-8') as out:
+              out.write(f"CATALOG_DIR={cfg['catalog_dir'].rstrip('/')}\n")
+              out.write(f"DEFAULT_BRANCH={cfg['default_branch']}\n")
+              out.write(f"FLUTTER_CHANNEL={cfg['flutter_channel']}\n")
+              out.write(f"WIDGETS_DIRS_JSON={json.dumps(cfg['widgets_dirs'])}\n")
+              out.write(f"REPO_OWNER={owner}\n")
+              out.write(f"REPO_NAME={repo_name}\n")
+              out.write(f"PAGES_BASE_URL=https://{owner}.github.io/{repo_name}\n")
+              out.write(f"BRANCH_NAME={branch_name}\n")
+              out.write(f"BRANCH_SLUG={branch_slug}\n")
+              out.write(f"PREVIEW_SHA={preview_sha}\n")
+              out.write(f"PREVIEW_VERSION={preview_sha[:12]}\n")
+              out.write(f"BASE_REF={base_ref}\n")
+              out.write(f"BASE_SLUG={base_slug}\n")
+              out.write(f"BASE_SHA={base_sha}\n")
+              out.write(f"BASE_VERSION={base_sha[:12]}\n")
+              out.write(f"HEAD_REF={branch_name}\n")
+              out.write(f"HEAD_SLUG={branch_slug}\n")
+              out.write(f"HEAD_SHA={head_sha}\n")
+              out.write(f"HEAD_VERSION={head_sha[:12]}\n")
+              out.write(f"IS_FORK_PR={'true' if is_fork_pr else 'false'}\n")
+              out.write(f"SHOULD_PUBLISH={should_publish}\n")
+          PY
+        env:
+          INPUT_CONFIG_PATH: ${{ inputs.config_path }}
+          INPUT_FLUTTER_CHANNEL: ${{ inputs.flutter_channel }}
+          INPUT_PUBLISH_PAGES: ${{ inputs.publish_pages }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Validate & test workspace packages (if present)
+        shell: bash
+        run: |
+          if [[ -f "packages/morphix/pubspec.yaml" ]]; then
+            (cd packages/morphix && flutter pub get && flutter analyze && flutter test)
+          fi
+          if [[ -f "morphix_design_system/pubspec.yaml" ]]; then
+            (cd morphix_design_system && flutter pub get && flutter analyze && flutter test)
+          fi
+
+      - name: Verify Morphix registry & manifest sync
+        shell: bash
+        run: |
+          cd "${CATALOG_DIR}"
+          flutter pub get
+          dart run morphix generate --check
+          flutter analyze
+          flutter test
+
+      - name: Build Flutter Web catalog
+        if: env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        run: |
+          cd "${CATALOG_DIR}"
+          flutter build web --release --pwa-strategy=none --base-href "/${REPO_NAME}/${BRANCH_SLUG}/"
+
+      - name: Patch cache-busting, manifest metadata, and component redirects
+        if: env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        run: |
+          cd "${CATALOG_DIR}"
+          sed -i "s#flutter_bootstrap\.js#flutter_bootstrap.js?v=${PREVIEW_VERSION}#g" build/web/index.html
+          sed -i "s#main\.dart\.js#main.dart.js?v=${PREVIEW_VERSION}#g" build/web/flutter_bootstrap.js
+
+          python3 - <<'PY'
+          import datetime
+          import json
+          import os
+
+          manifest_path = 'build/web/morphix_manifest.json'
+          with open(manifest_path, 'r', encoding='utf-8') as f:
+              manifest = json.load(f)
+
+          manifest['build'] = {
+              'branch': os.environ['BRANCH_NAME'],
+              'branchSlug': os.environ['BRANCH_SLUG'],
+              'sha': os.environ['PREVIEW_SHA'],
+              'shortSha': os.environ['PREVIEW_VERSION'],
+              'builtAt': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+          }
+
+          with open(manifest_path, 'w', encoding='utf-8') as f:
+              json.dump(manifest, f, indent=2)
+              f.write('\n')
+
+          version = os.environ['PREVIEW_VERSION']
+          for comp in manifest.get('components', []):
+              cid = comp['id']
+              out_dir = os.path.join('build', 'web', cid)
+              os.makedirs(out_dir, exist_ok=True)
+              html = f"""<!doctype html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>{cid}</title>
+            <script>
+              window.location.replace('../?component={cid}&v={version}');
+            </script>
+          </head>
+          <body></body>
+          </html>
+          """
+              with open(os.path.join(out_dir, 'index.html'), 'w', encoding='utf-8') as f:
+                  f.write(html)
+          PY
+
+      - name: Setup Node.js
+        if: env.SHOULD_PUBLISH == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build Morphix Studio
+        if: env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        run: |
+          if [[ -f "studio/package.json" ]]; then
+            STUDIO_DIR="${GITHUB_WORKSPACE}/studio"
+          else
+            rm -rf /tmp/morphix_studio_repo
+            git clone --depth 1 --filter=blob:none --sparse --branch "${{ inputs.studio_ref }}" https://github.com/pablostefan/morphix.git /tmp/morphix_studio_repo
+            (cd /tmp/morphix_studio_repo && git sparse-checkout set studio)
+            STUDIO_DIR="/tmp/morphix_studio_repo/studio"
+          fi
+
+          cd "${STUDIO_DIR}"
+          npm ci
+          npm run build
+          echo "STUDIO_DIST_DIR=${STUDIO_DIR}/dist" >> "$GITHUB_ENV"
+
+      - name: Publish atomic gh-pages bundle (Studio root + branch preview + branches index)
+        if: env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORK_DIR: /tmp/morphix_gh_pages
+        run: |
+          REPO_URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          for attempt in 1 2 3; do
+            rm -rf "${WORK_DIR}"
+            if git ls-remote --exit-code --heads "${REPO_URL}" gh-pages >/dev/null 2>&1; then
+              git clone --branch gh-pages --depth 1 "${REPO_URL}" "${WORK_DIR}"
+            else
+              mkdir -p "${WORK_DIR}"
+              git -C "${WORK_DIR}" init
+              git -C "${WORK_DIR}" checkout --orphan gh-pages
+            fi
+
+            # Update Morphix Studio at Pages root without deleting branch folders
+            rm -rf "${WORK_DIR}/assets"
+            cp -R "${STUDIO_DIST_DIR}/." "${WORK_DIR}/"
+            touch "${WORK_DIR}/.nojekyll"
+
+            # Replace current branch preview directory cleanly
+            rm -rf "${WORK_DIR:?}/${BRANCH_SLUG}"
+            mkdir -p "${WORK_DIR}/${BRANCH_SLUG}"
+            cp -R "${CATALOG_DIR}/build/web/." "${WORK_DIR}/${BRANCH_SLUG}/"
+
+            # Regenerate morphix-branches.json from every branch's morphix_manifest.json
+            python3 - <<'PY'
+          import datetime
+          import json
+          import os
+
+          work_dir = os.environ['WORK_DIR']
+          default_branch = os.environ['DEFAULT_BRANCH']
+          branches = []
+
+          for entry in sorted(os.listdir(work_dir)):
+              if entry in ('assets', '.git') or entry.startswith('.'):
+                  continue
+              manifest_path = os.path.join(work_dir, entry, 'morphix_manifest.json')
+              if not os.path.isfile(manifest_path):
+                  continue
+              try:
+                  with open(manifest_path, 'r', encoding='utf-8') as f:
+                      manifest = json.load(f)
+                  build = manifest.get('build', {})
+                  branches.append({
+                      'slug': entry,
+                      'branch': build.get('branch', entry),
+                      'shortSha': build.get('shortSha', ''),
+                      'builtAt': build.get('builtAt', ''),
+                      'componentCount': len(manifest.get('components', [])),
+                  })
+              except Exception:
+                  pass
+
+          branches.sort(key=lambda b: (0 if b['slug'] == default_branch else 1, b['slug']))
+          index_payload = {
+              'generatedAt': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+              'defaultBranch': default_branch,
+              'branches': branches,
+          }
+          with open(os.path.join(work_dir, 'morphix-branches.json'), 'w', encoding='utf-8') as f:
+              json.dump(index_payload, f, indent=2)
+              f.write('\n')
+          PY
+
+            git -C "${WORK_DIR}" config user.name "github-actions[bot]"
+            git -C "${WORK_DIR}" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "${WORK_DIR}" add -A
+
+            if git -C "${WORK_DIR}" diff --cached --quiet; then
+              echo "No changes to publish on gh-pages."
+              break
+            fi
+
+            git -C "${WORK_DIR}" commit -m "chore(morphix): deploy ${BRANCH_SLUG} (${PREVIEW_VERSION})"
+            if git -C "${WORK_DIR}" push "${REPO_URL}" HEAD:gh-pages; then
+              echo "Published gh-pages on attempt ${attempt}."
+              break
+            fi
+
+            if [[ "${attempt}" -eq 3 ]]; then
+              echo "Failed to push gh-pages after 3 attempts."
+              exit 1
+            fi
+            sleep 2
+          done
+
+          rm -rf "${WORK_DIR}" /tmp/morphix_studio_repo
+
+      - name: Detect changed components and build PR comment
+        if: github.event_name == 'pull_request' && env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+
+          catalog_dir = os.environ['CATALOG_DIR']
+          base_sha = os.environ['BASE_SHA']
+          head_sha = os.environ['HEAD_SHA']
+          widgets_dirs = json.loads(os.environ.get('WIDGETS_DIRS_JSON', '[]'))
+          manifest_path = os.path.join(catalog_dir, 'build', 'web', 'morphix_manifest.json')
+
+          with open(manifest_path, 'r', encoding='utf-8') as f:
+              manifest = json.load(f)
+
+          components = manifest.get('components', [])
+          by_id = {c['id']: c for c in components}
+
+          diff_out = subprocess.check_output(
+              ['git', 'diff', '--name-only', '--diff-filter=ACMR', base_sha, head_sha],
+              text=True,
+          )
+          changed_files = [line.strip().replace('\\', '/') for line in diff_out.splitlines() if line.strip()]
+
+          matched_ids = set()
+          for comp in components:
+              cid = comp['id']
+              preview_files = comp.get('previewFiles', [])
+              source_paths = comp.get('sourcePaths', [])
+
+              candidates = set()
+              for pf in preview_files:
+                  pf_norm = pf.replace('\\', '/').lstrip('./')
+                  candidates.add(pf_norm)
+                  candidates.add(f"{catalog_dir}/{pf_norm}")
+              for sp in source_paths:
+                  sp_norm = sp.replace('\\', '/').lstrip('./')
+                  candidates.add(sp_norm)
+                  candidates.add(f"{catalog_dir}/{sp_norm}")
+              candidates.add(f"{catalog_dir}/lib/src/components/{cid}_preview.dart")
+              for wd in widgets_dirs:
+                  wd_norm = wd.replace('\\', '/').strip('/')
+                  candidates.add(f"{wd_norm}/{cid}.dart")
+
+              for cf in changed_files:
+                  if cf in candidates:
+                      matched_ids.add(cid)
+                      break
+
+          if not matched_ids:
+              matched_ids = set(by_id.keys())
+
+          sorted_ids = sorted(matched_ids)
+          if not sorted_ids:
+              with open('pr-compare-comment.md', 'w', encoding='utf-8') as f:
+                  f.write('<!-- morphix-pr-compare -->\n## Morphix Component Compare\n\nNenhum componente registrado no manifesto.\n')
+              raise SystemExit(0)
+
+          pages_url = os.environ['PAGES_BASE_URL']
+          base_ref = os.environ['BASE_REF']
+          head_ref = os.environ['HEAD_REF']
+          base_slug = os.environ['BASE_SLUG']
+          head_slug = os.environ['HEAD_SLUG']
+          vbase = os.environ['BASE_VERSION']
+          vhead = os.environ['HEAD_VERSION']
+          repo = os.environ['GITHUB_REPOSITORY']
+          run_id = os.environ['GITHUB_RUN_ID']
+          changed_csv = ','.join(sorted_ids)
+          first_id = sorted_ids[0]
+
+          studio_url = (
+              f"{pages_url}/?compare=1&component={first_id}"
+              f"&base={base_slug}&head={head_slug}"
+              f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}"
+          )
+
+          lines = [
+              '<!-- morphix-pr-compare -->',
+              '## Morphix Visual Compare',
+              '',
+              f'**Base:** `{base_ref}` (`{vbase}`)  →  **Head:** `{head_ref}` (`{vhead}`)',
+              '',
+              f'👉 [**Abrir Morphix Compare Studio**]({studio_url})',
+              '',
+              '| Componente | Stories | Studio Compare | Base | Head |',
+              '| --- | :---: | --- | --- | --- |',
+          ]
+
+          for cid in sorted_ids:
+              comp = by_id[cid]
+              title = comp.get('title', cid)
+              stories_count = len(comp.get('stories', []))
+              comp_studio_url = (
+                  f"{pages_url}/?compare=1&component={cid}"
+                  f"&base={base_slug}&head={head_slug}"
+                  f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}"
+              )
+              base_direct = f"{pages_url}/{base_slug}/{cid}?v={vbase}"
+              head_direct = f"{pages_url}/{head_slug}/{cid}?v={vhead}"
+              lines.append(
+                  f"| **{title}** (`{cid}`) | {stories_count} | [Comparar]({comp_studio_url}) | [Base]({base_direct}) | [Head]({head_direct}) |"
+              )
+
+          lines.extend([
+              '',
+              f'<sub>Publicado a partir do run [`#{run_id}`](https://github.com/{repo}/actions/runs/{run_id}).</sub>',
+              '',
+          ])
+
+          with open('pr-compare-comment.md', 'w', encoding='utf-8') as f:
+              f.write('\n'.join(lines))
+          PY
+
+      - name: Create or update PR comment
+        if: github.event_name == 'pull_request' && env.SHOULD_PUBLISH == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- morphix-pr-compare -->';
+            const body = fs.readFileSync('pr-compare-comment.md', 'utf8');
+
+            const issue_number = context.payload.pull_request.number;
+            const { owner, repo } = context.repo;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+
+            const existing = comments.find((comment) =>
+              comment.user?.type === 'Bot' && comment.body?.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+
+      - name: Write job summary
+        if: env.SHOULD_PUBLISH == 'true'
+        shell: bash
+        run: |
+          {
+            echo "## Morphix Preview Published"
+            echo "- **Studio**: ${PAGES_BASE_URL}/?compare=0&head=${BRANCH_SLUG}&vhead=${PREVIEW_VERSION}"
+            echo "- **Branch embed root**: ${PAGES_BASE_URL}/${BRANCH_SLUG}/?v=${PREVIEW_VERSION}"
+          } >> "$GITHUB_STEP_SUMMARY"

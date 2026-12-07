@@ -1,0 +1,562 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Copy,
+  ExternalLink,
+  MoveHorizontal,
+  Play,
+  Square,
+} from 'lucide-react';
+import { buildDirectComponentUrl } from '../lib/iframeBridge';
+import { resolveViewportDimensions } from '../lib/urlState';
+import type {
+  FrameLoadInfo,
+  ManifestComponent,
+  UrlState,
+} from '../types/morphix';
+import { PreviewFrame } from './PreviewFrame';
+
+interface CompareStageProps {
+  component: ManifestComponent | null;
+  storyId: string;
+  urlState: UrlState;
+  reloadKey: number;
+  isStandaloneDemo: boolean;
+  blinkShowHead: boolean;
+  onToggleBlink: () => void;
+  onSelectStory: (storyId: string) => void;
+  onResizeCustomViewport: (width: number, height: number) => void;
+  onCopyText: (text: string, label: string) => void;
+  onRetryFrames: () => void;
+}
+
+function StatusPill({ info }: { info: FrameLoadInfo }) {
+  if (info.status === 'ready') {
+    return (
+      <span className="status-pill ready">
+        ● Ready{info.latencyMs ? ` ${info.latencyMs}ms` : ''}
+      </span>
+    );
+  }
+  if (info.status === 'timeout') {
+    return <span className="status-pill timeout">● Sem resposta</span>;
+  }
+  return <span className="status-pill loading">● Carregando</span>;
+}
+
+export const CompareStage: React.FC<CompareStageProps> = ({
+  component,
+  storyId,
+  urlState,
+  reloadKey,
+  isStandaloneDemo,
+  blinkShowHead,
+  onToggleBlink,
+  onSelectStory,
+  onResizeCustomViewport,
+  onCopyText,
+  onRetryFrames,
+}) => {
+  const [baseInfo, setBaseInfo] = useState<FrameLoadInfo>({ status: 'loading' });
+  const [headInfo, setHeadInfo] = useState<FrameLoadInfo>({ status: 'loading' });
+
+  const [curtainPercent, setCurtainPercent] = useState(50);
+  const [onionOpacity, setOnionOpacity] = useState(50);
+  const [autoBlink, setAutoBlink] = useState(false);
+
+  const [draggingKind, setDraggingKind] = useState<'curtain' | 'resize' | null>(
+    null,
+  );
+  const curtainContainerRef = useRef<HTMLDivElement | null>(null);
+  const resizeStartRef = useRef<{ startX: number; startW: number; height: number }>({
+    startX: 0,
+    startW: 375,
+    height: 667,
+  });
+
+  const dims = resolveViewportDimensions(urlState);
+
+  useEffect(() => {
+    if (!autoBlink || urlState.mode !== 'blink') return;
+    const timer = window.setInterval(() => {
+      onToggleBlink();
+    }, 850);
+    return () => window.clearInterval(timer);
+  }, [autoBlink, urlState.mode, onToggleBlink]);
+
+  useEffect(() => {
+    if (!draggingKind) return;
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (draggingKind === 'curtain' && curtainContainerRef.current) {
+        const rect = curtainContainerRef.current.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const pct = ((e.clientX - rect.left) / rect.width) * 100;
+        setCurtainPercent(Math.max(0, Math.min(100, Math.round(pct))));
+      } else if (draggingKind === 'resize') {
+        const dx = e.clientX - resizeStartRef.current.startX;
+        const nextW = Math.max(
+          260,
+          Math.min(1440, Math.round(resizeStartRef.current.startW + dx * 2)),
+        );
+        onResizeCustomViewport(nextW, resizeStartRef.current.height);
+      }
+    };
+
+    const onPointerUp = () => setDraggingKind(null);
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [draggingKind, onResizeCustomViewport]);
+
+  if (!component) {
+    return (
+      <div className="stage-canvas-area">
+        <div
+          style={{
+            margin: 'auto',
+            textAlign: 'center',
+            color: 'var(--text-secondary)',
+            fontSize: 13,
+          }}
+        >
+          Nenhum componente encontrado no manifesto.
+        </div>
+      </div>
+    );
+  }
+
+  const effectiveStoryId = storyId || component.stories[0]?.id || 'default';
+  const baseDirectUrl = buildDirectComponentUrl({
+    branchSlug: urlState.baseBranch,
+    overrideUrl: urlState.baseUrlOverride,
+    componentId: component.id,
+    storyId: effectiveStoryId,
+    version: urlState.baseVersion,
+  });
+  const headDirectUrl = buildDirectComponentUrl({
+    branchSlug: urlState.headBranch,
+    overrideUrl: urlState.headUrlOverride,
+    componentId: component.id,
+    storyId: effectiveStoryId,
+    version: urlState.headVersion,
+  });
+
+  const frameBoxStyle: React.CSSProperties =
+    dims.width && dims.height
+      ? { width: `${dims.width}px`, height: `${dims.height}px`, flexShrink: 0 }
+      : {};
+
+  const startResizeDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const wrapper = e.currentTarget.parentElement;
+    const rect = wrapper?.getBoundingClientRect();
+    resizeStartRef.current = {
+      startX: e.clientX,
+      startW: dims.width ?? Math.round(rect?.width ?? 420),
+      height: dims.height ?? Math.round(rect?.height ?? 560),
+    };
+    setDraggingKind('resize');
+  };
+
+  const renderViewportWrapper = (
+    role: 'base' | 'head',
+    branchSlug: string,
+    overrideUrl: string | undefined,
+    version: string,
+    loadInfo: FrameLoadInfo,
+    onLoadInfoChange: (info: FrameLoadInfo) => void,
+  ) => (
+    <div
+      className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
+      style={frameBoxStyle}
+    >
+      <PreviewFrame
+        role={role}
+        branchSlug={branchSlug}
+        overrideUrl={overrideUrl}
+        version={version}
+        reloadKey={reloadKey}
+        isStandaloneDemo={isStandaloneDemo}
+        componentId={component.id}
+        storyId={effectiveStoryId}
+        stageTheme={urlState.stageTheme}
+        textScale={urlState.textScale}
+        background={urlState.background}
+        zoom={urlState.zoom}
+        loadInfo={loadInfo}
+        onLoadInfoChange={onLoadInfoChange}
+        onRetry={onRetryFrames}
+      />
+      <div
+        className="viewport-resize-handle"
+        title="Arrastar para redimensionar ambos os viewports"
+        onPointerDown={startResizeDrag}
+      />
+    </div>
+  );
+
+  const isSplitGridMode =
+    urlState.mode === 'side-by-side' || urlState.mode === 'stacked';
+
+  return (
+    <div className="stage-canvas-area">
+      {draggingKind && <div className="drag-shield" />}
+
+      <div className="stage-context-bar">
+        <div className="stage-context-left">
+          <span className="stage-comp-title">{component.title}</span>
+          {component.description && (
+            <span className="stage-comp-desc">{component.description}</span>
+          )}
+        </div>
+
+        {component.stories.length > 0 && (
+          <div className="story-chips-inline" role="tablist" aria-label="Stories">
+            {component.stories.map((story) => {
+              const active = story.id === effectiveStoryId;
+              return (
+                <button
+                  key={story.id}
+                  id={`story-chip-${story.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`story-chip-btn ${active ? 'active' : ''}`}
+                  onClick={() => onSelectStory(story.id)}
+                >
+                  {story.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {isSplitGridMode ? (
+        <div className={`panes-grid ${urlState.mode}`}>
+          <section className="compare-pane" aria-label="Painel Base">
+            <div className="pane-header">
+              <div className="pane-header-left">
+                <span className="pane-role-tag base">Base</span>
+                <span className="pane-branch-name">{urlState.baseBranch}</span>
+                {urlState.baseVersion !== 'latest' && (
+                  <span className="sha-chip">
+                    {urlState.baseVersion.slice(0, 7)}
+                  </span>
+                )}
+              </div>
+              <div className="pane-header-right">
+                <StatusPill info={baseInfo} />
+                <a
+                  className="icon-btn ghost"
+                  href={baseDirectUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Abrir Base em nova aba"
+                  aria-label="Abrir Base em nova aba"
+                >
+                  <ExternalLink size={13} />
+                </a>
+                <button
+                  type="button"
+                  className="icon-btn ghost"
+                  title="Copiar URL da Base"
+                  aria-label="Copiar URL da Base"
+                  onClick={() => onCopyText(baseDirectUrl, 'URL da Base copiada')}
+                >
+                  <Copy size={13} />
+                </button>
+              </div>
+            </div>
+            <div className="pane-stage-body">
+              {renderViewportWrapper(
+                'base',
+                urlState.baseBranch,
+                urlState.baseUrlOverride,
+                urlState.baseVersion,
+                baseInfo,
+                setBaseInfo,
+              )}
+            </div>
+          </section>
+
+          <section className="compare-pane" aria-label="Painel Head">
+            <div className="pane-header">
+              <div className="pane-header-left">
+                <span className="pane-role-tag head">Head</span>
+                <span className="pane-branch-name">{urlState.headBranch}</span>
+                {urlState.headVersion !== 'latest' && (
+                  <span className="sha-chip">
+                    {urlState.headVersion.slice(0, 7)}
+                  </span>
+                )}
+              </div>
+              <div className="pane-header-right">
+                <StatusPill info={headInfo} />
+                <a
+                  className="icon-btn ghost"
+                  href={headDirectUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Abrir Head em nova aba"
+                  aria-label="Abrir Head em nova aba"
+                >
+                  <ExternalLink size={13} />
+                </a>
+                <button
+                  type="button"
+                  className="icon-btn ghost"
+                  title="Copiar URL da Head"
+                  aria-label="Copiar URL da Head"
+                  onClick={() => onCopyText(headDirectUrl, 'URL da Head copiada')}
+                >
+                  <Copy size={13} />
+                </button>
+              </div>
+            </div>
+            <div className="pane-stage-body">
+              {renderViewportWrapper(
+                'head',
+                urlState.headBranch,
+                urlState.headUrlOverride,
+                urlState.headVersion,
+                headInfo,
+                setHeadInfo,
+              )}
+            </div>
+          </section>
+        </div>
+      ) : (
+        <section className="overlay-stage-shell" aria-label="Inspeção sobreposta">
+          <div className="overlay-controls-bar">
+            {urlState.mode === 'curtain' && (
+              <>
+                <div className="overlay-slider-group">
+                  <span className="pane-role-tag base">Base</span>
+                  <input
+                    id="curtain-slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={curtainPercent}
+                    aria-label="Posição da cortina"
+                    className="overlay-range"
+                    onChange={(e) => setCurtainPercent(Number(e.target.value))}
+                  />
+                  <span className="pane-role-tag head">Head</span>
+                  <span className="vp-readout">{curtainPercent}%</span>
+                </div>
+                <div className="toolbar-group">
+                  {[0, 50, 100].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      className="story-chip-btn"
+                      onClick={() => setCurtainPercent(val)}
+                    >
+                      {val}%
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {urlState.mode === 'onion' && (
+              <>
+                <div className="overlay-slider-group">
+                  <span className="pane-role-tag base">Base</span>
+                  <input
+                    id="onion-slider"
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={onionOpacity}
+                    aria-label="Opacidade da Head"
+                    className="overlay-range"
+                    onChange={(e) => setOnionOpacity(Number(e.target.value))}
+                  />
+                  <span className="pane-role-tag head">Head</span>
+                  <span className="vp-readout">{onionOpacity}%</span>
+                </div>
+                <div className="toolbar-group">
+                  <button
+                    type="button"
+                    className="story-chip-btn"
+                    onClick={() => setOnionOpacity(0)}
+                  >
+                    Base 0%
+                  </button>
+                  <button
+                    type="button"
+                    className="story-chip-btn"
+                    onClick={() => setOnionOpacity(50)}
+                  >
+                    50%
+                  </button>
+                  <button
+                    type="button"
+                    className="story-chip-btn"
+                    onClick={() => setOnionOpacity(100)}
+                  >
+                    Head 100%
+                  </button>
+                </div>
+              </>
+            )}
+
+            {urlState.mode === 'blink' && (
+              <>
+                <div className="toolbar-group">
+                  <span
+                    className={`pane-role-tag ${blinkShowHead ? 'head' : 'base'}`}
+                  >
+                    Exibindo: {blinkShowHead ? 'Head' : 'Base'}
+                  </span>
+                  <button
+                    id="blink-toggle-btn"
+                    type="button"
+                    className="action-btn primary"
+                    onClick={onToggleBlink}
+                  >
+                    Alternar A/B (Espaço)
+                  </button>
+                  <button
+                    id="auto-blink-btn"
+                    type="button"
+                    className="action-btn"
+                    onClick={() => setAutoBlink((prev) => !prev)}
+                  >
+                    {autoBlink ? <Square size={12} /> : <Play size={12} />}
+                    {autoBlink ? 'Parar auto' : 'Auto-alternar'}
+                  </button>
+                </div>
+                <div className="toolbar-group">
+                  <StatusPill info={baseInfo} />
+                  <StatusPill info={headInfo} />
+                </div>
+              </>
+            )}
+          </div>
+
+          <div className="overlay-stage-well">
+            <div
+              ref={curtainContainerRef}
+              className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
+              style={frameBoxStyle}
+            >
+              <div className="overlay-stack">
+                <div
+                  className="overlay-layer"
+                  style={{
+                    pointerEvents:
+                      urlState.mode === 'blink' && blinkShowHead
+                        ? 'none'
+                        : 'auto',
+                  }}
+                >
+                  <PreviewFrame
+                    role="base"
+                    branchSlug={urlState.baseBranch}
+                    overrideUrl={urlState.baseUrlOverride}
+                    version={urlState.baseVersion}
+                    reloadKey={reloadKey}
+                    isStandaloneDemo={isStandaloneDemo}
+                    componentId={component.id}
+                    storyId={effectiveStoryId}
+                    stageTheme={urlState.stageTheme}
+                    textScale={urlState.textScale}
+                    background={urlState.background}
+                    zoom={urlState.zoom}
+                    loadInfo={baseInfo}
+                    onLoadInfoChange={setBaseInfo}
+                    onRetry={onRetryFrames}
+                  />
+                </div>
+
+                <div
+                  className="overlay-layer"
+                  style={
+                    urlState.mode === 'curtain'
+                      ? {
+                          clipPath: `inset(0 0 0 ${curtainPercent}%)`,
+                          pointerEvents:
+                            draggingKind === 'curtain' ? 'none' : 'auto',
+                        }
+                      : urlState.mode === 'onion'
+                        ? {
+                            opacity: onionOpacity / 100,
+                            pointerEvents: 'none',
+                          }
+                        : {
+                            opacity: blinkShowHead ? 1 : 0,
+                            visibility: blinkShowHead ? 'visible' : 'hidden',
+                            pointerEvents: blinkShowHead ? 'auto' : 'none',
+                          }
+                  }
+                >
+                  <PreviewFrame
+                    role="head"
+                    branchSlug={urlState.headBranch}
+                    overrideUrl={urlState.headUrlOverride}
+                    version={urlState.headVersion}
+                    reloadKey={reloadKey}
+                    isStandaloneDemo={isStandaloneDemo}
+                    componentId={component.id}
+                    storyId={effectiveStoryId}
+                    stageTheme={urlState.stageTheme}
+                    textScale={urlState.textScale}
+                    background={urlState.background}
+                    zoom={urlState.zoom}
+                    loadInfo={headInfo}
+                    onLoadInfoChange={setHeadInfo}
+                    onRetry={onRetryFrames}
+                  />
+                </div>
+
+                {urlState.mode === 'curtain' && (
+                  <>
+                    <span className="overlay-corner-tag base">BASE</span>
+                    <span className="overlay-corner-tag head">HEAD</span>
+                    <div
+                      className="curtain-divider"
+                      style={{ left: `${curtainPercent}%` }}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        setDraggingKind('curtain');
+                      }}
+                    >
+                      <div className="curtain-handle" title="Arraste para comparar">
+                        <MoveHorizontal size={14} />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {urlState.mode === 'blink' && (
+                  <span
+                    className={`overlay-corner-tag ${blinkShowHead ? 'head' : 'base'}`}
+                    style={
+                      blinkShowHead
+                        ? { right: 10, left: 'auto' }
+                        : { left: 10, right: 'auto' }
+                    }
+                  >
+                    {blinkShowHead
+                      ? `HEAD · ${urlState.headBranch}`
+                      : `BASE · ${urlState.baseBranch}`}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};

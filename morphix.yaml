@@ -1,0 +1,5 @@
+catalog_dir: morphix_ds_catalog
+default_branch: main
+flutter_channel: stable
+widgets_dirs:
+  - morphix_design_system/lib/src/widgets

@@ -1,0 +1,18 @@
+# OS & Editor
+.DS_Store
+*.swp
+*.log
+.idea/
+
+# Flutter / Dart artifacts
+**/.dart_tool/
+**/build/
+**/coverage/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/doc/api/
+
+# Morphix Studio & Local Preview
+studio/node_modules/
+studio/dist/
+.morphix_preview/
