@@ -30,6 +30,7 @@ class MorphixLocalCatalog extends StatefulWidget {
     required this.initialState,
     this.lightTheme,
     this.darkTheme,
+    this.themePresets = const <MorphixThemePreset>[],
     this.bridge,
     super.key,
   });
@@ -40,6 +41,7 @@ class MorphixLocalCatalog extends StatefulWidget {
   final MorphixStageState initialState;
   final ThemeData? lightTheme;
   final ThemeData? darkTheme;
+  final List<MorphixThemePreset> themePresets;
   final MorphixBridge? bridge;
 
   @override
@@ -189,6 +191,7 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
               _EnvironmentToolbar(
                 state: _state,
                 viewport: _viewport,
+                themePresets: widget.themePresets,
                 onStateChanged: (next) => setState(() => _state = next),
                 onViewportChanged: (next) => setState(() => _viewport = next),
               ),
@@ -452,6 +455,7 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                           stageState: effectiveState,
                           lightTheme: widget.lightTheme,
                           darkTheme: widget.darkTheme,
+                          themePresets: widget.themePresets,
                           onKnobsDiscovered: _onKnobsDiscovered,
                         ),
                       ),
@@ -491,6 +495,7 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                                     stageState: effectiveState,
                                     lightTheme: widget.lightTheme,
                                     darkTheme: widget.darkTheme,
+                                    themePresets: widget.themePresets,
                                     onKnobsDiscovered: _onKnobsDiscovered,
                                   ),
                                 ),
@@ -745,20 +750,56 @@ class _EnvironmentToolbar extends StatelessWidget {
   const _EnvironmentToolbar({
     required this.state,
     required this.viewport,
+    required this.themePresets,
     required this.onStateChanged,
     required this.onViewportChanged,
   });
 
   final MorphixStageState state;
   final _LocalViewportPreset viewport;
+  final List<MorphixThemePreset> themePresets;
   final ValueChanged<MorphixStageState> onStateChanged;
   final ValueChanged<_LocalViewportPreset> onViewportChanged;
 
   @override
   Widget build(BuildContext context) {
+    final activePreset = themePresets.length > 1
+        ? themePresets.firstWhere(
+            (p) => p.id == state.brandId,
+            orElse: () => themePresets.first,
+          )
+        : null;
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (activePreset != null)
+          PopupMenuButton<String>(
+            key: const Key('morphix-brand-selector'),
+            tooltip: 'Marca / Tema',
+            initialValue: activePreset.id,
+            onSelected: (brandId) =>
+                onStateChanged(state.copyWith(brandId: brandId)),
+            itemBuilder: (_) => [
+              for (final preset in themePresets)
+                PopupMenuItem<String>(
+                  key: Key('morphix-brand-${preset.id}'),
+                  value: preset.id,
+                  child: Text(preset.name),
+                ),
+            ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.palette_outlined, size: 17),
+                  const SizedBox(width: 4),
+                  Text(activePreset.name),
+                ],
+              ),
+            ),
+          ),
         IconButton(
           key: const Key('morphix-toggle-theme'),
           tooltip: state.isDark ? 'Tema claro' : 'Tema escuro',

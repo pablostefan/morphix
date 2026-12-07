@@ -8,16 +8,16 @@ O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web 
 
 1. **SDK Flutter (`packages/morphix`)**:
    - Anotacao `@MorphixPreview` sem `build_runner`.
-   - CLI puro em Dart (`dart run morphix generate`) que gera `lib/morphix_catalog.g.dart` e `web/morphix_manifest.json`.
-   - `MorphixApp`: oferece catalogo local completo quando rodado direto (`flutter run`) e palco limpo (`?embed=1`) quando montado em iframes do Studio.
+   - CLI puro em Dart (`dart run morphix generate`, `init` e `doctor`) que gera `lib/morphix_catalog.g.dart` e `web/morphix_manifest.json`.
+   - `MorphixApp`: oferece catalogo local completo quando rodado direto (`flutter run`), suporte multi-brand (`MorphixThemePreset`) e palco limpo (`?embed=1`) quando montado em iframes do Studio.
 2. **Morphix Studio (`studio/`)**:
    - App React + TypeScript + Vite publicado na raiz do `gh-pages`.
-   - Consome `morphix-branches.json` e `<branch>/morphix_manifest.json`.
-   - Sincroniza estado com os iframes Base e Head sem recarregar o CanvasKit usando `postMessage`.
-3. **Pipeline Reutilizavel (`.github/workflows/reusable-preview.yml`)**:
-   - Lida com `morphix.yaml` do repositorio consumidor.
+   - Consome `morphix-branches.json`, `<branch>/morphix_manifest.json` e `morphix-diff/report.json`.
+   - Sincroniza estado com os iframes Base e Head sem recarregar o CanvasKit usando `postMessage`, com filtro de pendentes, popover de aprovacoes, painel Figma lateral e guia rapido de adocao.
+3. **Pipeline Reutilizavel (`.github/workflows/reusable-preview.yml` e `reusable-approve.yml`)**:
+   - Lida com `morphix.yaml` (incluindo o bloco `diff:` com temas `light` + `dark`, viewport, threshold, `max_allowed_percent`, `fail_on_changes` e `approval_label`).
    - Em repositorios externos, baixa os bundles pre-compilados `morphix-studio-dist.tar.gz` e `morphix-visual-diff.tar.gz` publicados via `.github/workflows/release-studio.yml`, com fallback automatico para fonte.
-   - Roda checks (`dart run morphix generate --check`, `flutter analyze`, `flutter test`), builda Flutter Web, executa Pixel Diff headless Base vs Head (`tools/visual-diff`), publica atomicamente no `gh-pages` e comenta na PR com status, percentual de diferenca visual e miniaturas Base/Heatmap/Head.
+   - Roda checks (`dart run morphix generate --check`, `flutter analyze`, `flutter test`), builda Flutter Web, executa Pixel Diff headless Light + Dark com calculo por bounding-box do widget (`contentDiffPercent`), publica atomicamente no `gh-pages`, comenta na PR e cria o Check Run nativo `Morphix Visual Review` (liberado com `/morphix approve`).
 
 ## 2. Contrato de Manifesto (`web/morphix_manifest.json`)
 
@@ -53,12 +53,12 @@ O Morphix separa o runtime Flutter (enxuto no repo do cliente) da interface web 
 ## 3. Contrato `postMessage` (Studio ↔ Flutter Embed)
 
 - **Studio → Flutter (`sync`)**:
-  `JSON.stringify({ source: 'morphix-studio', type: 'sync', componentId, storyId, theme, textScale, bg, zoom, knobs })`
+  `JSON.stringify({ source: 'morphix-studio', type: 'sync', componentId, storyId, theme, brand, textScale, bg, zoom, knobs })`
   (onde `storyId: '__all__'` renderiza todas as stories do componente em grade e `knobs` carrega overrides `{ [knobId]: value }`).
 - **Studio → Flutter (`ping`)**:
   `JSON.stringify({ source: 'morphix-studio', type: 'ping' })`
 - **Flutter → Studio (`ready`)**:
-  `JSON.stringify({ source: 'morphix-flutter', type: 'ready', componentId, storyId, found, knobs, components })`
+  `JSON.stringify({ source: 'morphix-flutter', type: 'ready', componentId, storyId, found, theme, brand, brands, knobs, components })`
 
 ## 4. Layout do `gh-pages`
 
@@ -72,18 +72,22 @@ gh-pages/
 │   └── ...
 └── feat-minha-branch/        <- Flutter Web build + morphix_manifest.json + morphix-diff/
     └── morphix-diff/
-        ├── report.json       <- Percentual de diff por componente e story
-        └── <component>/<story>/{base.png,head.png,diff.png}
+        ├── report.json       <- Diff por bounding-box + viewport em Light e Dark
+        └── <component>/<story>/
+            ├── {base,head,diff}.png        <- Tema primario (Light)
+            └── dark/{base,head,diff}.png   <- Variantes secundarias (Dark)
 ```
 
 ## 5. Adocao em outro repositorio (4 passos)
 
-1. Adicionar `morphix` no `pubspec.yaml` do catalogo.
+1. Adicionar `morphix` (`ref: v0.3.0`) no `pubspec.yaml` do catalogo.
 2. Anotar widgets ou funcoes builder com `@MorphixPreview(...)`.
-3. Rodar `dart run morphix generate` e usar `morphixGeneratedComponents` no `MorphixApp`.
-4. Rodar `dart run morphix init` para criar `morphix.yaml` e `.github/workflows/morphix.yml` (ja com `reusable-preview.yml@v0.2.0` e `reusable-cleanup.yml@v0.2.0`), e habilitar GitHub Pages na branch `gh-pages` (`/`).
+3. Rodar `dart run morphix generate` e usar `morphixGeneratedComponents` (e `themePresets` opcional) no `MorphixApp`.
+4. Rodar `dart run morphix init` para criar `morphix.yaml` e `.github/workflows/morphix.yml` (`reusable-preview.yml@v0.3.0`, `reusable-cleanup.yml@v0.3.0` e `reusable-approve.yml@v0.3.0`), rodar `dart run morphix doctor` para validar e habilitar GitHub Pages na branch `gh-pages` (`/`).
 
-## 6. Limpeza automatica de branches e PRs
+## 6. Limpeza automatica e Gate de Revisao Visual
 
+- **`reusable-preview.yml`**: publica o Check Run **`Morphix Visual Review`** na PR conforme `diff.max_allowed_percent`, `diff.fail_on_changes` e a presenca da label `morphix-approved` (configuravel via `diff.approval_label`).
+- **`reusable-approve.yml`**: responde aos comentarios `/morphix approve` e `/morphix reset` feitos por colaboradores com acesso de escrita na PR, aplicando/removendo a label e atualizando o Check Run.
 - **`reusable-cleanup.yml`**: acionado automaticamente em `pull_request: [closed]` para remover `<branch-slug>/` do `gh-pages`, atualizar `morphix-branches.json` e sinalizar no comentario da PR.
 - **`cleanup-preview.yml`**: fallback para eventos `delete` de branch feitos diretamente fora de Pull Requests (protegendo `main` e `master`).

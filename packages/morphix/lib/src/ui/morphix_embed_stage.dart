@@ -16,6 +16,7 @@ class MorphixEmbedStage extends StatefulWidget {
     required this.initialState,
     this.lightTheme,
     this.darkTheme,
+    this.themePresets = const <MorphixThemePreset>[],
     this.bridge,
     super.key,
   });
@@ -25,6 +26,7 @@ class MorphixEmbedStage extends StatefulWidget {
   final MorphixStageState initialState;
   final ThemeData? lightTheme;
   final ThemeData? darkTheme;
+  final List<MorphixThemePreset> themePresets;
   final MorphixBridge? bridge;
 
   @override
@@ -54,6 +56,23 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
       _bridge.dispose();
     }
     super.dispose();
+  }
+
+  String? _resolveBrandId(String? requested) {
+    if (widget.themePresets.isEmpty) {
+      return null;
+    }
+    final trimmed = requested?.trim();
+    if (trimmed != null &&
+        trimmed.isNotEmpty &&
+        widget.themePresets.any((p) => p.id == trimmed)) {
+      return trimmed;
+    }
+    if (_state.brandId != null &&
+        widget.themePresets.any((p) => p.id == _state.brandId)) {
+      return _state.brandId;
+    }
+    return widget.themePresets.first.id;
   }
 
   void _handleStudioMessage(Map<String, dynamic> message) {
@@ -103,6 +122,9 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         ? rawZoom.toDouble()
         : (rawZoom is String ? double.tryParse(rawZoom) : null) ?? _state.zoom;
 
+    final rawBrand = message['brand'];
+    final nextBrandId = _resolveBrandId(rawBrand is String ? rawBrand : null);
+
     final componentOrStoryChanged =
         nextComponentId != _state.componentId ||
             resolvedStoryId != _state.storyId;
@@ -130,6 +152,8 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         background: nextBg,
         zoom: nextZoom,
         knobValues: nextKnobValues,
+        brandId: nextBrandId,
+        clearBrandId: nextBrandId == null,
       );
     });
     _scheduleReadyNotification();
@@ -177,6 +201,7 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     final component = widget.componentById[_state.componentId];
     final isAllStories = _state.storyId == morphixAllStoriesId;
     final story = isAllStories ? null : component?.storyById(_state.storyId);
+    final resolvedBrand = _resolveBrandId(_state.brandId);
     _bridge.postReady(<String, dynamic>{
       'type': 'ready',
       'componentId': _state.componentId,
@@ -184,6 +209,9 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
           ? morphixAllStoriesId
           : (story?.id ?? _state.storyId),
       'found': component != null,
+      'theme': _state.isDark ? 'dark' : 'light',
+      'brand': ?resolvedBrand,
+      'brands': widget.themePresets.map((p) => p.toJson()).toList(),
       'knobs': _discoveredKnobs.map((k) => k.toJson()).toList(),
       'components': widget.components.map((c) => c.toManifestJson()).toList(),
     });
@@ -210,6 +238,7 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         stageState: effectiveState,
         lightTheme: widget.lightTheme,
         darkTheme: widget.darkTheme,
+        themePresets: widget.themePresets,
         onKnobsDiscovered: _onKnobsDiscovered,
       ),
     );

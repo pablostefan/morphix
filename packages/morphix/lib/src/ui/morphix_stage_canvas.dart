@@ -30,6 +30,40 @@ ThemeData resolveMorphixTheme({
       );
 }
 
+/// Resolves active [ThemeData] taking multi-brand [themePresets] into account.
+ThemeData resolveMorphixPresetTheme({
+  required bool isDark,
+  ThemeData? lightTheme,
+  ThemeData? darkTheme,
+  List<MorphixThemePreset> themePresets = const <MorphixThemePreset>[],
+  String? brandId,
+}) {
+  if (themePresets.isNotEmpty) {
+    final preset = themePresets.firstWhere(
+      (item) => item.id == brandId,
+      orElse: () => themePresets.first,
+    );
+    if (isDark) {
+      return preset.darkTheme ??
+          darkTheme ??
+          ThemeData(
+            useMaterial3: preset.lightTheme.useMaterial3,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: preset.lightTheme.colorScheme.primary,
+              brightness: Brightness.dark,
+            ),
+          );
+    }
+    return preset.lightTheme;
+  }
+
+  return resolveMorphixTheme(
+    isDark: isDark,
+    lightTheme: lightTheme,
+    darkTheme: darkTheme,
+  );
+}
+
 /// Renders an isolated, alignment-consistent stage for a [MorphixStory]
 /// or the all-stories overview gallery (`morphixAllStoriesId`).
 class MorphixStageCanvas extends StatelessWidget {
@@ -39,6 +73,7 @@ class MorphixStageCanvas extends StatelessWidget {
     required this.stageState,
     this.lightTheme,
     this.darkTheme,
+    this.themePresets = const <MorphixThemePreset>[],
     this.onKnobsDiscovered,
     super.key,
   });
@@ -48,14 +83,17 @@ class MorphixStageCanvas extends StatelessWidget {
   final MorphixStageState stageState;
   final ThemeData? lightTheme;
   final ThemeData? darkTheme;
+  final List<MorphixThemePreset> themePresets;
   final ValueChanged<List<MorphixKnobDescriptor>>? onKnobsDiscovered;
 
   @override
   Widget build(BuildContext context) {
-    final effectiveTheme = resolveMorphixTheme(
+    final effectiveTheme = resolveMorphixPresetTheme(
       isDark: stageState.isDark,
       lightTheme: lightTheme,
       darkTheme: darkTheme,
+      themePresets: themePresets,
+      brandId: stageState.brandId,
     );
     final mediaQuery = MediaQuery.of(context);
     final isAllStories = stageState.storyId == morphixAllStoriesId;

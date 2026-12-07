@@ -58,25 +58,51 @@ jobs:
               'default_branch': 'main',
               'flutter_channel': 'stable',
               'widgets_dirs': [],
+              'diff': {
+                  'themes': ['light', 'dark'],
+                  'viewport': '600x380',
+                  'text_scale': '1.0',
+                  'threshold': '0.12',
+                  'min_diff_percent': '0.01',
+                  'max_allowed_percent': '0',
+                  'fail_on_changes': 'false',
+                  'approval_label': 'morphix-approved',
+              },
           }
 
+          def strip_inline_comment(line: str) -> str:
+              in_single = False
+              in_double = False
+              for idx, ch in enumerate(line):
+                  if ch == "'" and not in_double:
+                      in_single = not in_single
+                  elif ch == '"' and not in_single:
+                      in_double = not in_double
+                  elif ch == '#' and not in_single and not in_double:
+                      return line[:idx]
+              return line
+
           if os.path.exists(config_path):
+              current_section = None
               current_list_key = None
+              parsed_diff_themes = []
               with open(config_path, 'r', encoding='utf-8') as f:
                   for raw_line in f:
-                      line = raw_line.split('#', 1)[0].rstrip()
-                      if not line.strip():
+                      cleaned = strip_inline_comment(raw_line).rstrip('\r\n')
+                      if not cleaned.strip():
                           continue
-                      stripped = line.strip()
-                      if stripped.startswith('- ') and current_list_key == 'widgets_dirs':
-                          val = stripped[2:].strip().strip('"\'')
-                          if val:
-                              cfg['widgets_dirs'].append(val.rstrip('/'))
-                          continue
-                      if ':' in line:
-                          key, val = line.split(':', 1)
+                      indent = len(cleaned) - len(cleaned.lstrip(' '))
+                      stripped = cleaned.strip()
+
+                      if indent == 0 and ':' in stripped:
+                          key, raw_val = stripped.split(':', 1)
                           key = key.strip()
-                          val = val.strip().strip('"\'')
+                          val = raw_val.strip().strip('"\'')
+                          if key == 'diff' and not raw_val.strip():
+                              current_section = 'diff'
+                              current_list_key = None
+                              continue
+                          current_section = None
                           if key == 'widgets_dirs':
                               current_list_key = 'widgets_dirs'
                               if val.startswith('[') and val.endswith(']'):
@@ -85,12 +111,49 @@ jobs:
                                   current_list_key = None
                           else:
                               current_list_key = None
-                              if key in cfg and val:
+                              if key in ('catalog_dir', 'default_branch', 'flutter_channel') and val:
                                   cfg[key] = val
+                          continue
+
+                      if stripped.startswith('- '):
+                          item_val = stripped[2:].strip().strip('"\'')
+                          if current_list_key == 'widgets_dirs' and item_val:
+                              cfg['widgets_dirs'].append(item_val.rstrip('/'))
+                          elif current_list_key == 'diff.themes' and item_val:
+                              clean_theme = item_val.lower()
+                              if clean_theme in ('light', 'dark') and clean_theme not in parsed_diff_themes:
+                                  parsed_diff_themes.append(clean_theme)
+                          continue
+
+                      if current_section == 'diff' and ':' in stripped:
+                          key, raw_val = stripped.split(':', 1)
+                          key = key.strip()
+                          val = raw_val.strip().strip('"\'')
+                          if key == 'themes':
+                              current_list_key = 'diff.themes'
+                              if val.startswith('[') and val.endswith(']'):
+                                  items = [x.strip().strip('"\'').lower() for x in val[1:-1].split(',')]
+                                  for item in items:
+                                      if item in ('light', 'dark') and item not in parsed_diff_themes:
+                                          parsed_diff_themes.append(item)
+                                  current_list_key = None
+                          else:
+                              current_list_key = None
+                              if key in cfg['diff'] and val:
+                                  cfg['diff'][key] = val
+
+              if parsed_diff_themes:
+                  cfg['diff']['themes'] = parsed_diff_themes
 
           channel_override = os.environ.get('INPUT_FLUTTER_CHANNEL', '').strip()
           if channel_override:
               cfg['flutter_channel'] = channel_override
+
+          vp_match = re.match(r'^(\d+)\s*[xX×]\s*(\d+)$', str(cfg['diff']['viewport']).strip())
+          diff_width = vp_match.group(1) if vp_match else '600'
+          diff_height = vp_match.group(2) if vp_match else '380'
+          diff_themes_csv = ','.join(cfg['diff']['themes']) if cfg['diff']['themes'] else 'light,dark'
+          fail_on_changes = 'true' if str(cfg['diff']['fail_on_changes']).strip().lower() in ('true', '1', 'yes') else 'false'
 
           repo = os.environ['GITHUB_REPOSITORY']
           owner = os.environ['GITHUB_REPOSITORY_OWNER']
@@ -99,6 +162,7 @@ jobs:
 
           is_pr = event_name == 'pull_request'
           is_fork_pr = False
+          pr_number = os.environ.get('PR_NUMBER_INPUT', '').strip()
           if is_pr:
               branch_name = os.environ.get('PR_HEAD_REF', '')
               preview_sha = os.environ.get('PR_HEAD_SHA', os.environ['GITHUB_SHA'])
@@ -148,6 +212,16 @@ jobs:
               out.write(f"SHOULD_PUBLISH={should_publish}\n")
               out.write(f"ENABLE_VISUAL_DIFF={'true' if enable_visual_diff else 'false'}\n")
               out.write(f"VISUAL_DIFF_SCOPE={visual_diff_scope}\n")
+              out.write(f"PR_NUMBER={pr_number}\n")
+              out.write(f"DIFF_THEMES_CSV={diff_themes_csv}\n")
+              out.write(f"DIFF_WIDTH={diff_width}\n")
+              out.write(f"DIFF_HEIGHT={diff_height}\n")
+              out.write(f"DIFF_TEXT_SCALE={cfg['diff']['text_scale']}\n")
+              out.write(f"DIFF_THRESHOLD={cfg['diff']['threshold']}\n")
+              out.write(f"DIFF_MIN_PERCENT={cfg['diff']['min_diff_percent']}\n")
+              out.write(f"DIFF_MAX_ALLOWED_PERCENT={cfg['diff']['max_allowed_percent']}\n")
+              out.write(f"DIFF_FAIL_ON_CHANGES={fail_on_changes}\n")
+              out.write(f"DIFF_APPROVAL_LABEL={cfg['diff']['approval_label']}\n")
           PY
         env:
           INPUT_CONFIG_PATH: ${{ inputs.config_path }}
@@ -155,6 +229,7 @@ jobs:
           INPUT_PUBLISH_PAGES: ${{ inputs.publish_pages }}
           INPUT_ENABLE_VISUAL_DIFF: ${{ inputs.enable_visual_diff }}
           INPUT_VISUAL_DIFF_SCOPE: ${{ inputs.visual_diff_scope }}
+          PR_NUMBER_INPUT: ${{ github.event.pull_request.number }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
@@ -436,6 +511,12 @@ jobs:
             --out-dir "${GITHUB_WORKSPACE}/${CATALOG_DIR}/build/web/morphix-diff" \
             --components "${GIT_CHANGED_IDS_CSV:-}" \
             --scope "${VISUAL_DIFF_SCOPE:-auto}" \
+            --themes "${DIFF_THEMES_CSV:-light,dark}" \
+            --width "${DIFF_WIDTH:-600}" \
+            --height "${DIFF_HEIGHT:-380}" \
+            --text-scale "${DIFF_TEXT_SCALE:-1.0}" \
+            --threshold "${DIFF_THRESHOLD:-0.12}" \
+            --min-diff-percent "${DIFF_MIN_PERCENT:-0.01}" \
             --base-branch "${BASE_REF}" \
             --base-slug "${BASE_SLUG}" \
             --base-sha "${BASE_VERSION}" \
@@ -657,15 +738,24 @@ jobs:
           vbase = os.environ['BASE_VERSION']
           vhead = os.environ['HEAD_VERSION']
           repo = os.environ['GITHUB_REPOSITORY']
+          pr_number = os.environ.get('PR_NUMBER', '').strip()
+          approval_label = os.environ.get('DIFF_APPROVAL_LABEL', 'morphix-approved').strip() or 'morphix-approved'
           run_id = os.environ['GITHUB_RUN_ID']
           changed_csv = ','.join(sorted_ids)
           first_id = sorted_ids[0]
+          pr_query = f"&pr={pr_number}&repo={repo}" if pr_number else f"&repo={repo}"
+
+          def fmt_pct(value: float) -> str:
+              return f"{value:.1f}%" if value >= 10 else f"{value:.2f}%"
 
           studio_url = (
               f"{pages_url}/?compare=1&component={first_id}"
               f"&base={base_slug}&head={head_slug}"
-              f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}"
+              f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}{pr_query}"
           )
+
+          with open(os.environ['GITHUB_ENV'], 'a', encoding='utf-8') as out:
+              out.write(f"MORPHIX_STUDIO_PR_URL={studio_url}&mode=diff\n")
 
           lines = [
               '<!-- morphix-pr-compare -->',
@@ -680,6 +770,7 @@ jobs:
           ]
 
           changed_thumbnails = []
+          has_visual_changes = False
 
           for cid in sorted_ids:
               comp = head_by_id.get(cid) or base_by_id.get(cid, {})
@@ -700,7 +791,7 @@ jobs:
               comp_studio_url = (
                   f"{pages_url}/?compare=1&component={cid}"
                   f"&base={base_slug}&head={head_slug}"
-                  f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}"
+                  f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}{pr_query}"
               )
               comp_diff_url = f"{comp_studio_url}&mode=diff"
               base_direct = f"{pages_url}/{base_slug}/{cid}?v={vbase}"
@@ -710,13 +801,18 @@ jobs:
               if isinstance(comp_diff, dict):
                   cd_status = comp_diff.get('status')
                   if cd_status == 'changed':
+                      has_visual_changes = True
                       changed_st = comp_diff.get('changedStories', 0)
                       total_st = comp_diff.get('totalStories', 0)
-                      max_pct = float(comp_diff.get('maxDiffPercent', 0))
-                      visual_diff_cell = f"[🔴 {max_pct:.2f}% ({changed_st}/{total_st})]({comp_diff_url})"
+                      raw_content_pct = comp_diff.get('maxContentDiffPercent')
+                      raw_viewport_pct = float(comp_diff.get('maxDiffPercent', 0))
+                      primary_pct = float(raw_content_pct) if raw_content_pct is not None else raw_viewport_pct
+                      visual_diff_cell = f"[🔴 {fmt_pct(primary_pct)} ({changed_st}/{total_st})]({comp_diff_url})"
                   elif cd_status == 'added':
+                      has_visual_changes = True
                       visual_diff_cell = f"[🆕 Novo]({comp_diff_url})"
                   elif cd_status == 'removed':
+                      has_visual_changes = True
                       visual_diff_cell = f"[🗑️ Removido]({comp_diff_url})"
                   else:
                       visual_diff_cell = '🟢 0.00%'
@@ -730,8 +826,13 @@ jobs:
                           and sdiff.get('diffImage')
                           and sdiff.get('headImage')
                       ):
+                          vp_pct = float(sdiff.get('diffPercent', 0))
+                          c_pct_raw = sdiff.get('contentDiffPercent')
+                          c_pct = float(c_pct_raw) if c_pct_raw is not None else None
                           changed_thumbnails.append((
-                              float(sdiff.get('diffPercent', 0)),
+                              c_pct if c_pct is not None else vp_pct,
+                              vp_pct,
+                              c_pct,
                               title,
                               cid,
                               sid,
@@ -748,7 +849,7 @@ jobs:
               )
 
           if changed_thumbnails:
-              changed_thumbnails.sort(key=lambda item: item[0], reverse=True)
+              changed_thumbnails.sort(key=lambda item: (item[0], item[1]), reverse=True)
               top_thumbs = changed_thumbnails[:3]
               lines.extend([
                   '',
@@ -757,18 +858,29 @@ jobs:
                   '| Story | Diff | Base | Heatmap | Head |',
                   '| --- | :---: | :---: | :---: | :---: |',
               ])
-              for pct, title, cid, sid, sname, bimg, dimg, himg in top_thumbs:
+              for sort_pct, vp_pct, c_pct, title, cid, sid, sname, bimg, dimg, himg in top_thumbs:
                   story_diff_url = (
                       f"{pages_url}/?compare=1&component={cid}&story={sid}"
                       f"&base={base_slug}&head={head_slug}"
-                      f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}&mode=diff"
+                      f"&vbase={vbase}&vhead={vhead}&changed={changed_csv}{pr_query}&mode=diff"
                   )
                   b_url = f"{pages_url}/{head_slug}/{bimg}?v={vhead}"
                   d_url = f"{pages_url}/{head_slug}/{dimg}?v={vhead}"
                   h_url = f"{pages_url}/{head_slug}/{himg}?v={vhead}"
-                  lines.append(
-                      f'| [**{title}** · `{sname}`]({story_diff_url}) | **{pct:.2f}%** | <img src="{b_url}" width="200" alt="Base {cid} {sid}" /> | <img src="{d_url}" width="200" alt="Heatmap {cid} {sid}" /> | <img src="{h_url}" width="200" alt="Head {cid} {sid}" /> |'
+                  pct_cell = (
+                      f"**{fmt_pct(c_pct)}**<br/><sub>({vp_pct:.2f}% tela)</sub>"
+                      if c_pct is not None
+                      else f"**{vp_pct:.2f}%**"
                   )
+                  lines.append(
+                      f'| [**{title}** · `{sname}`]({story_diff_url}) | {pct_cell} | <img src="{b_url}" width="200" alt="Base {cid} {sid}" /> | <img src="{d_url}" width="200" alt="Heatmap {cid} {sid}" /> | <img src="{h_url}" width="200" alt="Head {cid} {sid}" /> |'
+                  )
+
+          if has_visual_changes:
+              lines.extend([
+                  '',
+                  f'💡 Para aprovar as alterações visuais desta PR, comente `/morphix approve` ou adicione a label `{approval_label}`.',
+              ])
 
           lines.extend([
               '',
@@ -816,6 +928,118 @@ jobs:
                 issue_number,
                 body,
               });
+            }
+
+      - name: Evaluate Visual Review Gate & publish Check Run
+        if: github.event_name == 'pull_request' && env.SHOULD_PUBLISH == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+            const head_sha = process.env.HEAD_SHA || context.payload.pull_request.head.sha;
+            const catalogDir = process.env.CATALOG_DIR || 'morphix_ds_catalog';
+            const reportPath = path.join(catalogDir, 'build', 'web', 'morphix-diff', 'report.json');
+            const approvalLabel = process.env.DIFF_APPROVAL_LABEL || 'morphix-approved';
+            const failOnChanges = process.env.DIFF_FAIL_ON_CHANGES === 'true';
+            const rawMaxAllowed = Number(process.env.DIFF_MAX_ALLOWED_PERCENT ?? '0');
+            const maxAllowed = Number.isFinite(rawMaxAllowed) ? rawMaxAllowed : 0;
+            const studioUrl =
+              process.env.MORPHIX_STUDIO_PR_URL || context.payload.pull_request.html_url;
+
+            let report = null;
+            if (fs.existsSync(reportPath)) {
+              try {
+                report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+              } catch {
+                report = null;
+              }
+            }
+
+            if (!report || !report.summary) {
+              try {
+                await github.rest.checks.create({
+                  owner,
+                  repo,
+                  name: 'Morphix Visual Review',
+                  head_sha,
+                  status: 'completed',
+                  conclusion: 'neutral',
+                  details_url: studioUrl,
+                  output: {
+                    title: 'Sem relatório de Visual Diff nesta execução',
+                    summary: 'A Base ainda não possui build publicado no `gh-pages` ou o diff visual foi desativado.',
+                  },
+                });
+              } catch (err) {
+                core.warning(`Não foi possível publicar Check Run Morphix Visual Review: ${err.message}`);
+              }
+              return;
+            }
+
+            let isApproved = false;
+            try {
+              const labelsRes = await github.rest.issues.listLabelsOnIssue({
+                owner,
+                repo,
+                issue_number,
+              });
+              isApproved = labelsRes.data.some((l) => l.name === approvalLabel);
+            } catch (err) {
+              core.warning(`Falha ao verificar labels da PR: ${err.message}`);
+            }
+
+            const changedComponents = Number(report.summary.changedComponents || 0);
+            const changedStories = Number(report.summary.changedStories || 0);
+            const totalStories = Number(report.summary.totalStories || 0);
+            const maxPct = Number(
+              report.summary.maxContentDiffPercent ?? report.summary.maxDiffPercent ?? 0,
+            );
+            const exceedsLimit = changedComponents > 0 && maxPct > maxAllowed;
+
+            let conclusion = 'success';
+            let title = 'Nenhuma regressão visual detectada';
+            let summary = `${changedStories}/${totalStories} stories alteradas (máx ${maxPct.toFixed(2)}% do componente).`;
+
+            if (exceedsLimit && isApproved) {
+              conclusion = 'success';
+              title = `Alterações visuais aprovadas via label \`${approvalLabel}\``;
+              summary = `${changedComponents} componente(s) / ${changedStories} story(ies) alteradas (máx ${maxPct.toFixed(2)}%) aprovadas via label \`${approvalLabel}\`.`;
+            } else if (exceedsLimit && failOnChanges) {
+              conclusion = 'failure';
+              title = 'Revisão visual obrigatória pendente';
+              summary = `Detectadas alterações visuais de até ${maxPct.toFixed(2)}% (limite: ${maxAllowed}%). Revise no Morphix Studio e comente \`/morphix approve\` ou adicione a label \`${approvalLabel}\`.`;
+            } else if (exceedsLimit) {
+              conclusion = 'neutral';
+              title = 'Alterações visuais detectadas (modo informativo)';
+              summary = `Detectadas alterações em ${changedComponents} componente(s) (máx ${maxPct.toFixed(2)}%). Comente \`/morphix approve\` ou adicione \`${approvalLabel}\` para marcar como aprovado.`;
+            }
+
+            try {
+              await github.rest.checks.create({
+                owner,
+                repo,
+                name: 'Morphix Visual Review',
+                head_sha,
+                status: 'completed',
+                conclusion,
+                details_url: studioUrl,
+                output: {
+                  title,
+                  summary,
+                },
+              });
+            } catch (err) {
+              core.warning(`Não foi possível publicar Check Run Morphix Visual Review (verifique checks: write): ${err.message}`);
+            }
+
+            if (exceedsLimit && !isApproved && failOnChanges) {
+              core.setFailed(
+                `Morphix Visual Review Gate bloqueou a PR: alteracao visual de ${maxPct.toFixed(2)}% excede limite de ${maxAllowed}%. Comente "/morphix approve" ou adicione a label "${approvalLabel}".`,
+              );
             }
 
       - name: Write job summary

@@ -3,3 +3,14 @@ default_branch: main
 flutter_channel: stable
 widgets_dirs:
   - morphix_design_system/lib/src/widgets
+
+diff:
+  themes:
+    - light
+    - dark
+  viewport: 600x380
+  text_scale: 1.0
+  threshold: 0.12
+  max_allowed_percent: 0
+  fail_on_changes: false
+  approval_label: morphix-approved

@@ -1,3 +1,10 @@
+## 0.3.0
+
+* Added `MorphixThemePreset` (`themePresets` on `MorphixApp`) for multi-brand design system switching across local catalog and Studio `postMessage` bridge (`brand` / `brands`).
+* Added `dart run morphix doctor [--dir] [--config] [--json]` CLI diagnostics for config, Web target, registry sync, and GitHub Actions workflows.
+* Updated `dart run morphix init` to default to `v0.3.0`, generate `diff:` matrix settings in `morphix.yaml`, and configure `checks: write` + `/morphix approve` workflow job.
+* Visual Diff v2 engine (`bounding-box contentDiffPercent` + Light/Dark matrix) and native `Morphix Visual Review` Check Run gate.
+
 ## 0.2.0
 
 * Enhanced `dart run morphix init` with automatic `widgets_dirs` detection, `--catalog-dir`, `--default-branch`, `--ref`, `--with-example` starter scaffolding, and automatic PR preview cleanup (`reusable-cleanup.yml`).

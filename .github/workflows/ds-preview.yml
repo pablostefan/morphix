@@ -11,6 +11,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  checks: write
+  issues: write
 
 concurrency:
   group: morphix-${{ github.workflow }}-${{ github.ref }}

@@ -202,4 +202,103 @@ void main() {
       expect(fakeBridge.postedMessages.last['found'], isFalse);
     },
   );
+
+  testWidgets(
+    'MorphixApp supports multi-brand themePresets in local catalog and embed bridge',
+    (tester) async {
+      final presets = <MorphixThemePreset>[
+        MorphixThemePreset(
+          id: 'core',
+          name: 'Core Brand',
+          lightTheme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF2563EB),
+            ),
+          ),
+        ),
+        MorphixThemePreset(
+          id: 'emerald',
+          name: 'Emerald Brand',
+          lightTheme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: const Color(0xFF10B981),
+            ),
+          ),
+        ),
+      ];
+
+      final components = <MorphixComponent>[
+        MorphixComponent(
+          id: 'brand_probe',
+          title: 'Brand Probe',
+          stories: <MorphixStory>[
+            MorphixStory(
+              id: 'default',
+              name: 'Default',
+              builder: (context) => Text(
+                'primary=${Theme.of(context).colorScheme.primary.toARGB32()}',
+              ),
+            ),
+          ],
+        ),
+      ];
+
+      await tester.binding.setSurfaceSize(const Size(1280, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MorphixApp(
+          title: 'Multi-Brand Catalog',
+          components: components,
+          themePresets: presets,
+          initialUri: Uri.parse('http://localhost:8080/'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final corePrimary = presets[0].lightTheme.colorScheme.primary.toARGB32();
+      final emeraldPrimary =
+          presets[1].lightTheme.colorScheme.primary.toARGB32();
+
+      expect(find.text('primary=$corePrimary'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('morphix-brand-selector')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('morphix-brand-emerald')));
+      await tester.pumpAndSettle();
+      expect(find.text('primary=$emeraldPrimary'), findsOneWidget);
+
+      // Embed bridge reports available brands and switches via sync message
+      final fakeBridge = _FakeBridge();
+      await tester.pumpWidget(
+        MorphixApp(
+          title: 'Multi-Brand Catalog',
+          components: components,
+          themePresets: presets,
+          initialUri: Uri.parse(
+            'http://localhost:8080/?embed=1&component=brand_probe&story=default&brand=core',
+          ),
+          bridge: fakeBridge,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(fakeBridge.postedMessages.last['brand'], 'core');
+      expect((fakeBridge.postedMessages.last['brands'] as List).length, 2);
+      expect(find.text('primary=$corePrimary'), findsOneWidget);
+
+      fakeBridge.simulateStudioSync(<String, dynamic>{
+        'source': 'morphix-studio',
+        'type': 'sync',
+        'componentId': 'brand_probe',
+        'storyId': 'default',
+        'theme': 'light',
+        'brand': 'emerald',
+      });
+      await tester.pumpAndSettle();
+      expect(fakeBridge.postedMessages.last['brand'], 'emerald');
+      expect(find.text('primary=$emeraldPrimary'), findsOneWidget);
+    },
+  );
 }

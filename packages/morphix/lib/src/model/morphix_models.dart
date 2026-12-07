@@ -141,6 +141,27 @@ class MorphixComponent {
       };
 }
 
+/// Theme preset pairing light and optional dark [ThemeData] for multi-brand
+/// Design Systems.
+class MorphixThemePreset {
+  const MorphixThemePreset({
+    required this.id,
+    required this.name,
+    required this.lightTheme,
+    this.darkTheme,
+  });
+
+  final String id;
+  final String name;
+  final ThemeData lightTheme;
+  final ThemeData? darkTheme;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'name': name,
+      };
+}
+
 /// Active rendering parameters applied to the component stage.
 class MorphixStageState {
   MorphixStageState({
@@ -151,6 +172,7 @@ class MorphixStageState {
     this.background = MorphixCanvasBackground.surface,
     double zoom = 1.0,
     this.knobValues = const <String, dynamic>{},
+    this.brandId,
   })  : textScale = textScale.clamp(0.5, 3.0).toDouble(),
         zoom = zoom.clamp(0.5, 2.5).toDouble();
 
@@ -161,6 +183,7 @@ class MorphixStageState {
   final MorphixCanvasBackground background;
   final double zoom;
   final Map<String, dynamic> knobValues;
+  final String? brandId;
 
   MorphixStageState copyWith({
     String? componentId,
@@ -170,6 +193,8 @@ class MorphixStageState {
     MorphixCanvasBackground? background,
     double? zoom,
     Map<String, dynamic>? knobValues,
+    String? brandId,
+    bool clearBrandId = false,
   }) {
     return MorphixStageState(
       componentId: componentId ?? this.componentId,
@@ -179,6 +204,7 @@ class MorphixStageState {
       background: background ?? this.background,
       zoom: zoom ?? this.zoom,
       knobValues: knobValues ?? this.knobValues,
+      brandId: clearBrandId ? null : (brandId ?? this.brandId),
     );
   }
 }

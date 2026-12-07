@@ -4,6 +4,7 @@ import { PNG } from 'pngjs';
 import {
   comparePngBuffers,
   extractBaseHref,
+  parseThemesList,
   resolveTargetComponentIds,
 } from '../src/pixel-diff.mjs';
 
@@ -78,13 +79,29 @@ test('comparePngBuffers returns 0% for identical PNGs and positive diff for modi
   assert.equal(zeroResult.diffPixels, 0);
   assert.equal(zeroResult.diffPercent, 0);
   assert.equal(zeroResult.totalPixels, 200);
+  assert.deepEqual(zeroResult.bbox, { x: 4, y: 2, width: 10, height: 5 });
+  assert.equal(zeroResult.contentAreaPixels, 50);
+  assert.equal(zeroResult.contentDiffPercent, 0);
 
   const changedResult = comparePngBuffers(basePng, changedPng);
   assert.equal(changedResult.diffPixels, 50);
   assert.equal(changedResult.diffPercent, 25);
+  assert.deepEqual(changedResult.bbox, { x: 4, y: 2, width: 10, height: 5 });
+  assert.equal(changedResult.contentAreaPixels, 50);
+  assert.equal(changedResult.contentDiffPercent, 100);
   const decodedDiff = PNG.sync.read(changedResult.diffBuffer);
   assert.equal(decodedDiff.width, 20);
   assert.equal(decodedDiff.height, 10);
+});
+
+test('comparePngBuffers handles uniform blank canvases cleanly', () => {
+  const blankA = makeSolidPng(20, 10, [15, 23, 42, 255]);
+  const blankB = makeSolidPng(20, 10, [15, 23, 42, 255]);
+  const res = comparePngBuffers(blankA, blankB);
+  assert.equal(res.bbox, null);
+  assert.equal(res.contentAreaPixels, 0);
+  assert.equal(res.contentDiffPercent, 0);
+  assert.equal(res.diffPixels, 0);
 });
 
 test('comparePngBuffers handles mismatched PNG dimensions cleanly', () => {
@@ -94,6 +111,13 @@ test('comparePngBuffers handles mismatched PNG dimensions cleanly', () => {
   assert.equal(res.width, 12);
   assert.equal(res.height, 10);
   assert.equal(res.diffPixels, 20);
+});
+
+test('parseThemesList parses light,dark lists, deduplicates, and falls back safely', () => {
+  assert.deepEqual(parseThemesList('light,dark'), ['light', 'dark']);
+  assert.deepEqual(parseThemesList('dark, LIGHT, dark, invalid'), ['dark', 'light']);
+  assert.deepEqual(parseThemesList('', 'dark'), ['dark']);
+  assert.deepEqual(parseThemesList(undefined), ['light']);
 });
 
 test('resolveTargetComponentIds honors auto, changed, and all scopes', () => {

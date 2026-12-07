@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
   Columns2,
+  Copy,
+  ExternalLink,
   HelpCircle,
   Layers,
   Link2,
@@ -29,15 +33,19 @@ interface TopBarProps {
   headVersion: string;
   reviewedCount: number;
   totalTargetsCount: number;
+  prNumber?: number;
+  repoSlug?: string;
   onToggleSidebar: () => void;
   onChangeView: (view: StudioView) => void;
   onChangeBaseBranch: (slug: string) => void;
   onChangeHeadBranch: (slug: string) => void;
   onSwapBranches: () => void;
   onCopyShareLink: () => void;
+  onCopyApproveCommand: () => void;
   onReloadFrames: () => void;
   onToggleStudioTheme: () => void;
   onOpenShortcuts: () => void;
+  onOpenGuide: () => void;
 }
 
 function shortVersion(version: string, branchMeta?: BranchEntry): string {
@@ -59,20 +67,55 @@ export const TopBar: React.FC<TopBarProps> = ({
   headVersion,
   reviewedCount,
   totalTargetsCount,
+  prNumber,
+  repoSlug,
   onToggleSidebar,
   onChangeView,
   onChangeBaseBranch,
   onChangeHeadBranch,
   onSwapBranches,
   onCopyShareLink,
+  onCopyApproveCommand,
   onReloadFrames,
   onToggleStudioTheme,
   onOpenShortcuts,
+  onOpenGuide,
 }) => {
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const popoverAnchorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!popoverOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (
+        popoverAnchorRef.current &&
+        e.target instanceof Node &&
+        !popoverAnchorRef.current.contains(e.target)
+      ) {
+        setPopoverOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPopoverOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [popoverOpen]);
+
   const baseMeta = branches.find((b) => b.slug === baseBranch);
   const headMeta = branches.find((b) => b.slug === headBranch);
   const allReviewed =
     totalTargetsCount > 0 && reviewedCount >= totalTargetsCount;
+  const prUrl =
+    prNumber && repoSlug
+      ? `https://github.com/${repoSlug}/pull/${prNumber}#issuecomment-new`
+      : null;
 
   return (
     <header className="topbar">
@@ -235,14 +278,63 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <div className="topbar-right">
         {view === 'compare' && totalTargetsCount > 0 && (
-          <div
-            className={`review-progress-pill ${allReviewed ? 'complete' : ''}`}
-            title="Progresso da revisão visual nesta PR"
-          >
-            <CheckCircle2 size={13} />
-            <span>
-              {reviewedCount}/{totalTargetsCount} revisados
-            </span>
+          <div className="review-popover-anchor" ref={popoverAnchorRef}>
+            <button
+              id="review-gate-trigger"
+              type="button"
+              className={`review-progress-pill clickable ${allReviewed ? 'complete' : ''}`}
+              title="Progresso e ações do Gate de Revisão Visual"
+              aria-expanded={popoverOpen}
+              onClick={() => setPopoverOpen((prev) => !prev)}
+            >
+              <CheckCircle2 size={13} />
+              <span>
+                {reviewedCount}/{totalTargetsCount} revisados
+              </span>
+              <ChevronDown size={12} />
+            </button>
+
+            {popoverOpen && (
+              <div
+                id="review-gate-popover"
+                className="review-popover"
+                role="dialog"
+                aria-label="Ações de revisão visual da PR"
+              >
+                <div className="review-popover-title">
+                  Revisão visual · {reviewedCount}/{totalTargetsCount} concluídos
+                </div>
+                <p className="review-popover-desc">
+                  Marque os componentes revisados na lista lateral e aprove o Check Run comentando na PR:
+                </p>
+                <div className="review-popover-actions">
+                  <button
+                    id="copy-approve-cmd-btn"
+                    type="button"
+                    className="action-btn primary"
+                    onClick={() => {
+                      onCopyApproveCommand();
+                      setPopoverOpen(false);
+                    }}
+                  >
+                    <Copy size={13} />
+                    Copiar /morphix approve
+                  </button>
+                  {prUrl && (
+                    <a
+                      id="open-pr-github-link"
+                      href={prUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="action-btn"
+                    >
+                      <ExternalLink size={13} />
+                      Abrir PR #{prNumber} no GitHub
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -266,6 +358,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onReloadFrames}
         >
           <RefreshCw size={14} />
+        </button>
+
+        <button
+          id="open-guide-btn"
+          type="button"
+          className="icon-btn"
+          title="Guia rápido & setup"
+          aria-label="Abrir guia rápido"
+          onClick={onOpenGuide}
+        >
+          <BookOpen size={14} />
         </button>
 
         <button
