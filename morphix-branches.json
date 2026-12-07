@@ -1,0 +1,13 @@
+{
+  "generatedAt": "2026-12-07T12:32:49Z",
+  "defaultBranch": "main",
+  "branches": [
+    {
+      "slug": "main",
+      "branch": "main",
+      "shortSha": "5a247b13e75b",
+      "builtAt": "2026-12-07T12:32:38Z",
+      "componentCount": 2
+    }
+  ]
+}
