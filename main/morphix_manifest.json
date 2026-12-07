@@ -4,7 +4,7 @@
     {
       "id": "ds_badge",
       "title": "Ds Badge",
-      "description": "Badge sem\u00e2ntico para destacar status curto em cards e listas.",
+      "description": "Badge semântico para destacar status curto em cards e listas.",
       "category": "Feedback",
       "tags": [
         "badge",
@@ -46,7 +46,7 @@
     {
       "id": "ds_button",
       "title": "Ds Button",
-      "description": "Bot\u00e3o de a\u00e7\u00e3o principal do design system com variantes e estados.",
+      "description": "Botão de ação principal do design system com variantes e estados.",
       "category": "Actions",
       "tags": [
         "actions",
@@ -101,8 +101,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "417b44d5c3e14efa8c24aacf19f1a1069633d116",
-    "shortSha": "417b44d5c3e1",
-    "builtAt": "2026-12-07T21:46:44Z"
+    "sha": "2793166d560f0967a79e7ed58ff8c73112e438d9",
+    "shortSha": "2793166d560f",
+    "builtAt": "2026-12-07T22:42:20Z"
   }
 }
