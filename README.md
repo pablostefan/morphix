@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/morphix-logo.svg" alt="Morphix logo" width="96" /></p>
+
 # Morphix
 
 [![DS Preview](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml/badge.svg)](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml)
