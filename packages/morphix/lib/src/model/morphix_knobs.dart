@@ -1,10 +1,5 @@
 /// Supported interactive control types for Morphix Knobs.
-enum MorphixKnobType {
-  text,
-  boolean,
-  number,
-  options,
-}
+enum MorphixKnobType { text, boolean, number, options }
 
 /// Serializable metadata describing a single interactive knob discovered
 /// while building a preview story.
@@ -32,16 +27,16 @@ class MorphixKnobDescriptor {
   final List<String> options;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'label': label,
-        'type': type.name,
-        'defaultValue': defaultValue,
-        'value': value,
-        if (min != null) 'min': min,
-        if (max != null) 'max': max,
-        if (step != null) 'step': step,
-        if (options.isNotEmpty) 'options': options,
-      };
+    'id': id,
+    'label': label,
+    'type': type.name,
+    'defaultValue': defaultValue,
+    'value': value,
+    if (min != null) 'min': min,
+    if (max != null) 'max': max,
+    if (step != null) 'step': step,
+    if (options.isNotEmpty) 'options': options,
+  };
 }
 
 /// Live knob controller passed into playground builders.
@@ -61,7 +56,7 @@ class MorphixKnobDescriptor {
 /// ```
 class MorphixKnobs {
   MorphixKnobs({Map<String, dynamic> values = const <String, dynamic>{}})
-      : _values = values;
+    : _values = values;
 
   final Map<String, dynamic> _values;
   final Map<String, MorphixKnobDescriptor> _descriptors =
@@ -152,9 +147,7 @@ class MorphixKnobs {
       return item.toString();
     }
 
-    final optionLabels = <String>[
-      for (final opt in options) labelFor(opt),
-    ];
+    final optionLabels = <String>[for (final opt in options) labelFor(opt)];
     final defaultLabel = labelFor(initial);
 
     final raw = _values[id]?.toString();
@@ -187,8 +180,6 @@ class MorphixKnobs {
         .where((part) => part.isNotEmpty)
         .toList();
     if (parts.isEmpty) return id;
-    return parts
-        .map((p) => '${p[0].toUpperCase()}${p.substring(1)}')
-        .join(' ');
+    return parts.map((p) => '${p[0].toUpperCase()}${p.substring(1)}').join(' ');
   }
 }

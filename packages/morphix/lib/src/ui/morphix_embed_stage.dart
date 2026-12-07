@@ -37,7 +37,8 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   late final MorphixBridge _bridge;
   late final bool _ownsBridge;
   late MorphixStageState _state;
-  List<MorphixKnobDescriptor> _discoveredKnobs = const <MorphixKnobDescriptor>[];
+  List<MorphixKnobDescriptor> _discoveredKnobs =
+      const <MorphixKnobDescriptor>[];
   String _lastKnobsSchemaSignature = '';
   Size? _contentSize;
 
@@ -96,8 +97,9 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         : _state.storyId;
     final bool isAllStories =
         requestedStoryId == morphixAllStoriesId && component != null;
-    final nextStory =
-        isAllStories ? null : component?.storyById(requestedStoryId);
+    final nextStory = isAllStories
+        ? null
+        : component?.storyById(requestedStoryId);
     final resolvedStoryId = isAllStories
         ? morphixAllStoriesId
         : (nextStory?.id ?? requestedStoryId);
@@ -111,7 +113,7 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     final nextScale = rawScale is num
         ? rawScale.toDouble()
         : (rawScale is String ? double.tryParse(rawScale) : null) ??
-            _state.textScale;
+              _state.textScale;
 
     final rawBg = message['bg'];
     final nextBg = rawBg is String
@@ -122,14 +124,16 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     final parsedZoom = rawZoom is num
         ? rawZoom.toDouble()
         : (rawZoom is String ? double.tryParse(rawZoom) : null) ?? _state.zoom;
-    final nextZoom = parsedZoom > 0 ? parsedZoom.clamp(0.25, 4.0).toDouble() : 1.0;
+    final nextZoom = parsedZoom > 0
+        ? parsedZoom.clamp(0.25, 4.0).toDouble()
+        : 1.0;
 
     final rawBrand = message['brand'];
     final nextBrandId = _resolveBrandId(rawBrand is String ? rawBrand : null);
 
     final componentOrStoryChanged =
         nextComponentId != _state.componentId ||
-            resolvedStoryId != _state.storyId;
+        resolvedStoryId != _state.storyId;
 
     Map<String, dynamic> nextKnobValues;
     final rawKnobs = message['knobs'];
@@ -162,26 +166,24 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   }
 
   void _onKnobsDiscovered(List<MorphixKnobDescriptor> descriptors) {
-    final schemaSig = jsonEncode(
-      <String, dynamic>{
-        'componentId': _state.componentId,
-        'storyId': _state.storyId,
-        'knobs': descriptors
-            .map(
-              (d) => <String, dynamic>{
-                'id': d.id,
-                'label': d.label,
-                'type': d.type.name,
-                'defaultValue': d.defaultValue,
-                'min': d.min,
-                'max': d.max,
-                'step': d.step,
-                'options': d.options,
-              },
-            )
-            .toList(),
-      },
-    );
+    final schemaSig = jsonEncode(<String, dynamic>{
+      'componentId': _state.componentId,
+      'storyId': _state.storyId,
+      'knobs': descriptors
+          .map(
+            (d) => <String, dynamic>{
+              'id': d.id,
+              'label': d.label,
+              'type': d.type.name,
+              'defaultValue': d.defaultValue,
+              'min': d.min,
+              'max': d.max,
+              'step': d.step,
+              'options': d.options,
+            },
+          )
+          .toList(),
+    });
 
     _discoveredKnobs = descriptors;
     if (schemaSig != _lastKnobsSchemaSignature) {
@@ -191,7 +193,10 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   }
 
   void _onContentSize(Size size) {
-    final rounded = Size(size.width.roundToDouble(), size.height.roundToDouble());
+    final rounded = Size(
+      size.width.roundToDouble(),
+      size.height.roundToDouble(),
+    );
     if (_contentSize == rounded || !mounted) {
       return;
     }
@@ -239,8 +244,8 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     final story = component == null
         ? null
         : (isAllStories
-            ? component.stories.first
-            : component.storyById(_state.storyId));
+              ? component.stories.first
+              : component.storyById(_state.storyId));
     final effectiveStoryId = isAllStories
         ? morphixAllStoriesId
         : (story?.id ?? _state.storyId);

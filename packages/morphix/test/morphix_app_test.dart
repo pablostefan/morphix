@@ -48,7 +48,11 @@ List<MorphixComponent> _sampleComponents() {
           id: 'playground',
           name: 'Playground',
           knobsBuilder: (_, knobs) {
-            final label = knobs.text('label', initial: 'Continuar', label: 'Label');
+            final label = knobs.text(
+              'label',
+              initial: 'Continuar',
+              label: 'Label',
+            );
             final disabled = knobs.boolean('disabled', initial: false);
             final count = knobs.number('count', initial: 1, min: 0, max: 10);
             final tone = knobs.options<_SampleTone>(
@@ -56,7 +60,9 @@ List<MorphixComponent> _sampleComponents() {
               initial: _SampleTone.info,
               options: _SampleTone.values,
             );
-            return Text('$label|disabled=$disabled|n=${count.toInt()}|${tone.name}');
+            return Text(
+              '$label|disabled=$disabled|n=${count.toInt()}|${tone.name}',
+            );
           },
         ),
       ],
@@ -70,9 +76,8 @@ List<MorphixComponent> _sampleComponents() {
         MorphixStory(
           id: 'neutral',
           name: 'Neutral',
-          builder: (context) => Text(
-            'Badge Neutral ${Theme.of(context).brightness.name}',
-          ),
+          builder: (context) =>
+              Text('Badge Neutral ${Theme.of(context).brightness.name}'),
         ),
       ],
     ),
@@ -259,8 +264,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final corePrimary = presets[0].lightTheme.colorScheme.primary.toARGB32();
-      final emeraldPrimary =
-          presets[1].lightTheme.colorScheme.primary.toARGB32();
+      final emeraldPrimary = presets[1].lightTheme.colorScheme.primary
+          .toARGB32();
 
       expect(find.text('primary=$corePrimary'), findsOneWidget);
       await tester.tap(find.byKey(const Key('morphix-brand-selector')));

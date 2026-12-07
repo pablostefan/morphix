@@ -54,7 +54,8 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
   late MorphixStageState _state;
   String _searchQuery = '';
   _LocalViewportPreset _viewport = _LocalViewportPreset.auto;
-  List<MorphixKnobDescriptor> _discoveredKnobs = const <MorphixKnobDescriptor>[];
+  List<MorphixKnobDescriptor> _discoveredKnobs =
+      const <MorphixKnobDescriptor>[];
   String _knobsSignature = '';
 
   @override
@@ -153,14 +154,15 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.componentById[_state.componentId] ??
+    final selected =
+        widget.componentById[_state.componentId] ??
         (widget.components.isNotEmpty ? widget.components.first : null);
     final isAllStories = _state.storyId == morphixAllStoriesId;
     final selectedStory = selected == null
         ? null
         : (isAllStories
-            ? selected.stories.first
-            : selected.storyById(_state.storyId));
+              ? selected.stories.first
+              : selected.storyById(_state.storyId));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -205,8 +207,7 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                 SizedBox(
                   width: 280,
                   child: Material(
-                    color:
-                        Theme.of(context).colorScheme.surfaceContainerLow,
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
                     child: sidebar,
                   ),
                 ),
@@ -291,14 +292,14 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                         padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
                         child: Text(
                           category.toUpperCase(),
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    letterSpacing: 0.8,
-                                    fontWeight: FontWeight.w700,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                letterSpacing: 0.8,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                         ),
                       ),
                       for (final component in grouped[category]!)
@@ -561,10 +562,7 @@ class _LocalKnobsPanel extends StatelessWidget {
                     ),
                   ),
                 ),
-                TextButton(
-                  onPressed: onReset,
-                  child: const Text('Resetar'),
-                ),
+                TextButton(onPressed: onReset, child: const Text('Resetar')),
               ],
             ),
           ),
@@ -600,7 +598,10 @@ class _LocalKnobsPanel extends StatelessWidget {
                       key: Key('local-knob-${knob.id}'),
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      title: Text(knob.label, style: theme.textTheme.labelMedium),
+                      title: Text(
+                        knob.label,
+                        style: theme.textTheme.labelMedium,
+                      ),
                       value: current,
                       onChanged: (v) => onChanged(knob.id, v),
                     );
@@ -709,8 +710,9 @@ class _ComponentNavTile extends StatelessWidget {
                       Text(
                         component.title,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
                         ),
                       ),
                       Text(
@@ -803,7 +805,8 @@ class _EnvironmentToolbar extends StatelessWidget {
         IconButton(
           key: const Key('morphix-toggle-theme'),
           tooltip: state.isDark ? 'Tema claro' : 'Tema escuro',
-          onPressed: () => onStateChanged(state.copyWith(isDark: !state.isDark)),
+          onPressed: () =>
+              onStateChanged(state.copyWith(isDark: !state.isDark)),
           icon: Icon(
             state.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
           ),

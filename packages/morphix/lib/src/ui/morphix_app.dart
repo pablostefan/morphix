@@ -102,8 +102,8 @@ class MorphixApp extends StatelessWidget {
     final query = uri.queryParameters;
     final fromQuery = query['component'];
     final pathSegments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    final fromPath = pathSegments.isNotEmpty &&
-            componentById.containsKey(pathSegments.last)
+    final fromPath =
+        pathSegments.isNotEmpty && componentById.containsKey(pathSegments.last)
         ? pathSegments.last
         : null;
 
@@ -122,7 +122,8 @@ class MorphixApp extends StatelessWidget {
 
     final component = componentById[componentId];
     final requestedStory = query['story'];
-    final isAllStories = requestedStory == morphixAllStoriesId && component != null;
+    final isAllStories =
+        requestedStory == morphixAllStoriesId && component != null;
     final story = isAllStories ? null : component?.storyById(requestedStory);
     final themeQuery = query['theme']?.toLowerCase();
     final isDark = themeQuery == 'dark'

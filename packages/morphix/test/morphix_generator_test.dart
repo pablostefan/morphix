@@ -41,8 +41,9 @@ void main() {
 
     setUp(() {
       tempDir = Directory.systemTemp.createTempSync('morphix_gen_test_');
-      Directory('${tempDir.path}/lib/src/widgets/actions')
-          .createSync(recursive: true);
+      Directory(
+        '${tempDir.path}/lib/src/widgets/actions',
+      ).createSync(recursive: true);
     });
 
     tearDown(() {
@@ -52,8 +53,9 @@ void main() {
     });
 
     test('generates stories and playground from the constructor', () {
-      File('${tempDir.path}/lib/src/widgets/actions/ds_button.dart')
-          .writeAsStringSync(_buttonSource);
+      File(
+        '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',
+      ).writeAsStringSync(_buttonSource);
 
       final result = runMorphixGenerator(packageDir: tempDir);
       expect(result.catalogOutOfSync, isTrue);
@@ -62,15 +64,22 @@ void main() {
       final button = result.components.single;
       expect(button.id, 'ds_button');
       expect(button.title, 'Ds Button');
-      expect(button.description, 'Botao de acao principal do DsButton design system.');
+      expect(
+        button.description,
+        'Botao de acao principal do DsButton design system.',
+      );
       expect(button.category, 'Actions');
       expect(button.tags, ['button', 'cta']);
       expect(button.figmaUrl, 'https://www.figma.com/design/abc/DS-Button');
       expect(button.sourcePaths, ['lib/src/widgets/actions/ds_button.dart']);
-      expect(
-        button.stories.map((s) => s.id),
-        ['primary', 'secondary', 'danger', 'loading', 'disabled', 'playground'],
-      );
+      expect(button.stories.map((s) => s.id), [
+        'primary',
+        'secondary',
+        'danger',
+        'loading',
+        'disabled',
+        'playground',
+      ]);
 
       final dart = result.catalogDartContent;
       expect(
@@ -90,7 +99,10 @@ void main() {
           "_m0.DsButton(label: 'Continuar', onPressed: () {}, isLoading: true)",
         ),
       );
-      expect(dart, contains("_m0.DsButton(label: 'Continuar', onPressed: null)"));
+      expect(
+        dart,
+        contains("_m0.DsButton(label: 'Continuar', onPressed: null)"),
+      );
       expect(dart, contains("knobs.text('label', initial: 'Continuar'"));
       expect(dart, contains('knobs.options<_m0.DsButtonVariant>'));
       expect(dart, contains("knobs.boolean('isLoading', initial: false"));
@@ -109,11 +121,13 @@ void main() {
     });
 
     test('adds @Story functions and records their files', () {
-      File('${tempDir.path}/lib/src/widgets/actions/ds_button.dart')
-          .writeAsStringSync(_buttonSource);
+      File(
+        '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',
+      ).writeAsStringSync(_buttonSource);
       Directory('${tempDir.path}/lib/src/stories').createSync();
-      File('${tempDir.path}/lib/src/stories/ds_button_stories.dart')
-          .writeAsStringSync('''
+      File(
+        '${tempDir.path}/lib/src/stories/ds_button_stories.dart',
+      ).writeAsStringSync('''
 import 'package:flutter/material.dart';
 import 'package:morphix/morphix.dart';
 
@@ -132,20 +146,17 @@ Widget dsButtonCustomKnobs(BuildContext context, MorphixKnobs knobs) =>
 
       final result = runMorphixGenerator(packageDir: tempDir);
       final button = result.components.single;
-      expect(
-        button.stories.map((s) => s.name),
-        [
-          'Primary',
-          'Secondary',
-          'Danger',
-          'Loading',
-          'Disabled',
-          'Texto longo',
-          'On Card',
-          'Custom Knobs',
-          'Playground',
-        ],
-      );
+      expect(button.stories.map((s) => s.name), [
+        'Primary',
+        'Secondary',
+        'Danger',
+        'Loading',
+        'Disabled',
+        'Texto longo',
+        'On Card',
+        'Custom Knobs',
+        'Playground',
+      ]);
       expect(button.stories[6].defaultDark, isTrue);
       expect(button.previewFiles, ['lib/src/stories/ds_button_stories.dart']);
       expect(
@@ -223,10 +234,13 @@ class Chip2 extends StatelessWidget {
       final result = runMorphixGenerator(packageDir: tempDir);
       final chip = result.components.single;
       expect(chip.category, 'General');
-      expect(
-        chip.stories.map((s) => s.id),
-        ['small', 'large', 'dense', 'selected', 'playground'],
-      );
+      expect(chip.stories.map((s) => s.id), [
+        'small',
+        'large',
+        'dense',
+        'selected',
+        'playground',
+      ]);
       final dart = result.catalogDartContent;
       expect(
         dart,
@@ -236,7 +250,10 @@ class Chip2 extends StatelessWidget {
       );
       expect(dart, contains("knobs.number('count', initial: (0).toDouble()"));
       expect(dart, contains(').round()'));
-      expect(dart, contains("knobs.number('opacity', initial: (0.5).toDouble()"));
+      expect(
+        dart,
+        contains("knobs.number('opacity', initial: (0.5).toDouble()"),
+      );
       expect(dart, isNot(contains("knobs.text('tooltip'")));
     });
 
@@ -259,10 +276,13 @@ class DsBadge extends StatelessWidget {
 ''');
       Directory('${root.path}/catalog/lib').createSync(recursive: true);
       final catalogPubspec = File('${root.path}/catalog/pubspec.yaml')
-        ..writeAsStringSync('name: catalog\ndependencies:\n  flutter:\n    sdk: flutter\n');
+        ..writeAsStringSync(
+          'name: catalog\ndependencies:\n  flutter:\n    sdk: flutter\n',
+        );
 
       expect(
-        () => runMorphixGenerator(packageDir: Directory('${root.path}/catalog')),
+        () =>
+            runMorphixGenerator(packageDir: Directory('${root.path}/catalog')),
         throwsA(
           isA<MorphixGeneratorException>().having(
             (e) => e.message,
@@ -275,8 +295,9 @@ class DsBadge extends StatelessWidget {
       catalogPubspec.writeAsStringSync(
         'name: catalog\ndependencies:\n  my_ds:\n    path: ../ds\n',
       );
-      final result =
-          runMorphixGenerator(packageDir: Directory('${root.path}/catalog'));
+      final result = runMorphixGenerator(
+        packageDir: Directory('${root.path}/catalog'),
+      );
       final badge = result.components.single;
       expect(badge.sourcePaths, ['ds/lib/src/feedback/badge.dart']);
       expect(badge.category, 'Feedback');
@@ -299,11 +320,13 @@ Widget missingStory() => const SizedBox();
 ''');
       expect(
         () => runMorphixGenerator(packageDir: tempDir),
-        throwsA(isA<MorphixGeneratorException>().having(
-          (e) => e.message,
-          'message',
-          contains('sem @Morphix'),
-        )),
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            contains('sem @Morphix'),
+          ),
+        ),
       );
 
       file.writeAsStringSync('''
@@ -315,11 +338,13 @@ class Avatar extends StatelessWidget {
 ''');
       expect(
         () => runMorphixGenerator(packageDir: tempDir),
-        throwsA(isA<MorphixGeneratorException>().having(
-          (e) => e.message,
-          'message',
-          contains("args: {'image': ...}"),
-        )),
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            contains("args: {'image': ...}"),
+          ),
+        ),
       );
 
       file.writeAsStringSync('''
@@ -334,11 +359,13 @@ Widget tagPlayground() => const SizedBox();
 ''');
       expect(
         () => runMorphixGenerator(packageDir: tempDir),
-        throwsA(isA<MorphixGeneratorException>().having(
-          (e) => e.message,
-          'message',
-          contains('Story duplicada'),
-        )),
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            contains('Story duplicada'),
+          ),
+        ),
       );
     });
   });
@@ -377,7 +404,12 @@ class Thing<T> extends StatelessWidget {
       final thing = parsed.classes.single;
       expect(thing.className, 'Thing');
       expect(thing.docComment, 'Doc before annotation.');
-      expect(thing.rawParams.map((p) => p.name), ['title', 'subtitle', 'key', 'onTap']);
+      expect(thing.rawParams.map((p) => p.name), [
+        'title',
+        'subtitle',
+        'key',
+        'onTap',
+      ]);
       expect(thing.rawParams[0].isRequired, isTrue);
       expect(thing.rawParams[1].isRequired, isFalse);
       expect(thing.rawParams[2].declaredType, 'Key?');

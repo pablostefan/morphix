@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'morphix_knobs.dart';
 
 typedef MorphixWidgetBuilder = Widget Function(BuildContext context);
-typedef MorphixKnobsWidgetBuilder = Widget Function(
-  BuildContext context,
-  MorphixKnobs knobs,
-);
+typedef MorphixKnobsWidgetBuilder =
+    Widget Function(BuildContext context, MorphixKnobs knobs);
 
 /// Special story ID that renders all stories of a component together in a
 /// gallery grid.
@@ -68,9 +66,9 @@ class MorphixStory {
     this.knobsBuilder,
     this.defaultDark = false,
   }) : assert(
-          builder != null || knobsBuilder != null,
-          'MorphixStory requires either builder or knobsBuilder.',
-        );
+         builder != null || knobsBuilder != null,
+         'MorphixStory requires either builder or knobsBuilder.',
+       );
 
   final String id;
   final String name;
@@ -88,10 +86,10 @@ class MorphixStory {
   }
 
   Map<String, dynamic> toManifestJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'defaultDark': defaultDark,
-      };
+    'id': id,
+    'name': name,
+    'defaultDark': defaultDark,
+  };
 }
 
 /// A registered design system component and its preview stories.
@@ -105,7 +103,10 @@ class MorphixComponent {
     this.tags = const <String>[],
     this.sourcePaths = const <String>[],
     this.figmaUrl,
-  }) : assert(stories.length > 0, 'MorphixComponent requires at least one story.');
+  }) : assert(
+         stories.length > 0,
+         'MorphixComponent requires at least one story.',
+       );
 
   final String id;
   final String title;
@@ -130,15 +131,15 @@ class MorphixComponent {
   }
 
   Map<String, dynamic> toManifestJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'description': description,
-        'category': category,
-        'tags': tags,
-        'sourcePaths': sourcePaths,
-        if (figmaUrl != null && figmaUrl!.isNotEmpty) 'figmaUrl': figmaUrl,
-        'stories': stories.map((story) => story.toManifestJson()).toList(),
-      };
+    'id': id,
+    'title': title,
+    'description': description,
+    'category': category,
+    'tags': tags,
+    'sourcePaths': sourcePaths,
+    if (figmaUrl != null && figmaUrl!.isNotEmpty) 'figmaUrl': figmaUrl,
+    'stories': stories.map((story) => story.toManifestJson()).toList(),
+  };
 }
 
 /// Theme preset pairing light and optional dark [ThemeData] for multi-brand
@@ -156,10 +157,7 @@ class MorphixThemePreset {
   final ThemeData lightTheme;
   final ThemeData? darkTheme;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-      };
+  Map<String, dynamic> toJson() => <String, dynamic>{'id': id, 'name': name};
 }
 
 /// Active rendering parameters applied to the component stage.
@@ -173,8 +171,8 @@ class MorphixStageState {
     double zoom = 1.0,
     this.knobValues = const <String, dynamic>{},
     this.brandId,
-  })  : textScale = textScale.clamp(0.5, 3.0).toDouble(),
-        zoom = zoom.clamp(0.25, 4.0).toDouble();
+  }) : textScale = textScale.clamp(0.5, 3.0).toDouble(),
+       zoom = zoom.clamp(0.25, 4.0).toDouble();
 
   final String componentId;
   final String storyId;

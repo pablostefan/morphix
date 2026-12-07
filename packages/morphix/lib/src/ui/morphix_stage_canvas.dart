@@ -253,10 +253,7 @@ class _RenderSizeReporter extends RenderProxyBox {
 }
 
 class _StoryGalleryCard extends StatelessWidget {
-  const _StoryGalleryCard({
-    required this.story,
-    required this.child,
-  });
+  const _StoryGalleryCard({required this.story, required this.child});
 
   final MorphixStory story;
   final Widget child;
@@ -333,10 +330,7 @@ class _StageBackdrop extends StatelessWidget {
     }
 
     return SizedBox.expand(
-      child: ColoredBox(
-        color: resolvedColor,
-        child: child,
-      ),
+      child: ColoredBox(color: resolvedColor, child: child),
     );
   }
 }
@@ -391,10 +385,10 @@ class _CheckerboardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     const tileSize = 14.0;
-    final evenColor =
-        isDark ? const Color(0xFF131720) : const Color(0xFFF8FAFC);
-    final oddColor =
-        isDark ? const Color(0xFF1A202C) : const Color(0xFFE2E8F0);
+    final evenColor = isDark
+        ? const Color(0xFF131720)
+        : const Color(0xFFF8FAFC);
+    final oddColor = isDark ? const Color(0xFF1A202C) : const Color(0xFFE2E8F0);
 
     final paintEven = Paint()..color = evenColor;
     final paintOdd = Paint()..color = oddColor;
@@ -407,12 +401,7 @@ class _CheckerboardPainter extends CustomPainter {
       for (var col = 0; col < cols; col++) {
         if ((row + col).isOdd) {
           canvas.drawRect(
-            Rect.fromLTWH(
-              col * tileSize,
-              row * tileSize,
-              tileSize,
-              tileSize,
-            ),
+            Rect.fromLTWH(col * tileSize, row * tileSize, tileSize, tileSize),
             paintOdd,
           );
         }

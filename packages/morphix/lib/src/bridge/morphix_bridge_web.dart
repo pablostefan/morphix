@@ -47,10 +47,7 @@ class MorphixBridge {
     if (parent == null) {
       return;
     }
-    final envelope = <String, dynamic>{
-      'source': 'morphix-flutter',
-      ...payload,
-    };
+    final envelope = <String, dynamic>{'source': 'morphix-flutter', ...payload};
     parent.postMessage(jsonEncode(envelope).toJS, '*'.toJS);
   }
 
