@@ -4,16 +4,19 @@ import { resolveBranchBaseUrl } from '../lib/iframeBridge';
 import type {
   DiffLayout,
   ManifestComponent,
+  StageTheme,
   VisualDiffComponentReport,
-  VisualDiffStoryReport,
+  VisualDiffVariantReport,
 } from '../types/morphix';
 
 interface PixelDiffViewProps {
   component: ManifestComponent;
   storyId: string;
+  activeTheme: StageTheme;
+  availableThemes?: StageTheme[];
   layout: DiffLayout;
   onChangeLayout: (layout: DiffLayout) => void;
-  storyDiff?: VisualDiffStoryReport;
+  storyDiff?: VisualDiffVariantReport;
   componentDiff?: VisualDiffComponentReport;
   headBranch: string;
   headUrlOverride?: string;
@@ -23,8 +26,7 @@ interface PixelDiffViewProps {
 }
 
 function formatPercent(value: number): string {
-  if (!Number.isFinite(value)) return '0.00%';
-  if (value === 0) return '0.00%';
+  if (!Number.isFinite(value) || value === 0) return '0.00%';
   if (value >= 10) return `${value.toFixed(1)}%`;
   return `${value.toFixed(2)}%`;
 }
@@ -32,6 +34,8 @@ function formatPercent(value: number): string {
 export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   component,
   storyId,
+  activeTheme,
+  availableThemes,
   layout,
   onChangeLayout,
   storyDiff,
@@ -61,8 +65,18 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   const diffUrl = resolveAssetUrl(storyDiff?.diffImage);
 
   const effectiveStatus = storyDiff?.status ?? componentDiff?.status ?? 'unchanged';
-  const diffPercent = storyDiff?.diffPercent ?? componentDiff?.maxDiffPercent ?? 0;
+  const primaryPercent =
+    storyDiff?.contentDiffPercent ??
+    storyDiff?.diffPercent ??
+    componentDiff?.maxContentDiffPercent ??
+    componentDiff?.maxDiffPercent ??
+    0;
   const canCompareCurtain = Boolean(baseUrl && headUrl);
+  const capturedThemesLabel = (
+    availableThemes && availableThemes.length > 0 ? availableThemes : [activeTheme]
+  )
+    .map((t) => (t === 'dark' ? 'Dark' : 'Light'))
+    .join(' + ');
 
   const updateCurtainFromClientX = (clientX: number) => {
     const el = curtainRef.current;
@@ -80,8 +94,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           <div className="diff-info-banner-text">
             <Sparkles size={14} />
             <span>
-              Os snapshots do CI foram capturados no estado padrão (Light · Texto 1.0x ·
-              Zoom 100%). Para inspecionar o tema/escala/knobs atuais, use o Live Diff.
+              Os snapshots do CI foram capturados em {capturedThemesLabel} (Texto 1.0x ·
+              Zoom 100%). Para inspecionar o tema/escala/marca/knobs atuais ({activeTheme}), use o Live Diff.
             </span>
           </div>
           <button
@@ -141,7 +155,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           >
             <div className="diff-card-header">
               <span className="diff-status-pill changed">Heatmap Diff</span>
-              <span className="diff-card-sub">{formatPercent(diffPercent)}</span>
+              <span className="diff-card-sub">{formatPercent(primaryPercent)}</span>
             </div>
             <div className="diff-card-img-wrap">
               {diffUrl ? (
@@ -205,7 +219,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               <div className="diff-card-header">
                 <span className="diff-status-pill changed">Heatmap Pixel Diff</span>
                 <span className="diff-card-sub">
-                  {formatPercent(diffPercent)} · {component.id}/{storyId}
+                  {formatPercent(primaryPercent)} · {component.id}/{storyId}
                 </span>
               </div>
               <div className="diff-card-img-wrap large">

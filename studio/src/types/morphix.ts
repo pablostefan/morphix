@@ -86,6 +86,11 @@ export interface BranchesIndex {
   branches: BranchEntry[];
 }
 
+export interface BrandPresetOption {
+  id: string;
+  name: string;
+}
+
 export interface UrlState {
   view: StudioView;
   componentId: string;
@@ -104,6 +109,9 @@ export interface UrlState {
   textScale: number;
   background: StageBackground;
   zoom: number;
+  brand?: string;
+  prNumber?: number;
+  repoSlug?: string;
   baseUrlOverride?: string;
   headUrlOverride?: string;
   localUrlOverride?: string;
@@ -133,11 +141,21 @@ export interface FrameLoadInfo {
 
 export type VisualDiffStatus = 'changed' | 'unchanged' | 'added' | 'removed';
 
-export interface VisualDiffStoryReport {
+export interface DiffBoundingBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface VisualDiffVariantReport {
   status: VisualDiffStatus;
   diffPixels: number;
   totalPixels: number;
   diffPercent: number;
+  contentDiffPercent?: number;
+  contentAreaPixels?: number;
+  bbox?: DiffBoundingBox | null;
   width: number;
   height: number;
   baseImage?: string;
@@ -145,9 +163,14 @@ export interface VisualDiffStoryReport {
   diffImage?: string;
 }
 
+export interface VisualDiffStoryReport extends VisualDiffVariantReport {
+  variants?: Partial<Record<StageTheme, VisualDiffVariantReport>>;
+}
+
 export interface VisualDiffComponentReport {
   status: VisualDiffStatus;
   maxDiffPercent: number;
+  maxContentDiffPercent?: number;
   changedStories: number;
   totalStories: number;
   stories: Record<string, VisualDiffStoryReport>;
@@ -164,12 +187,15 @@ export interface VisualDiffReport {
   headSha?: string;
   viewport?: { width: number; height: number };
   theme?: StageTheme;
+  themes?: StageTheme[];
+  textScale?: number;
   summary: {
     totalComponents: number;
     changedComponents: number;
     totalStories: number;
     changedStories: number;
     maxDiffPercent: number;
+    maxContentDiffPercent?: number;
   };
   components: Record<string, VisualDiffComponentReport>;
 }

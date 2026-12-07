@@ -18,6 +18,7 @@ class MorphixApp extends StatelessWidget {
     this.title = 'Morphix Catalog',
     this.lightTheme,
     this.darkTheme,
+    this.themePresets = const <MorphixThemePreset>[],
     this.initialUri,
     this.bridge,
     super.key,
@@ -27,6 +28,7 @@ class MorphixApp extends StatelessWidget {
   final String title;
   final ThemeData? lightTheme;
   final ThemeData? darkTheme;
+  final List<MorphixThemePreset> themePresets;
 
   /// Optional URI override primarily useful in automated widget tests.
   final Uri? initialUri;
@@ -46,21 +48,26 @@ class MorphixApp extends StatelessWidget {
       uri: uri,
       components: components,
       componentById: componentById,
+      themePresets: themePresets,
       isEmbed: isEmbed,
     );
 
     return MaterialApp(
       title: title,
       debugShowCheckedModeBanner: false,
-      theme: resolveMorphixTheme(
+      theme: resolveMorphixPresetTheme(
         isDark: false,
         lightTheme: lightTheme,
         darkTheme: darkTheme,
+        themePresets: themePresets,
+        brandId: initialState.brandId,
       ),
-      darkTheme: resolveMorphixTheme(
+      darkTheme: resolveMorphixPresetTheme(
         isDark: true,
         lightTheme: lightTheme,
         darkTheme: darkTheme,
+        themePresets: themePresets,
+        brandId: initialState.brandId,
       ),
       home: isEmbed
           ? MorphixEmbedStage(
@@ -69,6 +76,7 @@ class MorphixApp extends StatelessWidget {
               initialState: initialState,
               lightTheme: lightTheme,
               darkTheme: darkTheme,
+              themePresets: themePresets,
               bridge: bridge,
             )
           : MorphixLocalCatalog(
@@ -78,6 +86,7 @@ class MorphixApp extends StatelessWidget {
               initialState: initialState,
               lightTheme: lightTheme,
               darkTheme: darkTheme,
+              themePresets: themePresets,
               bridge: bridge,
             ),
     );
@@ -87,6 +96,7 @@ class MorphixApp extends StatelessWidget {
     required Uri uri,
     required List<MorphixComponent> components,
     required Map<String, MorphixComponent> componentById,
+    required List<MorphixThemePreset> themePresets,
     required bool isEmbed,
   }) {
     final query = uri.queryParameters;
@@ -122,6 +132,18 @@ class MorphixApp extends StatelessWidget {
     final background = MorphixCanvasBackground.fromQuery(query['bg']);
     final zoom = double.tryParse(query['zoom'] ?? '') ?? 1.0;
 
+    final rawBrand = query['brand']?.trim();
+    String? brandId;
+    if (themePresets.isNotEmpty) {
+      if (rawBrand != null &&
+          rawBrand.isNotEmpty &&
+          themePresets.any((p) => p.id == rawBrand)) {
+        brandId = rawBrand;
+      } else {
+        brandId = themePresets.first.id;
+      }
+    }
+
     return MorphixStageState(
       componentId: componentId,
       storyId: isAllStories
@@ -131,6 +153,7 @@ class MorphixApp extends StatelessWidget {
       textScale: textScale,
       background: background,
       zoom: zoom,
+      brandId: brandId,
     );
   }
 }

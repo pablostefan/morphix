@@ -5,7 +5,7 @@ import 'package:morphix/src/generator/morphix_generator.dart';
 import 'package:morphix/src/generator/morphix_init.dart';
 
 void main() {
-  test('runMorphixInit auto-detecta widgets_dirs e cria workflow com cleanup', () {
+  test('runMorphixInit auto-detecta widgets_dirs e cria workflow v0.3.0 com cleanup e approve', () {
     final tempDir = Directory.systemTemp.createTempSync('morphix_init_test_');
     addTearDown(() => tempDir.deleteSync(recursive: true));
 
@@ -16,7 +16,7 @@ void main() {
       rootDir: tempDir,
       catalogDir: 'catalog_app',
       defaultBranch: 'develop',
-      workflowRef: 'v0.2.0',
+      workflowRef: 'v0.3.0',
     );
 
     expect(
@@ -29,12 +29,19 @@ void main() {
     expect(yaml, contains('catalog_dir: catalog_app'));
     expect(yaml, contains('default_branch: develop'));
     expect(yaml, contains('- packages/design_system/lib/src/widgets'));
+    expect(yaml, contains('diff:'));
+    expect(yaml, contains('- light'));
+    expect(yaml, contains('- dark'));
+    expect(yaml, contains('approval_label: morphix-approved'));
 
     final workflow =
         File('${tempDir.path}/.github/workflows/morphix.yml').readAsStringSync();
-    expect(workflow, contains('reusable-preview.yml@v0.2.0'));
-    expect(workflow, contains('reusable-cleanup.yml@v0.2.0'));
-    expect(workflow, contains('studio_ref: v0.2.0'));
+    expect(workflow, contains('reusable-preview.yml@v0.3.0'));
+    expect(workflow, contains('reusable-cleanup.yml@v0.3.0'));
+    expect(workflow, contains('reusable-approve.yml@v0.3.0'));
+    expect(workflow, contains('studio_ref: v0.3.0'));
+    expect(workflow, contains('checks: write'));
+    expect(workflow, contains('issues: write'));
     expect(workflow, contains('closed'));
   });
 

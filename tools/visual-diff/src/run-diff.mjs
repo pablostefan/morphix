@@ -5,6 +5,7 @@ import { chromium } from 'playwright-core';
 import {
   comparePngBuffers,
   extractBaseHref,
+  parseThemesList,
   resolveTargetComponentIds,
 } from './pixel-diff.mjs';
 
@@ -229,12 +230,15 @@ async function settleFlutterRender(page, settleMs) {
   }
 }
 
-async function switchPageStory(page, { componentId, storyId, theme, settleMs }) {
+async function switchPageStory(
+  page,
+  { componentId, storyId, theme, textScale = 1, settleMs },
+) {
   const startCount = await page.evaluate(
     () => (window.__morphixReadyEvents || []).length,
   );
   await page.evaluate(
-    ({ cid, sid, stageTheme }) => {
+    ({ cid, sid, stageTheme, scale }) => {
       window.postMessage(
         JSON.stringify({
           source: 'morphix-studio',
@@ -242,14 +246,14 @@ async function switchPageStory(page, { componentId, storyId, theme, settleMs }) 
           componentId: cid,
           storyId: sid,
           theme: stageTheme,
-          textScale: 1,
+          textScale: scale,
           bg: 'surface',
           zoom: 1,
         }),
         '*',
       );
     },
-    { cid: componentId, sid: storyId, stageTheme: theme },
+    { cid: componentId, sid: storyId, stageTheme: theme, scale: textScale },
   );
 
   try {
@@ -277,16 +281,41 @@ async function switchPageStory(page, { componentId, storyId, theme, settleMs }) 
   await settleFlutterRender(page, settleMs);
 }
 
-function buildEmbedUrl({ origin, baseHref, componentId, storyId, theme }) {
+function buildEmbedUrl({
+  origin,
+  baseHref,
+  componentId,
+  storyId,
+  theme,
+  textScale = 1,
+}) {
   const url = new URL(baseHref || '/', origin);
   url.searchParams.set('embed', '1');
   if (componentId) url.searchParams.set('component', componentId);
   if (storyId) url.searchParams.set('story', storyId);
   url.searchParams.set('theme', theme);
-  url.searchParams.set('textScale', '1');
+  url.searchParams.set('textScale', String(textScale));
   url.searchParams.set('bg', 'surface');
   url.searchParams.set('zoom', '1');
   return url.toString();
+}
+
+function pickWorstVariant(variants) {
+  const entries = Object.values(variants);
+  if (entries.length === 0) return null;
+  let worst = entries[0];
+  for (let i = 1; i < entries.length; i += 1) {
+    const candidate = entries[i];
+    const wContent = worst.contentDiffPercent ?? worst.diffPercent ?? 0;
+    const cContent = candidate.contentDiffPercent ?? candidate.diffPercent ?? 0;
+    if (
+      cContent > wContent ||
+      (cContent === wContent && candidate.diffPercent > worst.diffPercent)
+    ) {
+      worst = candidate;
+    }
+  }
+  return worst;
 }
 
 async function main() {
@@ -309,7 +338,9 @@ async function main() {
   const maxStories = toNumber(args['max-stories'], 40);
   const width = toNumber(args.width, 600);
   const height = toNumber(args.height, 380);
-  const theme = args.theme === 'dark' ? 'dark' : 'light';
+  const themes = parseThemesList(args.themes, args.theme || 'light');
+  const primaryTheme = themes[0];
+  const textScale = toNumber(args['text-scale'], 1);
   const threshold = toNumber(args.threshold, 0.12);
   const minDiffPercent = toNumber(args['min-diff-percent'], 0.01);
   const indirectMinDiffPercent = toNumber(
@@ -393,7 +424,8 @@ async function main() {
                 baseHref: baseServer.baseHref,
                 componentId: cid,
                 storyId: sid,
-                theme,
+                theme: primaryTheme,
+                textScale,
               }),
               { waitUntil: 'domcontentloaded' },
             );
@@ -416,7 +448,8 @@ async function main() {
                 baseHref: headServer.baseHref,
                 componentId: cid,
                 storyId: sid,
-                theme,
+                theme: primaryTheme,
+                textScale,
               }),
               { waitUntil: 'domcontentloaded' },
             );
@@ -436,6 +469,7 @@ async function main() {
     let totalStoriesCount = 0;
     let changedStoriesCount = 0;
     let globalMaxDiff = 0;
+    let globalMaxContentDiff = 0;
 
     for (const cid of targetIds) {
       const baseComp = baseById.get(cid);
@@ -452,6 +486,7 @@ async function main() {
 
       const storyReports = {};
       let compMaxDiff = 0;
+      let compMaxContentDiff = 0;
       let compChangedStories = 0;
       const isGitChanged = gitChangedSet.has(cid);
       const effThreshold = isGitChanged
@@ -464,118 +499,220 @@ async function main() {
         const inHead = headStories.has(sid);
 
         if (inBase && inHead && basePage && headPage) {
-          await Promise.all([
-            switchPageStory(basePage, {
-              componentId: cid,
-              storyId: sid,
-              theme,
-              settleMs,
-            }),
-            switchPageStory(headPage, {
-              componentId: cid,
-              storyId: sid,
-              theme,
-              settleMs,
-            }),
-          ]);
+          const variants = {};
 
-          const [baseBuffer, headBuffer] = await Promise.all([
-            basePage.screenshot({ type: 'png' }),
-            headPage.screenshot({ type: 'png' }),
-          ]);
+          for (const activeTheme of themes) {
+            await Promise.all([
+              switchPageStory(basePage, {
+                componentId: cid,
+                storyId: sid,
+                theme: activeTheme,
+                textScale,
+                settleMs,
+              }),
+              switchPageStory(headPage, {
+                componentId: cid,
+                storyId: sid,
+                theme: activeTheme,
+                textScale,
+                settleMs,
+              }),
+            ]);
 
-          const result = comparePngBuffers(baseBuffer, headBuffer, {
-            threshold,
-          });
-          const isChanged = result.diffPercent >= effThreshold;
-          const storyStatus = isChanged ? 'changed' : 'unchanged';
+            const [baseBuffer, headBuffer] = await Promise.all([
+              basePage.screenshot({ type: 'png' }),
+              headPage.screenshot({ type: 'png' }),
+            ]);
 
-          if (isChanged) {
+            const result = comparePngBuffers(baseBuffer, headBuffer, {
+              threshold,
+            });
+            const isVariantChanged = result.diffPercent >= effThreshold;
+            const variantEntry = {
+              status: isVariantChanged ? 'changed' : 'unchanged',
+              diffPixels: result.diffPixels,
+              totalPixels: result.totalPixels,
+              diffPercent: result.diffPercent,
+              contentDiffPercent: result.contentDiffPercent,
+              contentAreaPixels: result.contentAreaPixels,
+              bbox: result.bbox,
+              width: result.width,
+              height: result.height,
+            };
+
+            if (isVariantChanged || isGitChanged) {
+              const isPrimary = activeTheme === primaryTheme;
+              const relPrefix = isPrimary
+                ? `morphix-diff/${cid}/${sid}`
+                : `morphix-diff/${cid}/${sid}/${activeTheme}`;
+              const variantDir = isPrimary
+                ? path.join(outDir, cid, sid)
+                : path.join(outDir, cid, sid, activeTheme);
+              fs.mkdirSync(variantDir, { recursive: true });
+              fs.writeFileSync(path.join(variantDir, 'base.png'), baseBuffer);
+              fs.writeFileSync(path.join(variantDir, 'head.png'), headBuffer);
+              fs.writeFileSync(
+                path.join(variantDir, 'diff.png'),
+                result.diffBuffer,
+              );
+              variantEntry.baseImage = `${relPrefix}/base.png`;
+              variantEntry.headImage = `${relPrefix}/head.png`;
+              variantEntry.diffImage = `${relPrefix}/diff.png`;
+            }
+
+            variants[activeTheme] = variantEntry;
+          }
+
+          const anyChanged = Object.values(variants).some(
+            (v) => v.status === 'changed',
+          );
+          const storyStatus = anyChanged ? 'changed' : 'unchanged';
+          const worst = pickWorstVariant(variants);
+          const primaryVariant = variants[primaryTheme];
+
+          if (anyChanged) {
             compChangedStories += 1;
             changedStoriesCount += 1;
           }
-          if (result.diffPercent > compMaxDiff) {
-            compMaxDiff = result.diffPercent;
-          }
-          if (result.diffPercent > globalMaxDiff) {
-            globalMaxDiff = result.diffPercent;
-          }
+          compMaxDiff = Math.max(compMaxDiff, worst.diffPercent);
+          compMaxContentDiff = Math.max(
+            compMaxContentDiff,
+            worst.contentDiffPercent,
+          );
+          globalMaxDiff = Math.max(globalMaxDiff, worst.diffPercent);
+          globalMaxContentDiff = Math.max(
+            globalMaxContentDiff,
+            worst.contentDiffPercent,
+          );
 
-          const storyEntry = {
+          const baseImage = primaryVariant?.baseImage ?? worst.baseImage;
+          const headImage = primaryVariant?.headImage ?? worst.headImage;
+          const diffImage = primaryVariant?.diffImage ?? worst.diffImage;
+
+          storyReports[sid] = {
             status: storyStatus,
-            diffPixels: result.diffPixels,
-            totalPixels: result.totalPixels,
-            diffPercent: result.diffPercent,
-            width: result.width,
-            height: result.height,
+            diffPixels: worst.diffPixels,
+            totalPixels: worst.totalPixels,
+            diffPercent: worst.diffPercent,
+            contentDiffPercent: worst.contentDiffPercent,
+            contentAreaPixels: worst.contentAreaPixels,
+            bbox: worst.bbox,
+            width: worst.width,
+            height: worst.height,
+            ...(baseImage ? { baseImage } : {}),
+            ...(headImage ? { headImage } : {}),
+            ...(diffImage ? { diffImage } : {}),
+            variants,
           };
-
-          if (isChanged || isGitChanged) {
-            const storyDir = path.join(outDir, cid, sid);
-            fs.mkdirSync(storyDir, { recursive: true });
-            fs.writeFileSync(path.join(storyDir, 'base.png'), baseBuffer);
-            fs.writeFileSync(path.join(storyDir, 'head.png'), headBuffer);
-            fs.writeFileSync(
-              path.join(storyDir, 'diff.png'),
-              result.diffBuffer,
-            );
-            storyEntry.baseImage = `morphix-diff/${cid}/${sid}/base.png`;
-            storyEntry.headImage = `morphix-diff/${cid}/${sid}/head.png`;
-            storyEntry.diffImage = `morphix-diff/${cid}/${sid}/diff.png`;
-          }
-
-          storyReports[sid] = storyEntry;
         } else if (!inBase && inHead && headPage) {
-          await switchPageStory(headPage, {
-            componentId: cid,
-            storyId: sid,
-            theme,
-            settleMs,
-          });
-          const headBuffer = await headPage.screenshot({ type: 'png' });
-          const storyDir = path.join(outDir, cid, sid);
-          fs.mkdirSync(storyDir, { recursive: true });
-          fs.writeFileSync(path.join(storyDir, 'head.png'), headBuffer);
+          const variants = {};
+          for (const activeTheme of themes) {
+            await switchPageStory(headPage, {
+              componentId: cid,
+              storyId: sid,
+              theme: activeTheme,
+              textScale,
+              settleMs,
+            });
+            const headBuffer = await headPage.screenshot({ type: 'png' });
+            const isPrimary = activeTheme === primaryTheme;
+            const relPrefix = isPrimary
+              ? `morphix-diff/${cid}/${sid}`
+              : `morphix-diff/${cid}/${sid}/${activeTheme}`;
+            const variantDir = isPrimary
+              ? path.join(outDir, cid, sid)
+              : path.join(outDir, cid, sid, activeTheme);
+            fs.mkdirSync(variantDir, { recursive: true });
+            fs.writeFileSync(path.join(variantDir, 'head.png'), headBuffer);
+
+            variants[activeTheme] = {
+              status: 'added',
+              diffPixels: width * height,
+              totalPixels: width * height,
+              diffPercent: 100,
+              contentDiffPercent: 100,
+              contentAreaPixels: width * height,
+              bbox: null,
+              width,
+              height,
+              headImage: `${relPrefix}/head.png`,
+            };
+          }
 
           compChangedStories += 1;
           changedStoriesCount += 1;
           compMaxDiff = Math.max(compMaxDiff, 100);
+          compMaxContentDiff = Math.max(compMaxContentDiff, 100);
           globalMaxDiff = Math.max(globalMaxDiff, 100);
+          globalMaxContentDiff = Math.max(globalMaxContentDiff, 100);
 
           storyReports[sid] = {
             status: 'added',
             diffPixels: width * height,
             totalPixels: width * height,
             diffPercent: 100,
+            contentDiffPercent: 100,
+            contentAreaPixels: width * height,
+            bbox: null,
             width,
             height,
-            headImage: `morphix-diff/${cid}/${sid}/head.png`,
+            headImage: variants[primaryTheme].headImage,
+            variants,
           };
         } else if (inBase && !inHead && basePage) {
-          await switchPageStory(basePage, {
-            componentId: cid,
-            storyId: sid,
-            theme,
-            settleMs,
-          });
-          const baseBuffer = await basePage.screenshot({ type: 'png' });
-          const storyDir = path.join(outDir, cid, sid);
-          fs.mkdirSync(storyDir, { recursive: true });
-          fs.writeFileSync(path.join(storyDir, 'base.png'), baseBuffer);
+          const variants = {};
+          for (const activeTheme of themes) {
+            await switchPageStory(basePage, {
+              componentId: cid,
+              storyId: sid,
+              theme: activeTheme,
+              textScale,
+              settleMs,
+            });
+            const baseBuffer = await basePage.screenshot({ type: 'png' });
+            const isPrimary = activeTheme === primaryTheme;
+            const relPrefix = isPrimary
+              ? `morphix-diff/${cid}/${sid}`
+              : `morphix-diff/${cid}/${sid}/${activeTheme}`;
+            const variantDir = isPrimary
+              ? path.join(outDir, cid, sid)
+              : path.join(outDir, cid, sid, activeTheme);
+            fs.mkdirSync(variantDir, { recursive: true });
+            fs.writeFileSync(path.join(variantDir, 'base.png'), baseBuffer);
+
+            variants[activeTheme] = {
+              status: 'removed',
+              diffPixels: width * height,
+              totalPixels: width * height,
+              diffPercent: 100,
+              contentDiffPercent: 100,
+              contentAreaPixels: width * height,
+              bbox: null,
+              width,
+              height,
+              baseImage: `${relPrefix}/base.png`,
+            };
+          }
 
           compChangedStories += 1;
           changedStoriesCount += 1;
           compMaxDiff = Math.max(compMaxDiff, 100);
+          compMaxContentDiff = Math.max(compMaxContentDiff, 100);
           globalMaxDiff = Math.max(globalMaxDiff, 100);
+          globalMaxContentDiff = Math.max(globalMaxContentDiff, 100);
 
           storyReports[sid] = {
             status: 'removed',
             diffPixels: width * height,
             totalPixels: width * height,
             diffPercent: 100,
+            contentDiffPercent: 100,
+            contentAreaPixels: width * height,
+            bbox: null,
             width,
             height,
-            baseImage: `morphix-diff/${cid}/${sid}/base.png`,
+            baseImage: variants[primaryTheme].baseImage,
+            variants,
           };
         }
       }
@@ -596,6 +733,7 @@ async function main() {
       componentReports[cid] = {
         status: compStatus,
         maxDiffPercent: Number(compMaxDiff.toFixed(3)),
+        maxContentDiffPercent: Number(compMaxContentDiff.toFixed(2)),
         changedStories: compChangedStories,
         totalStories: orderedStoryIds.length,
         stories: storyReports,
@@ -614,13 +752,16 @@ async function main() {
       headSlug: args['head-slug'] || headManifest.build?.branchSlug || 'head',
       headSha: args['head-sha'] || headManifest.build?.shortSha || '',
       viewport: { width, height },
-      theme,
+      theme: primaryTheme,
+      themes,
+      textScale,
       summary: {
         totalComponents: targetIds.length,
         changedComponents: changedComponentsCount,
         totalStories: totalStoriesCount,
         changedStories: changedStoriesCount,
         maxDiffPercent: Number(globalMaxDiff.toFixed(3)),
+        maxContentDiffPercent: Number(globalMaxContentDiff.toFixed(2)),
       },
       components: componentReports,
     };
@@ -629,7 +770,7 @@ async function main() {
     fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 
     console.log(
-      `Morphix Visual Diff: ${changedComponentsCount}/${targetIds.length} componente(s) e ${changedStoriesCount}/${totalStoriesCount} story(ies) com alteracao visual (max ${report.summary.maxDiffPercent}%).`,
+      `Morphix Visual Diff: ${changedComponentsCount}/${targetIds.length} componente(s) e ${changedStoriesCount}/${totalStoriesCount} story(ies) com alteracao visual (max componente ${report.summary.maxContentDiffPercent}% · tela ${report.summary.maxDiffPercent}% · temas: ${themes.join(',')}).`,
     );
   } finally {
     if (browser) {

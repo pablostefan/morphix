@@ -4,9 +4,12 @@ import { CatalogStage } from './components/CatalogStage';
 import { CompareStage } from './components/CompareStage';
 import { CompareToolbar } from './components/CompareToolbar';
 import { ComponentSidebar } from './components/ComponentSidebar';
+import { FigmaSpecPanel } from './components/FigmaSpecPanel';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { KnobsPanel } from './components/KnobsPanel';
+import { ProductGuideModal } from './components/ProductGuideModal';
 import { TopBar } from './components/TopBar';
+import { isSafeFigmaUrl } from './lib/figma';
 import {
   mergeAndDiffComponents,
   loadStudioData,
@@ -15,6 +18,7 @@ import {
 import { buildShareUrl, parseUrlState, writeUrlState } from './lib/urlState';
 import {
   ALL_STORIES_ID,
+  type BrandPresetOption,
   type CompareMode,
   type KnobDescriptor,
   type KnobValue,
@@ -58,10 +62,15 @@ export const App: React.FC = () => {
   const [reloadKey, setReloadKey] = useState(0);
   const [blinkShowHead, setBlinkShowHead] = useState(true);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [figmaOpen, setFigmaOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [reviewedByKey, setReviewedByKey] = useState<
     Record<string, string[]>
   >({});
+  const [availableBrands, setAvailableBrands] = useState<BrandPresetOption[]>(
+    [],
+  );
 
   // Keyed by `${componentId}::${storyId}` so switching component/story resets cleanly
   const [knobsSchemaByKey, setKnobsSchemaByKey] = useState<
@@ -235,6 +244,9 @@ export const App: React.FC = () => {
   const knobsOpen =
     discoveredKnobs.length > 0 && (knobsOpenByKey[stageKey] ?? true);
 
+  const effectiveFigmaOpen =
+    figmaOpen && isSafeFigmaUrl(selectedComponent?.figmaUrl);
+
   const handleKnobsDiscovered = useCallback(
     (componentId: string, storyId: string, knobs: KnobDescriptor[]) => {
       const key = `${componentId}::${storyId}`;
@@ -251,6 +263,15 @@ export const App: React.FC = () => {
     },
     [],
   );
+
+  const handleBrandsDiscovered = useCallback((brands: BrandPresetOption[]) => {
+    setAvailableBrands((prev) => {
+      if (JSON.stringify(prev) === JSON.stringify(brands)) {
+        return prev;
+      }
+      return brands;
+    });
+  }, []);
 
   const handleKnobChange = useCallback(
     (id: string, value: KnobValue) => {
@@ -335,9 +356,15 @@ export const App: React.FC = () => {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && shortcutsOpen) {
-        setShortcutsOpen(false);
-        return;
+      if (e.key === 'Escape') {
+        if (guideOpen) {
+          setGuideOpen(false);
+          return;
+        }
+        if (shortcutsOpen) {
+          setShortcutsOpen(false);
+          return;
+        }
       }
       if (isInputFocused(e.target)) return;
       if (e.metaKey || e.ctrlKey) return;
@@ -399,6 +426,7 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    guideOpen,
     shortcutsOpen,
     urlState.view,
     urlState.mode,
@@ -425,6 +453,8 @@ export const App: React.FC = () => {
         headVersion={urlState.headVersion}
         reviewedCount={reviewedCount}
         totalTargetsCount={reviewTargets.length}
+        prNumber={urlState.prNumber}
+        repoSlug={urlState.repoSlug}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onChangeView={(view) => setUrlState((prev) => ({ ...prev, view }))}
         onChangeBaseBranch={(slug) =>
@@ -455,6 +485,12 @@ export const App: React.FC = () => {
           }))
         }
         onCopyShareLink={handleCopyShareLink}
+        onCopyApproveCommand={() =>
+          copyText(
+            '/morphix approve',
+            'Comando /morphix approve copiado — cole na PR',
+          )
+        }
         onReloadFrames={() => {
           setReloadKey((k) => k + 1);
           showToast('Recarregando builds...');
@@ -463,6 +499,7 @@ export const App: React.FC = () => {
           setStudioTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
         }
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
       />
 
       <div className="workspace-body">
@@ -487,6 +524,7 @@ export const App: React.FC = () => {
           <CompareToolbar
             view={urlState.view}
             urlState={urlState}
+            availableBrands={availableBrands}
             knobsCount={discoveredKnobs.length}
             knobsOpen={knobsOpen}
             onToggleKnobs={handleToggleKnobsOpen}
@@ -499,6 +537,13 @@ export const App: React.FC = () => {
             }
             onChangeStageTheme={(stageTheme) =>
               setUrlState((prev) => ({ ...prev, stageTheme }))
+            }
+            onChangeBrand={(brand) =>
+              setUrlState((prev) => ({
+                ...prev,
+                brand:
+                  availableBrands[0]?.id === brand ? undefined : brand,
+              }))
             }
             onChangeTextScale={(textScale) =>
               setUrlState((prev) => ({ ...prev, textScale }))
@@ -519,9 +564,12 @@ export const App: React.FC = () => {
                 reloadKey={reloadKey}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
                 blinkShowHead={blinkShowHead}
+                figmaOpen={effectiveFigmaOpen}
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
+                onBrandsDiscovered={handleBrandsDiscovered}
                 onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
+                onToggleFigma={() => setFigmaOpen((prev) => !prev)}
                 onSelectStory={(storyId) =>
                   setUrlState((prev) => ({ ...prev, storyId }))
                 }
@@ -544,8 +592,11 @@ export const App: React.FC = () => {
                 urlState={urlState}
                 reloadKey={reloadKey}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                figmaOpen={effectiveFigmaOpen}
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
+                onBrandsDiscovered={handleBrandsDiscovered}
+                onToggleFigma={() => setFigmaOpen((prev) => !prev)}
                 onSelectStory={(storyId) =>
                   setUrlState((prev) => ({ ...prev, storyId }))
                 }
@@ -571,6 +622,14 @@ export const App: React.FC = () => {
                 }
               />
             )}
+
+            {effectiveFigmaOpen && selectedComponent?.figmaUrl && (
+              <FigmaSpecPanel
+                componentTitle={selectedComponent.title}
+                figmaUrl={selectedComponent.figmaUrl}
+                onClose={() => setFigmaOpen(false)}
+              />
+            )}
           </div>
         </main>
       </div>
@@ -578,6 +637,12 @@ export const App: React.FC = () => {
       <KeyboardShortcutsModal
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}
+      />
+
+      <ProductGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onCopyText={copyText}
       />
 
       {toast && (

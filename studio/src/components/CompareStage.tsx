@@ -8,10 +8,12 @@ import {
   Play,
   Square,
 } from 'lucide-react';
+import { isSafeFigmaUrl } from '../lib/figma';
 import { buildDirectComponentUrl } from '../lib/iframeBridge';
 import { resolveViewportDimensions } from '../lib/urlState';
 import {
   ALL_STORIES_ID,
+  type BrandPresetOption,
   type DiffLayout,
   type FrameLoadInfo,
   type KnobDescriptor,
@@ -31,13 +33,16 @@ interface CompareStageProps {
   reloadKey: number;
   isStandaloneDemo: boolean;
   blinkShowHead: boolean;
+  figmaOpen: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
     componentId: string,
     storyId: string,
     knobs: KnobDescriptor[],
   ) => void;
+  onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
   onToggleBlink: () => void;
+  onToggleFigma: () => void;
   onSelectStory: (storyId: string) => void;
   onResizeCustomViewport: (width: number, height: number) => void;
   onCopyText: (text: string, label: string) => void;
@@ -92,9 +97,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   reloadKey,
   isStandaloneDemo,
   blinkShowHead,
+  figmaOpen,
   knobValues,
   onKnobsDiscovered,
+  onBrandsDiscovered,
   onToggleBlink,
+  onToggleFigma,
   onSelectStory,
   onResizeCustomViewport,
   onCopyText,
@@ -224,7 +232,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     version: string,
     loadInfo: FrameLoadInfo,
     onLoadInfoChange: (info: FrameLoadInfo) => void,
-    reportKnobs: boolean,
+    reportMetadata: boolean,
   ) => (
     <div
       className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
@@ -243,15 +251,17 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         textScale={urlState.textScale}
         background={urlState.background}
         zoom={urlState.zoom}
+        brand={urlState.brand}
         knobValues={knobValues}
         loadInfo={loadInfo}
         onLoadInfoChange={onLoadInfoChange}
         onKnobsDiscovered={
-          reportKnobs
+          reportMetadata
             ? (knobs) =>
                 onKnobsDiscovered(component.id, effectiveStoryId, knobs)
             : undefined
         }
+        onBrandsDiscovered={reportMetadata ? onBrandsDiscovered : undefined}
         onRetry={onRetryFrames}
       />
       <div
@@ -270,23 +280,53 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     effectiveStoryId !== ALL_STORIES_ID
       ? componentDiff?.stories?.[effectiveStoryId]
       : undefined;
+  const themeVariant = storyDiff?.variants?.[urlState.stageTheme];
+  const activeSnapshot = themeVariant ?? storyDiff;
   const hasSnapshot =
     effectiveStoryId !== ALL_STORIES_ID &&
     Boolean(
-      storyDiff &&
-        (storyDiff.diffImage || storyDiff.baseImage || storyDiff.headImage),
+      activeSnapshot &&
+        (activeSnapshot.diffImage ||
+          activeSnapshot.baseImage ||
+          activeSnapshot.headImage),
     );
   const diffKey = `${component.id}::${effectiveStoryId}`;
   const effectiveDiffSource: 'snapshot' | 'live' =
     hasSnapshot && (diffSourceByKey[diffKey] ?? 'snapshot') === 'snapshot'
       ? 'snapshot'
       : 'live';
-  const isDefaultStageState =
-    urlState.stageTheme === 'light' &&
-    urlState.textScale === 1 &&
+  const snapshotThemeMatched =
+    Boolean(themeVariant) ||
+    urlState.stageTheme === (diffReport?.theme ?? 'light');
+  const snapshotTextScaleMatched =
+    urlState.textScale === (diffReport?.textScale ?? 1);
+  const snapshotMatchesStage =
+    snapshotThemeMatched &&
+    snapshotTextScaleMatched &&
     urlState.zoom === 1 &&
     urlState.background === 'surface' &&
+    !urlState.brand &&
     Object.keys(knobValues).length === 0;
+
+  const figmaIcon = (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z" />
+      <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z" />
+      <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z" />
+      <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z" />
+      <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z" />
+    </svg>
+  );
 
   return (
     <div className="stage-canvas-area">
@@ -298,35 +338,32 @@ export const CompareStage: React.FC<CompareStageProps> = ({
           {component.description && (
             <span className="stage-comp-desc">{component.description}</span>
           )}
-          {component.figmaUrl && (
-            <a
-              id="figma-design-link"
-              className="action-btn"
-              href={component.figmaUrl}
-              target="_blank"
-              rel="noreferrer"
-              title="Abrir especificação no Figma"
-            >
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+          {component.figmaUrl &&
+            (isSafeFigmaUrl(component.figmaUrl) ? (
+              <button
+                id="figma-design-link"
+                type="button"
+                className={`action-btn ${figmaOpen ? 'primary' : ''}`}
+                title="Abrir ou fechar especificação Figma ao lado"
+                aria-pressed={figmaOpen}
+                onClick={onToggleFigma}
               >
-                <path d="M5 5.5A3.5 3.5 0 0 1 8.5 2H12v7H8.5A3.5 3.5 0 0 1 5 5.5z" />
-                <path d="M12 2h3.5a3.5 3.5 0 1 1 0 7H12V2z" />
-                <path d="M12 12.5a3.5 3.5 0 1 1 7 0 3.5 3.5 0 1 1-7 0z" />
-                <path d="M5 19.5A3.5 3.5 0 0 1 8.5 16H12v3.5a3.5 3.5 0 1 1-7 0z" />
-                <path d="M5 12.5A3.5 3.5 0 0 1 8.5 9H12v7H8.5A3.5 3.5 0 0 1 5 12.5z" />
-              </svg>
-              Figma
-            </a>
-          )}
+                {figmaIcon}
+                Figma
+              </button>
+            ) : (
+              <a
+                id="figma-design-link"
+                className="action-btn"
+                href={component.figmaUrl}
+                target="_blank"
+                rel="noreferrer"
+                title="Abrir especificação no Figma"
+              >
+                {figmaIcon}
+                Figma
+              </a>
+            ))}
         </div>
 
         {component.stories.length > 0 && (
@@ -334,8 +371,18 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             {component.stories.map((story) => {
               const active = story.id === effectiveStoryId;
               const chipDiff = componentDiff?.stories?.[story.id];
+              const chipVariant = chipDiff?.variants?.[urlState.stageTheme];
+              const chipPrimaryPct =
+                chipVariant?.contentDiffPercent ??
+                chipDiff?.contentDiffPercent ??
+                chipVariant?.diffPercent ??
+                chipDiff?.diffPercent ??
+                0;
+              const chipViewportPct =
+                chipVariant?.diffPercent ?? chipDiff?.diffPercent ?? 0;
               const showChipDiff =
-                chipDiff?.status === 'changed' && chipDiff.diffPercent > 0;
+                (chipVariant?.status ?? chipDiff?.status) === 'changed' &&
+                chipPrimaryPct > 0;
               return (
                 <button
                   key={story.id}
@@ -344,12 +391,17 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   role="tab"
                   aria-selected={active}
                   className={`story-chip-btn ${active ? 'active' : ''}`}
+                  title={
+                    showChipDiff && chipDiff?.contentDiffPercent !== undefined
+                      ? `Componente: ${chipPrimaryPct.toFixed(1)}% · Tela: ${chipViewportPct.toFixed(2)}%`
+                      : undefined
+                  }
                   onClick={() => onSelectStory(story.id)}
                 >
                   <span>{story.name}</span>
                   {showChipDiff && (
                     <span className="story-diff-chip-pct">
-                      {formatDiffBadge(chipDiff.diffPercent)}
+                      {formatDiffBadge(chipPrimaryPct)}
                     </span>
                   )}
                 </button>
@@ -579,10 +631,22 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             )}
             {urlState.mode === 'diff' && (() => {
               const effectiveDiffStatus =
-                storyDiff?.status ?? componentDiff?.status ?? 'unchanged';
+                activeSnapshot?.status ?? componentDiff?.status ?? 'unchanged';
               const meta = diffStatusMeta(effectiveDiffStatus);
-              const diffPercent =
-                storyDiff?.diffPercent ?? componentDiff?.maxDiffPercent ?? 0;
+              const primaryDiffPct =
+                activeSnapshot?.contentDiffPercent ??
+                activeSnapshot?.diffPercent ??
+                componentDiff?.maxContentDiffPercent ??
+                componentDiff?.maxDiffPercent ??
+                0;
+              const hasContentPct =
+                activeSnapshot?.contentDiffPercent !== undefined ||
+                componentDiff?.maxContentDiffPercent !== undefined;
+              const viewportDiffPct =
+                activeSnapshot?.diffPercent ?? componentDiff?.maxDiffPercent ?? 0;
+              const activeSnapshotTheme = themeVariant
+                ? urlState.stageTheme
+                : diffReport?.theme;
 
               return (
                 <>
@@ -637,19 +701,29 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                             className="diff-metric-pct"
                             id="pixel-diff-percent"
                           >
-                            {formatMetricPercent(diffPercent)}
+                            {formatMetricPercent(primaryDiffPct)}
                           </span>
-                          {storyDiff && (
-                            <span className="diff-metric-meta">
-                              {storyDiff.diffPixels.toLocaleString('pt-BR')} /{' '}
-                              {storyDiff.totalPixels.toLocaleString('pt-BR')} px
+                          {hasContentPct && (
+                            <span className="diff-metric-sub">do componente</span>
+                          )}
+                          {activeSnapshot && (
+                            <span
+                              className="diff-metric-meta"
+                              title={`${activeSnapshot.diffPixels.toLocaleString('pt-BR')} de ${activeSnapshot.totalPixels.toLocaleString('pt-BR')} pixels alterados${activeSnapshot.contentAreaPixels ? ` (área do componente: ${activeSnapshot.contentAreaPixels.toLocaleString('pt-BR')} px)` : ''}`}
+                            >
+                              {hasContentPct
+                                ? `${formatMetricPercent(viewportDiffPct)} da tela · `
+                                : ''}
+                              {activeSnapshot.diffPixels.toLocaleString('pt-BR')} px
                             </span>
                           )}
                           {diffReport?.viewport && (
                             <span className="diff-metric-meta">
                               {diffReport.viewport.width}×
                               {diffReport.viewport.height}
-                              {diffReport.theme ? ` · ${diffReport.theme}` : ''}
+                              {activeSnapshotTheme
+                                ? ` · ${activeSnapshotTheme}`
+                                : ''}
                             </span>
                           )}
                         </div>
@@ -738,14 +812,16 @@ export const CompareStage: React.FC<CompareStageProps> = ({
               <PixelDiffView
                 component={component}
                 storyId={effectiveStoryId}
+                activeTheme={urlState.stageTheme}
+                availableThemes={diffReport?.themes}
                 layout={diffLayout}
                 onChangeLayout={setDiffLayout}
-                storyDiff={storyDiff}
+                storyDiff={activeSnapshot}
                 componentDiff={componentDiff}
                 headBranch={urlState.headBranch}
                 headUrlOverride={urlState.headUrlOverride}
                 headVersion={urlState.headVersion}
-                isDefaultStageState={isDefaultStageState}
+                isDefaultStageState={snapshotMatchesStage}
                 onSwitchToLiveDiff={() =>
                   setDiffSourceByKey((prev) => ({
                     ...prev,
@@ -791,6 +867,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       textScale={urlState.textScale}
                       background={urlState.background}
                       zoom={urlState.zoom}
+                      brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={baseInfo}
                       onLoadInfoChange={setBaseInfo}
@@ -837,12 +914,14 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       textScale={urlState.textScale}
                       background={urlState.background}
                       zoom={urlState.zoom}
+                      brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={headInfo}
                       onLoadInfoChange={setHeadInfo}
                       onKnobsDiscovered={(knobs) =>
                         onKnobsDiscovered(component.id, effectiveStoryId, knobs)
                       }
+                      onBrandsDiscovered={onBrandsDiscovered}
                       onRetry={onRetryFrames}
                     />
                   </div>

@@ -95,6 +95,15 @@ export function parseUrlState(search: string): UrlState {
     .map((id) => id.trim())
     .filter((id) => id.length > 0);
 
+  const rawPr = Number(params.get('pr') ?? '');
+  const prNumber =
+    Number.isInteger(rawPr) && rawPr > 0 ? rawPr : undefined;
+  const rawRepo = params.get('repo')?.trim() ?? '';
+  const repoSlug = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(rawRepo)
+    ? rawRepo
+    : undefined;
+  const brand = params.get('brand')?.trim() || undefined;
+
   return {
     view,
     componentId: params.get('component')?.trim() ?? '',
@@ -113,6 +122,9 @@ export function parseUrlState(search: string): UrlState {
     textScale,
     background,
     zoom,
+    brand,
+    prNumber,
+    repoSlug,
     baseUrlOverride: params.get('baseUrl')?.trim() || undefined,
     headUrlOverride: params.get('headUrl')?.trim() || undefined,
     localUrlOverride: params.get('localUrl')?.trim() || undefined,
@@ -160,6 +172,9 @@ export function serializeUrlState(state: UrlState): string {
   if (state.textScale !== 1) params.set('scale', String(state.textScale));
   if (state.background !== 'surface') params.set('bg', state.background);
   if (state.zoom !== 1) params.set('zoom', String(state.zoom));
+  if (state.brand) params.set('brand', state.brand);
+  if (state.prNumber) params.set('pr', String(state.prNumber));
+  if (state.repoSlug) params.set('repo', state.repoSlug);
 
   if (state.baseUrlOverride) params.set('baseUrl', state.baseUrlOverride);
   if (state.headUrlOverride) params.set('headUrl', state.headUrlOverride);

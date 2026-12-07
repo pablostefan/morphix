@@ -7,6 +7,7 @@ import {
   postSyncToIframe,
 } from '../lib/iframeBridge';
 import type {
+  BrandPresetOption,
   FrameLoadInfo,
   KnobDescriptor,
   KnobValues,
@@ -29,10 +30,12 @@ interface PreviewFrameProps {
   textScale: number;
   background: StageBackground;
   zoom: number;
+  brand?: string;
   knobValues: KnobValues;
   loadInfo: FrameLoadInfo;
   onLoadInfoChange: (info: FrameLoadInfo) => void;
   onKnobsDiscovered?: (knobs: KnobDescriptor[]) => void;
+  onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
   onRetry: () => void;
 }
 
@@ -62,10 +65,12 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   textScale,
   background,
   zoom,
+  brand,
   knobValues,
   loadInfo,
   onLoadInfoChange,
   onKnobsDiscovered,
+  onBrandsDiscovered,
   onRetry,
 }) => {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -73,6 +78,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   const timeoutRef = useRef<number | null>(null);
   const onLoadInfoRef = useRef(onLoadInfoChange);
   const onKnobsDiscoveredRef = useRef(onKnobsDiscovered);
+  const onBrandsDiscoveredRef = useRef(onBrandsDiscovered);
 
   const latestSyncRef = useRef({
     componentId,
@@ -81,11 +87,12 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     textScale,
     bg: background,
     zoom,
+    brand,
     knobs: knobValues,
   });
 
   // Seed iframe URL once per mounted frameKey; all subsequent component, story,
-  // theme, textScale, bg, zoom, and knob changes flow via postMessage without reload.
+  // theme, textScale, bg, zoom, brand, and knob changes flow via postMessage without reload.
   const [iframeSrc] = useState<string>(() =>
     isStandaloneDemo
       ? ''
@@ -98,6 +105,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
           textScale,
           background,
           zoom,
+          brand,
           version,
           reloadKey,
         }),
@@ -112,6 +120,10 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   }, [onKnobsDiscovered]);
 
   useEffect(() => {
+    onBrandsDiscoveredRef.current = onBrandsDiscovered;
+  }, [onBrandsDiscovered]);
+
+  useEffect(() => {
     latestSyncRef.current = {
       componentId,
       storyId,
@@ -119,6 +131,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
       textScale,
       bg: background,
       zoom,
+      brand,
       knobs: knobValues,
     };
   }, [
@@ -128,6 +141,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     textScale,
     background,
     zoom,
+    brand,
     knobValues,
   ]);
 
@@ -190,6 +204,10 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
         foundInBuild: msg.found ?? true,
       });
 
+      if (Array.isArray(msg.brands)) {
+        onBrandsDiscoveredRef.current?.(msg.brands);
+      }
+
       const current = latestSyncRef.current;
       if (
         (current.componentId && msg.componentId !== current.componentId) ||
@@ -215,6 +233,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
       textScale,
       bg: background,
       zoom,
+      brand,
       knobs: knobValues,
     });
   }, [
@@ -225,6 +244,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     textScale,
     background,
     zoom,
+    brand,
     knobValues,
   ]);
 

@@ -34,7 +34,197 @@ export function extractBaseHref(htmlContent) {
 }
 
 /**
- * Compares two PNG buffers and produces an RGBA pixelmatch heatmap PNG plus diff metrics.
+ * Normalizes a CLI theme string or comma-separated theme list into deduplicated valid StageThemes (`light` / `dark`).
+ */
+export function parseThemesList(rawThemes, fallbackTheme = 'light') {
+  const safeFallback =
+    typeof fallbackTheme === 'string' && fallbackTheme.trim().toLowerCase() === 'dark'
+      ? 'dark'
+      : 'light';
+
+  const source =
+    typeof rawThemes === 'string' && rawThemes.trim().length > 0
+      ? rawThemes
+      : Array.isArray(rawThemes)
+        ? rawThemes.join(',')
+        : '';
+
+  const result = [];
+  for (const part of source.split(',')) {
+    const clean = part.trim().toLowerCase();
+    if ((clean === 'light' || clean === 'dark') && !result.includes(clean)) {
+      result.push(clean);
+    }
+  }
+  return result.length > 0 ? result : [safeFallback];
+}
+
+/**
+ * Samples the four corner pixels of a PNG image and determines its dominant background RGBA.
+ */
+export function detectBackgroundColor(png) {
+  if (!png || png.width <= 0 || png.height <= 0 || !png.data) {
+    return [255, 255, 255, 255];
+  }
+
+  const coords = [
+    [0, 0],
+    [png.width - 1, 0],
+    [0, png.height - 1],
+    [png.width - 1, png.height - 1],
+  ];
+
+  const corners = coords.map(([x, y]) => {
+    const idx = (png.width * y + x) * 4;
+    return [
+      png.data[idx],
+      png.data[idx + 1],
+      png.data[idx + 2],
+      png.data[idx + 3],
+    ];
+  });
+
+  const counts = new Map();
+  let bestKey = null;
+  let bestCount = 0;
+  let bestColor = corners[0];
+
+  for (const color of corners) {
+    const key = color.join(',');
+    const count = (counts.get(key) ?? 0) + 1;
+    counts.set(key, count);
+    if (count > bestCount) {
+      bestCount = count;
+      bestKey = key;
+      bestColor = color;
+    }
+  }
+
+  if (bestKey && bestCount >= 2) {
+    return bestColor;
+  }
+
+  // All 4 corners differ: compute per-channel median across the 4 corners.
+  const medianChannel = (channelIdx) => {
+    const sorted = corners.map((c) => c[channelIdx]).sort((a, b) => a - b);
+    return Math.round((sorted[1] + sorted[2]) / 2);
+  };
+
+  return [
+    medianChannel(0),
+    medianChannel(1),
+    medianChannel(2),
+    medianChannel(3),
+  ];
+}
+
+function isPixelForeground(data, idx, bg, bgTolerance) {
+  const dr = Math.abs(data[idx] - bg[0]);
+  const dg = Math.abs(data[idx + 1] - bg[1]);
+  const db = Math.abs(data[idx + 2] - bg[2]);
+  const da = Math.abs(data[idx + 3] - bg[3]);
+  if (bg[3] >= 250 && data[idx + 3] < 250) {
+    return true;
+  }
+  return (
+    dr > bgTolerance ||
+    dg > bgTolerance ||
+    db > bgTolerance ||
+    da > bgTolerance
+  );
+}
+
+/**
+ * Computes the union axis-aligned bounding box `{ x, y, width, height }` covering
+ * foreground content in base/head screenshots as well as any diff pixels.
+ * Returns `null` if both frames are uniform background with zero diff pixels.
+ */
+export function computeContentBoundingBox(
+  basePng,
+  headPng,
+  diffPng,
+  options = {},
+) {
+  const bgTolerance = options.bgTolerance ?? 6;
+  const diffColor = options.diffColor ?? [236, 72, 153];
+  const diffColorAlt = options.diffColorAlt ?? [249, 115, 22];
+
+  const width = Math.max(basePng.width, headPng.width);
+  const height = Math.max(basePng.height, headPng.height);
+  if (width <= 0 || height <= 0) {
+    return null;
+  }
+
+  const baseBg = detectBackgroundColor(basePng);
+  const headBg = detectBackgroundColor(headPng);
+
+  let minX = width;
+  let minY = height;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const inBase = x < basePng.width && y < basePng.height;
+      const inHead = x < headPng.width && y < headPng.height;
+
+      let active = inBase !== inHead;
+
+      if (!active && inBase) {
+        const bIdx = (basePng.width * y + x) * 4;
+        if (isPixelForeground(basePng.data, bIdx, baseBg, bgTolerance)) {
+          active = true;
+        }
+      }
+
+      if (!active && inHead) {
+        const hIdx = (headPng.width * y + x) * 4;
+        if (isPixelForeground(headPng.data, hIdx, headBg, bgTolerance)) {
+          active = true;
+        }
+      }
+
+      if (!active && diffPng && x < diffPng.width && y < diffPng.height) {
+        const dIdx = (diffPng.width * y + x) * 4;
+        if (diffPng.data[dIdx + 3] === 255) {
+          const matchesPrimary =
+            diffPng.data[dIdx] === diffColor[0] &&
+            diffPng.data[dIdx + 1] === diffColor[1] &&
+            diffPng.data[dIdx + 2] === diffColor[2];
+          const matchesAlt =
+            diffPng.data[dIdx] === diffColorAlt[0] &&
+            diffPng.data[dIdx + 1] === diffColorAlt[1] &&
+            diffPng.data[dIdx + 2] === diffColorAlt[2];
+          if (matchesPrimary || matchesAlt) {
+            active = true;
+          }
+        }
+      }
+
+      if (active) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    return null;
+  }
+
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1,
+  };
+}
+
+/**
+ * Compares two PNG buffers and produces an RGBA pixelmatch heatmap PNG plus diff metrics
+ * (both viewport-wide `diffPercent` and bounding-box-scoped `contentDiffPercent`).
  */
 export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
   const basePng = PNG.sync.read(baseBuffer);
@@ -57,16 +247,18 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
   const headData = normalizePng(headPng);
   const diffPng = new PNG({ width, height });
 
+  const diffColor = options.diffColor ?? [236, 72, 153];
+  const diffColorAlt = options.diffColorAlt ?? [249, 115, 22];
+
   let diffPixels = pixelmatch(baseData, headData, diffPng.data, width, height, {
     threshold: options.threshold ?? 0.12,
     includeAA: options.includeAA ?? false,
     alpha: options.alpha ?? 0.18,
-    diffColor: options.diffColor ?? [236, 72, 153],
-    diffColorAlt: options.diffColorAlt ?? [249, 115, 22],
+    diffColor,
+    diffColorAlt,
   });
 
   if (basePng.width !== headPng.width || basePng.height !== headPng.height) {
-    const diffRgb = options.diffColor ?? [236, 72, 153];
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
         const inBase = x < basePng.width && y < basePng.height;
@@ -74,15 +266,15 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
         if (inBase !== inHead) {
           const idx = (width * y + x) * 4;
           const alreadyFlagged =
-            diffPng.data[idx] === diffRgb[0] &&
-            diffPng.data[idx + 1] === diffRgb[1] &&
-            diffPng.data[idx + 2] === diffRgb[2] &&
+            diffPng.data[idx] === diffColor[0] &&
+            diffPng.data[idx + 1] === diffColor[1] &&
+            diffPng.data[idx + 2] === diffColor[2] &&
             diffPng.data[idx + 3] === 255;
           if (!alreadyFlagged) {
             diffPixels += 1;
-            diffPng.data[idx] = diffRgb[0];
-            diffPng.data[idx + 1] = diffRgb[1];
-            diffPng.data[idx + 2] = diffRgb[2];
+            diffPng.data[idx] = diffColor[0];
+            diffPng.data[idx + 1] = diffColor[1];
+            diffPng.data[idx + 2] = diffColor[2];
             diffPng.data[idx + 3] = 255;
           }
         }
@@ -94,11 +286,25 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
   const diffPercent =
     totalPixels > 0 ? Number(((diffPixels / totalPixels) * 100).toFixed(3)) : 0;
 
+  const bbox = computeContentBoundingBox(basePng, headPng, diffPng, {
+    bgTolerance: options.bgTolerance ?? 6,
+    diffColor,
+    diffColorAlt,
+  });
+  const contentAreaPixels = bbox ? bbox.width * bbox.height : 0;
+  const contentDiffPercent =
+    diffPixels === 0 || contentAreaPixels === 0
+      ? 0
+      : Number(Math.min(100, (diffPixels / contentAreaPixels) * 100).toFixed(2));
+
   return {
     diffBuffer: PNG.sync.write(diffPng),
     diffPixels,
     totalPixels,
     diffPercent,
+    bbox,
+    contentAreaPixels,
+    contentDiffPercent,
     width,
     height,
   };

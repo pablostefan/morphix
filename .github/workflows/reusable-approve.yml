@@ -1,0 +1,235 @@
+name: Morphix Reusable PR Visual Approve
+
+on:
+  workflow_call:
+    inputs:
+      config_path:
+        description: Path to morphix.yaml inside the caller repository
+        required: false
+        type: string
+        default: morphix.yaml
+      approval_label:
+        description: Optional override for the visual approval label name
+        required: false
+        type: string
+        default: ''
+
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request != null
+    steps:
+      - name: Parse command and apply visual approval or reset
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = (context.payload.comment?.body || '').trim();
+            const match = body.match(/^\/morphix\s+(approve|reset)\b/i);
+            if (!match) {
+              return;
+            }
+            const action = match[1].toLowerCase();
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.issue.number;
+            const comment_id = context.payload.comment.id;
+            const commenter = context.payload.comment.user?.login || context.actor;
+
+            // Verify repository write/maintain/admin permission before mutating PR gate
+            let permission = 'none';
+            try {
+              const permRes = await github.rest.repos.getCollaboratorPermissionLevel({
+                owner,
+                repo,
+                username: commenter,
+              });
+              permission = permRes.data.permission || 'none';
+            } catch (err) {
+              core.warning(`Falha ao verificar permissão de @${commenter}: ${err.message}`);
+            }
+
+            if (!['admin', 'maintain', 'write'].includes(permission)) {
+              await github.rest.reactions.createForIssueComment({
+                owner,
+                repo,
+                comment_id,
+                content: 'confused',
+              }).catch(() => {});
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body: `@${commenter}, apenas colaboradores com permissão de escrita (\`write\`, \`maintain\` ou \`admin\`) podem executar \`/morphix ${action}\`.`,
+              });
+              return;
+            }
+
+            const prRes = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: issue_number,
+            });
+            const headSha = prRes.data.head.sha;
+            const shortSha = headSha.slice(0, 7);
+
+            // Resolve approval_label from workflow input or morphix.yaml via GitHub Contents API
+            let approvalLabel = (${{ toJSON(inputs.approval_label) }} || '').trim();
+            const configPath = (${{ toJSON(inputs.config_path) }} || 'morphix.yaml').trim();
+            if (!approvalLabel && configPath) {
+              try {
+                const fileRes = await github.rest.repos.getContent({
+                  owner,
+                  repo,
+                  path: configPath,
+                  ref: prRes.data.base.ref,
+                });
+                if (!Array.isArray(fileRes.data) && fileRes.data.content) {
+                  const yamlText = Buffer.from(fileRes.data.content, 'base64').toString('utf8');
+                  let inDiff = false;
+                  for (const rawLine of yamlText.split('\n')) {
+                    const clean = rawLine.split('#')[0].replace(/\r$/, '');
+                    if (!clean.trim()) continue;
+                    const indent = clean.length - clean.trimStart().length;
+                    const trimmed = clean.trim();
+                    if (indent === 0 && trimmed.includes(':')) {
+                      const colonIdx = trimmed.indexOf(':');
+                      const k = trimmed.slice(0, colonIdx).trim();
+                      const v = trimmed.slice(colonIdx + 1).trim();
+                      inDiff = k === 'diff' && !v;
+                      continue;
+                    }
+                    if (inDiff && trimmed.includes(':')) {
+                      const colonIdx = trimmed.indexOf(':');
+                      const k = trimmed.slice(0, colonIdx).trim();
+                      const v = trimmed.slice(colonIdx + 1).trim().replace(/^["']|["']$/g, '');
+                      if (k === 'approval_label' && v) {
+                        approvalLabel = v;
+                        break;
+                      }
+                    }
+                  }
+                }
+              } catch {
+                // Config file missing on base branch; fallback to default label
+              }
+            }
+            if (!approvalLabel) {
+              approvalLabel = 'morphix-approved';
+            }
+
+            // Try recovering the Morphix Studio link from the PR compare bot comment
+            let detailsUrl = prRes.data.html_url;
+            try {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number,
+                per_page: 100,
+              });
+              const morphixComment = comments.find(
+                (c) => c.user?.type === 'Bot' && c.body?.includes('<!-- morphix-pr-compare -->'),
+              );
+              const urlMatch = morphixComment?.body?.match(/\((https:\/\/[^)\s]+compare=1[^)\s]*)\)/);
+              if (urlMatch && urlMatch[1]) {
+                detailsUrl = urlMatch[1];
+              }
+            } catch {
+              // ignore comment lookup error
+            }
+
+            if (action === 'approve') {
+              try {
+                await github.rest.issues.getLabel({
+                  owner,
+                  repo,
+                  name: approvalLabel,
+                });
+              } catch (err) {
+                if (err.status === 404) {
+                  await github.rest.issues.createLabel({
+                    owner,
+                    repo,
+                    name: approvalLabel,
+                    color: '10b981',
+                    description: 'Visual diff approved via Morphix',
+                  }).catch(() => {});
+                }
+              }
+
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number,
+                labels: [approvalLabel],
+              });
+
+              try {
+                await github.rest.checks.create({
+                  owner,
+                  repo,
+                  name: 'Morphix Visual Review',
+                  head_sha: headSha,
+                  status: 'completed',
+                  conclusion: 'success',
+                  details_url: detailsUrl,
+                  output: {
+                    title: `Alterações visuais aprovadas por @${commenter}`,
+                    summary: `Aprovação registrada para o commit \`${shortSha}\` via \`/morphix approve\` (label \`${approvalLabel}\`).`,
+                  },
+                });
+              } catch (err) {
+                core.warning(`Não foi possível atualizar Check Run Morphix Visual Review: ${err.message}`);
+              }
+
+              await github.rest.reactions.createForIssueComment({
+                owner,
+                repo,
+                comment_id,
+                content: 'rocket',
+              }).catch(() => {});
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body: `✅ Revisão visual aprovada por @${commenter} para o commit \`${shortSha}\`.`,
+              });
+            } else if (action === 'reset') {
+              await github.rest.issues.removeLabel({
+                owner,
+                repo,
+                issue_number,
+                name: approvalLabel,
+              }).catch(() => {});
+
+              try {
+                await github.rest.checks.create({
+                  owner,
+                  repo,
+                  name: 'Morphix Visual Review',
+                  head_sha: headSha,
+                  status: 'completed',
+                  conclusion: 'neutral',
+                  details_url: detailsUrl,
+                  output: {
+                    title: `Aprovação visual removida por @${commenter}`,
+                    summary: `Label \`${approvalLabel}\` removida para o commit \`${shortSha}\` via \`/morphix reset\`.`,
+                  },
+                });
+              } catch (err) {
+                core.warning(`Não foi possível atualizar Check Run Morphix Visual Review: ${err.message}`);
+              }
+
+              await github.rest.reactions.createForIssueComment({
+                owner,
+                repo,
+                comment_id,
+                content: 'eyes',
+              }).catch(() => {});
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body: `🔄 Aprovação visual removida por @${commenter}.`,
+              });
+            }

@@ -6,10 +6,12 @@ Lightweight Flutter design system catalog SDK and visual PR comparison runtime.
 
 - `@MorphixPreview` annotation with zero-`build_runner` pure-Dart scanner (`dart run morphix generate`)
 - Interactive `MorphixKnobs` (`text`, `boolean`, `number`, `options`) synchronized live between Morphix Studio and Flutter Web embeds
-- All-stories overview gallery (`Todas`) and optional `figmaUrl` component links
+- Multi-brand support via `MorphixThemePreset` (`themePresets` on `MorphixApp`)
+- All-stories overview gallery (`Todas`) and optional `figmaUrl` component links (rendered in Studio's Figma spec panel)
 - `MorphixApp` with automatic local developer catalog UI and clean `?embed=1` stage
 - `postMessage` synchronization via `package:web` + `dart:js_interop`
-- `dart run morphix init` to auto-detect `widgets_dirs`, scaffold `morphix.yaml`, `.github/workflows/morphix.yml` (with PR visual diff + auto-cleanup), and optional starter example (`--with-example`)
+- `dart run morphix init` to auto-detect `widgets_dirs`, scaffold `morphix.yaml`, `.github/workflows/morphix.yml` (with PR Light/Dark visual diff, Visual Review Check Run gate, `/morphix approve`, and auto-cleanup), and optional starter example (`--with-example`)
+- `dart run morphix doctor` to diagnose config, Flutter Web target, codegen sync, and GitHub Actions setup
 
 ## Usage
 
@@ -48,13 +50,14 @@ Then run:
 dart run morphix generate
 ```
 
-Or bootstrap CI and starter files in a repository root:
+Or bootstrap CI and validate the repository setup:
 
 ```bash
 dart run morphix init --with-example
+dart run morphix doctor
 ```
 
-And wire the generated registry in `lib/main.dart`:
+And wire the generated registry in `lib/main.dart` (optionally passing `themePresets` for multi-brand apps):
 
 ```dart
 import 'package:flutter/material.dart';

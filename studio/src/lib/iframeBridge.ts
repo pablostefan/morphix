@@ -1,4 +1,5 @@
 import type {
+  BrandPresetOption,
   KnobDescriptor,
   KnobValues,
   StageBackground,
@@ -26,6 +27,7 @@ export interface EmbedUrlOptions {
   textScale: number;
   background: StageBackground;
   zoom: number;
+  brand?: string;
   version: string;
   reloadKey: number;
 }
@@ -47,6 +49,9 @@ export function buildEmbedUrl(options: EmbedUrlOptions): string {
   url.searchParams.set('textScale', String(options.textScale));
   url.searchParams.set('bg', options.background);
   url.searchParams.set('zoom', String(options.zoom));
+  if (options.brand) {
+    url.searchParams.set('brand', options.brand);
+  }
   if (options.version && options.version !== 'latest') {
     url.searchParams.set('v', options.version);
   }
@@ -87,6 +92,7 @@ export interface SyncMessagePayload {
   textScale: number;
   bg: StageBackground;
   zoom: number;
+  brand?: string;
   knobs?: KnobValues;
 }
 
@@ -125,6 +131,9 @@ export interface FlutterReadyMessage {
   componentId?: string;
   storyId?: string;
   found?: boolean;
+  theme?: StageTheme;
+  brand?: string;
+  brands?: BrandPresetOption[];
   knobs?: KnobDescriptor[];
   components?: unknown[];
 }

@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:morphix/src/generator/morphix_doctor.dart';
 import 'package:morphix/src/generator/morphix_generator.dart';
 import 'package:morphix/src/generator/morphix_init.dart';
 
@@ -17,6 +19,8 @@ void main(List<String> args) {
       _handleGenerate(rest);
     case 'init':
       _handleInit(rest);
+    case 'doctor':
+      _handleDoctor(rest);
     default:
       stderr.writeln('Comando desconhecido: "$command".');
       _printUsage();
@@ -84,7 +88,7 @@ void _handleInit(List<String> args) {
   var dirPath = Directory.current.path;
   var catalogDir = 'morphix_ds_catalog';
   var defaultBranch = 'main';
-  var workflowRef = 'v0.2.0';
+  var workflowRef = 'v0.3.0';
   var withExample = false;
   var force = false;
 
@@ -133,11 +137,67 @@ void _handleInit(List<String> args) {
     '  1. Rode "cd ${result.catalogDir} && dart run morphix generate"',
   );
   stdout.writeln(
-    '  2. Ative Settings -> Pages (Source: Deploy from branch `gh-pages` `/`)',
+    '  2. Rode "dart run morphix doctor" na raiz para validar toda a configuracao',
   );
   stdout.writeln(
-    '  3. Faca push na branch "${result.defaultBranch}" para gerar a Base e o Studio.',
+    '  3. Ative Settings -> Pages (Source: Deploy from branch `gh-pages` `/`)',
   );
+  stdout.writeln(
+    '  4. Faca push na branch "${result.defaultBranch}" para gerar a Base e o Studio.',
+  );
+}
+
+void _handleDoctor(List<String> args) {
+  var dirPath = Directory.current.path;
+  var configPath = 'morphix.yaml';
+  var jsonOutput = false;
+
+  for (var i = 0; i < args.length; i++) {
+    final arg = args[i];
+    if (arg == '--json') {
+      jsonOutput = true;
+    } else if (arg == '--dir' && i + 1 < args.length) {
+      dirPath = args[++i];
+    } else if (arg == '--config' && i + 1 < args.length) {
+      configPath = args[++i];
+    } else {
+      stderr.writeln('Argumento desconhecido para doctor: "$arg".');
+      exit(64);
+    }
+  }
+
+  final report = runMorphixDoctor(
+    rootDir: Directory(dirPath),
+    configPath: configPath,
+  );
+
+  if (jsonOutput) {
+    stdout.writeln(const JsonEncoder.withIndent('  ').convert(report.toJson()));
+    exit(report.hasErrors ? 1 : 0);
+  }
+
+  stdout.writeln('Morphix Doctor (${report.rootDir})');
+  stdout.writeln('');
+
+  for (final check in report.checks) {
+    final badge = switch (check.severity) {
+      MorphixCheckSeverity.ok => '[OK]',
+      MorphixCheckSeverity.warning => '[AVISO]',
+      MorphixCheckSeverity.error => '[ERRO]',
+    };
+    stdout.writeln('$badge ${check.title}: ${check.detail}');
+    if (check.hint != null && check.hint!.isNotEmpty) {
+      stdout.writeln('       -> ${check.hint}');
+    }
+  }
+
+  stdout.writeln('');
+  stdout.writeln(
+    'Resumo: ${report.checks.length} verificacao(oes), '
+    '${report.errorCount} erro(s), ${report.warningCount} aviso(s).',
+  );
+
+  exit(report.hasErrors ? 1 : 0);
 }
 
 void _printUsage() {
@@ -157,8 +217,11 @@ Uso:
         --dir <caminho>           Raiz do repositorio (padrao: diretorio atual)
         --catalog-dir <caminho>   Diretorio do catalogo (padrao: morphix_ds_catalog)
         --default-branch <nome>   Branch base das PRs (padrao: main)
-        --ref <tag|branch>        Versao dos reusable workflows (padrao: v0.2.0)
+        --ref <tag|branch>        Versao dos reusable workflows (padrao: v0.3.0)
         --with-example            Cria lib/main.dart e sample_button_preview.dart iniciais
         --force                   Sobrescreve arquivos existentes
+
+  dart run morphix doctor [--dir <caminho>] [--config <arquivo>] [--json]
+      Diagnostica morphix.yaml, Flutter Web, sincronizacao @MorphixPreview e GitHub Actions.
 ''');
 }

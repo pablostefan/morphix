@@ -15,6 +15,7 @@ import {
   Tablet,
 } from 'lucide-react';
 import type {
+  BrandPresetOption,
   CompareMode,
   StageBackground,
   StageTheme,
@@ -27,6 +28,7 @@ import { resolveViewportDimensions } from '../lib/urlState';
 interface CompareToolbarProps {
   view: StudioView;
   urlState: UrlState;
+  availableBrands: BrandPresetOption[];
   knobsCount: number;
   knobsOpen: boolean;
   onToggleKnobs: () => void;
@@ -34,6 +36,7 @@ interface CompareToolbarProps {
   onChangeViewport: (preset: ViewportPreset) => void;
   onToggleRotate: () => void;
   onChangeStageTheme: (theme: StageTheme) => void;
+  onChangeBrand: (brand: string) => void;
   onChangeTextScale: (scale: number) => void;
   onChangeBackground: (bg: StageBackground) => void;
   onChangeZoom: (zoom: number) => void;
@@ -61,6 +64,7 @@ const COMPARE_MODES: Array<{
 export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   view,
   urlState,
+  availableBrands,
   knobsCount,
   knobsOpen,
   onToggleKnobs,
@@ -68,6 +72,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   onChangeViewport,
   onToggleRotate,
   onChangeStageTheme,
+  onChangeBrand,
   onChangeTextScale,
   onChangeBackground,
   onChangeZoom,
@@ -182,6 +187,23 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
             Dark
           </button>
         </div>
+
+        {availableBrands.length > 1 && (
+          <select
+            id="select-stage-brand"
+            className="toolbar-select"
+            aria-label="Marca / tema"
+            title="Marca / preset de tema"
+            value={urlState.brand ?? availableBrands[0].id}
+            onChange={(e) => onChangeBrand(e.target.value)}
+          >
+            {availableBrands.map((b) => (
+              <option key={b.id} value={b.id}>
+                Marca: {b.name}
+              </option>
+            ))}
+          </select>
+        )}
 
         <select
           id="select-text-scale"

@@ -96,7 +96,7 @@ MorphixInitResult runMorphixInit({
   required Directory rootDir,
   String catalogDir = 'morphix_ds_catalog',
   String defaultBranch = 'main',
-  String workflowRef = 'v0.2.0',
+  String workflowRef = 'v0.3.0',
   bool withExample = false,
   bool force = false,
 }) {
@@ -106,7 +106,7 @@ MorphixInitResult runMorphixInit({
   final effectiveBranch =
       defaultBranch.trim().isEmpty ? 'main' : defaultBranch.trim();
   final effectiveRef =
-      workflowRef.trim().isEmpty ? 'v0.2.0' : workflowRef.trim();
+      workflowRef.trim().isEmpty ? 'v0.3.0' : workflowRef.trim();
 
   final detectedWidgetsDirs = detectWidgetsDirs(
     rootDir,
@@ -138,6 +138,17 @@ default_branch: $effectiveBranch
 flutter_channel: stable
 widgets_dirs:
 $widgetsYamlLines
+
+diff:
+  themes:
+    - light
+    - dark
+  viewport: 600x380
+  text_scale: 1.0
+  threshold: 0.12
+  max_allowed_percent: 0
+  fail_on_changes: false
+  approval_label: morphix-approved
 ''');
 
   writeManagedFile('.github/workflows/morphix.yml', '''
@@ -149,18 +160,22 @@ on:
       - $effectiveBranch
   pull_request:
     types: [opened, synchronize, reopened, closed]
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: write
   pull-requests: write
+  checks: write
+  issues: write
 
 concurrency:
-  group: morphix-\${{ github.workflow }}-\${{ github.ref }}
+  group: morphix-\${{ github.workflow }}-\${{ github.event_name }}-\${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   morphix:
-    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
     uses: pablostefan/morphix/.github/workflows/reusable-preview.yml@$effectiveRef
     with:
       config_path: morphix.yaml
@@ -169,6 +184,12 @@ jobs:
   morphix-cleanup:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
     uses: pablostefan/morphix/.github/workflows/reusable-cleanup.yml@$effectiveRef
+    with:
+      config_path: morphix.yaml
+
+  morphix-approve:
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request != null
+    uses: pablostefan/morphix/.github/workflows/reusable-approve.yml@$effectiveRef
     with:
       config_path: morphix.yaml
 ''');
