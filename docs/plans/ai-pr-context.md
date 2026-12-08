@@ -222,10 +222,18 @@ Pedido do Pablo (08/12/2026): um MCP para tirar dúvidas sobre uma PR, gerar rel
 | `morphix_dependents(symbol, pr?)` | Quem depende de um símbolo ou componente, pelo `graph.json` (Head da PR ou da main) | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images(pr, component, story, theme)` | URLs de Base, Head e Diff (e os bytes se o cliente aceitar imagem) | "Mostre o antes e depois do Primary" |
 
-Também publica o relatório como **resource** (`morphix://pr/<n>/impact-report`) e um **prompt** "revisar PR" que encadeia `morphix_pr_summary` e `morphix_component`. O mesmo relatório sai do CLI sem MCP: `dart run morphix report --pr <n>` grava `impact-report.md`, que o `morphix ci` também pode publicar no resumo do job.
+Também publica o relatório como **resource** (`morphix://pr/<n>/impact-report`) e um **prompt** "revisar PR" que encadeia `morphix_pr_summary` e `morphix_component`. O mesmo relatório sai do CLI sem MCP: `morphix_mcp report --pr <n> [--out impact-report.md]`, que o `morphix ci` também pode publicar no resumo do job (follow-up, fora do M1).
+
+Detalhes fixados na implementação do M1:
+
+- **Relatório pelo CLI do `morphix_mcp`, não do `morphix`.** A renderização e a leitura por HTTPS ficam no pacote isolado; repetir isso em `packages/morphix` (que só usa `dart:io`) duplicaria o código. Sem `--out`, o Markdown vai para o stdout (dá para `>> $GITHUB_STEP_SUMMARY`).
+- **Instalação global**, porque o pacote não entra no `pubspec` do app: `dart pub global activate --source git https://github.com/pablostefan/morphix --git-path packages/morphix_mcp --git-ref main`; os clientes chamam `dart pub global run morphix_mcp` (ou `morphix_mcp`, com o bin do pub-cache no `PATH`) na pasta do projeto. Comandos por cliente no `docs/mcp.md`.
+- **Arquivos lidos do preview do Head** (`?v=<sha curto>`): `morphix_manifest.json`, `morphix-review.json`, `morphix-diff/report.json`, `morphix-graph/graph.json` e `morphix-graph/impact.json` (publicado a partir do M1, ver `impact-graph.md`). Da API: `pulls/{n}`, `pulls/{n}/files` (até 300 arquivos) e o check run `Morphix Visual Review`. Cada arquivo ausente vira aviso, nunca erro.
+- **Configuração** (sem chave nova no `morphix.yaml`): repositório por `--repo`, `MORPHIX_REPO`, `GITHUB_REPOSITORY` ou remote `origin`; URL dos previews por `--previews-url`, `MORPHIX_PREVIEWS_URL`, `previews.public_url` ou o padrão do `gh-pages`; token por `GITHUB_TOKEN` ou `GH_TOKEN` (opcional em repositório público), enviado só para a API do GitHub e nunca em log.
+- **Textos em pt-BR** (padrão da pergunta 5); o título, a descrição, o diff e os nomes vindos dos arquivos publicados saem escapados ou dentro de bloco cercado, com o aviso de dado não confiável.
 
 **Uso nos clientes** (registrar o servidor uma vez; os comandos exatos dos arquivos de configuração entram no `docs/mcp.md`, conferindo a documentação de cada cliente):
-- Claude Code: `claude mcp add morphix -- dart run morphix_mcp` na pasta do projeto.
+- Claude Code: `claude mcp add morphix -- dart pub global run morphix_mcp` na pasta do projeto.
 - Cursor: entrada `morphix` em `.cursor/mcp.json` com o mesmo comando.
 - Antigravity: entrada no arquivo de servidores MCP do editor com o mesmo comando (verificar o caminho na documentação atual antes de escrever o `docs/mcp.md`).
 

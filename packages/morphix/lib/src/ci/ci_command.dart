@@ -278,7 +278,7 @@ class CiRunner {
         changedFiles: changed,
         maxDepth: config.graph.maxDepth,
         globals: config.graph.globals,
-        outFile: '$workDir/graph-impact.json',
+        outFile: '${headDir.path}/$graphDirName/$impactFileName',
       );
       return impact.onlyComponents(componentIds);
     } on Object catch (e) {

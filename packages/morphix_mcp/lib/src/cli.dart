@@ -1,0 +1,143 @@
+import 'dart:io';
+
+import 'package:args/args.dart';
+import 'package:dart_mcp/stdio.dart';
+import 'package:http/http.dart' as http;
+
+import 'graph.dart';
+import 'project.dart';
+import 'render.dart';
+import 'server.dart';
+import 'service.dart';
+import 'snapshot.dart';
+import 'sources.dart';
+
+const _usage = '''
+morphix_mcp: servidor MCP (stdio) só de leitura e relatório de impacto.
+
+Uso:
+  morphix_mcp [serve] [opções]          inicia o servidor MCP por stdio
+  morphix_mcp report --pr <n> [opções]  imprime o relatório de impacto
+
+Opções:
+  --root <pasta>          pasta do projeto com morphix.yaml (padrão: atual)
+  --repo <dono/nome>      repositório no GitHub (padrão: remote origin)
+  --previews-url <url>    URL pública dos previews (padrão: morphix.yaml)
+  --pr <n|link>           PR do relatório (report)
+  --out <arquivo>         grava o relatório no arquivo (report)
+
+Ambiente: GITHUB_TOKEN (ou GH_TOKEN) para a API do GitHub, opcional em
+repositório público; MORPHIX_REPO, MORPHIX_PREVIEWS_URL, GITHUB_API_URL.
+''';
+
+/// [url] without user info, query or fragment (for logs).
+String redactUrl(String url) {
+  final u = Uri.tryParse(url);
+  if (u == null || !u.hasScheme) return '(URL inválida)';
+  return Uri(
+    scheme: u.scheme,
+    host: u.host,
+    port: u.hasPort ? u.port : null,
+    path: u.path,
+  ).toString();
+}
+
+ArgParser _parser() => ArgParser()
+  ..addOption('root')
+  ..addOption('repo')
+  ..addOption('previews-url')
+  ..addOption('pr')
+  ..addOption('out')
+  ..addFlag('help', abbr: 'h', negatable: false);
+
+/// Entry point of `bin/morphix_mcp.dart`. Returns the exit code; in
+/// `serve` mode it completes when the client closes stdin. Never writes to
+/// stdout in `serve` mode (it carries the protocol).
+Future<int> runCli(
+  List<String> args, {
+  Map<String, String>? env,
+  http.Client? client,
+}) async {
+  final ArgResults a;
+  try {
+    a = _parser().parse(args);
+  } on FormatException catch (e) {
+    stderr.writeln('${e.message}\n\n$_usage');
+    return 64;
+  }
+  if (a.flag('help')) {
+    stdout.write(_usage);
+    return 0;
+  }
+  final command = a.rest.isEmpty ? 'serve' : a.rest.first;
+  if (command != 'serve' && command != 'report') {
+    stderr.writeln('Comando desconhecido: $command\n\n$_usage');
+    return 64;
+  }
+  final e = env ?? Platform.environment;
+  final MorphixProject project;
+  try {
+    project = MorphixProject.load(
+      root: a.option('root') ?? Directory.current.path,
+      env: e,
+      repoOverride: a.option('repo'),
+      previewsUrlOverride: a.option('previews-url'),
+    );
+  } on MorphixMcpException catch (err) {
+    stderr.writeln(err.message);
+    return 65;
+  }
+  final httpClient = client ?? http.Client();
+  final loader = PrLoader(
+    project: project,
+    github: GitHubApi(
+      httpClient,
+      apiUrl: project.apiUrl,
+      token: e['GITHUB_TOKEN'] ?? e['GH_TOKEN'],
+    ),
+    store: PreviewStore(httpClient, baseUrl: project.previewsUrl),
+  );
+
+  if (command == 'report') {
+    final pr = a.option('pr');
+    if (pr == null || pr.isEmpty) {
+      stderr.writeln('report precisa de --pr <n>.\n\n$_usage');
+      return 64;
+    }
+    try {
+      final s = await loader.load(pr);
+      final graphJson = await s.graph();
+      final md = renderImpactReport(
+        s,
+        graph: graphJson == null ? null : GraphIndex.fromJson(graphJson),
+      );
+      final out = a.option('out');
+      if (out == null) {
+        stdout.write(md);
+      } else {
+        File(out).writeAsStringSync(md);
+        stderr.writeln('Relatório gravado em $out');
+      }
+      return 0;
+    } on MorphixMcpException catch (err) {
+      stderr.writeln(err.message);
+      return 1;
+    } finally {
+      if (client == null) httpClient.close();
+    }
+  }
+
+  // stdout carries the protocol: the only log line goes to stderr, without
+  // credentials that a previews URL may embed.
+  stderr.writeln(
+    'morphix_mcp: ${project.repo}, previews '
+    '${project.previewsUrl.isEmpty ? '(sem URL pública)' : redactUrl(project.previewsUrl)}',
+  );
+  final server = MorphixMcpServer(
+    stdioChannel(input: stdin, output: stdout),
+    service: MorphixService(loader),
+  );
+  await server.done;
+  if (client == null) httpClient.close();
+  return 0;
+}
