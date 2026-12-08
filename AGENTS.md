@@ -12,6 +12,7 @@ Morphix: SDK Flutter (`@Morphix`, `@Story`, knobs, CLI `generate | init | doctor
 | --- | --- |
 | `packages/morphix/` | SDK e CLI. `lib/src/generator/` (scanner de texto, catálogo escondido), `lib/src/ci/` (pipeline de PR), `lib/src/ui/` (app de catálogo) |
 | `packages/morphix_annotations/` | Anotações `@Morphix`, `@Story`, `@MorphixTheme` |
+| `packages/morphix_mcp/` | Servidor MCP só leitura (stdio) e `report`; isolado, não é dependência de `packages/morphix` |
 | `studio/` | Morphix Studio (Vite + React + TypeScript) |
 | `tools/visual-diff/` | Runner Node (Playwright + pixelmatch) que gera `morphix-diff/report.json` |
 | `morphix_design_system/` | DS de exemplo usado para dogfooding |
@@ -26,6 +27,7 @@ cd packages/morphix && flutter pub get && flutter analyze && flutter test
 cd morphix_design_system && flutter pub get && flutter test && dart run morphix generate
 cd studio && npm ci && npm test && npm run build
 cd tools/visual-diff && npm ci && npm test
+cd packages/morphix_mcp && dart pub get && dart analyze && dart test
 ```
 
 O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `morphix` faz dogfooding da action (`uses: ./`).

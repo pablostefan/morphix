@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -11,12 +12,21 @@ const fixtureSlug = 'feat-button-radius';
 
 /// Serves `test/fixtures/<dir>`: the GitHub API (`pull.json`, `files.json`,
 /// `check_runs.json`) and the published preview files of [fixtureSlug] and
-/// `main` (by file name). Files listed in [missing] answer 404. Every
-/// request is recorded in [requests].
+/// `main` (by file name). Files listed in [missing] answer 404. A file in
+/// [overlay] (a second fixture folder) wins over [dir], and an entry of
+/// [overrides] (file name to content) wins over both. Every request is
+/// recorded in [requests].
 class FixtureHttp {
-  FixtureHttp({this.dir = 'test/fixtures/pr12', this.missing = const {}});
+  FixtureHttp({
+    this.dir = 'test/fixtures/pr12',
+    this.overlay,
+    this.overrides = const {},
+    this.missing = const {},
+  });
 
   final String dir;
+  final String? overlay;
+  final Map<String, String> overrides;
   final Set<String> missing;
   final requests = <http.BaseRequest>[];
 
@@ -43,26 +53,40 @@ class FixtureHttp {
     if (file == null || missing.contains(file)) {
       return http.Response('not found', 404);
     }
-    final f = File('$dir/$file');
+    final inline = overrides[file];
+    if (inline != null) return http.Response.bytes(utf8.encode(inline), 200);
+    final layered = overlay == null ? null : File('$overlay/$file');
+    final f = layered != null && layered.existsSync()
+        ? layered
+        : File('$dir/$file');
     if (!f.existsSync()) return http.Response('not found', 404);
     return http.Response.bytes(f.readAsBytesSync(), 200);
   });
 
-  MorphixService service({String token = 'secret-token'}) {
-    const project = MorphixProject(
-      repo: fixtureRepo,
-      previewsUrl: fixturePreviews,
-    );
-    return MorphixService(
-      PrLoader(
-        project: project,
-        github: GitHubApi(
-          client,
-          apiUrl: 'https://api.github.com',
-          token: token,
-        ),
-        store: PreviewStore(client, baseUrl: project.previewsUrl),
-      ),
-    );
-  }
+  /// A loader over this fixture; [previewsUrl] empty means no public URL.
+  PrLoader loader({
+    String token = 'secret-token',
+    String previewsUrl = fixturePreviews,
+    DateTime Function()? now,
+    Duration ttl = const Duration(seconds: 60),
+  }) => PrLoader(
+    project: MorphixProject(repo: fixtureRepo, previewsUrl: previewsUrl),
+    github: GitHubApi(client, apiUrl: 'https://api.github.com', token: token),
+    store: PreviewStore(client, baseUrl: previewsUrl),
+    now: now,
+    ttl: ttl,
+  );
+
+  MorphixService service({String token = 'secret-token'}) =>
+      MorphixService(loader(token: token));
+
+  /// The snapshot of PR 12.
+  Future<PrSnapshot> snapshot({String token = 'secret-token'}) =>
+      loader(token: token).load('12');
 }
+
+/// A fixture file of `pr12` decoded, for tests that tweak it.
+Map<String, Object?> fixtureJson(
+  String name, {
+  String dir = 'test/fixtures/pr12',
+}) => jsonDecode(File('$dir/$name').readAsStringSync()) as Map<String, Object?>;
