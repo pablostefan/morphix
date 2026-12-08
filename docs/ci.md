@@ -180,16 +180,16 @@ graph:
 Na PR, o CLI analisa o pacote de `package_dir` com uma ferramenta isolada em `.dart_tool/morphix/graph/`. O `analyzer` não entra no `pubspec.lock` do app. O grafo do Head é comparado com o do Base pelo hash de cada declaração, então editar só um comentário não conta como mudança. Depois, o CLI lista os componentes que dependem do que mudou, até `max_depth`, com o caminho:
 
 ```
-DsCard via ds_button: DsCard → DsButton
+- **Card** (`ds_card`) via ds_button: DsCard → DsButton
 ```
 
-Tema (`Theme.of(context)`, funções com `@MorphixTheme` ou que retornam `ThemeData`) e os nomes em `globals` não listam dependentes: geram uma linha só, "mudança global em N componentes".
+Tema (`Theme.of(context)`, funções com `@MorphixTheme` ou que retornam `ThemeData`) e os nomes em `globals` não listam dependentes: geram uma linha só, como "**Global change:** `DsTheme` changed, affecting 12 components.".
 
 O Base vem do `morphix-graph/graph.json` publicado com o preview da branch padrão (gerado no push para ela) ou é construído localmente. Sem nenhum dos dois, o CLI usa só o Head: toda declaração dos arquivos alterados conta como alterada, e o comentário traz a nota `MX-802`.
 
 O grafo e o bloco "Impact" do comentário nunca bloqueiam a PR. O gate continua sendo o diff visual.
 
-A primeira análise resolve o SDK do Flutter, o que leva cerca de 20 s. As execuções seguintes usam o cache em `.dart_tool/morphix/graph/cache/`.
+A primeira análise resolve o SDK do Flutter, o que leva cerca de 20 s. O grafo fica em cache em `.dart_tool/morphix/graph/cache/` (chave: fontes do pacote, locks, fontes do `morphix_graph` quando local e versão do Dart). O cache só persiste onde o `.dart_tool` sobrevive, ou seja, em execuções locais; os caches de CI não o incluem, então lá cada execução refaz a análise.
 
 ## Aprovação
 

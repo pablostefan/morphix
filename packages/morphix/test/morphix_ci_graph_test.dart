@@ -231,5 +231,12 @@ graph:
     ).firstMatch(pubspec)!.group(1)!;
     expect(deps, isNot(contains('analyzer')));
     expect(deps, isNot(contains('morphix_graph')));
+
+    final lock = File('../../morphix_design_system/pubspec.lock');
+    if (lock.existsSync()) {
+      final text = lock.readAsStringSync();
+      expect(text, isNot(contains('  analyzer:')));
+      expect(text, isNot(contains('  morphix_graph:')));
+    }
   });
 }

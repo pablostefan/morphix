@@ -1,6 +1,6 @@
 # Grafo de impacto
 
-**Estado:** G0 feito (dartograph no-go). G1 em andamento: extrator, CLI e diff em `packages/morphix_graph`; falta `ci_graph.dart`, bloco do comentário e docs. Auditado contra o código em 08/12/2026.
+**Estado:** G0 feito (dartograph no-go). G1 implementado, pendente de validação em PR (próximo: G1.5/G2; para a IA, o próximo é A0). Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0).
 **Alimenta:** [ai-pr-context.md](ai-pr-context.md) (causa da mudança e arquivos do diff).
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw).

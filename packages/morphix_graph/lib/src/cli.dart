@@ -3,7 +3,7 @@
 ///
 /// ```text
 /// morphix_graph build  --root <pkg> [--include lib]... [--global Name]...
-///                      [--sha <sha>] [--out graph.json]
+///                      [--sha <sha>] [--sdk <dart sdk>] [--out graph.json]
 /// morphix_graph impact --head <graph.json> [--base <graph.json>]
 ///                      [--changed <path>]... [--changed-from <file>]
 ///                      [--max-depth 3] [--global Name]... [--out impact.json]

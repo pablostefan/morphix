@@ -207,7 +207,7 @@ void main() {
         expect(card.via, ['ds_button']);
         expect(card.path.last, 'DsButton');
         expect(card.path.first, anyOf('DsCard', '_DsCardState'));
-        expect(r.components['ds_picker'], isNull);
+        expect(r.components['ds_picker']!.uncertain, isTrue);
         final picker = r.dependents.where((d) => d.name == 'DsPicker');
         expect(picker, isNotEmpty);
         expect(picker.every((d) => d.uncertain), isTrue);

@@ -30,10 +30,8 @@ CommentDetails? buildImpactDetails(
     if (count > 0) '$count ${count == 1 ? 'dependent' : 'dependents'}',
     if (impact.hasGlobal) 'global change',
   ];
-  final paragraphs = [
-    for (final g in impact.globals) _globalLine(g),
-    if (impact.changed.isNotEmpty) _changedLine(impact.changed),
-  ];
+  final globals = [for (final g in impact.globals) _globalLine(g)];
+  final changed = impact.changed.isEmpty ? null : _changedLine(impact.changed);
   String line(MapEntry<String, ImpactComponent> e) =>
       _componentLine(e.key, e.value, titles[e.key]);
   final certain = [
@@ -48,7 +46,8 @@ CommentDetails? buildImpactDetails(
     block: CommentBlock.impact,
     summary: 'Impact (${parts.join(', ')})',
     items: count + impact.globals.length,
-    render: (budget) => _renderImpact(paragraphs, certain, uncertain, budget),
+    render: (budget) =>
+        _renderImpact(globals, changed, certain, uncertain, budget),
   );
 }
 
@@ -88,23 +87,26 @@ String _componentLine(String id, ImpactComponent c, String? title) {
 String _impactTail(int hidden) =>
     '…and $hidden more, see them in Morphix Studio.';
 
-/// Entries are the global/changed paragraphs, then the certain list, then
-/// the uncertain list (folded). Keeps the longest prefix that fits [budget]
-/// with the "…and K more" line; when nothing fits, returns a string longer
-/// than [budget] so the caller falls back to its stub.
+/// Entries are the global lines, then the certain list, then the uncertain
+/// list (folded); the "Changed:" paragraph always follows the globals and is
+/// not counted. Keeps the longest prefix that fits [budget] with the
+/// "…and K more" line; when no entry fits, returns a string longer than
+/// [budget] so the caller falls back to its stub.
 String _renderImpact(
-  List<String> paragraphs,
+  List<String> globals,
+  String? changed,
   List<String> certain,
   List<String> uncertain,
   int budget,
 ) {
-  final total = paragraphs.length + certain.length + uncertain.length;
+  final total = globals.length + certain.length + uncertain.length;
   String compose(int n) {
-    final p = paragraphs.take(n).toList();
-    final c = certain.take(n - p.length).toList();
-    final u = uncertain.take(n - p.length - c.length).toList();
+    final g = globals.take(n).toList();
+    final c = certain.take(n - g.length).toList();
+    final u = uncertain.take(n - g.length - c.length).toList();
     return [
-      ...p,
+      ...g,
+      ?changed,
       if (c.isNotEmpty) c.join('\n'),
       if (u.isNotEmpty)
         '<details><summary>Possibly affected (widget picked at runtime): '
@@ -117,8 +119,7 @@ String _renderImpact(
     final text = compose(n);
     if (text.length <= budget) return text;
   }
-  final tail = _impactTail(total);
-  return tail.length <= budget ? tail : '$tail${' ' * (budget + 1)}';
+  return ' ' * (budget + 1);
 }
 
 /// Roles of `components.<id>.impact.role` in `morphix-review.json`.
@@ -270,6 +271,8 @@ class ImpactComponent {
 }
 
 /// Parsed `impact.json` (output of `morphix_graph impact`).
+///
+/// `dependents` and `maxDepth` are not rendered yet: groundwork for G2.
 class GraphImpact {
   const GraphImpact({
     required this.baseAvailable,

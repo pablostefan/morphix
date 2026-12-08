@@ -56,10 +56,14 @@ String renderGraphToolPubspec({String? localPath, String ref = 'main'}) {
 
 /// The prepared isolated tool package.
 class GraphTool {
-  const GraphTool(this.dir);
+  const GraphTool(this.dir, {this.localPath});
 
   /// Absolute folder with the tool `pubspec.yaml`.
   final String dir;
+
+  /// Checkout of `morphix_graph` the tool depends on by path, or null when
+  /// it comes from git.
+  final String? localPath;
 }
 
 /// Writes the tool pubspec under [rootDir] and resolves it with
@@ -95,7 +99,7 @@ Future<GraphTool> prepareGraphTool({
       failCode: MorphixCiCode.graphFailed,
     );
   }
-  return GraphTool(dir.path);
+  return GraphTool(dir.path, localPath: localPath);
 }
 
 /// Builds the structural graph of the package at [packageRoot] into
@@ -108,7 +112,6 @@ Future<void> buildStructuralGraph(
   required String outFile,
 }) async {
   final watch = Stopwatch()..start();
-  logStep('Impact graph');
   final root = Directory(packageRoot).absolute.path;
   final out = File(outFile).absolute;
   out.parent.createSync(recursive: true);
@@ -127,6 +130,7 @@ Future<void> buildStructuralGraph(
     toolDir: tool.dir,
     packageRoot: root,
     globals: globals,
+    toolSourcesDir: tool.localPath,
   );
   final cacheDir = Directory('${tool.dir}/cache');
   final cached = File('${cacheDir.path}/$key.json');
@@ -179,13 +183,16 @@ void _pruneCache(Directory dir) {
   }
 }
 
-/// Cache key of a graph: FNV-1a 64 bits over the tool pubspec and lock, the
-/// package lock, [globals] and every `.dart` file of `<packageRoot>/lib`
-/// (relative path and bytes). The commit sha is not part of it.
+/// Cache key of a graph: FNV-1a 64 bits over the Dart version, the tool
+/// pubspec and lock, the package lock, [globals], every `.dart` file of
+/// `<packageRoot>/lib` and, when the tool is a local checkout
+/// ([toolSourcesDir]), its `pubspec.yaml` and `lib/**/*.dart` (relative path
+/// and bytes). The commit sha is not part of it.
 String graphCacheKey({
   required String toolDir,
   required String packageRoot,
   required List<String> globals,
+  String? toolSourcesDir,
 }) {
   final hash = _Fnv64();
   void addFile(String path, String label) {
@@ -195,14 +202,16 @@ String graphCacheKey({
       ..addBytes(f.existsSync() ? f.readAsBytesSync() : const []);
   }
 
+  hash.addString('dart:${Platform.version}');
   addFile('$toolDir/pubspec.yaml', 'tool/pubspec.yaml');
   addFile('$toolDir/pubspec.lock', 'tool/pubspec.lock');
   addFile('$packageRoot/pubspec.lock', 'package/pubspec.lock');
   for (final g in globals) {
     hash.addString('global:$g');
   }
-  final lib = Directory('$packageRoot/lib');
-  if (lib.existsSync()) {
+  void addDartFiles(String base, String label) {
+    final lib = Directory('$base/lib');
+    if (!lib.existsSync()) return;
     final root = lib.absolute.path.replaceAll('\\', '/');
     final files = [
       for (final e in lib.listSync(recursive: true, followLinks: false))
@@ -210,8 +219,14 @@ String graphCacheKey({
           e.absolute.path.replaceAll('\\', '/'),
     ]..sort();
     for (final path in files) {
-      addFile(path, path.substring(root.length));
+      addFile(path, '$label${path.substring(root.length)}');
     }
+  }
+
+  addDartFiles(packageRoot, 'lib');
+  if (toolSourcesDir != null) {
+    addFile('$toolSourcesDir/pubspec.yaml', 'graph/pubspec.yaml');
+    addDartFiles(toolSourcesDir, 'graph');
   }
   return hash.hex;
 }
@@ -310,8 +325,11 @@ List<String> packageRelativePaths(
   ];
 }
 
-String _normalize(String path) =>
-    path.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
+String _normalize(String path) {
+  final dir = Directory(path);
+  final real = dir.existsSync() ? dir.resolveSymbolicLinksSync() : path;
+  return real.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
+}
 
 /// The `axes.impact` summary of `morphix-review.json`.
 ReviewAxis impactReviewAxis(GraphImpact impact) => ReviewAxis(

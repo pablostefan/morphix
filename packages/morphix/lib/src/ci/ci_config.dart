@@ -103,7 +103,7 @@ class GraphConfig {
   /// How many dependency hops the impact follows (>= 1).
   final int maxDepth;
 
-  /// Extra symbols (`file#Name`) treated as global nodes.
+  /// Extra declaration names (or ids) treated as global nodes.
   final List<String> globals;
 
   /// `auto`, `always` or `never`. Read and validated only; used in G2.

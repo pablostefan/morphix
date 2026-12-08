@@ -214,8 +214,8 @@ class CiRunner {
   }
 
   /// Builds the structural graph of [packageRoot] into [outFile] with the
-  /// isolated `morphix_graph` tool.
-  Future<void> _buildGraph({
+  /// isolated `morphix_graph` tool, which it returns for further runs.
+  Future<GraphTool> _buildGraph({
     required String packageRoot,
     required String sha,
     required String outFile,
@@ -231,6 +231,7 @@ class CiRunner {
       globals: config.graph.globals,
       outFile: outFile,
     );
+    return tool;
   }
 
   /// Impact of the PR on the Head components, or null (with a note) when the
@@ -244,8 +245,9 @@ class CiRunner {
     required List<String> notes,
   }) async {
     try {
+      logStep('Impact graph');
       final headGraph = '${headDir.path}/$graphDirName/$graphFileName';
-      await _buildGraph(
+      final tool = await _buildGraph(
         packageRoot: config.commandDir,
         sha: ctx.sha,
         outFile: headGraph,
@@ -257,7 +259,7 @@ class CiRunner {
         logWarn(e.toString());
         notes.add('${e.message} ${e.code.fix}');
       }
-      List<String>? changed;
+      var changed = const <String>[];
       if (files.isNotEmpty) {
         final repoRoot = runCapture('git', [
           'rev-parse',
@@ -268,11 +270,9 @@ class CiRunner {
           repoRoot: repoRoot ?? config.rootDir,
           packageRoot: config.commandDir,
         );
-      } else if (!hasBaseGraph) {
-        changed = const [];
       }
       final impact = await computeGraphImpact(
-        await prepareGraphTool(rootDir: config.rootDir, ref: studioRef),
+        tool,
         headGraph: headGraph,
         baseGraph: hasBaseGraph ? baseFile : null,
         changedFiles: changed,
@@ -282,9 +282,10 @@ class CiRunner {
       );
       return impact.onlyComponents(componentIds);
     } on Object catch (e) {
-      final err = e is MorphixCiError
-          ? e
-          : MorphixCiError.of(MorphixCiCode.graphFailed, detail: '$e');
+      final err = MorphixCiError.of(
+        MorphixCiCode.graphFailed,
+        detail: e is MorphixCiError ? e.message : '$e',
+      );
       logWarn(err.toString());
       notes.add('${err.message} ${err.code.fix}');
       return null;
@@ -401,6 +402,11 @@ class CiRunner {
     final baseDir = Directory('$workDir/base');
     var hasBase = false;
     var publishBase = false;
+    var hasBaseGraphSource = false;
+    if (!config.diff.enabled && config.graph.enabled) {
+      logStep('Fetching published Base (${ctx.baseSlug})');
+      hasBaseGraphSource = await target.fetchBranch(ctx.baseSlug, baseDir);
+    }
     if (config.diff.enabled) {
       final mode = config.diff.baseBuild;
       if (mode != 'local') {
@@ -437,7 +443,7 @@ class CiRunner {
         ? await _impact(
             headDir: headDir,
             baseDir: baseDir,
-            hasBase: hasBase,
+            hasBase: hasBase || hasBaseGraphSource,
             files: files,
             componentIds: {for (final c in headComps) '${c['id']}'},
             notes: notes,

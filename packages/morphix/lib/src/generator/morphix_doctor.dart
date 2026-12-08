@@ -158,8 +158,8 @@ MorphixDoctorReport runMorphixDoctor({
             'graph: ${axis(config.graph.enabled)}, ai: ${axis(config.ai.enabled)}, '
             'figma: ${axis(config.figma.enabled)}',
         hint:
-            'Nesta versao o bloco so e lido; o eixo e implementado pelos '
-            'planos em docs/plans.',
+            'Nesta versao so os blocos ai e figma sao apenas lidos; o graph '
+            'ja roda. Os eixos restantes seguem os planos em docs/plans.',
       ),
     );
   }
