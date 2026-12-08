@@ -152,6 +152,7 @@ void main() {
 
   group('init', () {
     test('defaults to hidden catalog with the package detected', () {
+      Directory('${root.path}/lib').deleteSync(recursive: true);
       Directory(
         '${root.path}/packages/ds/lib/src/widgets',
       ).createSync(recursive: true);
