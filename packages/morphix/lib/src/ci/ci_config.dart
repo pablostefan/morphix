@@ -89,12 +89,25 @@ class DiffConfig {
   final String baseBuild;
 }
 
-/// Impact graph axis. Only the on/off switch is read in this phase; the
-/// remaining keys belong to `docs/plans/impact-graph.md`.
+/// Impact graph axis (docs/plans/impact-graph.md).
 class GraphConfig {
-  const GraphConfig({this.enabled = false});
+  const GraphConfig({
+    this.enabled = false,
+    this.maxDepth = 3,
+    this.globals = const [],
+    this.commentMermaid = 'auto',
+  });
 
   final bool enabled;
+
+  /// How many dependency hops the impact follows (>= 1).
+  final int maxDepth;
+
+  /// Extra symbols (`file#Name`) treated as global nodes.
+  final List<String> globals;
+
+  /// `auto`, `always` or `never`. Read and validated only; used in G2.
+  final String commentMermaid;
 }
 
 /// AI PR context axis. Only the on/off switch is read in this phase; the
@@ -263,7 +276,7 @@ class MorphixCiConfig {
         ghPagesBranch: _str(previews['branch'], 'gh-pages'),
         bucket: bucket,
       ),
-      graph: GraphConfig(enabled: _axisEnabled(map['graph'], 'graph')),
+      graph: _graphConfig(map['graph']),
       ai: AiConfig(enabled: _axisEnabled(map['ai'], 'ai')),
       figma: FigmaConfig(enabled: _axisEnabled(map['figma'], 'figma')),
     );
@@ -314,6 +327,34 @@ bool _axisEnabled(Object? block, String key) {
       detail: '$key.enabled "$raw" must be true or false.',
     ),
   };
+}
+
+GraphConfig _graphConfig(Object? block) {
+  final enabled = _axisEnabled(block, 'graph');
+  final map = _map(block);
+  final depthRaw = _str(map['max_depth']);
+  final maxDepth = depthRaw.isEmpty ? 3 : int.tryParse(depthRaw);
+  if (maxDepth == null || maxDepth < 1) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'graph.max_depth "$depthRaw" must be an integer >= 1.',
+    );
+  }
+  final mermaid = _str(map['comment_mermaid'], 'auto').toLowerCase();
+  if (mermaid != 'auto' && mermaid != 'always' && mermaid != 'never') {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'graph.comment_mermaid "$mermaid" must be auto, always or '
+          'never.',
+    );
+  }
+  return GraphConfig(
+    enabled: enabled,
+    maxDepth: maxDepth,
+    globals: _list(map['globals']),
+    commentMermaid: mermaid,
+  );
 }
 
 double _double(Object? value, double fallback) =>

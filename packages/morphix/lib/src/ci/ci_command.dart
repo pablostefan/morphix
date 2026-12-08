@@ -8,6 +8,8 @@ import 'ci_context.dart';
 import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_feedback.dart';
+import 'ci_graph.dart';
+import 'ci_impact.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
 import 'ci_review.dart';
@@ -211,6 +213,84 @@ class CiRunner {
     return dest;
   }
 
+  /// Builds the structural graph of [packageRoot] into [outFile] with the
+  /// isolated `morphix_graph` tool.
+  Future<void> _buildGraph({
+    required String packageRoot,
+    required String sha,
+    required String outFile,
+  }) async {
+    final tool = await prepareGraphTool(
+      rootDir: config.rootDir,
+      ref: studioRef,
+    );
+    await buildStructuralGraph(
+      tool,
+      packageRoot: packageRoot,
+      sha: sha,
+      globals: config.graph.globals,
+      outFile: outFile,
+    );
+  }
+
+  /// Impact of the PR on the Head components, or null (with a note) when the
+  /// tool fails. Never stops the visual diff or the publish.
+  Future<GraphImpact?> _impact({
+    required Directory headDir,
+    required Directory baseDir,
+    required bool hasBase,
+    required List<String> files,
+    required Set<String> componentIds,
+    required List<String> notes,
+  }) async {
+    try {
+      final headGraph = '${headDir.path}/$graphDirName/$graphFileName';
+      await _buildGraph(
+        packageRoot: config.commandDir,
+        sha: ctx.sha,
+        outFile: headGraph,
+      );
+      final baseFile = '${baseDir.path}/$graphDirName/$graphFileName';
+      final hasBaseGraph = hasBase && File(baseFile).existsSync();
+      if (!hasBaseGraph) {
+        final e = MorphixCiError.of(MorphixCiCode.graphBaseUnavailable);
+        logWarn(e.toString());
+        notes.add('${e.message} ${e.code.fix}');
+      }
+      List<String>? changed;
+      if (files.isNotEmpty) {
+        final repoRoot = runCapture('git', [
+          'rev-parse',
+          '--show-toplevel',
+        ], workingDirectory: config.rootDir);
+        changed = packageRelativePaths(
+          files,
+          repoRoot: repoRoot ?? config.rootDir,
+          packageRoot: config.commandDir,
+        );
+      } else if (!hasBaseGraph) {
+        changed = const [];
+      }
+      final impact = await computeGraphImpact(
+        await prepareGraphTool(rootDir: config.rootDir, ref: studioRef),
+        headGraph: headGraph,
+        baseGraph: hasBaseGraph ? baseFile : null,
+        changedFiles: changed,
+        maxDepth: config.graph.maxDepth,
+        globals: config.graph.globals,
+        outFile: '$workDir/graph-impact.json',
+      );
+      return impact.onlyComponents(componentIds);
+    } on Object catch (e) {
+      final err = e is MorphixCiError
+          ? e
+          : MorphixCiError.of(MorphixCiCode.graphFailed, detail: '$e');
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return null;
+    }
+  }
+
   Future<Directory?> _studio() async {
     try {
       return await resolveStudioDist(
@@ -226,6 +306,17 @@ class CiRunner {
 
   Future<int> _push() async {
     final head = await _buildHead(Directory('$workDir/head'));
+    if (config.graph.enabled) {
+      try {
+        await _buildGraph(
+          packageRoot: config.commandDir,
+          sha: ctx.sha,
+          outFile: '${head.path}/$graphDirName/$graphFileName',
+        );
+      } on Object catch (e) {
+        logWarn('${MorphixCiCode.graphFailed.code}: $e');
+      }
+    }
     logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
     await target.publish(
       site: head,
@@ -341,6 +432,18 @@ class CiRunner {
       changedFiles: files,
     );
 
+    // Impact graph. Runs before the visual diff, never stops it.
+    final impact = config.graph.enabled
+        ? await _impact(
+            headDir: headDir,
+            baseDir: baseDir,
+            hasBase: hasBase,
+            files: files,
+            componentIds: {for (final c in headComps) '${c['id']}'},
+            notes: notes,
+          )
+        : null;
+
     // Pixel diff.
     Map<String, Object?>? report;
     if (hasBase) {
@@ -399,13 +502,20 @@ class CiRunner {
     // Aggregate review, published next to the manifest. Each axis step
     // (graph, Figma, explanation) adds its part before this point, in its
     // own try, and never stops the visual diff or the publish.
-    final review = buildReview(
+    var review = buildReview(
       sha: ctx.sha,
       baseSha: ctx.baseSha,
       visualEnabled: config.diff.enabled,
       changes: changes,
       report: report,
     );
+    if (impact != null) {
+      review = review.withAxis(
+        'impact',
+        impactReviewAxis(impact),
+        components: impactReviewComponents(impact),
+      );
+    }
     try {
       writeReview(headDir.path, review);
     } on FileSystemException catch (e) {
@@ -435,6 +545,12 @@ class CiRunner {
       ctx: ctx,
       changedIds: changes.keys.toList()..sort(),
     );
+    final impactDetails = buildImpactDetails(
+      impact,
+      titles: {
+        for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',
+      },
+    );
     final comment = buildPrComment(
       ctx: ctx,
       config: config,
@@ -446,6 +562,7 @@ class CiRunner {
       links: links,
       notes: notes,
       axes: review.axes,
+      details: [?impactDetails],
     );
     _writeOutputs(comment, verdict, report, review);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
@@ -532,6 +649,19 @@ class CiRunner {
       );
       deleteIfExists(dest.path);
       copyDirectory(web, dest);
+      if (config.graph.enabled) {
+        try {
+          await _buildGraph(
+            packageRoot: config.packageDir.isEmpty
+                ? tree
+                : '$tree/${config.packageDir}',
+            sha: sha,
+            outFile: '${dest.path}/$graphDirName/$graphFileName',
+          );
+        } on Object catch (e) {
+          logWarn('${MorphixCiCode.graphFailed.code}: $e');
+        }
+      }
       return true;
     } on MorphixCiError catch (e) {
       final err = MorphixCiError.of(

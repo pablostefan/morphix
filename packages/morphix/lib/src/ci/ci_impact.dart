@@ -14,13 +14,112 @@ import 'ci_report.dart';
 /// to show: no [impact], or no dependent component and no global change.
 ///
 /// [titles] maps component ids to their manifest titles.
-///
-/// TODO(G1, task S-C): render the folded list. Until then the comment has
-/// no impact block.
 CommentDetails? buildImpactDetails(
   GraphImpact? impact, {
   Map<String, String> titles = const {},
-}) => null;
+}) {
+  if (impact == null) return null;
+  final dependents = [
+    for (final e in impact.components.entries)
+      if (e.value.role == ImpactRoles.dependent) e,
+  ]..sort(_byDepthThenId);
+  if (dependents.isEmpty && impact.globals.isEmpty) return null;
+
+  final count = dependents.length;
+  final parts = [
+    if (count > 0) '$count ${count == 1 ? 'dependent' : 'dependents'}',
+    if (impact.hasGlobal) 'global change',
+  ];
+  final paragraphs = [
+    for (final g in impact.globals) _globalLine(g),
+    if (impact.changed.isNotEmpty) _changedLine(impact.changed),
+  ];
+  String line(MapEntry<String, ImpactComponent> e) =>
+      _componentLine(e.key, e.value, titles[e.key]);
+  final certain = [
+    for (final e in dependents)
+      if (!e.value.uncertain) line(e),
+  ];
+  final uncertain = [
+    for (final e in dependents)
+      if (e.value.uncertain) line(e),
+  ];
+  return CommentDetails(
+    block: CommentBlock.impact,
+    summary: 'Impact (${parts.join(', ')})',
+    items: count + impact.globals.length,
+    render: (budget) => _renderImpact(paragraphs, certain, uncertain, budget),
+  );
+}
+
+int _byDepthThenId(
+  MapEntry<String, ImpactComponent> a,
+  MapEntry<String, ImpactComponent> b,
+) {
+  final byDepth = a.value.depth.compareTo(b.value.depth);
+  return byDepth != 0 ? byDepth : a.key.compareTo(b.key);
+}
+
+String _plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
+
+String _globalLine(ImpactGlobal g) {
+  final affecting = 'affecting ${_plural(g.components.length, 'component')}.';
+  if (g.reason == 'dependent' && g.path.length > 1) {
+    return '**Global change:** `${g.name}` reaches `${g.path.last}` '
+        '(${g.path.join(' ← ')}), $affecting';
+  }
+  return '**Global change:** `${g.name}` changed, $affecting';
+}
+
+const _maxChangedNames = 10;
+
+String _changedLine(List<ImpactChangedSymbol> changed) {
+  final names = [for (final c in changed.take(_maxChangedNames)) '`${c.name}`'];
+  final more = changed.length - names.length;
+  return 'Changed: ${names.join(', ')}${more > 0 ? ', and $more more' : ''}';
+}
+
+String _componentLine(String id, ImpactComponent c, String? title) {
+  final via = c.via.isEmpty ? '' : ' via ${c.via.join(', ')}';
+  final path = c.path.isEmpty ? '' : ': ${c.path.join(' → ')}';
+  return '- **${title ?? id}** (`$id`)$via$path';
+}
+
+String _impactTail(int hidden) =>
+    '…and $hidden more, see them in Morphix Studio.';
+
+/// Entries are the global/changed paragraphs, then the certain list, then
+/// the uncertain list (folded). Keeps the longest prefix that fits [budget]
+/// with the "…and K more" line; when nothing fits, returns a string longer
+/// than [budget] so the caller falls back to its stub.
+String _renderImpact(
+  List<String> paragraphs,
+  List<String> certain,
+  List<String> uncertain,
+  int budget,
+) {
+  final total = paragraphs.length + certain.length + uncertain.length;
+  String compose(int n) {
+    final p = paragraphs.take(n).toList();
+    final c = certain.take(n - p.length).toList();
+    final u = uncertain.take(n - p.length - c.length).toList();
+    return [
+      ...p,
+      if (c.isNotEmpty) c.join('\n'),
+      if (u.isNotEmpty)
+        '<details><summary>Possibly affected (widget picked at runtime): '
+            '${uncertain.length}</summary>\n\n${u.join('\n')}\n\n</details>',
+      if (n < total) _impactTail(total - n),
+    ].join('\n\n');
+  }
+
+  for (var n = total; n > 0; n--) {
+    final text = compose(n);
+    if (text.length <= budget) return text;
+  }
+  final tail = _impactTail(total);
+  return tail.length <= budget ? tail : '$tail${' ' * (budget + 1)}';
+}
 
 /// Roles of `components.<id>.impact.role` in `morphix-review.json`.
 abstract final class ImpactRoles {
