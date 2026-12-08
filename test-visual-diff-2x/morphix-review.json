@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "sha": "40d2023bb23e2bf5f11d56e6a88020576c770c13",
+  "baseSha": "407bd96c8774f51d2e0a6e81e4ff48be8c0bed32",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 1,
+      "changedStories": 5,
+      "totalStories": 15,
+      "maxPercent": 1.91
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 1,
+      "dependents": 1,
+      "global": false,
+      "baseAvailable": true
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": false
+    }
+  },
+  "components": {
+    "ds_button": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 1.91
+      },
+      "impact": {
+        "role": "changed",
+        "via": [],
+        "path": [
+          "DsButton"
+        ],
+        "depth": 0,
+        "dependents": [
+          "ds_card"
+        ]
+      },
+      "explain": null,
+      "figma": null
+    },
+    "ds_badge": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_card": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0.26
+      },
+      "impact": {
+        "role": "dependent",
+        "via": [
+          "ds_button"
+        ],
+        "path": [
+          "DsCard",
+          "DsButton"
+        ],
+        "depth": 1
+      },
+      "explain": null,
+      "figma": null
+    }
+  }
+}
