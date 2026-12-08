@@ -12,7 +12,7 @@ Leia primeiro [shared-foundation.md](shared-foundation.md): os três planos escr
 | --- | --- | --- | --- | --- |
 | Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Implementado (F0), pendente de validação em PR | Fase G0 / A0 | (novo, nasceu da auditoria) |
 | Grafo de impacto | [impact-graph.md](impact-graph.md) | G1 implementado, pendente de validação em PR (próximo: G1.5/G2; para a IA, o próximo é A0); G0 concluído (no-go para dartograph como motor, ver "Resultado do G0") | Fase G1 (`package:analyzer` direto) | [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw) |
-| Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | M1 (MCP somente leitura) implementado, pendente de validação em PR; resto planejado | Fase A0 / A1 | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
+| Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | M1 (MCP somente leitura) e A0 (explicação determinística, `ai.enabled: true`) implementados, pendentes de validação em PR; resto planejado | Fase A0 / A1 | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
 | Comparação com Figma | [figma-comparison.md](figma-comparison.md) | **Estacionado pelo Pablo** (lembrete para decidir) | Não iniciar sem ok do Pablo | [Claude Doc](https://claude.ai/artifact/4iJSnhjPG8zkevey611bYd) |
 
 Os arquivos deste diretório são a fonte de verdade para execução. Os Claude Docs ficam como histórico da discussão.

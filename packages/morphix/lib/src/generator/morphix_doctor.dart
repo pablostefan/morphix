@@ -158,8 +158,9 @@ MorphixDoctorReport runMorphixDoctor({
             'graph: ${axis(config.graph.enabled)}, ai: ${axis(config.ai.enabled)}, '
             'figma: ${axis(config.figma.enabled)}',
         hint:
-            'Nesta versao so os blocos ai e figma sao apenas lidos; o graph '
-            'ja roda. Os eixos restantes seguem os planos em docs/plans.',
+            'O graph ja roda; ai liga so a explicacao deterministica do '
+            'codigo (sem modelo nem chave, nada sai da CI); figma ainda e '
+            'apenas lido. Os eixos restantes seguem os planos em docs/plans.',
       ),
     );
   }

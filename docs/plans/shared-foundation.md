@@ -141,7 +141,7 @@ Base → Head
 | Faixa | Eixo | Exemplos |
 | --- | --- | --- |
 | `MX-6xx` | Figma | `MX-601` token ausente ou sem permissão, `MX-602` rate limit, `MX-603` node não encontrado, `MX-604` divergência bloqueante |
-| `MX-7xx` | IA | `MX-701` chave ausente, `MX-702` provedor falhou ou estourou limite, `MX-703` saída inválida descartada |
+| `MX-7xx` | IA | `MX-701` chave ausente, `MX-702` provedor falhou ou estourou limite, `MX-703` saída inválida descartada, `MX-704` explicação do código (determinística) falhou |
 | `MX-8xx` | Grafo | `MX-801` análise falhou, `MX-802` grafo do Base indisponível (cai para estrutural do Head) |
 
 Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/ci.md`. Só `MX-604` muda o gate; os demais viram nota.

@@ -363,6 +363,39 @@ const _maxBlockTokens = 800;
 /// Longest text of one side of a literal.
 const _maxLiteralLength = 80;
 
+/// Shown instead of a value that looks like a secret.
+const redactedValue = '[redacted]';
+
+/// Values that look like credentials: provider key prefixes, private keys,
+/// JWTs and URLs with a user and password.
+final _secretPattern = RegExp(
+  r'(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'
+  r'|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}'
+  r'|xox[abposr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY'
+  r'|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.'
+  r'|[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@)',
+);
+
+/// Names whose string values are never shown.
+final _secretName = RegExp(
+  r'(secret|passw(or)?d|api_?key|access_?key|private_?key|credential'
+  r'|auth_?token|bearer)',
+  caseSensitive: false,
+);
+
+/// [value] or [redactedValue] when it looks like a secret, or is a string
+/// held by a secret-looking [name]. The literals go to the PR comment and
+/// to the published `explain.json`, so nothing secret-shaped leaves as is.
+String redactSecrets(String value, {String? name}) {
+  if (value.isEmpty) return value;
+  if (_secretPattern.hasMatch(value)) return redactedValue;
+  final quoted = RegExp('^r?[\'"]').hasMatch(value);
+  if (quoted && name != null && _secretName.hasMatch(name)) {
+    return redactedValue;
+  }
+  return value;
+}
+
 /// Reads the literal Base → Head values from the diff of one file.
 FileExplanation explainFileDiff(FileDiff diff) {
   if (diff.binary) {
@@ -400,7 +433,11 @@ FileExplanation explainFileDiff(FileDiff diff) {
       final b = List<_Tok>.of(added);
       removed.clear();
       added.clear();
-      if (_sameTexts(a, b)) return; // comments, whitespace, formatting
+      // Comments, whitespace, formatting, `const`, trailing commas.
+      if (_sameTexts(a, b) ||
+          _sameTexts(_withoutFormatNoise(a), _withoutFormatNoise(b))) {
+        return;
+      }
       anyReal = true;
       if (a.length > _maxBlockTokens || b.length > _maxBlockTokens) {
         other = true;
@@ -472,6 +509,15 @@ class _Tokenizer {
   static final _number = RegExp(
     r'0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?',
   );
+  static final _digit = RegExp(r'\d');
+
+  /// Whether `-` after [prev] starts a negative number: at the start of a
+  /// line, after punctuation other than a closing bracket, or after
+  /// `return`.
+  static bool _unaryAfter(_Tok? prev) =>
+      prev == null ||
+      (prev.type == 'p' && prev.text != ')' && prev.text != ']') ||
+      prev.text == 'return';
 
   List<_Tok> tokenize(String text, int line) {
     final out = <_Tok>[];
@@ -520,9 +566,23 @@ class _Tokenizer {
         space = false;
         continue;
       }
-      final num = _number.matchAsPrefix(text, i);
-      if (num != null && RegExp(r'\d').hasMatch(c)) {
-        out.add(_Tok(num.group(0)!, 'n', line, spaceBefore: space));
+      // A unary minus belongs to its number (`-0.5 → 0.5` is a value, not a
+      // lone operator); after an operand it stays a binary operator.
+      final unary =
+          c == '-' &&
+          i + 1 < text.length &&
+          _digit.hasMatch(text[i + 1]) &&
+          _unaryAfter(out.isEmpty ? null : out.last);
+      final num = _number.matchAsPrefix(text, unary ? i + 1 : i);
+      if (num != null && (unary || _digit.hasMatch(c))) {
+        out.add(
+          _Tok(
+            '${unary ? '-' : ''}${num.group(0)!}',
+            'n',
+            line,
+            spaceBefore: space,
+          ),
+        );
         i = num.end;
         space = false;
         continue;
@@ -541,6 +601,20 @@ class _Tokenizer {
     return out;
   }
 }
+
+/// [toks] (one side of a change block) without what never changes pixels:
+/// `const`/`new` and trailing commas, the ones added or removed by
+/// `dart format` (before a closing bracket or at the end of the block).
+List<_Tok> _withoutFormatNoise(List<_Tok> toks) => [
+  for (var i = 0; i < toks.length; i++)
+    if (!(toks[i].type == 'i' &&
+            (toks[i].text == 'const' || toks[i].text == 'new')) &&
+        !(toks[i].type == 'p' &&
+            toks[i].text == ',' &&
+            (i + 1 == toks.length ||
+                (toks[i + 1].type == 'p' && ')]}'.contains(toks[i + 1].text)))))
+      toks[i],
+];
 
 bool _sameTexts(List<_Tok> a, List<_Tok> b) {
   if (a.length != b.length) return false;
@@ -669,7 +743,8 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
         if (_isNoise(part)) continue;
         final name = _propName(part);
         final value = name == null ? part : _trimEdges(part.sublist(2));
-        final text = _render(value);
+        final label = name ?? _nameBefore(ctx, start);
+        final text = redactSecrets(_render(value), name: label);
         if (text.isEmpty && name == null) continue;
         out.add(
           CodeLiteral(
@@ -679,7 +754,7 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
             kind: name == null
                 ? LiteralKinds.code
                 : (added ? LiteralKinds.propAdded : LiteralKinds.propRemoved),
-            name: name ?? _nameBefore(ctx, start),
+            name: label,
             before: added ? '' : text,
             after: added ? text : '',
           ),
@@ -690,15 +765,16 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
     final bt = _render(_trimEdges(before));
     final at = _render(_trimEdges(after));
     if (bt == at) continue;
+    final name = _nameBefore(b, r.bStart);
     out.add(
       CodeLiteral(
         file: file,
         line: after.first.line,
         baseLine: before.first.line,
         kind: _kindOf(before, after, b, r.bStart),
-        name: _nameBefore(b, r.bStart),
-        before: bt,
-        after: at,
+        name: name,
+        before: redactSecrets(bt, name: name),
+        after: redactSecrets(at, name: name),
       ),
     );
   }
@@ -893,12 +969,26 @@ bool _insideCall(List<_Tok> toks, int index, String type) {
 }
 
 /// Source-like text of tokens: a space only where the source had one.
+/// A value split over lines (`dart format` style) reads as one line: no
+/// space after an opening or before a closing bracket, and no trailing
+/// comma before a closing bracket.
 String _render(List<_Tok> toks) {
+  bool isP(_Tok t, String chars) => t.type == 'p' && chars.contains(t.text);
   final out = StringBuffer();
+  _Tok? prev;
   for (var i = 0; i < toks.length; i++) {
     final t = toks[i];
-    if (i > 0 && (t.spaceBefore || t.line != toks[i - 1].line)) out.write(' ');
+    final next = i + 1 < toks.length ? toks[i + 1] : null;
+    if (isP(t, ',') && next != null && isP(next, ')]}')) continue;
+    if (prev != null) {
+      final newLine = t.line != prev.line;
+      final space = newLine
+          ? !isP(prev, '([{') && !isP(t, ')]},.;')
+          : t.spaceBefore;
+      if (space) out.write(' ');
+    }
     out.write(t.text);
+    prev = t;
   }
   final s = out.toString();
   return s.length <= _maxLiteralLength
@@ -1073,7 +1163,10 @@ class ComponentExplanation {
       for (final l in literals)
         {
           'file': l.file,
-          'line': ?(l.line ?? l.baseLine),
+          // Head line; a value that was only removed cites its Base line
+          // (the "LEFT" side of a review comment), never as `line`.
+          'line': ?l.line,
+          if (l.line == null) 'baseLine': ?l.baseLine,
           'before': l.before,
           'after': l.after,
         },

@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/ci/ci_config.dart';
+import 'package:morphix/src/ci/ci_context.dart';
 import 'package:morphix/src/ci/ci_diff.dart';
 import 'package:morphix/src/ci/ci_explain.dart';
 import 'package:morphix/src/ci/ci_impact.dart';
 import 'package:morphix/src/ci/ci_report.dart';
+import 'package:morphix/src/ci/ci_review.dart';
 
 /// A PR that changes padding, color, a radius token, adds and removes a
 /// prop, edits a token value and touches a file only in comments.
@@ -324,6 +327,160 @@ rename to lib/d.dart
     test('a block that does not fit falls back to the stub', () {
       final details = buildExplainDetails(_explain())!;
       expect(details.render(200).length, greaterThan(200));
+    });
+  });
+
+  group('literal edge cases (A0 review)', () {
+    FileExplanation one(String minus, String plus) => explainFileDiff(
+      FileDiff.fromPatch('lib/x.dart', '@@ -1,1 +1,1 @@\n-$minus\n+$plus\n'),
+    );
+
+    test('a negative number is one value, not a lone operator', () {
+      final f = one('  letterSpacing: -0.5,', '  letterSpacing: 0.5,');
+      expect(f.otherChanges, isFalse);
+      expect(f.literals.single.kind, LiteralKinds.number);
+      expect(f.literals.single.before, '-0.5');
+      expect(f.literals.single.after, '0.5');
+    });
+
+    test('const and trailing commas alone are cosmetic', () {
+      expect(
+        one(
+          '  padding: const EdgeInsets.all(8),',
+          '  padding: EdgeInsets.all(8),',
+        ).cosmetic,
+        isTrue,
+      );
+      final rewrap = explainFileDiff(
+        FileDiff.fromPatch('lib/x.dart', '''
+@@ -1,2 +1,5 @@
+-    return Padding(padding: const EdgeInsets.all(8), child: Text('hi'));
++    return Padding(
++      padding: EdgeInsets.all(8),
++      child: Text('hi'),
++    );
+   }
+'''),
+      );
+      expect(rewrap.cosmetic, isTrue);
+    });
+
+    test('a value split over lines reads as one line', () {
+      final f = explainFileDiff(
+        FileDiff.fromPatch('lib/x.dart', '''
+@@ -1,2 +1,5 @@
+-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
++      padding: const EdgeInsets.symmetric(
++        horizontal: 16,
++        vertical: 4,
++      ),
+       child: child,
+'''),
+      );
+      expect(f.literals.single.name, 'padding');
+      expect(
+        f.literals.single.before,
+        'EdgeInsets.symmetric(horizontal: 8, vertical: 4)',
+      );
+      expect(
+        f.literals.single.after,
+        'EdgeInsets.symmetric(horizontal: 16, vertical: 4)',
+      );
+    });
+
+    test('binary minus stays an operator', () {
+      final f = one('  width: size - 4,', '  width: size - 8,');
+      expect(f.literals.single.before, '4');
+      expect(f.literals.single.after, '8');
+    });
+
+    test('secret-looking values and secret names are redacted', () {
+      final key = one(
+        "  url: 'https://user:pass@example.com',",
+        "  url: 'https://example.com',",
+      );
+      expect(key.literals.single.before, redactedValue);
+      expect(key.literals.single.after, "'https://example.com'");
+
+      final named = one("  apiKey: 'abc',", "  apiKey: 'def',");
+      expect(named.literals.single.before, redactedValue);
+      expect(named.literals.single.after, redactedValue);
+
+      final token = one('  radius: DsRadius.md,', '  radius: DsRadius.pill,');
+      expect(token.literals.single.after, 'DsRadius.pill');
+    });
+
+    test('a removed value cites its Base line as baseLine in causes', () {
+      final result = _explain();
+      final json = result.toJson();
+      final button = (json['components']! as Map)['ds_button'] as Map;
+      final causes = (button['causes'] as List).cast<Map>();
+      final shadow = causes.firstWhere((c) => c['before'] == 'true');
+      expect(shadow.containsKey('line'), isFalse);
+      expect(shadow['baseLine'], 43);
+    });
+  });
+
+  group('PR comment', () {
+    const ctx = CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.pullRequest,
+      branch: 'feat/a',
+      sha: 'head1',
+      baseBranch: 'main',
+      baseSha: 'base1',
+      prNumber: '7',
+      prUrl: 'https://github.com/o/r/pull/7',
+    );
+    const config = MorphixCiConfig(rootDir: '/r');
+
+    String comment({
+      List<CommentDetails> details = const [],
+      ReviewAxes? axes,
+    }) => buildPrComment(
+      ctx: ctx,
+      config: config,
+      head: _head,
+      base: _head,
+      changes: {'ds_button': ComponentChange.modified},
+      report: _report,
+      verdict: evaluateGate(
+        diff: config.diff,
+        summary: DiffSummary.fromReport(_report),
+        approved: false,
+      ),
+      links: StudioLinks(
+        siteUrl: 'https://cdn.example.com/ds',
+        ctx: ctx,
+        changedIds: const ['ds_button'],
+      ),
+      axes: axes,
+      details: details,
+    );
+
+    test('explain off leaves the comment byte-identical', () {
+      expect(comment(details: [?buildExplainDetails(null)]), comment());
+    });
+
+    test('explain on adds its block and the axis to the state only', () {
+      final result = _explain();
+      final axes = const ReviewAxes(
+        visual: ReviewAxis(enabled: true),
+      ).copyWith(explain: result.reviewAxis());
+      final md = comment(details: [buildExplainDetails(result)!], axes: axes);
+      expect(md, contains('<summary>What changed in the code (2 components)'));
+      final state = CommentState.parse(md)!;
+      expect(state.axes!.explain!.toJson(), {
+        'enabled': true,
+        'mode': 'deterministic',
+        'components': 2,
+      });
+      // The full explanation lives in explain.json, never in the state.
+      final stateLine = md
+          .split('\n')
+          .firstWhere((l) => l.startsWith('<!-- morphix-state'));
+      expect(stateLine, isNot(contains('DsRadius')));
+      expect(md.length, lessThan(maxCommentLength));
     });
   });
 }
