@@ -313,6 +313,7 @@ previews:
 | `themes` | `[light, dark]` | Lista de temas capturados pelo CI (`light`, `dark`). |
 | `viewport` | `600x380` | Resolução fixa da captura Base vs Head. |
 | `text_scale` | `1.0` | Escala tipográfica aplicada na captura (`1.0`, `1.2`, etc.). |
+| `scale` | `2` | Densidade de pixels das capturas (1 a 3). Com `2`, o Studio mostra imagens nítidas em telas retina; Base e Head usam sempre o mesmo valor. |
 | `threshold` | `0.12` | Tolerância por canal RGB do `pixelmatch` (`0` a `1`). |
 | `max_allowed_percent` | `0` | Percentual máximo tolerado antes de sinalizar alteração visual. |
 | `fail_on_changes` | `false` | Se `true`, bloqueia o status `Morphix Visual Review` até receber `/morphix approve` ou `approval_label`. |

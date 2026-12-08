@@ -304,7 +304,7 @@ export function groupDiffRegions(mask, width, height, options = {}) {
  * Review-friendly diff image: Head dimmed (still readable), changed pixels in
  * solid color, and every changed region wrapped in a translucent box.
  */
-function renderRegionOverlay(headData, mask, regions, width, height, color) {
+function renderRegionOverlay(headData, mask, regions, width, height, color, scale = 1) {
   const out = new PNG({ width, height });
   const fade = 0.5; // share of the original kept visible
   for (let i = 0; i < width * height; i += 1) {
@@ -316,7 +316,7 @@ function renderRegionOverlay(headData, mask, regions, width, height, color) {
     out.data[o + 2] = out.data[o];
     out.data[o + 3] = 255;
   }
-  const pad = 4;
+  const pad = 4 * scale;
   for (const r of regions) {
     const x0 = Math.max(0, r.x - pad), y0 = Math.max(0, r.y - pad);
     const x1 = Math.min(width - 1, r.x + r.width - 1 + pad);
@@ -324,7 +324,7 @@ function renderRegionOverlay(headData, mask, regions, width, height, color) {
     for (let y = y0; y <= y1; y += 1) {
       for (let x = x0; x <= x1; x += 1) {
         const o = (y * width + x) * 4;
-        const edge = x - x0 < 2 || x1 - x < 2 || y - y0 < 2 || y1 - y < 2;
+        const edge = x - x0 < 2 * scale || x1 - x < 2 * scale || y - y0 < 2 * scale || y1 - y < 2 * scale;
         const a = edge ? 1 : 0.14;
         for (let c = 0; c < 3; c += 1) {
           out.data[o + c] = Math.round(out.data[o + c] * (1 - a) + color[c] * a);
@@ -424,8 +424,20 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
     const isB = d[o] === diffColorAlt[0] && d[o + 1] === diffColorAlt[1] && d[o + 2] === diffColorAlt[2];
     if (isA || isB) mask[i] = 1;
   }
-  const regions = groupDiffRegions(mask, width, height);
-  const overlay = renderRegionOverlay(headData, mask, regions, width, height, diffColor);
+  const scale = Math.max(1, options.scale ?? 1);
+  const regions = groupDiffRegions(mask, width, height, {
+    radius: 4 * scale,
+    mergeGap: 10 * scale,
+  });
+  const overlay = renderRegionOverlay(
+    headData,
+    mask,
+    regions,
+    width,
+    height,
+    diffColor,
+    scale,
+  );
 
   return {
     diffBuffer: PNG.sync.write(overlay),

@@ -198,6 +198,8 @@ export interface VisualDiffReport {
   headSlug?: string;
   headSha?: string;
   viewport?: { width: number; height: number };
+  /** Device pixel ratio of the captures; image sizes are viewport x scale. Absent in old reports (1). */
+  scale?: number;
   theme?: StageTheme;
   themes?: StageTheme[];
   textScale?: number;
