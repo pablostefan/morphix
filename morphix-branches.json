@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T18:31:23Z",
+  "generatedAt": "2026-12-08T18:32:45Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -78,13 +78,6 @@
       "shortSha": "04ed0dce599b",
       "builtAt": "2026-12-08T01:17:50Z",
       "componentCount": 2
-    },
-    {
-      "slug": "claude-studio-diff-ambar",
-      "branch": "claude/studio-diff-ambar",
-      "shortSha": "dedbb84aac64",
-      "builtAt": "2026-12-08T18:30:19Z",
-      "componentCount": 3
     },
     {
       "slug": "claude-studio-tests",
