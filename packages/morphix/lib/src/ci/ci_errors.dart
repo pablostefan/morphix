@@ -89,6 +89,58 @@ enum MorphixCiCode {
     'Visual changes need review.',
     'Review them in Morphix Studio, then approve with the label named in '
         'diff.approval_label (GitHub also accepts "/morphix approve").',
+  ),
+  figmaAccess(
+    'MX-601',
+    'Figma token missing or without access.',
+    'Set the environment variable named in figma.token_env with a token '
+        'that can read the file (scope file_content:read).',
+  ),
+  figmaRateLimited(
+    'MX-602',
+    'Figma API rate limit reached.',
+    'Re-run later; the reference is cached per file version.',
+  ),
+  figmaNodeNotFound(
+    'MX-603',
+    'Figma node not found.',
+    'Check the figmaUrl (node-id) of the component named above.',
+  ),
+  figmaDivergence(
+    'MX-604',
+    'Figma divergences need review.',
+    'Review them in Morphix Studio, then approve with the label named in '
+        'diff.approval_label (GitHub also accepts "/morphix approve"). The '
+        'approval also accepts the visual changes of the pull request.',
+  ),
+  aiKeyMissing(
+    'MX-701',
+    'AI provider key missing.',
+    'Set the environment variable named in ai.api_key_env, or set '
+        'ai.enabled: false.',
+  ),
+  aiProviderFailed(
+    'MX-702',
+    'The AI provider failed or hit a limit.',
+    'The deterministic explanation is shown instead; re-run later or check '
+        'the provider quota.',
+  ),
+  aiOutputInvalid(
+    'MX-703',
+    'The AI output was invalid and was discarded.',
+    'Nothing to do, the deterministic explanation is shown; report it if it '
+        'repeats.',
+  ),
+  graphFailed(
+    'MX-801',
+    'The impact analysis failed.',
+    'Check the log of the graph step; the visual diff still ran.',
+  ),
+  graphBaseUnavailable(
+    'MX-802',
+    'The Base graph is not available; the structural graph of the Head is '
+        'used.',
+    'Run Morphix on the default branch so its graph is published.',
   );
 
   const MorphixCiCode(this.code, this.title, this.fix);

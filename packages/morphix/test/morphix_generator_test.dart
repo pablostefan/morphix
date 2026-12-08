@@ -232,6 +232,7 @@ class Chip2 extends StatelessWidget {
     this.opacity = 0.5,
     this.tooltip,
     super.key,
+
   });
 
   final String text;
@@ -390,6 +391,98 @@ Widget tagPlayground() => const SizedBox();
           ),
         ),
       );
+    });
+
+    test('writes literal scalar args of automatic stories to the manifest', () {
+      File(
+        '${tempDir.path}/lib/src/widgets/actions/ds_chip.dart',
+      ).writeAsStringSync(r'''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+enum DsChipVariant { primary, secondary }
+
+@Morphix(args: {'label': 'Pay'})
+class DsChip extends StatelessWidget {
+  const DsChip({
+    required this.label,
+    this.count = 3,
+    this.ratio = 1.5,
+    this.note = 'Hi $name',
+    this.variant = DsChipVariant.primary,
+    this.isLoading = false,
+    this.onPressed,
+    super.key,
+  });
+
+  final String label;
+  final int count;
+  final double ratio;
+  final String note;
+  final DsChipVariant variant;
+  final bool isLoading;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final manifest =
+          jsonDecode(result.manifestJsonContent) as Map<String, dynamic>;
+      final component =
+          (manifest['components'] as List).single as Map<String, dynamic>;
+      final stories = <String, Map<String, dynamic>>{
+        for (final s in component['stories'] as List)
+          (s as Map<String, dynamic>)['id'] as String: s,
+      };
+
+      expect(stories['primary']!['args'], {
+        'label': 'Pay',
+        'count': 3,
+        'ratio': 1.5,
+        'variant': 'primary',
+        'isLoading': false,
+      });
+      expect(stories['secondary']!['args']['variant'], 'secondary');
+      expect(stories['loading']!['args']['isLoading'], isTrue);
+      expect(stories['disabled']!['args'], containsPair('onPressed', null));
+      expect(stories['disabled']!['args'], isNot(contains('note')));
+      expect(stories['playground']!, isNot(contains('args')));
+      expect(stories['disabled']!.keys, ['id', 'name', 'defaultDark', 'args']);
+    });
+
+    test('omits args from @Story stories', () {
+      File(
+        '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',
+      ).writeAsStringSync(_buttonSource);
+      Directory('${tempDir.path}/lib/src/stories').createSync(recursive: true);
+      File(
+        '${tempDir.path}/lib/src/stories/ds_button_stories.dart',
+      ).writeAsStringSync('''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+@Story(DsButton, name: 'Texto longo')
+Widget dsButtonLongLabel(BuildContext context) => const SizedBox();
+''');
+
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final manifest =
+          jsonDecode(result.manifestJsonContent) as Map<String, dynamic>;
+      final stories =
+          ((manifest['components'] as List).single as Map)['stories'] as List;
+      final custom = stories.firstWhere(
+        (s) => (s as Map)['id'] == 'texto_longo',
+      );
+      expect(custom, isNot(contains('args')));
     });
   });
 

@@ -89,6 +89,7 @@ Regras:
 - Cada eixo é dono só do seu sub-objeto (`impact`, `explain`, `figma`). Detalhes grandes vão no arquivo do eixo; o agregado guarda só o resumo usado no comentário, na sidebar do Studio e no re-gate.
 - `.morphix/report.json` (saída do job) passa a incluir `review` com o mesmo conteúdo, para o `action.yml` e para outras CIs.
 - Escrito por uma função nova `writeReview(...)` em `packages/morphix/lib/src/ci/ci_review.dart`, chamada em `_review()` antes do publish.
+- Detalhes fixados na implementação da F0: `buildReview(...)` monta o eixo visual (`axes.visual` com `enabled`, `changedComponents`, `changedStories`, `totalStories`, `maxPercent`; só `enabled` quando o diff não rodou). Os quatro eixos são sempre escritos em `axes`; eixo que não rodou é `{"enabled": false}`. `components` tem os componentes de `changes` e depois os que o diff visual relatou; `change` é omitido quando o componente só aparece no diff (`scope: all`); `visual`, `impact`, `explain` e `figma` são `null` quando o eixo não tem dado para o componente. Cada plano preenche o seu eixo com `MorphixReview.withAxis('<eixo>', ReviewAxis(...), components: {...})`.
 
 ### 3. Ordem do pipeline em `_review()`
 
@@ -109,6 +110,7 @@ Cada etapa nova é um `try` isolado: falha vira nota no comentário com o códig
 - `evaluateGate` passa a receber os resumos por eixo e devolve o **pior** estado entre o visual (regra atual) e o Figma (`figma.gate`). Grafo e IA **nunca** bloqueiam.
 - A aprovação continua única: o label `diff.approval_label` ou `/morphix approve` aprova a PR inteira (visual e Figma). Isso fica escrito no comentário quando o Figma está em `block`: "Aprovar aceita também as divergências do Figma".
 - `CommentState` ganha `axes` (o mesmo objeto de `morphix-review.json`, só os números), mantendo `summary` para comentários antigos. `_regate` recalcula com `axes` quando existir.
+- Detalhes fixados na implementação da F0: `axes` só é gravado no estado quando um eixo além do visual está ligado (sem eixo novo, o comentário é idêntico ao de antes). O eixo Figma entra no gate só pelos contadores `axes.figma.blocking` (componentes com divergência em nível `block`) e `axes.figma.warnings` (nível `warn`), definidos em `FigmaAxisKeys`; o plano do Figma decide como seus níveis viram esses contadores. `blocking > 0` dá `blocked` com `MX-604`, `warnings > 0` dá `pending`, aprovação dá `approved`. O resultado é o pior entre visual e Figma (`skipped < passed < approved < pending < blocked < failed`), e o resumo cita o outro eixo quando ele também pede atenção.
 
 ### 5. Comentário da PR: ordem fixa e orçamento
 
@@ -130,6 +132,7 @@ Base → Head
 
 - Colunas com `*` só aparecem quando o eixo está ligado.
 - Cada `<details>` é montado por uma função do seu plano em um arquivo próprio (`ci_impact.dart`, `ci_explain.dart`, `ci_figma.dart`) e recebe um orçamento de caracteres. O comentário inteiro fica abaixo de **60.000** caracteres (o GitHub corta em 65.536); passou disso, o bloco vira "N itens, veja no Studio".
+- Detalhes fixados na implementação da F0 (`buildPrComment`): os slots são `aiSummary`, `figmaColumn`, `readingColumn` (mapa id → célula; `null` esconde a coluna) e `details` (`CommentDetails` com `block`, `summary`, `items` e `render(budget)`). Prioridade do orçamento: o que sempre aparece (estado, veredito, 5 linhas visíveis, miniaturas, notas), depois as linhas recolhidas da tabela, depois os blocos na ordem fixa `impact`, `explain`, `figma`. O stub de cada bloco fica reservado; um bloco cujo `render` passa do espaço que sobrou vira o stub, e o próximo bloco ainda pode caber. Limite conhecido: os links do Studio levam `changed=<todos os ids>`, então com algumas centenas de componentes alterados a parte fixa sozinha passa de 60.000 (ver nota de follow-up da F0).
 - `<details>` e tabelas Markdown funcionam em GitHub, GitLab e Azure DevOps. Mermaid renderiza em GitHub e GitLab; no Azure, mande o texto equivalente (ver o plano do grafo).
 
 ### 6. Códigos de erro

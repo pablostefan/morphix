@@ -89,4 +89,34 @@ dev_dependencies:
     expect(report.checks.single.severity, MorphixCheckSeverity.error);
     expect(report.checks.single.detail, contains('MX-102'));
   });
+
+  group('axes check', () {
+    MorphixDoctorReport doctorFor(String yaml) {
+      final root = Directory.systemTemp.createTempSync('morphix_doctor_axes_');
+      addTearDown(() => root.deleteSync(recursive: true));
+      File('${root.path}/morphix.yaml').writeAsStringSync(yaml);
+      return runMorphixDoctor(rootDir: root);
+    }
+
+    test('is ok when no axis block is present', () {
+      final report = doctorFor('title: X\n');
+      final axes = report.checks.firstWhere((c) => c.id == 'axes');
+      expect(axes.severity, MorphixCheckSeverity.ok);
+      expect(axes.detail, 'graph: desligado, ai: desligado, figma: desligado');
+    });
+
+    test('warns when an axis is enabled', () {
+      final report = doctorFor('figma:\n  enabled: true\n');
+      final axes = report.checks.firstWhere((c) => c.id == 'axes');
+      expect(axes.severity, MorphixCheckSeverity.warning);
+      expect(axes.detail, 'graph: desligado, ai: desligado, figma: ligado');
+    });
+
+    test('reports MX-102 for an invalid enabled value', () {
+      final report = doctorFor('graph:\n  enabled: maybe\n');
+      expect(report.checks.single.id, 'config');
+      expect(report.checks.single.severity, MorphixCheckSeverity.error);
+      expect(report.checks.single.detail, contains('MX-102'));
+    });
+  });
 }

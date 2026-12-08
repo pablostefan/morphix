@@ -3,6 +3,7 @@ import type {
   ComponentDiffStatus,
   ManifestComponent,
   MorphixManifest,
+  MorphixReview,
   UrlState,
   VisualDiffComponentReport,
   VisualDiffReport,
@@ -23,6 +24,7 @@ export interface StudioLoadResult {
   baseManifest: MorphixManifest | null;
   headManifest: MorphixManifest | null;
   diffReport: VisualDiffReport | null;
+  review: MorphixReview | null;
   resolvedBaseBranch: string;
   resolvedHeadBranch: string;
 }
@@ -143,6 +145,30 @@ async function fetchVisualDiffReport(
   return parsed;
 }
 
+export async function fetchReview(
+  headBranchSlug: string,
+  headVersion: string,
+  overrideUrl?: string,
+): Promise<MorphixReview | null> {
+  const baseUrl = resolveBranchBaseUrl(headBranchSlug, overrideUrl);
+  const reviewUrl = new URL('morphix-review.json', new URL(baseUrl, window.location.href));
+  if (headVersion && headVersion !== 'latest') {
+    reviewUrl.searchParams.set('v', headVersion);
+  }
+  const parsed = await fetchJsonSafe<MorphixReview>(reviewUrl.toString());
+  if (
+    !parsed ||
+    parsed.schemaVersion !== 1 ||
+    typeof parsed.axes !== 'object' ||
+    parsed.axes === null ||
+    typeof parsed.components !== 'object' ||
+    parsed.components === null
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
 export async function loadStudioData(
   state: Pick<
     UrlState,
@@ -179,7 +205,7 @@ export async function loadStudioData(
 
   const headOverride = state.headUrlOverride || state.localUrlOverride;
 
-  const [baseManifest, headManifest, diffReport] = await Promise.all([
+  const [baseManifest, headManifest, diffReport, review] = await Promise.all([
     fetchManifest(resolvedBaseBranch, state.baseVersion, state.baseUrlOverride),
     fetchManifest(resolvedHeadBranch, state.headVersion, headOverride),
     fetchVisualDiffReport(
@@ -188,6 +214,7 @@ export async function loadStudioData(
       resolvedBaseBranch,
       headOverride,
     ),
+    fetchReview(resolvedHeadBranch, state.headVersion, headOverride),
   ]);
 
   if (!baseManifest && !headManifest && !hasExplicitOverrides) {
@@ -219,6 +246,7 @@ export async function loadStudioData(
       baseManifest: DEMO_BASE_MANIFEST,
       headManifest: DEMO_HEAD_MANIFEST,
       diffReport: null,
+      review: null,
       resolvedBaseBranch: demoBase,
       resolvedHeadBranch: demoHead,
     };
@@ -252,6 +280,7 @@ export async function loadStudioData(
     baseManifest,
     headManifest,
     diffReport,
+    review,
     resolvedBaseBranch,
     resolvedHeadBranch,
   };

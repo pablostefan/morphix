@@ -89,6 +89,30 @@ class DiffConfig {
   final String baseBuild;
 }
 
+/// Impact graph axis. Only the on/off switch is read in this phase; the
+/// remaining keys belong to `docs/plans/impact-graph.md`.
+class GraphConfig {
+  const GraphConfig({this.enabled = false});
+
+  final bool enabled;
+}
+
+/// AI PR context axis. Only the on/off switch is read in this phase; the
+/// remaining keys belong to `docs/plans/ai-pr-context.md`.
+class AiConfig {
+  const AiConfig({this.enabled = false});
+
+  final bool enabled;
+}
+
+/// Figma comparison axis. Only the on/off switch is read in this phase; the
+/// remaining keys belong to `docs/plans/figma-comparison.md`.
+class FigmaConfig {
+  const FigmaConfig({this.enabled = false});
+
+  final bool enabled;
+}
+
 class MorphixCiConfig {
   const MorphixCiConfig({
     required this.rootDir,
@@ -98,6 +122,9 @@ class MorphixCiConfig {
     this.widgetsDirs = const [],
     this.diff = const DiffConfig(),
     this.previews = const PreviewsConfig(),
+    this.graph = const GraphConfig(),
+    this.ai = const AiConfig(),
+    this.figma = const FigmaConfig(),
   });
 
   /// Repository root (where `morphix.yaml` lives).
@@ -114,6 +141,9 @@ class MorphixCiConfig {
   final List<String> widgetsDirs;
   final DiffConfig diff;
   final PreviewsConfig previews;
+  final GraphConfig graph;
+  final AiConfig ai;
+  final FigmaConfig figma;
 
   /// Folder where the CI runs `flutter pub get` and `dart run morphix`.
   String get commandDir =>
@@ -233,6 +263,9 @@ class MorphixCiConfig {
         ghPagesBranch: _str(previews['branch'], 'gh-pages'),
         bucket: bucket,
       ),
+      graph: GraphConfig(enabled: _axisEnabled(map['graph'], 'graph')),
+      ai: AiConfig(enabled: _axisEnabled(map['ai'], 'ai')),
+      figma: FigmaConfig(enabled: _axisEnabled(map['figma'], 'figma')),
     );
   }
 }
@@ -261,6 +294,26 @@ bool _bool(Object? value, bool fallback) {
   final s = _str(value).toLowerCase();
   if (s.isEmpty) return fallback;
   return s == 'true' || s == 'yes' || s == '1' || s == 'on';
+}
+
+bool _axisEnabled(Object? block, String key) {
+  if (block == null || (block is String && block.trim().isEmpty)) return false;
+  if (block is! Map<String, Object?>) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: '$key must be a map with an "enabled: true|false" key.',
+    );
+  }
+  final raw = _str(block['enabled']);
+  if (raw.isEmpty) return false;
+  return switch (raw.toLowerCase()) {
+    'true' || 'yes' || 'on' || '1' => true,
+    'false' || 'no' || 'off' || '0' => false,
+    _ => throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: '$key.enabled "$raw" must be true or false.',
+    ),
+  };
 }
 
 double _double(Object? value, double fallback) =>

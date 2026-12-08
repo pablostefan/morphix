@@ -147,6 +147,26 @@ MorphixDoctorReport runMorphixDoctor({
     ),
   );
 
+  String axis(bool on) => on ? 'ligado' : 'desligado';
+  final anyAxis =
+      config.graph.enabled || config.ai.enabled || config.figma.enabled;
+  checks.add(
+    MorphixDoctorCheck(
+      id: 'axes',
+      title: 'Eixos opcionais (graph, ai, figma)',
+      severity: anyAxis
+          ? MorphixCheckSeverity.warning
+          : MorphixCheckSeverity.ok,
+      detail:
+          'graph: ${axis(config.graph.enabled)}, ai: ${axis(config.ai.enabled)}, '
+          'figma: ${axis(config.figma.enabled)}',
+      hint: anyAxis
+          ? 'Nesta versao o bloco so e lido; o eixo e implementado pelos '
+                'planos em docs/plans.'
+          : null,
+    ),
+  );
+
   // 2. widgets_dirs
   if (config.widgetsDirs.isEmpty) {
     checks.add(

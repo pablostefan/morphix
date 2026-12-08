@@ -5,6 +5,7 @@ import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_diff.dart';
 import 'ci_errors.dart';
+import 'ci_review.dart';
 
 /// Marker that identifies the Morphix comment on a PR, so it is updated
 /// instead of duplicated.
@@ -83,15 +84,29 @@ Map<String, Object?>? readDiffReport(String path) {
   }
 }
 
+/// Status of the PR as far as Morphix is concerned.
+///
+/// The visual rule is the one of [DiffConfig]. With [axes], the result is
+/// the worst of the visual and the Figma states (`axes.figma`, see
+/// [FigmaAxisKeys]); the graph and the AI axes never change the gate. One
+/// approval ([approved]) accepts every axis. Without a Figma axis the
+/// result is exactly the visual one.
 GateVerdict evaluateGate({
   required DiffConfig diff,
   required DiffSummary? summary,
   required bool approved,
   MorphixCiError? error,
+  ReviewAxes? axes,
 }) {
   if (error != null) {
     return GateVerdict(GateState.failed, error.message, error.code.fix);
   }
+  final visual = _visualGate(diff, summary, approved);
+  final figma = _figmaGate(diff, axes?.figma, approved);
+  return figma == null ? visual : _worst(visual, figma);
+}
+
+GateVerdict _visualGate(DiffConfig diff, DiffSummary? summary, bool approved) {
   if (summary == null) {
     return const GateVerdict(
       GateState.skipped,
@@ -135,6 +150,57 @@ GateVerdict evaluateGate({
           'Visual changes detected (informational)',
           '$what. $how',
         );
+}
+
+/// Figma part of the gate; null when the axis is off or found nothing.
+GateVerdict? _figmaGate(DiffConfig diff, ReviewAxis? figma, bool approved) {
+  if (figma == null || !figma.enabled) return null;
+  final blocking = figma.count(FigmaAxisKeys.blocking);
+  final warnings = figma.count(FigmaAxisKeys.warnings);
+  if (blocking == 0 && warnings == 0) return null;
+  final what =
+      '${blocking + warnings} component(s) diverge from Figma'
+      '${blocking > 0 ? ' ($blocking above the gate)' : ''}';
+  if (approved) {
+    return GateVerdict(
+      GateState.approved,
+      'Figma divergences approved',
+      '$what. Approved with the "${diff.approvalLabel}" label.',
+    );
+  }
+  final how =
+      'Review them in Morphix Studio and add the '
+      '"${diff.approvalLabel}" label to approve.';
+  return blocking > 0
+      ? GateVerdict(
+          GateState.blocked,
+          '${MorphixCiCode.figmaDivergence.code}: Figma divergences need review',
+          '$what. $how',
+        )
+      : GateVerdict(
+          GateState.pending,
+          'Figma divergences (informational)',
+          '$what. $how',
+        );
+}
+
+int _rank(GateState s) => switch (s) {
+  GateState.skipped => 0,
+  GateState.passed => 1,
+  GateState.approved => 2,
+  GateState.pending => 3,
+  GateState.blocked => 4,
+  GateState.failed => 5,
+};
+
+/// The worse of two verdicts; ties keep [a]. The other one is mentioned in
+/// the summary when it also needs attention.
+GateVerdict _worst(GateVerdict a, GateVerdict b) {
+  final (worse, other) = _rank(b.state) > _rank(a.state) ? (b, a) : (a, b);
+  final mention = _rank(other.state) >= _rank(GateState.approved)
+      ? ' Also: ${other.title}.'
+      : '';
+  return GateVerdict(worse.state, worse.title, '${worse.summary}$mention');
 }
 
 /// First line of the PR comment: icon, title and summary of the gate.
@@ -202,10 +268,61 @@ class StudioLinks {
 const _maxVisibleRows = 5;
 const _maxVisibleThumbs = 5;
 
+/// Size limit of the whole PR comment. GitHub cuts comments at 65,536
+/// characters; the margin covers the job summary and provider quirks.
+const maxCommentLength = 60000;
+
 String _pct(double v) =>
     v >= 10 ? '${v.toStringAsFixed(1)}%' : '${v.toStringAsFixed(2)}%';
 
+/// Folded blocks of the PR comment, in the fixed order they are shown and
+/// get the character budget (contract 5 of `docs/plans/shared-foundation.md`).
+enum CommentBlock {
+  /// Impact of the change (graph, `ci_impact.dart`).
+  impact,
+
+  /// Explanations per component (deterministic or AI, `ci_explain.dart`).
+  explain,
+
+  /// Divergent Figma tokens (`ci_figma.dart`).
+  figma,
+}
+
+/// One `<details>` block of an axis, placed after the thumbnails.
+class CommentDetails {
+  const CommentDetails({
+    required this.block,
+    required this.summary,
+    required this.items,
+    required this.render,
+  });
+
+  final CommentBlock block;
+
+  /// Text of `<summary>`, e.g. `Impact (4 dependents)`.
+  final String summary;
+
+  /// Number of entries, shown when the block does not fit the budget.
+  final int items;
+
+  /// Markdown body for at most `budget` characters. A body longer than the
+  /// budget is replaced by "N items, see them in Morphix Studio.".
+  final String Function(int budget) render;
+}
+
+String _detailsBlock(String summary, String body) =>
+    '\n<details>\n<summary>$summary</summary>\n\n$body\n\n</details>\n';
+
+String _detailsStub(CommentDetails d) =>
+    _detailsBlock(d.summary, '${d.items} items, see them in Morphix Studio.');
+
 /// Markdown of the PR comment. Same text on GitHub, Azure DevOps and GitLab.
+///
+/// The optional axis slots ([aiSummary], [figmaColumn], [readingColumn],
+/// [details], [axes]) leave the comment exactly as it was when empty. The
+/// comment stays under [maxLength]: past it, the folded components and then
+/// the [details] blocks, in [CommentBlock] order, are cut and point to the
+/// Studio.
 String buildPrComment({
   required CiContext ctx,
   required MorphixCiConfig config,
@@ -216,6 +333,12 @@ String buildPrComment({
   required GateVerdict verdict,
   required StudioLinks links,
   List<String> notes = const [],
+  ReviewAxes? axes,
+  String aiSummary = '',
+  Map<String, String>? figmaColumn,
+  Map<String, String>? readingColumn,
+  List<CommentDetails> details = const [],
+  int maxLength = maxCommentLength,
 }) {
   final headById = {for (final c in head) '${c['id']}': c};
   final baseById = {for (final c in base) '${c['id']}': c};
@@ -226,6 +349,7 @@ String buildPrComment({
     sha: ctx.sha,
     summary: summary,
     studioUrl: links.hasSite ? links.compare(diff: true) : '',
+    axes: axes,
   );
   final out = StringBuffer()
     ..writeln(prCommentMarker)
@@ -249,13 +373,23 @@ String buildPrComment({
       )
       ..writeln();
   }
+  if (aiSummary.isNotEmpty) {
+    out
+      ..writeln(aiSummary)
+      ..writeln();
+  }
 
+  // Parts after the visible rows, assembled at the end within the budget.
+  var foldedRows = const <_Row>[];
+  var tableHeader = '';
+  final thumbsOut = StringBuffer();
   if (changes.isEmpty) {
     out.writeln('No component changed in this pull request.');
   } else {
-    const tableHeader =
-        '| Component | Change | Stories | Visual diff | Links |\n'
-        '| --- | :---: | :---: | :---: | --- |';
+    tableHeader = [
+      '| ${['Component', 'Change', 'Stories', 'Visual diff', if (figmaColumn != null) 'Figma', if (readingColumn != null) 'Reading', 'Links'].join(' | ')} |',
+      '| ${['---', ':---:', ':---:', ':---:', if (figmaColumn != null) ':---:', if (readingColumn != null) ':---:', '---'].join(' | ')} |',
+    ].join('\n');
     final rows = <_Row>[];
     final thumbs = <_Thumb>[];
     for (final id in changes.keys) {
@@ -327,13 +461,17 @@ String buildPrComment({
                 '[Head](${links.direct(ctx.branchSlug, id, ctx.shortSha)})',
             ].join(' · ')
           : '—';
+      final cells = [
+        '**$title**',
+        change.name,
+        stories,
+        cell,
+        if (figmaColumn != null) figmaColumn[id] ?? '—',
+        if (readingColumn != null) readingColumn[id] ?? '—',
+        linkCell,
+      ];
       rows.add(
-        _Row(
-          pct: maxPct,
-          title: title,
-          line:
-              '| **$title** | ${change.name} | $stories | $cell | $linkCell |',
-        ),
+        _Row(pct: maxPct, title: title, line: '| ${cells.join(' | ')} |'),
       );
     }
 
@@ -347,22 +485,11 @@ String buildPrComment({
     out
       ..writeln(tableHeader)
       ..writeln(rows.take(_maxVisibleRows).map((r) => r.line).join('\n'));
-    if (rows.length > _maxVisibleRows) {
-      final rest = rows.skip(_maxVisibleRows).toList();
-      out
-        ..writeln()
-        ..writeln('<details>')
-        ..writeln('<summary>+${rest.length} more components</summary>')
-        ..writeln()
-        ..writeln(tableHeader)
-        ..writeln(rest.map((r) => r.line).join('\n'))
-        ..writeln()
-        ..writeln('</details>');
-    }
+    foldedRows = rows.skip(_maxVisibleRows).toList();
 
     if (thumbs.isNotEmpty && links.hasSite) {
       thumbs.sort((a, b) => b.pct.compareTo(a.pct));
-      out
+      thumbsOut
         ..writeln()
         ..writeln('### Visual diff (Base · Diff · Head)')
         ..writeln()
@@ -375,13 +502,13 @@ String buildPrComment({
         final screen = t.screenPct == null
             ? ''
             : '<br/><sub>(${_pct(t.screenPct!)} of screen)</sub>';
-        out.writeln(
+        thumbsOut.writeln(
           '| [**${t.title}** · ${t.storyName}]($url) | **${_pct(t.pct)}**$screen | '
           '${img(t.base, 'Base')} | ${img(t.diff, 'Diff')} | ${img(t.head, 'Head')} |',
         );
       }
       if (thumbs.length > _maxVisibleThumbs) {
-        out
+        thumbsOut
           ..writeln()
           ..writeln(
             '+${thumbs.length - _maxVisibleThumbs} more changed stories, '
@@ -391,50 +518,128 @@ String buildPrComment({
     }
   }
 
+  final tail = StringBuffer();
   if (verdict.state == GateState.blocked ||
       verdict.state == GateState.pending) {
     final how = ctx.provider == CiProvider.github
         ? 'comment `/morphix approve` or add the `${config.diff.approvalLabel}` label'
         : 'add the `${config.diff.approvalLabel}` label';
-    out
+    final figma = axes?.figma;
+    final alsoFigma =
+        figma != null &&
+            figma.enabled &&
+            figma.count(FigmaAxisKeys.blocking) > 0
+        ? ' Approving also accepts the Figma divergences.'
+        : '';
+    tail
       ..writeln()
-      ..writeln('To approve these visual changes, $how.');
+      ..writeln('To approve these visual changes, $how.$alsoFigma');
   }
   if (verdict.state == GateState.failed) {
-    out
+    tail
       ..writeln()
       ..writeln('**Fix:** ${verdict.summary}');
   }
   for (final note in notes) {
-    out
+    tail
       ..writeln()
       ..writeln('> $note');
   }
   if (ctx.runUrl.isNotEmpty) {
-    out
+    tail
       ..writeln()
       ..writeln('<sub>Published by [this run](${ctx.runUrl}).</sub>');
   }
+
+  // Budget: what is always shown first, then the folded components, then
+  // each axis block in [CommentBlock] order. A block that does not fit
+  // becomes a stub pointing to the Studio.
+  final blocks = [...details]
+    ..sort((a, b) => a.block.index.compareTo(b.block.index));
+  final stubs = [for (final d in blocks) _detailsStub(d)];
+  var budget =
+      maxLength -
+      out.length -
+      thumbsOut.length -
+      tail.length -
+      stubs.fold<int>(0, (sum, s) => sum + s.length);
+
+  final folded = _foldedRows(foldedRows, tableHeader, budget);
+  budget -= folded.length;
+  out.write(folded);
+  out.write(thumbsOut);
+  for (var i = 0; i < blocks.length; i++) {
+    final d = blocks[i];
+    // This block's stub is already reserved in [budget].
+    final room = budget + stubs[i].length - _detailsBlock(d.summary, '').length;
+    final body = room > 0 ? d.render(room) : '';
+    final text = room > 0 && body.length <= room
+        ? _detailsBlock(d.summary, body)
+        : stubs[i];
+    budget -= text.length - stubs[i].length;
+    out.write(text);
+  }
+  out.write(tail);
   return out.toString();
+}
+
+/// `<details>` with the components past [_maxVisibleRows], cut to [budget]
+/// characters with a pointer to the Studio for the rest.
+String _foldedRows(List<_Row> rest, String tableHeader, int budget) {
+  if (rest.isEmpty) return '';
+  String block(List<_Row> rows, int hidden) =>
+      '\n<details>\n<summary>+${rest.length} more components</summary>\n\n'
+      '$tableHeader\n${rows.map((r) => r.line).join('\n')}\n'
+      '${hidden == 0 ? '' : '\n+$hidden more components, see them in Morphix Studio.\n'}'
+      '\n</details>\n';
+  final full = block(rest, 0);
+  if (full.length <= budget) return full;
+  var kept = 0;
+  var size = block(const [], rest.length).length;
+  while (kept < rest.length && size + rest[kept].line.length + 1 <= budget) {
+    size += rest[kept].line.length + 1;
+    kept++;
+  }
+  return block(rest.take(kept).toList(), rest.length - kept);
 }
 
 /// Diff result stored in the PR comment, so approving (a label or
 /// `/morphix approve`) re-evaluates the gate without rebuilding anything.
+///
+/// [axes] is written only when an axis other than the visual one ran, so a
+/// comment without new axes is the same as before; comments written before
+/// [axes] existed still parse (with [axes] null).
 class CommentState {
-  const CommentState({required this.sha, this.summary, this.studioUrl = ''});
+  const CommentState({
+    required this.sha,
+    this.summary,
+    this.studioUrl = '',
+    this.axes,
+  });
 
   final String sha;
   final DiffSummary? summary;
   final String studioUrl;
+  final ReviewAxes? axes;
 
   static const _prefix = '<!-- morphix-state ';
 
-  String encode() =>
-      '$_prefix${jsonEncode({
-        'sha': sha,
-        'studioUrl': studioUrl,
-        if (summary != null) 'summary': {'changedComponents': summary!.changedComponents, 'changedStories': summary!.changedStories, 'totalStories': summary!.totalStories, 'maxContentDiffPercent': summary!.maxPercent},
-      })} -->';
+  String encode() {
+    final json = jsonEncode({
+      'sha': sha,
+      'studioUrl': studioUrl,
+      if (summary != null)
+        'summary': {
+          'changedComponents': summary!.changedComponents,
+          'changedStories': summary!.changedStories,
+          'totalStories': summary!.totalStories,
+          'maxContentDiffPercent': summary!.maxPercent,
+        },
+      if (axes != null && axes!.hasExtraAxes) 'axes': axes!.toJson(),
+    });
+    // `>` never ends the HTML comment early (JSON reads `>` back).
+    return '$_prefix${json.replaceAll('>', r'>')} -->';
+  }
 
   static CommentState? parse(String body) {
     final start = body.indexOf(_prefix);
@@ -450,6 +655,7 @@ class CommentState {
         summary: json['summary'] is Map
             ? DiffSummary.fromReport({'summary': json['summary']})
             : null,
+        axes: json['axes'] is Map ? ReviewAxes.fromJson(json['axes']) : null,
       );
     } on FormatException {
       return null;

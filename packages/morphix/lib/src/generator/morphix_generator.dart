@@ -142,11 +142,16 @@ class GeneratedStory {
     required this.defaultDark,
     this.builderExpression,
     this.knobsBuilderExpression,
+    this.args = const {},
   });
 
   final String id;
   final String name;
   final bool defaultDark;
+
+  /// Literal scalar arguments of the story, for the manifest (Figma variant,
+  /// AI props).
+  final Map<String, Object?> args;
 
   /// Body of `builder: (context) => ...`.
   final String? builderExpression;
@@ -1064,16 +1069,23 @@ List<GeneratedStory> _autoStories(
   final dark = c.annotation.defaultDark;
   final stories = <GeneratedStory>[];
 
-  GeneratedStory story(String name, Map<String, String?> overrides) =>
-      GeneratedStory(
-        id: slugifyIdentifier(name),
-        name: name,
-        defaultDark: dark,
-        builderExpression: _constructorCall(c, classAlias, {
-          ...base,
-          ...overrides,
-        }),
-      );
+  GeneratedStory story(String name, Map<String, String?> overrides) {
+    final values = {...base, ...overrides};
+    final args = <String, Object?>{};
+    for (final p in c.params) {
+      final expr = values[p.name];
+      if (expr == null) continue;
+      final value = _scalarArg(p, expr);
+      if (!identical(value, _omitArg)) args[p.name] = value;
+    }
+    return GeneratedStory(
+      id: slugifyIdentifier(name),
+      name: name,
+      defaultDark: dark,
+      builderExpression: _constructorCall(c, classAlias, values),
+      args: args,
+    );
+  }
 
   final enumParam = c.params
       .where((p) => p.kind == MorphixParamKind.enumeration && !p.isNullable)
@@ -1112,6 +1124,56 @@ List<GeneratedStory> _autoStories(
     stories.add(story('Disabled', {for (final p in callbacks) p.name: 'null'}));
   }
   return stories;
+}
+
+/// Sentinel returned by [_scalarArg] for expressions that are not scalars.
+const Object _omitArg = Object();
+
+/// The JSON value of the Dart expression [expr] passed for [p], or [_omitArg]
+/// when it is not a literal scalar.
+Object? _scalarArg(MorphixConstructorParam p, String expr) {
+  final text = expr.trim();
+  if (text == 'null') return null;
+  if (text == 'true') return true;
+  if (text == 'false') return false;
+  final intValue = int.tryParse(text);
+  if (intValue != null) return intValue;
+  final doubleValue = double.tryParse(text);
+  if (doubleValue != null) return doubleValue;
+  if (text.length >= 2 && (text[0] == "'" || text[0] == '"')) {
+    return _plainStringLiteral(text) ?? _omitArg;
+  }
+  if (p.kind == MorphixParamKind.enumeration) {
+    final match = RegExp(r'\.([A-Za-z_]\w*)$').firstMatch(text);
+    if (match != null) return match.group(1);
+  }
+  return _omitArg;
+}
+
+/// The text of a single simple quoted literal, or `null` when [text] has
+/// interpolation, concatenation or unsupported escapes.
+String? _plainStringLiteral(String text) {
+  final quote = text[0];
+  if (text[text.length - 1] != quote) return null;
+  final out = StringBuffer();
+  for (var i = 1; i < text.length - 1; i++) {
+    final ch = text[i];
+    if (ch == r'$' || ch == quote) return null;
+    if (ch != r'\') {
+      out.write(ch);
+      continue;
+    }
+    if (++i >= text.length - 1) return null;
+    switch (text[i]) {
+      case 'n':
+        out.write('\n');
+      case "'" || '"' || r'\':
+        out.write(text[i]);
+      default:
+        return null;
+    }
+  }
+  return out.toString();
 }
 
 double? _numericLiteral(String? expr) =>
@@ -1337,6 +1399,7 @@ String _renderManifestJson(List<GeneratedComponent> components) {
                 'id': story.id,
                 'name': story.name,
                 'defaultDark': story.defaultDark,
+                if (story.args.isNotEmpty) 'args': story.args,
               },
           ],
         },
