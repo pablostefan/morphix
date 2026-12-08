@@ -194,7 +194,7 @@ Saída de `impact` (`impact.json`, não publicada; o resumo vai para `morphix-re
   "maxDepth": 3,
   "changed": [{ "id": "...#DsButton", "name": "DsButton", "kind": "widget", "change": "modified", "file": "lib/...", "component": "ds_button" }],
   "dependents": [{ "id": "...#DsCard", "name": "DsCard", "kind": "widget", "component": "ds_card", "depth": 1, "path": ["DsCard", "DsButton"], "via": ["...#DsButton"], "uncertain": false }],
-  "globals": [{ "id": "...#DsTheme", "name": "DsTheme", "reason": "changed", "path": ["DsTheme"], "components": ["ds_badge", "ds_button", "ds_card"] }],
+  "globals": [{ "id": "...#DsTheme", "name": "DsTheme", "reason": "changed", "path": ["DsTheme"], "components": ["ds_badge", "ds_button", "ds_card"], "feeders": ["DsRadius", "DsSpacing"] }],
   "components": {
     "ds_button": { "role": "changed", "via": [], "path": ["DsButton"], "depth": 0 },
     "ds_card": { "role": "dependent", "via": ["ds_button"], "path": ["DsCard", "DsButton"], "depth": 1 }
@@ -202,7 +202,7 @@ Saída de `impact` (`impact.json`, não publicada; o resumo vai para `morphix-re
 }
 ```
 
-`change`: `added`, `modified`, `removed`, `file`. `globals[].reason`: `changed` (o próprio nó global mudou) ou `dependent` (um símbolo alterado chega nele, ex.: token lido pelo tema). `components` já tem a forma de `components.<id>.impact` do `morphix-review.json` (sem `visual`, que é do G2); `uncertain: true` aparece só quando verdadeiro. Os ids de `components` saem do nome da classe (mesma regra do gerador) e podem incluir widgets que não são componentes do manifest: `ci_graph.dart` filtra pelos ids do manifest do Head.
+`change`: `added`, `modified`, `removed`, `file`. `globals[].reason`: `changed` (o próprio nó global mudou) ou `dependent` (um símbolo alterado chega nele, ex.: token lido pelo tema). `globals[].feeders` (omitido quando vazio) lista, ordenados, os nomes dos símbolos alterados não globais que chegam ao global até `max_depth`, inclusive quando o global também mudou (ex.: `DsTheme` e `DsRadius` na mesma PR); o comentário os mostra como "fed by". `components` já tem a forma de `components.<id>.impact` do `morphix-review.json` (sem `visual`, que é do G2); `uncertain: true` aparece só quando verdadeiro. Os ids de `components` saem do nome da classe (mesma regra do gerador) e podem incluir widgets que não são componentes do manifest: `ci_graph.dart` filtra pelos ids do manifest do Head.
 
 ### `morphix-review.json` (sub-objeto `impact`, contrato da F0)
 

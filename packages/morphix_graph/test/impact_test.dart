@@ -7,6 +7,7 @@ String _id(String name) => '$_lib/${_file(name)}#$name';
 
 String _file(String name) => switch (name) {
   'DsSpacing' => 'tokens/ds_spacing.dart',
+  'DsRadius' => 'tokens/ds_radius.dart',
   'DsTheme' => 'theme/ds_theme.dart',
   'DsBrand' => 'theme/ds_brand.dart',
   'DsButton' || 'DsButtonVariant' => 'widgets/ds_button.dart',
@@ -54,6 +55,7 @@ Graph _ds({Map<String, String> hashes = const {}, bool withBadge = true}) {
   return Graph(
     nodes: [
       _node('DsSpacing', NodeKind.token, hash: h('DsSpacing')),
+      _node('DsRadius', NodeKind.token, hash: h('DsRadius')),
       _node('DsTheme', NodeKind.theme, hash: h('DsTheme'), global: true),
       _node(
         'DsButton',
@@ -93,6 +95,7 @@ Graph _ds({Map<String, String> hashes = const {}, bool withBadge = true}) {
     edges: [
       _edge(ambientThemeId, 'DsTheme', EdgeKind.theme),
       _edge('DsTheme', 'DsSpacing', EdgeKind.token),
+      _edge('DsTheme', 'DsRadius', EdgeKind.token),
       _edge('DsButton', 'DsSpacing', EdgeKind.token),
       _edge('DsButton', 'DsButtonVariant'),
       _edge('DsButton', ambientThemeId, EdgeKind.theme),
@@ -206,6 +209,40 @@ void main() {
       ]);
       expect(r.components['ds_badge']!.role, ImpactRole.global);
       expect(r.components['ds_badge']!.via, ['DsTheme']);
+      expect(g.feeders, isEmpty);
+      expect(g.toJson().containsKey('feeders'), isFalse);
+    });
+
+    test('theme and the tokens it reads changed: the global keeps its '
+        'reason and names the tokens that feed it', () {
+      final r = computeImpact(
+        base: _ds(),
+        head: _ds(
+          hashes: {
+            'DsTheme': 'h1',
+            'DsRadius': 'h1',
+            'DsSpacing': 'h1',
+            'DsButton': 'h1',
+          },
+        ),
+        changedFiles: [
+          'lib/src/theme/ds_theme.dart',
+          'lib/src/tokens/ds_radius.dart',
+          'lib/src/tokens/ds_spacing.dart',
+          'lib/src/widgets/ds_button.dart',
+        ],
+      );
+      final g = r.globals.single;
+      expect(g.name, 'DsTheme');
+      expect(g.reason, 'changed');
+      expect(g.path, ['DsTheme']);
+      expect(g.feeders, ['DsRadius', 'DsSpacing']);
+      expect(g.toJson()['feeders'], ['DsRadius', 'DsSpacing']);
+      expect(r.components['ds_badge']!.role, ImpactRole.global);
+      expect(r.components['ds_button']!.role, ImpactRole.changed);
+      final card = r.components['ds_card']!;
+      expect(card.role, ImpactRole.dependent);
+      expect(card.via, ['DsSpacing', 'ds_button']);
     });
 
     test('token changed: direct readers are dependents and the theme that '
@@ -222,6 +259,7 @@ void main() {
       expect(r.globals.single.name, 'DsTheme');
       expect(r.globals.single.reason, 'dependent');
       expect(r.globals.single.path, ['DsTheme', 'DsSpacing']);
+      expect(r.globals.single.feeders, ['DsSpacing']);
       // The ambient theme node is never a dependent.
       expect(r.dependents.map((d) => d.id), isNot(contains(ambientThemeId)));
     });

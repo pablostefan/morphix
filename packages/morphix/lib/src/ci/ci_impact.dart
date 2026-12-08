@@ -25,12 +25,15 @@ CommentDetails? buildImpactDetails(
   ]..sort(_byDepthThenId);
   if (dependents.isEmpty && impact.globals.isEmpty) return null;
 
-  final count = dependents.length;
-  final parts = [
-    if (count > 0) '$count ${count == 1 ? 'dependent' : 'dependents'}',
-    if (impact.hasGlobal) 'global change',
-  ];
-  final globals = [for (final g in impact.globals) _globalLine(g)];
+  // Components named in the bullet list or in a global line, once each.
+  final affected = {
+    for (final e in dependents) e.key,
+    for (final g in impact.globals) ...g.components,
+  }.length;
+  final summary = impact.hasGlobal
+      ? '${_plural(affected, 'component')} affected, global change'
+      : _plural(affected, 'dependent');
+  final globals = [for (final g in impact.globals) _globalLine(g, titles)];
   final changed = impact.changed.isEmpty ? null : _changedLine(impact.changed);
   String line(MapEntry<String, ImpactComponent> e) =>
       _componentLine(e.key, e.value, titles[e.key]);
@@ -44,8 +47,8 @@ CommentDetails? buildImpactDetails(
   ];
   return CommentDetails(
     block: CommentBlock.impact,
-    summary: 'Impact (${parts.join(', ')})',
-    items: count + impact.globals.length,
+    summary: 'Impact ($summary)',
+    items: affected,
     render: (budget) =>
         _renderImpact(globals, changed, certain, uncertain, budget),
   );
@@ -61,22 +64,34 @@ int _byDepthThenId(
 
 String _plural(int n, String word) => '$n $word${n == 1 ? '' : 's'}';
 
-String _globalLine(ImpactGlobal g) {
-  final affecting = 'affecting ${_plural(g.components.length, 'component')}.';
+const _maxChangedNames = 10;
+const _maxGlobalComponents = 6;
+
+/// The first [max] of [items] joined, then ", and K more".
+String _joinCapped(List<String> items, int max) {
+  final more = items.length - max;
+  return '${items.take(max).join(', ')}${more > 0 ? ', and $more more' : ''}';
+}
+
+String _globalLine(ImpactGlobal g, Map<String, String> titles) {
+  final components = g.components.isEmpty
+      ? 'no components'
+      : _joinCapped([
+          for (final id in g.components) titles[id] ?? id,
+        ], _maxGlobalComponents);
+  final affecting = 'affecting $components.';
   if (g.reason == 'dependent' && g.path.length > 1) {
     return '**Global change:** `${g.name}` reaches `${g.path.last}` '
         '(${g.path.join(' ← ')}), $affecting';
   }
-  return '**Global change:** `${g.name}` changed, $affecting';
+  final fedBy = g.feeders.isEmpty
+      ? ''
+      : ' (fed by ${_joinCapped([for (final f in g.feeders) '`$f`'], _maxChangedNames)})';
+  return '**Global change:** `${g.name}` changed$fedBy, $affecting';
 }
 
-const _maxChangedNames = 10;
-
-String _changedLine(List<ImpactChangedSymbol> changed) {
-  final names = [for (final c in changed.take(_maxChangedNames)) '`${c.name}`'];
-  final more = changed.length - names.length;
-  return 'Changed: ${names.join(', ')}${more > 0 ? ', and $more more' : ''}';
-}
+String _changedLine(List<ImpactChangedSymbol> changed) =>
+    'Changed: ${_joinCapped([for (final c in changed) '`${c.name}`'], _maxChangedNames)}';
 
 String _componentLine(String id, ImpactComponent c, String? title) {
   final via = c.via.isEmpty ? '' : ' via ${c.via.join(', ')}';
@@ -212,6 +227,7 @@ class ImpactGlobal {
     required this.reason,
     this.path = const [],
     this.components = const [],
+    this.feeders = const [],
   });
 
   factory ImpactGlobal.fromJson(Map<String, Object?> json) => ImpactGlobal(
@@ -220,6 +236,7 @@ class ImpactGlobal {
     reason: '${json['reason'] ?? ''}',
     path: _strings(json['path']),
     components: _strings(json['components']),
+    feeders: _strings(json['feeders']),
   );
 
   final String id;
@@ -231,6 +248,10 @@ class ImpactGlobal {
 
   /// Components that read it at any depth, sorted.
   final List<String> components;
+
+  /// Names of the changed symbols that feed it (e.g. the tokens a changed
+  /// theme reads), sorted. Empty when none does.
+  final List<String> feeders;
 }
 
 /// `components.<id>` of `impact.json`: the `impact` sub-object of
@@ -345,6 +366,7 @@ class GraphImpact {
             for (final c in g.components)
               if (ids.contains(c)) c,
           ],
+          feeders: g.feeders,
         ),
     ],
     components: {
