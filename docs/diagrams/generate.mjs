@@ -139,18 +139,18 @@ function estimateTextWidth(text, fontSize, mono = false, bold = false) {
   let units = 0;
   for (const ch of text) {
     if (mono) {
-      units += 0.61;
+      units += 0.62;
     } else if ('ijlI.,:;|!· '.includes(ch)) {
-      units += 0.33;
+      units += 0.35;
     } else if ('mwMW@%&QOGD'.includes(ch)) {
-      units += 0.78;
+      units += 0.82;
     } else if (ch >= 'A' && ch <= 'Z') {
-      units += 0.66;
+      units += 0.70;
     } else {
-      units += 0.54;
+      units += 0.58;
     }
   }
-  const factor = bold ? 1.04 : 1.0;
+  const factor = bold ? 1.06 : 1.0;
   return Math.ceil(units * fontSize * factor);
 }
 
@@ -262,13 +262,13 @@ function renderLegend(legend, width, theme) {
     const item = legend[i];
     const acc = theme.accents[item.accent];
     const textW = estimateTextWidth(item.label, 11, false, false);
-    const pillW = textW + 24;
+    const pillW = textW + 36;
     const px = cursorX - pillW;
     parts.push(`
       <g>
         <rect x="${px}" y="12" width="${pillW}" height="24" rx="12" fill="${theme.bgElevated}" stroke="${theme.borderSubtle}" stroke-width="1"/>
-        <circle cx="${px + 12}" cy="24" r="3.5" fill="${acc.stroke}"/>
-        <text x="${px + 20}" y="27.5" fill="${theme.textSecondary}" font-family="${FONT_SANS}" font-size="11" font-weight="500">${esc(item.label)}</text>
+        <circle cx="${px + 13}" cy="24" r="3.5" fill="${acc.stroke}"/>
+        <text x="${px + 22}" y="27.5" fill="${theme.textSecondary}" font-family="${FONT_SANS}" font-size="11" font-weight="500">${esc(item.label)}</text>
       </g>
     `);
     cursorX = px - 8;
@@ -407,7 +407,7 @@ function drawChip({ x, y, text, theme, accent, mono = true }) {
   const acc = accent ? theme.accents[accent] : null;
   const fontSize = 10;
   const textW = estimateTextWidth(text, fontSize, mono, false);
-  const w = textW + 16;
+  const w = textW + 18;
   const h = 20;
   const fill = acc ? acc.soft : theme.bgElevated;
   const stroke = acc ? acc.border : theme.borderSubtle;
@@ -415,7 +415,7 @@ function drawChip({ x, y, text, theme, accent, mono = true }) {
   const svg = `
     <g>
       <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5.5" fill="${fill}" stroke="${stroke}" stroke-width="1"/>
-      <text x="${x + 8}" y="${y + 13.5}" fill="${color}" font-family="${mono ? FONT_MONO : FONT_SANS}" font-size="${fontSize}" font-weight="500">${esc(text)}</text>
+      <text x="${x + w / 2}" y="${y + 13.5}" text-anchor="middle" fill="${color}" font-family="${mono ? FONT_MONO : FONT_SANS}" font-size="${fontSize}" font-weight="500">${esc(text)}</text>
     </g>`;
   return { svg, width: w };
 }
@@ -424,8 +424,7 @@ function drawStepGlow({ x, y, w, h, rx = 11, accent, theme, delaySec, durSec }) 
   const acc = theme.accents[accent];
   return `
   <g class="step-glow" style="animation-duration:${durSec}s;animation-delay:${delaySec}s">
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="${acc.stroke}" stroke-width="1.6"/>
-    <rect x="${x + 14}" y="${y}" width="44" height="3" rx="1.5" fill="${acc.stroke}"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="${acc.stroke}" stroke-width="1.8"/>
   </g>`;
 }
 
@@ -453,9 +452,12 @@ function drawCard({
   const dashAttr = dashed ? ' stroke-dasharray="4 3"' : '';
   const padX = 14;
 
-  const topAccent = highlighted
-    ? `<rect x="${x + 1}" y="${y + 1}" width="${w - 2}" height="3.5" rx="2" fill="${acc.stroke}" opacity="0.85"/>`
-    : `<rect x="${x + 14}" y="${y}" width="32" height="2.5" rx="1.25" fill="${acc.stroke}" opacity="0.9"/>`;
+  const baseCard = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="${theme.bgCard}" filter="url(#${idPrefix}-card-shadow)"/>`;
+  const highlightTint = highlighted
+    ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="${acc.soft}" opacity="${theme.name === 'dark' ? '0.28' : '0.35'}"/>`
+    : '';
+  const borderRect = `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="none" stroke="${borderStroke}" stroke-width="${borderWidth}"${dashAttr}/>`;
+  const topAccent = `<rect x="${x + 14}" y="${y}" width="${highlighted ? 40 : 32}" height="2.5" rx="1.25" fill="${acc.stroke}" opacity="0.95"/>`;
 
   const iconBox = icon
     ? `<rect x="${x + padX}" y="${y + 12}" width="24" height="24" rx="6.5" fill="${acc.soft}" stroke="${acc.border}" stroke-width="1"/>
@@ -511,7 +513,9 @@ function drawCard({
 
   return `
   <g>
-    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="11" fill="${theme.bgCard}" stroke="${borderStroke}" stroke-width="${borderWidth}"${dashAttr} filter="url(#${idPrefix}-card-shadow)"/>
+    ${baseCard}
+    ${highlightTint}
+    ${borderRect}
     ${topAccent}
     ${iconBox}
     ${stepBadge}
@@ -905,13 +909,6 @@ function buildProductFlow(theme) {
       theme,
       accent: 'orange',
     }),
-    drawEdgePill({
-      cx: 755,
-      cy: row2MidY - 15,
-      text: 'Não',
-      theme,
-      accent: 'orange',
-    }),
 
     // Animated dashed loop Adjust -> 04 Pipeline CI (straight UP at x=855)
     drawConnector({
@@ -925,6 +922,21 @@ function buildProductFlow(theme) {
 
     // Bus 2 -> 3
     drawConnector({ idPrefix, points: bus23, theme, accent: 'green', flowAnim: true }),
+
+    // Row 3 arrows
+    drawConnector({ idPrefix, points: [[242, row3MidY], [260, row3MidY]], theme, accent: 'green' }),
+    drawConnector({ idPrefix, points: [[469, row3MidY], [487, row3MidY]], theme }),
+    drawConnector({ idPrefix, points: [[696, row3MidY], [714, row3MidY]], theme }),
+  ].join('\n');
+
+  const edgePills = [
+    drawEdgePill({
+      cx: 755,
+      cy: row2MidY - 15,
+      text: 'Não',
+      theme,
+      accent: 'orange',
+    }),
     drawEdgePill({
       cx: 391,
       cy: 440,
@@ -932,11 +944,6 @@ function buildProductFlow(theme) {
       theme,
       accent: 'green',
     }),
-
-    // Row 3 arrows
-    drawConnector({ idPrefix, points: [[242, row3MidY], [260, row3MidY]], theme, accent: 'green' }),
-    drawConnector({ idPrefix, points: [[469, row3MidY], [487, row3MidY]], theme }),
-    drawConnector({ idPrefix, points: [[696, row3MidY], [714, row3MidY]], theme }),
   ].join('\n');
 
   const pulses = [
@@ -957,7 +964,7 @@ function buildProductFlow(theme) {
       { label: 'Diff / Ajuste', accent: 'pink' },
       { label: 'Gate aprovado', accent: 'green' },
     ],
-    body: `${swimlanes}\n${connectors}\n${cards}\n${pulses}`,
+    body: `${swimlanes}\n${connectors}\n${pulses}\n${edgePills}\n${cards}`,
   });
 }
 
@@ -1229,18 +1236,19 @@ function buildCiPipeline(theme) {
     drawConnector({ idPrefix, points: gateDrop, theme, accent: 'amber', dashed: true, flowAnim: true }),
     `<circle cx="612" cy="401" r="3.2" fill="${theme.accents.orange.stroke}"/>`,
     drawConnector({ idPrefix, points: pruneDrop, theme, accent: 'orange', dashed: true, flowAnim: true }),
-    drawEdgePill({
-      cx: 382,
-      cy: 401,
-      text: 'disparo por evento · sem rebuild',
-      theme,
-      accent: 'amber',
-    }),
 
     // Zone 3 internal arrows
     drawConnector({ idPrefix, points: [[252, z3MidY], [271, z3MidY]], theme, accent: 'green' }),
     drawConnector({ idPrefix, points: [[712, z3MidY], [731, z3MidY]], theme, accent: 'teal' }),
   ].join('\n');
+
+  const edgePills = drawEdgePill({
+    cx: 382,
+    cy: 401,
+    text: 'disparo por evento · sem rebuild',
+    theme,
+    accent: 'amber',
+  });
 
   const pulses = [
     drawSignalPulse({
@@ -1255,19 +1263,10 @@ function buildCiPipeline(theme) {
       beginSec: 0,
     }),
     drawSignalPulse({
-      points: [
-        [z2Xs[0] + z2W / 2, z2MidY],
-        [z2Xs[4] + z2W / 2, z2MidY],
-      ],
-      color: theme.accents.pink.stroke,
-      durSec: 3.2,
-      beginSec: 1.0,
-    }),
-    drawSignalPulse({
       points: gateDrop,
       color: theme.accents.amber.stroke,
       durSec: 2.8,
-      beginSec: 2.2,
+      beginSec: 1.4,
     }),
     drawSignalPulse({
       points: [
@@ -1278,7 +1277,7 @@ function buildCiPipeline(theme) {
       ],
       color: theme.accents.orange.stroke,
       durSec: 2.2,
-      beginSec: 3.0,
+      beginSec: 2.2,
     }),
   ].join('\n');
 
@@ -1294,7 +1293,7 @@ function buildCiPipeline(theme) {
       { label: 'Visual Diff', accent: 'pink' },
       { label: 'Sem rebuild', accent: 'amber' },
     ],
-    body: `${lanes}\n${subLanes}\n${connectors}\n${z1Cards}\n${z2Cards}\n${z3Cards}\n${pulses}`,
+    body: `${lanes}\n${subLanes}\n${connectors}\n${pulses}\n${edgePills}\n${z1Cards}\n${z2Cards}\n${z3Cards}`,
   });
 }
 
@@ -1795,7 +1794,7 @@ function buildVisualDiffEngine(theme) {
   const dpLabel = `<text x="${cx}" y="${barCy + 3.5}" fill="${theme.textSecondary}" font-family="${FONT_SANS}" font-size="11">tela inteira</text>`;
 
   const outText = 'morphix-diff/report.json + tríptico';
-  const outW = estimateTextWidth(outText, 10, true, false) + 16;
+  const outW = estimateTextWidth(outText, 10, true, false) + 18;
   const outBadge = drawChip({ x: 924 - outW, y: barCy - 10, text: outText, theme, accent: 'green', mono: true });
 
   const footerBar = `
@@ -1817,7 +1816,7 @@ function buildVisualDiffEngine(theme) {
     eyebrow: 'MOTOR DE VISUAL DIFF V2 · BOUNDING-BOX (TOOLS/VISUAL-DIFF)',
     legend: [
       { label: 'Captura', accent: 'indigo' },
-      { label: 'Bounding-box & Diff', accent: 'pink' },
+      { label: 'Visual Diff', accent: 'pink' },
       { label: 'Métricas', accent: 'orange' },
       { label: 'Saída', accent: 'green' },
     ],

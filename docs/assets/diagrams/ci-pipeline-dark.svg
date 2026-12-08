@@ -95,52 +95,52 @@
       <path d="M5 12.8V5.6l4 4.4 4-4.4v7.2" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
     <text x="48" y="28" fill="#A1A1AA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.6">ARQUITETURA &amp; PIPELINE DE PR · DART RUN MORPHIX CI</text>
-    <circle cx="441" cy="24" r="3.4" fill="#4ADE80" class="live-dot"/>
+    <circle cx="454" cy="24" r="3.4" fill="#4ADE80" class="live-dot"/>
     
       <g>
-        <rect x="873" y="12" width="87" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-        <circle cx="885" cy="24" r="3.5" fill="#F59E0B"/>
-        <text x="893" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Sem rebuild</text>
+        <rect x="857" y="12" width="103" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <circle cx="870" cy="24" r="3.5" fill="#F59E0B"/>
+        <text x="879" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Sem rebuild</text>
       </g>
     
       <g>
-        <rect x="780" y="12" width="85" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-        <circle cx="792" cy="24" r="3.5" fill="#F472B6"/>
-        <text x="800" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Visual Diff</text>
+        <rect x="748" y="12" width="101" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <circle cx="761" cy="24" r="3.5" fill="#F472B6"/>
+        <text x="770" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Visual Diff</text>
       </g>
     
       <g>
-        <rect x="691" y="12" width="81" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-        <circle cx="703" cy="24" r="3.5" fill="#7C83FF"/>
-        <text x="711" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Pipeline CI</text>
+        <rect x="643" y="12" width="97" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <circle cx="656" cy="24" r="3.5" fill="#7C83FF"/>
+        <text x="665" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Pipeline CI</text>
       </g>
     
       <g>
-        <rect x="596" y="12" width="87" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
-        <circle cx="608" cy="24" r="3.5" fill="#2DD4BF"/>
-        <text x="616" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Repositório</text>
+        <rect x="532" y="12" width="103" height="24" rx="12" fill="#17171B" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <circle cx="545" cy="24" r="3.5" fill="#2DD4BF"/>
+        <text x="554" y="27.5" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="500">Repositório</text>
       </g>
     
 
     
   <g>
     <rect x="24" y="74" width="932" height="94" rx="13" fill="#0E0E12" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
-    <rect x="376.5" y="63" width="227" height="22" rx="11" fill="#0B0B0D"/>
-    <rect x="376.5" y="63" width="227" height="22" rx="11" fill="rgba(45,212,191,0.13)" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
+    <rect x="373" y="63" width="234" height="22" rx="11" fill="#0B0B0D"/>
+    <rect x="373" y="63" width="234" height="22" rx="11" fill="rgba(45,212,191,0.13)" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
     <text x="490" y="77.5" text-anchor="middle" fill="#5EEAD4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700">1 · REPOSITÓRIO FLUTTER DO TIME</text>
   </g>
 
   <g>
     <rect x="24" y="208" width="932" height="170" rx="13" fill="#0E0E12" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
-    <rect x="350.5" y="197" width="279" height="22" rx="11" fill="#0B0B0D"/>
-    <rect x="350.5" y="197" width="279" height="22" rx="11" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
+    <rect x="346" y="197" width="288" height="22" rx="11" fill="#0B0B0D"/>
+    <rect x="346" y="197" width="288" height="22" rx="11" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
     <text x="490" y="211.5" text-anchor="middle" fill="#A5ABFF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700">2 · DART RUN MORPHIX CI · NA CI DO TIME</text>
   </g>
 
   <g>
     <rect x="24" y="426" width="932" height="184" rx="13" fill="#0E0E12" stroke="rgba(245,158,11,0.38)" stroke-width="1" stroke-dasharray="5 4"/>
-    <rect x="402.5" y="415" width="175" height="22" rx="11" fill="#0B0B0D"/>
-    <rect x="402.5" y="415" width="175" height="22" rx="11" fill="rgba(245,158,11,0.14)" stroke="rgba(245,158,11,0.38)" stroke-width="1"/>
+    <rect x="399.5" y="415" width="181" height="22" rx="11" fill="#0B0B0D"/>
+    <rect x="399.5" y="415" width="181" height="22" rx="11" fill="rgba(245,158,11,0.14)" stroke="rgba(245,158,11,0.38)" stroke-width="1"/>
     <text x="490" y="429.5" text-anchor="middle" fill="#FCD34D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700">3 · EVENTOS SEM REBUILD</text>
   </g>
 
@@ -160,13 +160,34 @@
 <path d="M 855 364 L 855.0 391.0 Q 855 401 845.0 401.0 L 162.0 401.0 Q 152 401 152.0 411.0 L 152 489" fill="none" stroke="#F59E0B" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" class="dash-flow" marker-end="url(#ci-dark-arr-amber)"/>
 <circle cx="612" cy="401" r="3.2" fill="#FB923C"/>
 <path d="M 612 401 L 612 489" fill="none" stroke="#FB923C" stroke-width="1.6" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" class="dash-flow" marker-end="url(#ci-dark-arr-orange)"/>
-
-  <g>
-    <rect x="287.5" y="390.5" width="189" height="21" rx="10.5" fill="#111114" stroke="rgba(245,158,11,0.38)" stroke-width="1"/>
-    <text x="382" y="404.6" text-anchor="middle" fill="#FCD34D" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">disparo por evento · sem rebuild</text>
-  </g>
 <path d="M 252 538 L 271 538" fill="none" stroke="#4ADE80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ci-dark-arr-green)"/>
 <path d="M 712 538 L 731 538" fill="none" stroke="#2DD4BF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#ci-dark-arr-teal)"/>
+
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#7C83FF" opacity="0.26"/>
+    <circle r="2.6" fill="#7C83FF"/>
+    <animateMotion path="M 719 156 L 719.0 176.0 Q 719 186 709.0 186.0 L 135.0 186.0 Q 125 186 125.0 196.0 L 125 237" dur="2.4s" begin="0s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="0s" repeatCount="indefinite"/>
+  </g>
+
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#F59E0B" opacity="0.26"/>
+    <circle r="2.6" fill="#F59E0B"/>
+    <animateMotion path="M 855 364 L 855.0 391.0 Q 855 401 845.0 401.0 L 162.0 401.0 Q 152 401 152.0 411.0 L 152 489" dur="2.8s" begin="1.4s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.8s" begin="1.4s" repeatCount="indefinite"/>
+  </g>
+
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#FB923C" opacity="0.26"/>
+    <circle r="2.6" fill="#FB923C"/>
+    <animateMotion path="M 855 364 L 855.0 391.0 Q 855 401 845.0 401.0 L 622.0 401.0 Q 612 401 612.0 411.0 L 612 489" dur="2.2s" begin="2.2s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.2s" begin="2.2s" repeatCount="indefinite"/>
+  </g>
+
+  <g>
+    <rect x="279.5" y="390.5" width="205" height="21" rx="10.5" fill="#111114" stroke="rgba(245,158,11,0.38)" stroke-width="1"/>
+    <text x="382" y="404.6" text-anchor="middle" fill="#FCD34D" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">disparo por evento · sem rebuild</text>
+  </g>
 
   <g>
     <rect x="42" y="100" width="438" height="56" rx="10" fill="#111114" stroke="rgba(45,212,191,0.36)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
@@ -185,8 +206,10 @@
   </g>
 
   <g>
-    <rect x="42" y="240" width="166" height="124" rx="11" fill="#111114" stroke="rgba(124,131,255,0.38)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="56" y="240" width="32" height="2.5" rx="1.25" fill="#7C83FF" opacity="0.9"/>
+    <rect x="42" y="240" width="166" height="124" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="42" y="240" width="166" height="124" rx="11" fill="none" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
+    <rect x="56" y="240" width="32" height="2.5" rx="1.25" fill="#7C83FF" opacity="0.95"/>
     <rect x="56" y="252" width="24" height="24" rx="6.5" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
        <g transform="translate(60, 256)" fill="none" stroke="#7C83FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4.2a1.4 1.4 0 0 1 1.4-1.4h3.1l1.4 1.6h5.1a1.4 1.4 0 0 1 1.4 1.4v6.2a1.4 1.4 0 0 1-1.4 1.4H3.2a1.4 1.4 0 0 1-1.4-1.4V4.2Z"/></g>
     <rect x="166" y="254" width="28" height="20" rx="6" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
@@ -196,19 +219,20 @@
     <text x="56" y="320" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">das anotações</text>
     
     <g>
-      <rect x="56" y="335" width="126" height="20" rx="5.5" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
-      <text x="64" y="348.5" fill="#A5ABFF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">.dart_tool/morphix</text>
+      <rect x="56" y="335" width="130" height="20" rx="5.5" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
+      <text x="121" y="348.5" text-anchor="middle" fill="#A5ABFF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">.dart_tool/morphix</text>
     </g>
     
   <g class="step-glow" style="animation-duration:8s;animation-delay:0s">
-    <rect x="42" y="240" width="166" height="124" rx="11" fill="none" stroke="#7C83FF" stroke-width="1.6"/>
-    <rect x="56" y="240" width="44" height="3" rx="1.5" fill="#7C83FF"/>
+    <rect x="42" y="240" width="166" height="124" rx="11" fill="none" stroke="#7C83FF" stroke-width="1.8"/>
   </g>
   </g>
 
   <g>
-    <rect x="224.5" y="240" width="166" height="124" rx="11" fill="#111114" stroke="rgba(45,212,191,0.36)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="238.5" y="240" width="32" height="2.5" rx="1.25" fill="#2DD4BF" opacity="0.9"/>
+    <rect x="224.5" y="240" width="166" height="124" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="224.5" y="240" width="166" height="124" rx="11" fill="none" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
+    <rect x="238.5" y="240" width="32" height="2.5" rx="1.25" fill="#2DD4BF" opacity="0.95"/>
     <rect x="238.5" y="252" width="24" height="24" rx="6.5" fill="rgba(45,212,191,0.13)" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
        <g transform="translate(242.5, 256)" fill="none" stroke="#2DD4BF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><line x1="8" y1="2.5" x2="8" y2="13.5"/><rect x="3.8" y="5.8" width="2.2" height="4.4" rx="0.6"/><rect x="10" y="5.8" width="2.2" height="4.4" rx="0.6"/></g>
     <rect x="348.5" y="254" width="28" height="20" rx="6" fill="rgba(45,212,191,0.13)" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
@@ -218,19 +242,20 @@
     <text x="238.5" y="320" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">ou compila a Base</text>
     
     <g>
-      <rect x="238.5" y="335" width="84" height="20" rx="5.5" fill="rgba(45,212,191,0.13)" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
-      <text x="246.5" y="348.5" fill="#5EEAD4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Base × Head</text>
+      <rect x="238.5" y="335" width="87" height="20" rx="5.5" fill="rgba(45,212,191,0.13)" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
+      <text x="282" y="348.5" text-anchor="middle" fill="#5EEAD4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Base × Head</text>
     </g>
     
   <g class="step-glow" style="animation-duration:8s;animation-delay:1.2s">
-    <rect x="224.5" y="240" width="166" height="124" rx="11" fill="none" stroke="#2DD4BF" stroke-width="1.6"/>
-    <rect x="238.5" y="240" width="44" height="3" rx="1.5" fill="#2DD4BF"/>
+    <rect x="224.5" y="240" width="166" height="124" rx="11" fill="none" stroke="#2DD4BF" stroke-width="1.8"/>
   </g>
   </g>
 
   <g>
-    <rect x="407" y="240" width="166" height="124" rx="11" fill="#111114" stroke="rgba(244,114,182,0.38)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="421" y="240" width="32" height="2.5" rx="1.25" fill="#F472B6" opacity="0.9"/>
+    <rect x="407" y="240" width="166" height="124" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="407" y="240" width="166" height="124" rx="11" fill="none" stroke="rgba(244,114,182,0.38)" stroke-width="1"/>
+    <rect x="421" y="240" width="32" height="2.5" rx="1.25" fill="#F472B6" opacity="0.95"/>
     <rect x="421" y="252" width="24" height="24" rx="6.5" fill="rgba(244,114,182,0.13)" stroke="rgba(244,114,182,0.38)" stroke-width="1"/>
        <g transform="translate(425, 256)" fill="none" stroke="#F472B6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5a1.5 1.5 0 0 1 1.5-1.5h1.8l1-1.5h3.4l1 1.5h1.8A1.5 1.5 0 0 1 14 5.5v6.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V5.5Z"/><circle cx="8" cy="8.7" r="2.2"/></g>
     <rect x="531" y="254" width="28" height="20" rx="6" fill="rgba(244,114,182,0.13)" stroke="rgba(244,114,182,0.38)" stroke-width="1"/>
@@ -240,19 +265,20 @@
     <text x="421" y="320" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">em múltiplos temas</text>
     
     <g>
-      <rect x="421" y="335" width="90" height="20" rx="5.5" fill="rgba(244,114,182,0.13)" stroke="rgba(244,114,182,0.38)" stroke-width="1"/>
-      <text x="429" y="348.5" fill="#F9A8D4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Light + Dark</text>
+      <rect x="421" y="335" width="93" height="20" rx="5.5" fill="rgba(244,114,182,0.13)" stroke="rgba(244,114,182,0.38)" stroke-width="1"/>
+      <text x="467.5" y="348.5" text-anchor="middle" fill="#F9A8D4" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Light + Dark</text>
     </g>
     
   <g class="step-glow" style="animation-duration:8s;animation-delay:2.4s">
-    <rect x="407" y="240" width="166" height="124" rx="11" fill="none" stroke="#F472B6" stroke-width="1.6"/>
-    <rect x="421" y="240" width="44" height="3" rx="1.5" fill="#F472B6"/>
+    <rect x="407" y="240" width="166" height="124" rx="11" fill="none" stroke="#F472B6" stroke-width="1.8"/>
   </g>
   </g>
 
   <g>
-    <rect x="589.5" y="240" width="166" height="124" rx="11" fill="#111114" stroke="rgba(124,131,255,0.38)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="603.5" y="240" width="32" height="2.5" rx="1.25" fill="#7C83FF" opacity="0.9"/>
+    <rect x="589.5" y="240" width="166" height="124" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="589.5" y="240" width="166" height="124" rx="11" fill="none" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
+    <rect x="603.5" y="240" width="32" height="2.5" rx="1.25" fill="#7C83FF" opacity="0.95"/>
     <rect x="603.5" y="252" width="24" height="24" rx="6.5" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
        <g transform="translate(607.5, 256)" fill="none" stroke="#7C83FF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5V2.5"/><polyline points="4.8 5.7 8 2.5 11.2 5.7"/><path d="M2.5 10.5v1.8a1.2 1.2 0 0 0 1.2 1.2h8.6a1.2 1.2 0 0 0 1.2-1.2v-1.8"/></g>
     <rect x="713.5" y="254" width="28" height="20" rx="6" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
@@ -262,19 +288,20 @@
     <text x="603.5" y="320" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">branches.json</text>
     
     <g>
-      <rect x="603.5" y="335" width="120" height="20" rx="5.5" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
-      <text x="611.5" y="348.5" fill="#A5ABFF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">gh-pages · bucket</text>
+      <rect x="603.5" y="335" width="124" height="20" rx="5.5" fill="rgba(124,131,255,0.14)" stroke="rgba(124,131,255,0.38)" stroke-width="1"/>
+      <text x="665.5" y="348.5" text-anchor="middle" fill="#A5ABFF" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">gh-pages · bucket</text>
     </g>
     
   <g class="step-glow" style="animation-duration:8s;animation-delay:3.6s">
-    <rect x="589.5" y="240" width="166" height="124" rx="11" fill="none" stroke="#7C83FF" stroke-width="1.6"/>
-    <rect x="603.5" y="240" width="44" height="3" rx="1.5" fill="#7C83FF"/>
+    <rect x="589.5" y="240" width="166" height="124" rx="11" fill="none" stroke="#7C83FF" stroke-width="1.8"/>
   </g>
   </g>
 
   <g>
-    <rect x="772" y="240" width="166" height="124" rx="11" fill="#111114" stroke="rgba(74,222,128,0.36)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="786" y="240" width="32" height="2.5" rx="1.25" fill="#4ADE80" opacity="0.9"/>
+    <rect x="772" y="240" width="166" height="124" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="772" y="240" width="166" height="124" rx="11" fill="none" stroke="rgba(74,222,128,0.36)" stroke-width="1"/>
+    <rect x="786" y="240" width="32" height="2.5" rx="1.25" fill="#4ADE80" opacity="0.95"/>
     <rect x="786" y="252" width="24" height="24" rx="6.5" fill="rgba(74,222,128,0.13)" stroke="rgba(74,222,128,0.36)" stroke-width="1"/>
        <g transform="translate(790, 256)" fill="none" stroke="#4ADE80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 3.2a1.4 1.4 0 0 1 1.4-1.4h8.8a1.4 1.4 0 0 1 1.4 1.4v6.6a1.4 1.4 0 0 1-1.4 1.4H6.5L3 13.8v-2.6h-.8V3.2Z"/></g>
     <rect x="896" y="254" width="28" height="20" rx="6" fill="rgba(74,222,128,0.13)" stroke="rgba(74,222,128,0.36)" stroke-width="1"/>
@@ -284,19 +311,20 @@
     <text x="786" y="320" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">status de revisão</text>
     
     <g>
-      <rect x="786" y="335" width="96" height="20" rx="5.5" fill="rgba(74,222,128,0.13)" stroke="rgba(74,222,128,0.36)" stroke-width="1"/>
-      <text x="794" y="348.5" fill="#86EFAC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Visual Review</text>
+      <rect x="786" y="335" width="99" height="20" rx="5.5" fill="rgba(74,222,128,0.13)" stroke="rgba(74,222,128,0.36)" stroke-width="1"/>
+      <text x="835.5" y="348.5" text-anchor="middle" fill="#86EFAC" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Visual Review</text>
     </g>
     
   <g class="step-glow" style="animation-duration:8s;animation-delay:4.8s">
-    <rect x="772" y="240" width="166" height="124" rx="11" fill="none" stroke="#4ADE80" stroke-width="1.6"/>
-    <rect x="786" y="240" width="44" height="3" rx="1.5" fill="#4ADE80"/>
+    <rect x="772" y="240" width="166" height="124" rx="11" fill="none" stroke="#4ADE80" stroke-width="1.8"/>
   </g>
   </g>
 
   <g>
-    <rect x="52" y="492" width="200" height="92" rx="11" fill="#111114" stroke="rgba(245,158,11,0.38)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="66" y="492" width="32" height="2.5" rx="1.25" fill="#F59E0B" opacity="0.9"/>
+    <rect x="52" y="492" width="200" height="92" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="52" y="492" width="200" height="92" rx="11" fill="none" stroke="rgba(245,158,11,0.38)" stroke-width="1"/>
+    <rect x="66" y="492" width="32" height="2.5" rx="1.25" fill="#F59E0B" opacity="0.95"/>
     <rect x="66" y="504" width="24" height="24" rx="6.5" fill="rgba(245,158,11,0.14)" stroke="rgba(245,158,11,0.38)" stroke-width="1"/>
        <g transform="translate(70, 508)" fill="none" stroke="#F59E0B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><polyline points="5.3 8.2 7.2 10.1 10.9 6.2"/></g>
     
@@ -308,8 +336,10 @@
   </g>
 
   <g>
-    <rect x="274" y="492" width="194" height="92" rx="11" fill="#111114" stroke="rgba(74,222,128,0.36)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="288" y="492" width="32" height="2.5" rx="1.25" fill="#4ADE80" opacity="0.9"/>
+    <rect x="274" y="492" width="194" height="92" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="274" y="492" width="194" height="92" rx="11" fill="none" stroke="rgba(74,222,128,0.36)" stroke-width="1"/>
+    <rect x="288" y="492" width="32" height="2.5" rx="1.25" fill="#4ADE80" opacity="0.95"/>
     <rect x="288" y="504" width="24" height="24" rx="6.5" fill="rgba(74,222,128,0.13)" stroke="rgba(74,222,128,0.36)" stroke-width="1"/>
        <g transform="translate(292, 508)" fill="none" stroke="#4ADE80" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8L13.2 4v4c0 3.2-2.2 5.4-5.2 6.4-3-1-5.2-3.2-5.2-6.4V4L8 1.8Z"/><polyline points="5.6 8.2 7.3 9.9 10.6 6.4"/></g>
     
@@ -321,8 +351,10 @@
   </g>
 
   <g>
-    <rect x="512" y="492" width="200" height="92" rx="11" fill="#111114" stroke="rgba(251,146,60,0.36)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="526" y="492" width="32" height="2.5" rx="1.25" fill="#FB923C" opacity="0.9"/>
+    <rect x="512" y="492" width="200" height="92" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="512" y="492" width="200" height="92" rx="11" fill="none" stroke="rgba(251,146,60,0.36)" stroke-width="1"/>
+    <rect x="526" y="492" width="32" height="2.5" rx="1.25" fill="#FB923C" opacity="0.95"/>
     <rect x="526" y="504" width="24" height="24" rx="6.5" fill="rgba(251,146,60,0.13)" stroke="rgba(251,146,60,0.36)" stroke-width="1"/>
        <g transform="translate(530, 508)" fill="none" stroke="#FB923C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><polyline points="8 4.6 8 8.2 10.4 9.6"/></g>
     
@@ -334,8 +366,10 @@
   </g>
 
   <g>
-    <rect x="734" y="492" width="194" height="92" rx="11" fill="#111114" stroke="rgba(45,212,191,0.36)" stroke-width="1" filter="url(#ci-dark-card-shadow)"/>
-    <rect x="748" y="492" width="32" height="2.5" rx="1.25" fill="#2DD4BF" opacity="0.9"/>
+    <rect x="734" y="492" width="194" height="92" rx="11" fill="#111114" filter="url(#ci-dark-card-shadow)"/>
+    
+    <rect x="734" y="492" width="194" height="92" rx="11" fill="none" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
+    <rect x="748" y="492" width="32" height="2.5" rx="1.25" fill="#2DD4BF" opacity="0.95"/>
     <rect x="748" y="504" width="24" height="24" rx="6.5" fill="rgba(45,212,191,0.13)" stroke="rgba(45,212,191,0.36)" stroke-width="1"/>
        <g transform="translate(752, 508)" fill="none" stroke="#2DD4BF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="2.5" y1="4.2" x2="13.5" y2="4.2"/><path d="M5.8 4.2V2.6a.8.8 0 0 1 .8-.8h2.8a.8.8 0 0 1 .8.8v1.6"/><path d="M4 4.2l.7 8.8a1.2 1.2 0 0 0 1.2 1.1h4.2a1.2 1.2 0 0 0 1.2-1.1L12 4.2"/></g>
     
@@ -344,34 +378,6 @@
     <text x="748" y="572" fill="#A1A1AA" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">da branch publicada</text>
     
     
-  </g>
-
-  <g class="motion-pulse" opacity="0">
-    <circle r="5.5" fill="#7C83FF" opacity="0.26"/>
-    <circle r="2.6" fill="#7C83FF"/>
-    <animateMotion path="M 719 156 L 719.0 176.0 Q 719 186 709.0 186.0 L 135.0 186.0 Q 125 186 125.0 196.0 L 125 237" dur="2.4s" begin="0s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="0s" repeatCount="indefinite"/>
-  </g>
-
-  <g class="motion-pulse" opacity="0">
-    <circle r="5.5" fill="#F472B6" opacity="0.26"/>
-    <circle r="2.6" fill="#F472B6"/>
-    <animateMotion path="M 125 302 L 855 302" dur="3.2s" begin="1s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="3.2s" begin="1s" repeatCount="indefinite"/>
-  </g>
-
-  <g class="motion-pulse" opacity="0">
-    <circle r="5.5" fill="#F59E0B" opacity="0.26"/>
-    <circle r="2.6" fill="#F59E0B"/>
-    <animateMotion path="M 855 364 L 855.0 391.0 Q 855 401 845.0 401.0 L 162.0 401.0 Q 152 401 152.0 411.0 L 152 489" dur="2.8s" begin="2.2s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.8s" begin="2.2s" repeatCount="indefinite"/>
-  </g>
-
-  <g class="motion-pulse" opacity="0">
-    <circle r="5.5" fill="#FB923C" opacity="0.26"/>
-    <circle r="2.6" fill="#FB923C"/>
-    <animateMotion path="M 855 364 L 855.0 391.0 Q 855 401 845.0 401.0 L 622.0 401.0 Q 612 401 612.0 411.0 L 612 489" dur="2.2s" begin="3s" repeatCount="indefinite"/>
-    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.2s" begin="3s" repeatCount="indefinite"/>
   </g>
   </g>
 
