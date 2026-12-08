@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T18:16:45.888Z",
+  "generatedAt": "2026-12-08T18:26:33.436Z",
   "baseBranch": "main",
   "baseSlug": "main",
-  "baseSha": "f33e9a58fe468ad18e15d4326f43aea8794aebe1",
+  "baseSha": "21d1f30e765432520fdf1a284ad172b84ae8dafe",
   "headBranch": "claude/project-thread-i5z0bi",
   "headSlug": "claude-project-thread-i5z0bi",
-  "headSha": "b0036e6c22453c41647f80dde93bde5bc83c1efc",
+  "headSha": "2b7914808bcf0baac94addf8e2593698eab5f818",
   "viewport": {
     "width": 600,
     "height": 380
@@ -471,10 +471,10 @@
         },
         "loading": {
           "status": "unchanged",
-          "diffPixels": 2,
+          "diffPixels": 4,
           "totalPixels": 228000,
-          "diffPercent": 0.001,
-          "contentDiffPercent": 0.05,
+          "diffPercent": 0.002,
+          "contentDiffPercent": 0.1,
           "contentAreaPixels": 4032,
           "bbox": {
             "x": 237,
@@ -490,10 +490,10 @@
           "variants": {
             "light": {
               "status": "unchanged",
-              "diffPixels": 0,
+              "diffPixels": 1,
               "totalPixels": 228000,
               "diffPercent": 0,
-              "contentDiffPercent": 0,
+              "contentDiffPercent": 0.03,
               "contentAreaPixels": 3968,
               "bbox": {
                 "x": 238,
@@ -509,10 +509,10 @@
             },
             "dark": {
               "status": "unchanged",
-              "diffPixels": 2,
+              "diffPixels": 4,
               "totalPixels": 228000,
-              "diffPercent": 0.001,
-              "contentDiffPercent": 0.05,
+              "diffPercent": 0.002,
+              "contentDiffPercent": 0.1,
               "contentAreaPixels": 4032,
               "bbox": {
                 "x": 237,
