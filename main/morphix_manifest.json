@@ -19,22 +19,38 @@
         {
           "id": "neutral",
           "name": "Neutral",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "neutral"
+          }
         },
         {
           "id": "success",
           "name": "Success",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "success"
+          }
         },
         {
           "id": "warning",
           "name": "Warning",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "warning"
+          }
         },
         {
           "id": "error",
           "name": "Error",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "error"
+          }
         },
         {
           "id": "playground",
@@ -63,27 +79,53 @@
         {
           "id": "primary",
           "name": "Primary",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "isLoading": false
+          }
         },
         {
           "id": "secondary",
           "name": "Secondary",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "secondary",
+            "isLoading": false
+          }
         },
         {
           "id": "danger",
           "name": "Danger",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "danger",
+            "isLoading": false
+          }
         },
         {
           "id": "loading",
           "name": "Loading",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "isLoading": true
+          }
         },
         {
           "id": "disabled",
           "name": "Disabled",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "onPressed": null,
+            "variant": "primary",
+            "isLoading": false
+          }
         },
         {
           "id": "texto_longo",
@@ -101,8 +143,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "ba2ffa14288a74956c1ced86804d4c51b111ff7f",
-    "shortSha": "ba2ffa14288a",
-    "builtAt": "2026-12-08T14:02:27Z"
+    "sha": "81dafc450f06ceb7d4470f94b322347b96404249",
+    "shortSha": "81dafc450f06",
+    "builtAt": "2026-12-08T14:15:44Z"
   }
 }
