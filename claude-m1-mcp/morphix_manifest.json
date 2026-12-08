@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/m1-mcp",
     "branchSlug": "claude-m1-mcp",
-    "sha": "46dcbd775e810b2cee46189c17099e7907c0046e",
-    "shortSha": "46dcbd775e81",
-    "builtAt": "2026-12-08T23:06:49Z"
+    "sha": "62f9053b7dda913c454f489e85e100184e123d2f",
+    "shortSha": "62f9053b7dda",
+    "builtAt": "2026-12-08T23:16:20Z"
   }
 }
