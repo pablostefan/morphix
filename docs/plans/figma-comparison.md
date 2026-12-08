@@ -79,6 +79,16 @@ flowchart LR
 2. Senão, `figmaUrl` do componente (node-id da URL). Se o node é um `COMPONENT_SET`, escolher a variante cujas `variantProperties` casam com `figmaProps` da story, ou com os `args` da story pelo nome.
 3. Sem casamento: status `no_variant`, sem imagem, com a lista de variantes disponíveis no Studio.
 
+### Cache das imagens do Figma (desenho padrão, decidido em 08/12/2026)
+
+Nenhuma PR baixa imagem do Figma se o design não mudou.
+
+1. A cada build, **um** pedido barato: `GET /v1/files/:key/meta` (Tier 3: 50 req/min num assento Dev/Full do Pro e 10 req/min até num assento View) para ler a versão e o `lastModified` do arquivo.
+2. O cache fica no **mesmo destino dos previews** (gh-pages ou bucket), em `figma-cache/<fileKey>/<version>/<nodeId>@<scale>.png` mais um `index.json` com a versão. É persistente, compartilhado por todas as PRs e igual em GitHub, Azure e GitLab. O cache do GitHub Actions não serve como padrão, porque é apagado após 7 dias sem uso e não existe nas outras CIs.
+3. Versão igual: usa o cache, zero chamadas de imagem. Versão diferente: um `GET /v1/images` por arquivo, só com os nodes mapeados, e grava a nova pasta. Quem grava é o job da branch padrão; PR que encontra versão nova baixa, usa e também grava (a escrita é idempotente por versão).
+4. `figma.cache: previews` (padrão) ou `figma.cache: repo` (opcional): no modo `repo`, `dart run morphix figma sync` salva os PNGs em `design/figma/` e abre uma PR "Design atualizado no Figma", para quem quer histórico do design no git; aí as PRs normais não chamam o Figma.
+5. O status `outdated` sai do mesmo dado: versão do cache aprovada diferente da versão atual do arquivo.
+
 ### Captura do Head para o Figma
 
 Nova opção do runner (`--capture-mode component --dpr <scale>`): espera o `ready` do Flutter, lê `contentWidth/Height`, recorta a área do componente e usa `deviceScaleFactor = figma.scale`. A comparação usa a imagem do Figma recortada pelos bounds do node (sem padding do frame). Tamanhos diferentes viram status `size_mismatch` com os dois tamanhos, sem %.
@@ -94,6 +104,7 @@ figma:
   scale: 2
   tolerance: 0.25              # threshold do pixelmatch, bem acima do diff Base/Head (0.12)
   publish_images: true         # false: só % e tokens no preview
+  cache: previews              # previews (padrão) | repo (morphix figma sync abre PR)
   only_changed: true           # só componentes alterados na PR (ou com status pior que aligned)
   gate:
     level: off                 # off | warn | block
@@ -201,7 +212,7 @@ Histórico de aderência, webhooks do Figma ("frame mudou"), token gerenciado/OA
 
 | Risco | Mitigação |
 | --- | --- |
-| Rate limit (10 req/min Pro; 20/mês View) | Token Dev/Full obrigatório, chamada por arquivo, cache por `lastModified`, `Retry-After`, falha isolada |
+| Rate limit (10 req/min Pro; 20/mês View) | Cache no destino dos previews checado por `GET /meta` (Tier 3): imagens só são baixadas quando a versão do arquivo muda; token Dev/Full para os downloads; `Retry-After`; falha isolada |
 | Ruído de render (fonte, antialias, sombra) | Tolerância própria, medição no FG0, peso maior na camada de tokens |
 | Escala e tamanho diferentes | Captura recortada com DPR igual, `size_mismatch` em vez de % enganoso |
 | Frame desatualizado | Status `outdated` por `lastModified` |
