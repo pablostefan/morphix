@@ -1,18 +1,39 @@
-<p align="center"><img src="docs/assets/morphix-logo.svg" alt="Morphix logo" width="96" /></p>
+<div align="center">
 
-# Morphix
+<img src="docs/assets/morphix-logo.svg" alt="Morphix logo" width="88" />
 
-[![DS Preview](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml/badge.svg)](https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml)
-[![Flutter](https://img.shields.io/badge/Flutter-Web%20%26%20Mobile-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+<h1>Morphix</h1>
 
-**Visual PR Compare, Pixel Diff Automático e Design System Studio para Flutter.**
+<p><strong>Visual PR Compare, Pixel Diff Automático e Design System Studio para Flutter.</strong></p>
 
-O **Morphix** une um SDK Flutter leve (`packages/morphix`) com a anotação `@Morphix` (você anota o widget e as stories saem do construtor), um **Compare Studio em React** (`studio/`) e uma pipeline de PR (`dart run morphix ci`, que roda no GitHub Actions, Azure Pipelines ou GitLab CI) para que times de engenharia e design inspecionem mudanças visuais em componentes Flutter pixel a pixel antes do merge — sem `build_runner` e sem infraestrutura paga.
+<p>
+  <a href="https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml"><img src="https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml/badge.svg" alt="DS Preview" /></a>
+  <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-Web%20%26%20Mobile-02569B?logo=flutter&logoColor=white" alt="Flutter Web & Mobile" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License: MIT" /></a>
+</p>
 
-- **Morphix Studio ao vivo (`main`)**: https://pablostefan.github.io/morphix/
-- **Demo interativa de PR (Base `main` vs Head PR #5)**: https://pablostefan.github.io/morphix/?compare=1&component=ds_button&story=primary&base=main&head=feat-demo-ds-button-refresh&pr=5&repo=pablostefan/morphix
-- **Navegação rápida**: [Por que Morphix](#por-que-morphix) · [Galeria Visual](#como-funciona-na-prática) · [Fluxo de Produto](#fluxograma-de-produto) · [Arquitetura Técnica](#fluxogramas-técnicos) · [Adoção Rápida](#adoção-rápida-em-qualquer-repositório-flutter) · [Configuração](#configuração-morphixyaml)
+<p>
+  <a href="https://pablostefan.github.io/morphix/">
+    <img src="https://img.shields.io/badge/Morphix_Studio-main-5B61F0?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Abrir Morphix Studio ao vivo (main)" />
+  </a>
+  <a href="https://pablostefan.github.io/morphix/?compare=1&component=ds_button&story=primary&base=main&head=feat-demo-ds-button-refresh&pr=5&repo=pablostefan/morphix">
+    <img src="https://img.shields.io/badge/Demo_Interativa-PR_%235-0D9488?style=for-the-badge&logo=github&logoColor=white" alt="Abrir demo interativa de PR (Base main vs Head PR #5)" />
+  </a>
+</p>
+
+<p>
+  <a href="#por-que-morphix">Por que Morphix</a> ·
+  <a href="#como-funciona-na-prática">Galeria Visual</a> ·
+  <a href="#fluxograma-de-produto">Fluxo de Produto</a> ·
+  <a href="#fluxogramas-técnicos">Arquitetura Técnica</a> ·
+  <a href="#adoção-rápida-em-qualquer-repositório-flutter">Adoção Rápida</a> ·
+  <a href="#configuração-morphixyaml">Configuração</a> ·
+  <a href="docs/ci.md">Docs CI</a>
+</p>
+
+</div>
+
+O **Morphix** une um SDK Flutter leve ([`packages/morphix`](packages/morphix)) com as anotações [`@Morphix`](packages/morphix_annotations) (você anota o widget e as stories saem direto do construtor), um **Compare Studio em React** ([`studio/`](studio)) e uma pipeline de PR (`dart run morphix ci`, via [GitHub Action](action.yml) ou [templates de Azure / GitLab](templates)) para que times de engenharia e design inspecionem mudanças visuais em componentes Flutter pixel a pixel antes do merge — sem `build_runner` e sem infraestrutura paga (veja [docs/ci.md](docs/ci.md)).
 
 <p align="center">
   <img src="docs/assets/studio-hero-side-by-side.png" alt="Morphix Studio comparando o DsButton na Base main vs Head feat/button-refresh (PR #7) no modo Side by side, com o botão Continuar em azul (Base) e verde (Head)" width="100%" />
@@ -32,9 +53,9 @@ Revisar mudanças de UI em Flutter costuma exigir rodar duas branches localmente
 
 | Pilar | Onde vive | Responsabilidade principal |
 | :--- | :--- | :--- |
-| **SDK Flutter (`morphix`)** | `packages/morphix/` | Anotações `@Morphix`, `@Story` e `@MorphixTheme` (pacote `morphix_annotations`), `MorphixKnobs`, `MorphixThemePreset` (multi-brand), `MorphixApp` (local + `?embed=1`) e CLI (`generate`, `serve`, `init`, `doctor`, `ci`). |
-| **Morphix Studio** | `studio/` | Interface React + TypeScript publicada na raiz dos previews com 6 modos de comparação, Diff CI Light/Dark, painel Figma, Guia rápido e barra de revisão. |
-| **Pipeline de PR** | `packages/morphix/lib/src/ci/`, `action.yml`, `templates/` | Build Flutter Web de Base e Head, Pixel Diff headless (`tools/visual-diff`), publicação (gh-pages, bucket ou artifact), comentário na PR, status `Morphix Visual Review` e aprovação por label ou `/morphix approve`. |
+| **SDK Flutter (`morphix`)** | [`packages/morphix/`](packages/morphix) · [`morphix_annotations/`](packages/morphix_annotations) | Anotações `@Morphix`, `@Story` e `@MorphixTheme`, `MorphixKnobs`, `MorphixThemePreset` (multi-brand), `MorphixApp` (local + `?embed=1`) e CLI (`generate`, `serve`, `init`, `doctor`, `ci`). |
+| **Morphix Studio** | [`studio/`](studio) | Interface React + TypeScript publicada na raiz dos previews com 6 modos de comparação, Diff CI Light/Dark, painel Figma, Guia rápido e barra de revisão. |
+| **Pipeline de PR** | [`lib/src/ci/`](packages/morphix/lib/src/ci) · [`action.yml`](action.yml) · [`templates/`](templates) · [`visual-diff/`](tools/visual-diff) | Build Flutter Web de Base e Head, Pixel Diff headless, publicação (gh-pages, bucket ou artifact), comentário na PR, status `Morphix Visual Review` e aprovação por label ou `/morphix approve`. |
 
 ---
 
@@ -88,6 +109,8 @@ Da alteração no código até a aprovação visual e limpeza automática do pre
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/diagrams/product-flow-light.svg" />
     <img alt="Fluxograma de produto do Morphix: do código ao merge com inspeção visual no Studio, gate na PR e limpeza automática do preview" src="docs/assets/diagrams/product-flow-light.svg" width="100%" />
   </picture>
+  <br />
+  <sub>Checklist de revisão em <a href="docs/pr-compare.md">docs/pr-compare.md</a> · Regras de gate em <a href="docs/ci.md">docs/ci.md</a> · Fonte SVG em <a href="docs/diagrams/generate.mjs">docs/diagrams/generate.mjs</a></sub>
 </p>
 
 ---
@@ -102,6 +125,8 @@ Da alteração no código até a aprovação visual e limpeza automática do pre
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/diagrams/ci-pipeline-light.svg" />
     <img alt="Arquitetura e pipeline de PR do Morphix: geração oculta do catálogo, build Flutter Web, Visual Diff Light e Dark, publicação de preview e eventos sem rebuild" src="docs/assets/diagrams/ci-pipeline-light.svg" width="100%" />
   </picture>
+  <br />
+  <sub>Implementação em <a href="packages/morphix/lib/src/ci">packages/morphix/lib/src/ci/</a> · <a href="action.yml">action.yml</a> · <a href="templates">templates/</a> · Códigos <code>MX-xxx</code> em <a href="docs/ci.md">docs/ci.md</a></sub>
 </p>
 
 ---
@@ -116,6 +141,8 @@ Depois que Base e Head inicializam CanvasKit uma única vez no navegador, todas 
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/diagrams/runtime-protocol-light.svg" />
     <img alt="Protocolo runtime via postMessage entre Morphix Studio e os iframes Flutter Base e Head, com bootstrap único de CanvasKit e sincronização em memória" src="docs/assets/diagrams/runtime-protocol-light.svg" width="100%" />
   </picture>
+  <br />
+  <sub>Contratos em <a href="docs/contracts.md">docs/contracts.md</a> · Host React em <a href="studio">studio/</a> · Embed Flutter em <a href="packages/morphix/lib/src/ui">packages/morphix/lib/src/ui/</a></sub>
 </p>
 
 ---
@@ -128,6 +155,8 @@ Depois que Base e Head inicializam CanvasKit uma única vez no navegador, todas 
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/diagrams/visual-diff-engine-light.svg" />
     <img alt="Motor de Visual Diff v2 por bounding-box: captura Playwright, detecção de fundo pelos 4 cantos, união da área do widget, pixelmatch, métrica dupla e gravação do relatório" src="docs/assets/diagrams/visual-diff-engine-light.svg" width="100%" />
   </picture>
+  <br />
+  <sub>Runner Playwright + pixelmatch em <a href="tools/visual-diff">tools/visual-diff/</a> · Limites e temas configurados em <a href="morphix.yaml">morphix.yaml</a></sub>
 </p>
 
 ---

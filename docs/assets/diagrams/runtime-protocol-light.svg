@@ -1,10 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 618" width="980" height="618" role="img" aria-label="PROTOCOLO RUNTIME · STUDIO × IFRAMES FLUTTER (POSTMESSAGE)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 674" width="980" height="674" role="img" aria-label="PROTOCOLO RUNTIME · STUDIO × IFRAMES FLUTTER (POSTMESSAGE)">
+  <style>
+    @keyframes flowDash {
+      from { stroke-dashoffset: 32; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.42; }
+      50% { opacity: 1; }
+    }
+    @keyframes cardWave {
+      0%, 100% { opacity: 0; }
+      8%, 20% { opacity: 0.95; }
+      32% { opacity: 0; }
+    }
+    .dash-flow {
+      animation: flowDash 1.5s linear infinite;
+    }
+    .dash-flow-slow {
+      animation: flowDash 2.2s linear infinite;
+    }
+    .live-dot {
+      animation: pulseDot 2.4s ease-in-out infinite;
+    }
+    .step-glow {
+      opacity: 0;
+      animation: cardWave 9s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+      }
+      .motion-pulse {
+        display: none !important;
+      }
+      .step-glow {
+        opacity: 0 !important;
+      }
+      .live-dot {
+        opacity: 0.85 !important;
+      }
+    }
+  </style>
+
   <defs>
     <clipPath id="rp-light-clip">
-      <rect x="0.5" y="0.5" width="979" height="617" rx="16"/>
+      <rect x="0.5" y="0.5" width="979" height="673" rx="16"/>
     </clipPath>
     <pattern id="rp-light-dots" width="18" height="18" patternUnits="userSpaceOnUse">
-      <circle cx="9" cy="9" r="1" fill="rgba(9,9,11,0.08)"/>
+      <circle cx="9" cy="9" r="1" fill="rgba(9,9,11,0.075)"/>
     </pattern>
     <radialGradient id="rp-light-glow" cx="50%" cy="0%" r="75%">
       <stop offset="0%" stop-color="rgba(91,97,240,0.06)"/>
@@ -37,9 +80,9 @@
   </defs>
 
   <g clip-path="url(#rp-light-clip)">
-    <rect width="980" height="618" fill="#F7F7F8"/>
-    <rect width="980" height="618" fill="url(#rp-light-dots)"/>
-    <rect width="980" height="220" fill="url(#rp-light-glow)"/>
+    <rect width="980" height="674" fill="#F7F7F8"/>
+    <rect width="980" height="674" fill="url(#rp-light-dots)"/>
+    <rect width="980" height="240" fill="url(#rp-light-glow)"/>
 
     <!-- Header bar -->
     <rect x="0" y="0" width="980" height="48" fill="#FFFFFF"/>
@@ -51,7 +94,8 @@
       <line x1="9" y1="3" x2="9" y2="15" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1"/>
       <path d="M5 12.8V5.6l4 4.4 4-4.4v7.2" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
-    <text x="48" y="28" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.7">PROTOCOLO RUNTIME · STUDIO × IFRAMES FLUTTER (POSTMESSAGE)</text>
+    <text x="48" y="28" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.6">PROTOCOLO RUNTIME · STUDIO × IFRAMES FLUTTER (POSTMESSAGE)</text>
+    <circle cx="501.8" cy="24" r="3.4" fill="#16A34A" class="live-dot"/>
     
       <g>
         <rect x="881" y="12" width="79" height="24" rx="12" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
@@ -78,13 +122,20 @@
       </g>
     
 
-    <rect x="18" y="132" width="944" height="270" rx="12" fill="rgba(91,97,240,0.045)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
-<rect x="18" y="418" width="944" height="170" rx="12" fill="rgba(13,148,136,0.04)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
-<line x1="104" y1="116" x2="104" y2="592" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
-<line x1="297" y1="116" x2="297" y2="592" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
-<line x1="490" y1="116" x2="490" y2="592" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
-<line x1="683" y1="116" x2="683" y2="592" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
-<line x1="876" y1="116" x2="876" y2="592" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <rect x="18" y="132" width="944" height="274" rx="12" fill="rgba(91,97,240,0.045)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+<rect x="18" y="422" width="944" height="186" rx="12" fill="rgba(13,148,136,0.04)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+<line x1="104" y1="116" x2="104" y2="626" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="297" y1="116" x2="297" y2="626" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="490" y1="116" x2="490" y2="626" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="683" y1="116" x2="683" y2="626" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
+<line x1="876" y1="116" x2="876" y2="626" stroke="rgba(9,9,11,0.16)" stroke-width="1.2" stroke-dasharray="4 4"/>
+<rect x="293.5" y="188" width="7" height="204" rx="3.5" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+<rect x="486.5" y="222" width="7" height="42" rx="3.5" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+<rect x="679.5" y="290" width="7" height="72" rx="3.5" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+<rect x="872.5" y="322" width="7" height="70" rx="3.5" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
+<rect x="293.5" y="472" width="7" height="74" rx="3.5" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+<rect x="679.5" y="504" width="7" height="76" rx="3.5" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+<rect x="872.5" y="536" width="7" height="44" rx="3.5" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
 
       <rect x="24" y="66" width="160" height="50" rx="10" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1.2" filter="url(#rp-light-card-shadow)"/>
       <rect x="38" y="66" width="36" height="2.5" rx="1.25" fill="#0D9488"/>
@@ -111,21 +162,54 @@
       <text x="876" y="88" text-anchor="middle" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700">Iframe Head</text>
       <text x="876" y="104" text-anchor="middle" fill="#C2410C" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="500">Flutter (?embed=1)</text>
 
+      <rect x="40" y="626" width="128" height="26" rx="8" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+      <circle cx="52" cy="639" r="3" fill="#0D9488"/>
+      <text x="109" y="642.5" text-anchor="middle" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Revisor</text>
+
+      <rect x="233" y="626" width="128" height="26" rx="8" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+      <circle cx="245" cy="639" r="3" fill="#5B61F0"/>
+      <text x="302" y="642.5" text-anchor="middle" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Morphix Studio</text>
+
+      <rect x="426" y="626" width="128" height="26" rx="8" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+      <circle cx="438" cy="639" r="3" fill="#BE185D"/>
+      <text x="495" y="642.5" text-anchor="middle" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Artefatos</text>
+
+      <rect x="619" y="626" width="128" height="26" rx="8" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+      <circle cx="631" cy="639" r="3" fill="#0D9488"/>
+      <text x="688" y="642.5" text-anchor="middle" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Iframe Base</text>
+
+      <rect x="812" y="626" width="128" height="26" rx="8" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
+      <circle cx="824" cy="639" r="3" fill="#EA580C"/>
+      <text x="881" y="642.5" text-anchor="middle" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="600">Iframe Head</text>
+
     <g>
-      <rect x="30" y="142" width="289" height="21" rx="6" fill="#FFFFFF"/>
-      <rect x="30" y="142" width="289" height="21" rx="6" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
-      <text x="41" y="156" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700">1 · BOOTSTRAP ÚNICO — CARREGA CANVASKIT 1×</text>
+      <rect x="30" y="142" width="143" height="21" rx="6" fill="#FFFFFF"/>
+      <rect x="30" y="142" width="143" height="21" rx="6" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+      <text x="41" y="156" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700">1 · BOOTSTRAP ÚNICO</text>
+      <rect x="808" y="142" width="140" height="21" rx="6" fill="#FFFFFF"/>
+      <rect x="808" y="142" width="140" height="21" rx="6" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
+      <text x="878" y="156" text-anchor="middle" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">carrega CanvasKit 1×</text>
     </g>
 
     <g>
-      <rect x="30" y="428" width="365" height="21" rx="6" fill="#FFFFFF"/>
-      <rect x="30" y="428" width="365" height="21" rx="6" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
-      <text x="41" y="442" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700">2 · SINCRONIZAÇÃO EM MEMÓRIA — SEM RELOAD DE CANVASKIT</text>
+      <rect x="30" y="432" width="200" height="21" rx="6" fill="#FFFFFF"/>
+      <rect x="30" y="432" width="200" height="21" rx="6" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+      <text x="41" y="446" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700">2 · SINCRONIZAÇÃO EM MEMÓRIA</text>
+      <rect x="777" y="432" width="171" height="21" rx="6" fill="#FFFFFF"/>
+      <rect x="777" y="432" width="171" height="21" rx="6" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
+      <text x="862.5" y="446" text-anchor="middle" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">0 ms reload · postMessage</text>
     </g>
 
     <g>
       <circle cx="104" cy="192" r="3" fill="#5B61F0"/>
       <line x1="108" y1="192" x2="291" y2="192" stroke="#5B61F0" stroke-width="1.6" marker-end="url(#rp-light-arr-indigo)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#5B61F0" opacity="0.26"/>
+    <circle r="2.6" fill="#5B61F0"/>
+    <animateMotion path="M 108 192 L 291 192" dur="2s" begin="0s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0s" repeatCount="indefinite"/>
+  </g>
       <rect x="116.5" y="170" width="168" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
       <text x="200.5" y="182.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.2" font-weight="600">Abre URL (?base&amp;head&amp;pr=5)</text>
     </g>
@@ -133,6 +217,13 @@
     <g>
       <circle cx="297" cy="226" r="3" fill="#BE185D"/>
       <line x1="301" y1="226" x2="484" y2="226" stroke="#BE185D" stroke-width="1.6" marker-end="url(#rp-light-arr-pink)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#BE185D" opacity="0.26"/>
+    <circle r="2.6" fill="#BE185D"/>
+    <animateMotion path="M 301 226 L 484 226" dur="2s" begin="0.5s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0.5s" repeatCount="indefinite"/>
+  </g>
       <rect x="302" y="204" width="183" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
       <text x="393.5" y="216.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.4" font-weight="600">GET branches &amp; manifest.json</text>
     </g>
@@ -140,6 +231,13 @@
     <g>
       <circle cx="297" cy="260" r="3" fill="#BE185D"/>
       <line x1="301" y1="260" x2="484" y2="260" stroke="#BE185D" stroke-width="1.6" marker-end="url(#rp-light-arr-pink)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#BE185D" opacity="0.26"/>
+    <circle r="2.6" fill="#BE185D"/>
+    <animateMotion path="M 301 260 L 484 260" dur="2s" begin="0.9s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0.9s" repeatCount="indefinite"/>
+  </g>
       <rect x="304.5" y="238" width="178" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
       <text x="393.5" y="250.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.4" font-weight="600">GET diff/report.json + PNGs</text>
     </g>
@@ -147,6 +245,13 @@
     <g>
       <circle cx="297" cy="294" r="3" fill="#0D9488"/>
       <line x1="301" y1="294" x2="677" y2="294" stroke="#0D9488" stroke-width="1.6" marker-end="url(#rp-light-arr-teal)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#0D9488" opacity="0.26"/>
+    <circle r="2.6" fill="#0D9488"/>
+    <animateMotion path="M 301 294 L 677 294" dur="2.4s" begin="1.3s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="1.3s" repeatCount="indefinite"/>
+  </g>
       <rect x="320" y="272" width="340" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
       <text x="490" y="284.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">Monta iframe Base (?embed=1&amp;component=...&amp;story=...)</text>
     </g>
@@ -154,53 +259,102 @@
     <g>
       <circle cx="297" cy="326" r="3" fill="#EA580C"/>
       <line x1="301" y1="326" x2="870" y2="326" stroke="#EA580C" stroke-width="1.6" marker-end="url(#rp-light-arr-orange)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#EA580C" opacity="0.26"/>
+    <circle r="2.6" fill="#EA580C"/>
+    <animateMotion path="M 301 326 L 870 326" dur="2.4s" begin="1.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="1.6s" repeatCount="indefinite"/>
+  </g>
       <rect x="456" y="304" width="340" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
       <text x="626" y="316.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">Monta iframe Head (?embed=1&amp;component=...&amp;story=...)</text>
     </g>
 
     <g>
       <circle cx="683" cy="358" r="3" fill="#0D9488"/>
-      <line x1="679" y1="358" x2="303" y2="358" stroke="#0D9488" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#rp-light-arr-teal)"/>
+      <line x1="679" y1="358" x2="303" y2="358" stroke="#0D9488" stroke-width="1.6" stroke-dasharray="5 4" class="dash-flow" marker-end="url(#rp-light-arr-teal)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#0D9488" opacity="0.26"/>
+    <circle r="2.6" fill="#0D9488"/>
+    <animateMotion path="M 679 358 L 303 358" dur="2.2s" begin="2.1s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.2s" begin="2.1s" repeatCount="indefinite"/>
+  </g>
       <rect x="304.5" y="336" width="371" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
       <text x="490" y="348.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">postMessage ready (component, story, theme, brand, knobs)</text>
     </g>
 
     <g>
       <circle cx="876" cy="388" r="3" fill="#EA580C"/>
-      <line x1="872" y1="388" x2="303" y2="388" stroke="#EA580C" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#rp-light-arr-orange)"/>
+      <line x1="872" y1="388" x2="303" y2="388" stroke="#EA580C" stroke-width="1.6" stroke-dasharray="5 4" class="dash-flow" marker-end="url(#rp-light-arr-orange)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#EA580C" opacity="0.26"/>
+    <circle r="2.6" fill="#EA580C"/>
+    <animateMotion path="M 872 388 L 303 388" dur="2.2s" begin="2.4s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.2s" begin="2.4s" repeatCount="indefinite"/>
+  </g>
       <rect x="440.5" y="366" width="371" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
       <text x="626" y="378.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">postMessage ready (component, story, theme, brand, knobs)</text>
     </g>
 
     <g>
-      <circle cx="104" cy="472" r="3" fill="#5B61F0"/>
-      <line x1="108" y1="472" x2="291" y2="472" stroke="#5B61F0" stroke-width="1.6" marker-end="url(#rp-light-arr-indigo)"/>
-      <rect x="122" y="450" width="157" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
-      <text x="200.5" y="462.2" text-anchor="middle" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="600">Altera knob, tema ou story</text>
+      <circle cx="104" cy="476" r="3" fill="#5B61F0"/>
+      <line x1="108" y1="476" x2="291" y2="476" stroke="#5B61F0" stroke-width="1.6" marker-end="url(#rp-light-arr-indigo)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#5B61F0" opacity="0.26"/>
+    <circle r="2.6" fill="#5B61F0"/>
+    <animateMotion path="M 108 476 L 291 476" dur="2s" begin="0s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0s" repeatCount="indefinite"/>
+  </g>
+      <rect x="122" y="454" width="157" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+      <text x="200.5" y="466.2" text-anchor="middle" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="600">Altera knob, tema ou story</text>
     </g>
 
     <g>
-      <circle cx="297" cy="506" r="3" fill="#0D9488"/>
-      <line x1="301" y1="506" x2="677" y2="506" stroke="#0D9488" stroke-width="1.6" marker-end="url(#rp-light-arr-teal)"/>
-      <rect x="298.5" y="484" width="383" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
-      <text x="490" y="496.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">postMessage sync (story, theme, textScale, bg, zoom, knobs)</text>
+      <circle cx="297" cy="510" r="3" fill="#0D9488"/>
+      <line x1="301" y1="510" x2="677" y2="510" stroke="#0D9488" stroke-width="1.6" marker-end="url(#rp-light-arr-teal)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#0D9488" opacity="0.26"/>
+    <circle r="2.6" fill="#0D9488"/>
+    <animateMotion path="M 301 510 L 677 510" dur="2s" begin="0.6s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0.6s" repeatCount="indefinite"/>
+  </g>
+      <rect x="298.5" y="488" width="383" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+      <text x="490" y="500.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">postMessage sync (story, theme, textScale, bg, zoom, knobs)</text>
     </g>
 
     <g>
-      <circle cx="297" cy="538" r="3" fill="#EA580C"/>
-      <line x1="301" y1="538" x2="870" y2="538" stroke="#EA580C" stroke-width="1.6" marker-end="url(#rp-light-arr-orange)"/>
-      <rect x="434.5" y="516" width="383" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
-      <text x="626" y="528.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">postMessage sync (story, theme, textScale, bg, zoom, knobs)</text>
+      <circle cx="297" cy="542" r="3" fill="#EA580C"/>
+      <line x1="301" y1="542" x2="870" y2="542" stroke="#EA580C" stroke-width="1.6" marker-end="url(#rp-light-arr-orange)"/>
+      
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#EA580C" opacity="0.26"/>
+    <circle r="2.6" fill="#EA580C"/>
+    <animateMotion path="M 301 542 L 870 542" dur="2s" begin="0.8s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2s" begin="0.8s" repeatCount="indefinite"/>
+  </g>
+      <rect x="434.5" y="520" width="383" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
+      <text x="626" y="532.2" text-anchor="middle" fill="#18181B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="9.8" font-weight="600">postMessage sync (story, theme, textScale, bg, zoom, knobs)</text>
     </g>
 
   <g>
-    <circle cx="876" cy="572" r="3" fill="#16A34A"/>
-    <circle cx="683" cy="572" r="3.5" fill="#16A34A"/>
-    <line x1="872" y1="572" x2="110" y2="572" stroke="#16A34A" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#rp-light-arr-green)"/>
-    <rect x="218.5" y="550" width="351" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
-    <text x="394" y="562.2" text-anchor="middle" fill="#15803D" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="600">Base e Head re-renderizam os widgets sem reload de CanvasKit</text>
+    <circle cx="876" cy="578" r="3" fill="#16A34A"/>
+    <circle cx="683" cy="578" r="3.5" fill="#16A34A"/>
+    <line x1="872" y1="578" x2="110" y2="578" stroke="#16A34A" stroke-width="1.6" stroke-dasharray="5 4" class="dash-flow" marker-end="url(#rp-light-arr-green)"/>
+    
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#16A34A" opacity="0.26"/>
+    <circle r="2.6" fill="#16A34A"/>
+    <animateMotion path="M 872 578 L 110 578" dur="2.4s" begin="1.5s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.4s" begin="1.5s" repeatCount="indefinite"/>
+  </g>
+    <rect x="218.5" y="556" width="351" height="18" rx="5.5" fill="#FFFFFF" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
+    <text x="394" y="568.2" text-anchor="middle" fill="#15803D" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.3" font-weight="600">Base e Head re-renderizam os widgets sem reload de CanvasKit</text>
   </g>
   </g>
 
-  <rect x="0.5" y="0.5" width="979" height="617" rx="16" fill="none" stroke="rgba(9,9,11,0.16)" stroke-width="1"/>
+  <rect x="0.5" y="0.5" width="979" height="673" rx="16" fill="none" stroke="rgba(9,9,11,0.16)" stroke-width="1"/>
 </svg>

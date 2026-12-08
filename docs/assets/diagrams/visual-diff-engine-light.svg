@@ -1,10 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 424" width="960" height="424" role="img" aria-label="MOTOR DE VISUAL DIFF V2 · BOUNDING-BOX (TOOLS/VISUAL-DIFF)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 514" width="960" height="514" role="img" aria-label="MOTOR DE VISUAL DIFF V2 · BOUNDING-BOX (TOOLS/VISUAL-DIFF)">
+  <style>
+    @keyframes flowDash {
+      from { stroke-dashoffset: 32; }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.42; }
+      50% { opacity: 1; }
+    }
+    @keyframes cardWave {
+      0%, 100% { opacity: 0; }
+      8%, 20% { opacity: 0.95; }
+      32% { opacity: 0; }
+    }
+    .dash-flow {
+      animation: flowDash 1.5s linear infinite;
+    }
+    .dash-flow-slow {
+      animation: flowDash 2.2s linear infinite;
+    }
+    .live-dot {
+      animation: pulseDot 2.4s ease-in-out infinite;
+    }
+    .step-glow {
+      opacity: 0;
+      animation: cardWave 9s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+      }
+      .motion-pulse {
+        display: none !important;
+      }
+      .step-glow {
+        opacity: 0 !important;
+      }
+      .live-dot {
+        opacity: 0.85 !important;
+      }
+    }
+  </style>
+
   <defs>
     <clipPath id="vd-light-clip">
-      <rect x="0.5" y="0.5" width="959" height="423" rx="16"/>
+      <rect x="0.5" y="0.5" width="959" height="513" rx="16"/>
     </clipPath>
     <pattern id="vd-light-dots" width="18" height="18" patternUnits="userSpaceOnUse">
-      <circle cx="9" cy="9" r="1" fill="rgba(9,9,11,0.08)"/>
+      <circle cx="9" cy="9" r="1" fill="rgba(9,9,11,0.075)"/>
     </pattern>
     <radialGradient id="vd-light-glow" cx="50%" cy="0%" r="75%">
       <stop offset="0%" stop-color="rgba(91,97,240,0.06)"/>
@@ -37,9 +80,9 @@
   </defs>
 
   <g clip-path="url(#vd-light-clip)">
-    <rect width="960" height="424" fill="#F7F7F8"/>
-    <rect width="960" height="424" fill="url(#vd-light-dots)"/>
-    <rect width="960" height="220" fill="url(#vd-light-glow)"/>
+    <rect width="960" height="514" fill="#F7F7F8"/>
+    <rect width="960" height="514" fill="url(#vd-light-dots)"/>
+    <rect width="960" height="240" fill="url(#vd-light-glow)"/>
 
     <!-- Header bar -->
     <rect x="0" y="0" width="960" height="48" fill="#FFFFFF"/>
@@ -51,7 +94,8 @@
       <line x1="9" y1="3" x2="9" y2="15" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="1"/>
       <path d="M5 12.8V5.6l4 4.4 4-4.4v7.2" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
-    <text x="48" y="28" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.7">MOTOR DE VISUAL DIFF V2 · BOUNDING-BOX (TOOLS/VISUAL-DIFF)</text>
+    <text x="48" y="28" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="0.6">MOTOR DE VISUAL DIFF V2 · BOUNDING-BOX (TOOLS/VISUAL-DIFF)</text>
+    <circle cx="501.8" cy="24" r="3.4" fill="#16A34A" class="live-dot"/>
     
       <g>
         <rect x="884" y="12" width="56" height="24" rx="12" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
@@ -78,130 +122,208 @@
       </g>
     
 
-    <path d="M 304 138 L 339 138" fill="none" stroke="#5B61F0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-indigo)"/>
-<path d="M 618 138 L 653 138" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-teal)"/>
-<path d="M 794 202 L 794.0 222.0 Q 794 232 784.0 232.0 L 176.0 232.0 Q 166 232 166.0 242.0 L 166 261" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-pink)"/>
-<path d="M 304 328 L 339 328" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-pink)"/>
-<path d="M 618 328 L 653 328" fill="none" stroke="#EA580C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-orange)"/>
-
-  <g>
-    <rect x="28" y="74" width="276" height="128" rx="11" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
-    <rect x="42" y="74" width="32" height="2.5" rx="1.25" fill="#5B61F0" opacity="0.9"/>
-    <rect x="42" y="87" width="24" height="24" rx="6.5" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
-       <g transform="translate(46, 91)" fill="none" stroke="#5B61F0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5a1.5 1.5 0 0 1 1.5-1.5h1.8l1-1.5h3.4l1 1.5h1.8A1.5 1.5 0 0 1 14 5.5v6.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V5.5Z"/><circle cx="8" cy="8.7" r="2.2"/></g>
-    <rect x="262" y="89" width="28" height="20" rx="6" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
-          <text x="276" y="102.5" text-anchor="middle" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">01</text>
-    <text x="42" y="125" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="700">Captura Base e Head</text>
-    <text x="42" y="141" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">Renderiza PNGs headless em</text>
-    <text x="42" y="155" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">Playwright para cada tema</text>
     
-    <g>
-      <rect x="42" y="172" width="59" height="20" rx="5.5" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
-      <text x="50" y="185.5" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">600×380</text>
-    </g>
-    <g>
-      <rect x="107" y="172" width="47" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
-      <text x="115" y="185.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Light</text>
-    </g>
-    <g>
-      <rect x="160" y="172" width="41" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
-      <text x="168" y="185.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Dark</text>
-    </g>
+  <g>
+    <rect x="20" y="74" width="920" height="152" rx="13" fill="#EFEFF3" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+    <rect x="324.5" y="63" width="311" height="22" rx="11" fill="#F7F7F8"/>
+    <rect x="324.5" y="63" width="311" height="22" rx="11" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+    <text x="480" y="77.5" text-anchor="middle" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700">ETAPA 1 · CAPTURA &amp; ISOLAMENTO DO COMPONENTE</text>
   </g>
 
   <g>
-    <rect x="342" y="74" width="276" height="128" rx="11" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
-    <rect x="356" y="74" width="32" height="2.5" rx="1.25" fill="#0D9488" opacity="0.9"/>
-    <rect x="356" y="87" width="24" height="24" rx="6.5" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
-       <g transform="translate(360, 91)" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 5.5V3.4a1.2 1.2 0 0 1 1.2-1.2h2.1"/><path d="M10.5 2.2h2.1a1.2 1.2 0 0 1 1.2 1.2v2.1"/><path d="M13.8 10.5v2.1a1.2 1.2 0 0 1-1.2 1.2h-2.1"/><path d="M5.5 13.8H3.4a1.2 1.2 0 0 1-1.2-1.2v-2.1"/><rect x="5.5" y="5.5" width="5" height="5" rx="1"/></g>
-    <rect x="576" y="89" width="28" height="20" rx="6" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
-          <text x="590" y="102.5" text-anchor="middle" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">02</text>
-    <text x="356" y="125" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="700">Detecta cor de fundo</text>
-    <text x="356" y="141" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">Amostra os 4 cantos de cada</text>
-    <text x="356" y="155" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">screenshot para isolar o fundo</text>
+    <rect x="20" y="268" width="920" height="152" rx="13" fill="#EFEFF3" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+    <rect x="331" y="257" width="298" height="22" rx="11" fill="#F7F7F8"/>
+    <rect x="331" y="257" width="298" height="22" rx="11" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+    <text x="480" y="271.5" text-anchor="middle" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.2" font-weight="700">ETAPA 2 · COMPARAÇÃO PIXEL A PIXEL &amp; SAÍDA</text>
+  </g>
+<path d="M 308 154 L 341 154" fill="none" stroke="#5B61F0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-indigo)"/>
+<path d="M 616 154 L 649 154" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-teal)"/>
+<path d="M 788 214 L 788.0 230.0 Q 788 240 778.0 240.0 L 182.0 240.0 Q 172 240 172.0 250.0 L 172 285" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-pink)"/>
+<path d="M 788 214 L 788.0 230.0 Q 788 240 778.0 240.0 L 182.0 240.0 Q 172 240 172.0 250.0 L 172 285" fill="none" stroke="#9D174D" stroke-width="1.6" stroke-dasharray="6 10" stroke-linecap="round" opacity="0.6" class="dash-flow-slow"/>
+<path d="M 308 348 L 341 348" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-pink)"/>
+<path d="M 616 348 L 649 348" fill="none" stroke="#EA580C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#vd-light-arr-orange)"/>
+
+  <g>
+    <rect x="36" y="94" width="272" height="120" rx="11" fill="#FFFFFF" stroke="rgba(91,97,240,0.32)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
+    <rect x="50" y="94" width="32" height="2.5" rx="1.25" fill="#5B61F0" opacity="0.9"/>
+    <rect x="50" y="106" width="24" height="24" rx="6.5" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+       <g transform="translate(54, 110)" fill="none" stroke="#5B61F0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5a1.5 1.5 0 0 1 1.5-1.5h1.8l1-1.5h3.4l1 1.5h1.8A1.5 1.5 0 0 1 14 5.5v6.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12V5.5Z"/><circle cx="8" cy="8.7" r="2.2"/></g>
+    <rect x="266" y="108" width="28" height="20" rx="6" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+          <text x="280" y="121.5" text-anchor="middle" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">01</text>
+    <text x="50" y="144" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="700">Captura Base e Head</text>
+    <text x="50" y="160" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">Renderiza PNGs headless em</text>
+    <text x="50" y="174" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">Playwright para cada tema</text>
     
     <g>
-      <rect x="356" y="172" width="120" height="20" rx="5.5" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
-      <text x="364" y="185.5" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">4-corner sampling</text>
+      <rect x="50" y="185" width="59" height="20" rx="5.5" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+      <text x="58" y="198.5" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">600×380</text>
     </g>
+    <g>
+      <rect x="115" y="185" width="47" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
+      <text x="123" y="198.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Light</text>
+    </g>
+    <g>
+      <rect x="168" y="185" width="41" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
+      <text x="176" y="198.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">Dark</text>
+    </g>
+    
+  <g class="step-glow" style="animation-duration:8.4s;animation-delay:0s">
+    <rect x="36" y="94" width="272" height="120" rx="11" fill="none" stroke="#5B61F0" stroke-width="1.6"/>
+    <rect x="50" y="94" width="44" height="3" rx="1.5" fill="#5B61F0"/>
+  </g>
   </g>
 
   <g>
-    <rect x="656" y="74" width="276" height="128" rx="11" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
-    <rect x="670" y="74" width="32" height="2.5" rx="1.25" fill="#BE185D" opacity="0.9"/>
-    <rect x="670" y="87" width="24" height="24" rx="6.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
-       <g transform="translate(674, 91)" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 1.8v9.7h9.7"/><path d="M1.8 4.5h9.7v9.7"/></g>
-    <rect x="890" y="89" width="28" height="20" rx="6" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
-          <text x="904" y="102.5" text-anchor="middle" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">03</text>
-    <text x="670" y="125" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="700">Bounding-box união</text>
-    <text x="670" y="141" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">Calcula o retângulo mínimo dos</text>
-    <text x="670" y="155" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">pixels de conteúdo do widget</text>
+    <rect x="344" y="94" width="272" height="120" rx="11" fill="#FFFFFF" stroke="rgba(13,148,136,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
+    <rect x="358" y="94" width="32" height="2.5" rx="1.25" fill="#0D9488" opacity="0.9"/>
+    <rect x="358" y="106" width="24" height="24" rx="6.5" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+       <g transform="translate(362, 110)" fill="none" stroke="#0D9488" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 5.5V3.4a1.2 1.2 0 0 1 1.2-1.2h2.1"/><path d="M10.5 2.2h2.1a1.2 1.2 0 0 1 1.2 1.2v2.1"/><path d="M13.8 10.5v2.1a1.2 1.2 0 0 1-1.2 1.2h-2.1"/><path d="M5.5 13.8H3.4a1.2 1.2 0 0 1-1.2-1.2v-2.1"/><rect x="5.5" y="5.5" width="5" height="5" rx="1"/></g>
+    <rect x="574" y="108" width="28" height="20" rx="6" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+          <text x="588" y="121.5" text-anchor="middle" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">02</text>
+    <text x="358" y="144" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="700">Detecta cor de fundo</text>
+    <text x="358" y="160" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">Amostra os 4 cantos de cada</text>
+    <text x="358" y="174" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">screenshot para isolar o fundo</text>
     
     <g>
-      <rect x="670" y="172" width="132" height="20" rx="5.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
-      <text x="678" y="185.5" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">área real do widget</text>
+      <rect x="358" y="185" width="120" height="20" rx="5.5" fill="rgba(13,148,136,0.10)" stroke="rgba(13,148,136,0.30)" stroke-width="1"/>
+      <text x="366" y="198.5" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">4-corner sampling</text>
     </g>
+    
+  <g class="step-glow" style="animation-duration:8.4s;animation-delay:1.2s">
+    <rect x="344" y="94" width="272" height="120" rx="11" fill="none" stroke="#0D9488" stroke-width="1.6"/>
+    <rect x="358" y="94" width="44" height="3" rx="1.5" fill="#0D9488"/>
+  </g>
   </g>
 
   <g>
-    <rect x="28" y="264" width="276" height="128" rx="11" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
-    <rect x="42" y="264" width="32" height="2.5" rx="1.25" fill="#BE185D" opacity="0.9"/>
-    <rect x="42" y="277" width="24" height="24" rx="6.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
-       <g transform="translate(46, 281)" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></g>
-    <rect x="262" y="279" width="28" height="20" rx="6" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
-          <text x="276" y="292.5" text-anchor="middle" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">04</text>
-    <text x="42" y="315" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="700">Executa pixelmatch</text>
-    <text x="42" y="331" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">Compara Base × Head pixel a</text>
-    <text x="42" y="345" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">pixel com tolerância RGB</text>
+    <rect x="652" y="94" width="272" height="120" rx="11" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
+    <rect x="666" y="94" width="32" height="2.5" rx="1.25" fill="#BE185D" opacity="0.9"/>
+    <rect x="666" y="106" width="24" height="24" rx="6.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+       <g transform="translate(670, 110)" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 1.8v9.7h9.7"/><path d="M1.8 4.5h9.7v9.7"/></g>
+    <rect x="882" y="108" width="28" height="20" rx="6" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+          <text x="896" y="121.5" text-anchor="middle" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">03</text>
+    <text x="666" y="144" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="700">Bounding-box união</text>
+    <text x="666" y="160" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">Calcula o retângulo mínimo dos</text>
+    <text x="666" y="174" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">pixels de conteúdo do widget</text>
     
     <g>
-      <rect x="42" y="362" width="151" height="20" rx="5.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
-      <text x="50" y="375.5" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">threshold configurável</text>
+      <rect x="666" y="185" width="132" height="20" rx="5.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+      <text x="674" y="198.5" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">área real do widget</text>
     </g>
+    
+  <g class="step-glow" style="animation-duration:8.4s;animation-delay:2.4s">
+    <rect x="652" y="94" width="272" height="120" rx="11" fill="none" stroke="#BE185D" stroke-width="1.6"/>
+    <rect x="666" y="94" width="44" height="3" rx="1.5" fill="#BE185D"/>
+  </g>
   </g>
 
   <g>
-    <rect x="342" y="264" width="276" height="128" rx="11" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
-    <rect x="356" y="264" width="32" height="2.5" rx="1.25" fill="#EA580C" opacity="0.9"/>
-    <rect x="356" y="277" width="24" height="24" rx="6.5" fill="rgba(234,88,12,0.10)" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
-       <g transform="translate(360, 281)" fill="none" stroke="#EA580C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="2.2" y1="13.5" x2="13.8" y2="13.5"/><rect x="3.2" y="8.2" width="2.4" height="5.3" rx="0.6"/><rect x="6.8" y="4.5" width="2.4" height="9" rx="0.6"/><rect x="10.4" y="6.3" width="2.4" height="7.2" rx="0.6"/></g>
-    <rect x="576" y="279" width="28" height="20" rx="6" fill="rgba(234,88,12,0.10)" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
-          <text x="590" y="292.5" text-anchor="middle" fill="#C2410C" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">05</text>
-    <text x="356" y="315" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="700">Calcula métrica dupla</text>
-    <text x="356" y="331" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">Percentual na área do widget</text>
-    <text x="356" y="345" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">e na tela inteira</text>
+    <rect x="36" y="288" width="272" height="120" rx="11" fill="#FFFFFF" stroke="rgba(219,39,119,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
+    <rect x="50" y="288" width="32" height="2.5" rx="1.25" fill="#BE185D" opacity="0.9"/>
+    <rect x="50" y="300" width="24" height="24" rx="6.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+       <g transform="translate(54, 304)" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></g>
+    <rect x="266" y="302" width="28" height="20" rx="6" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+          <text x="280" y="315.5" text-anchor="middle" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">04</text>
+    <text x="50" y="338" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="700">Executa pixelmatch</text>
+    <text x="50" y="354" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">Compara Base × Head pixel a</text>
+    <text x="50" y="368" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">pixel com tolerância RGB</text>
     
     <g>
-      <rect x="356" y="362" width="126" height="20" rx="5.5" fill="rgba(234,88,12,0.10)" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
-      <text x="364" y="375.5" fill="#C2410C" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">contentDiffPercent</text>
+      <rect x="50" y="379" width="151" height="20" rx="5.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+      <text x="58" y="392.5" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">threshold configurável</text>
     </g>
-    <g>
-      <rect x="488" y="362" width="84" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
-      <text x="496" y="375.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">diffPercent</text>
-    </g>
+    
+  <g class="step-glow" style="animation-duration:8.4s;animation-delay:3.6s">
+    <rect x="36" y="288" width="272" height="120" rx="11" fill="none" stroke="#BE185D" stroke-width="1.6"/>
+    <rect x="50" y="288" width="44" height="3" rx="1.5" fill="#BE185D"/>
+  </g>
   </g>
 
   <g>
-    <rect x="656" y="264" width="276" height="128" rx="11" fill="#FFFFFF" stroke="rgba(22,163,74,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
-    <rect x="670" y="264" width="32" height="2.5" rx="1.25" fill="#16A34A" opacity="0.9"/>
-    <rect x="670" y="277" width="24" height="24" rx="6.5" fill="rgba(22,163,74,0.10)" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
-       <g transform="translate(674, 281)" fill="none" stroke="#16A34A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2h6l3 3v9a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"/><polyline points="9.5 2 9.5 5 12.5 5"/><line x1="5.2" y1="8.2" x2="10.8" y2="8.2"/><line x1="5.2" y1="11" x2="9.2" y2="11"/></g>
-    <rect x="890" y="279" width="28" height="20" rx="6" fill="rgba(22,163,74,0.10)" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
-          <text x="904" y="292.5" text-anchor="middle" fill="#15803D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">06</text>
-    <text x="670" y="315" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="700">Grava relatório e PNGs</text>
-    <text x="670" y="331" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">Salva métricas e tríptico por</text>
-    <text x="670" y="345" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.2">story e tema em morphix-diff/</text>
+    <rect x="344" y="288" width="272" height="120" rx="11" fill="#FFFFFF" stroke="rgba(234,88,12,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
+    <rect x="358" y="288" width="32" height="2.5" rx="1.25" fill="#EA580C" opacity="0.9"/>
+    <rect x="358" y="300" width="24" height="24" rx="6.5" fill="rgba(234,88,12,0.10)" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
+       <g transform="translate(362, 304)" fill="none" stroke="#EA580C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="2.2" y1="13.5" x2="13.8" y2="13.5"/><rect x="3.2" y="8.2" width="2.4" height="5.3" rx="0.6"/><rect x="6.8" y="4.5" width="2.4" height="9" rx="0.6"/><rect x="10.4" y="6.3" width="2.4" height="7.2" rx="0.6"/></g>
+    <rect x="574" y="302" width="28" height="20" rx="6" fill="rgba(234,88,12,0.10)" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
+          <text x="588" y="315.5" text-anchor="middle" fill="#C2410C" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">05</text>
+    <text x="358" y="338" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="700">Calcula métrica dupla</text>
+    <text x="358" y="354" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">Percentual na área do widget</text>
+    <text x="358" y="368" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">e na tela inteira</text>
     
     <g>
-      <rect x="670" y="362" width="84" height="20" rx="5.5" fill="rgba(22,163,74,0.10)" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
-      <text x="678" y="375.5" fill="#15803D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">report.json</text>
+      <rect x="358" y="379" width="126" height="20" rx="5.5" fill="rgba(234,88,12,0.10)" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
+      <text x="366" y="392.5" fill="#C2410C" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">contentDiffPercent</text>
     </g>
     <g>
-      <rect x="760" y="362" width="126" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
-      <text x="768" y="375.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">base · diff · head</text>
+      <rect x="490" y="379" width="84" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
+      <text x="498" y="392.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">diffPercent</text>
+    </g>
+    
+  <g class="step-glow" style="animation-duration:8.4s;animation-delay:4.8s">
+    <rect x="344" y="288" width="272" height="120" rx="11" fill="none" stroke="#EA580C" stroke-width="1.6"/>
+    <rect x="358" y="288" width="44" height="3" rx="1.5" fill="#EA580C"/>
+  </g>
+  </g>
+
+  <g>
+    <rect x="652" y="288" width="272" height="120" rx="11" fill="#FFFFFF" stroke="rgba(22,163,74,0.30)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
+    <rect x="666" y="288" width="32" height="2.5" rx="1.25" fill="#16A34A" opacity="0.9"/>
+    <rect x="666" y="300" width="24" height="24" rx="6.5" fill="rgba(22,163,74,0.10)" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
+       <g transform="translate(670, 304)" fill="none" stroke="#16A34A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2h6l3 3v9a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"/><polyline points="9.5 2 9.5 5 12.5 5"/><line x1="5.2" y1="8.2" x2="10.8" y2="8.2"/><line x1="5.2" y1="11" x2="9.2" y2="11"/></g>
+    <rect x="882" y="302" width="28" height="20" rx="6" fill="rgba(22,163,74,0.10)" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
+          <text x="896" y="315.5" text-anchor="middle" fill="#15803D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">06</text>
+    <text x="666" y="338" fill="#18181B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="700">Grava relatório e PNGs</text>
+    <text x="666" y="354" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">Salva métricas e tríptico por</text>
+    <text x="666" y="368" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.1">story e tema em morphix-diff/</text>
+    
+    <g>
+      <rect x="666" y="379" width="84" height="20" rx="5.5" fill="rgba(22,163,74,0.10)" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
+      <text x="674" y="392.5" fill="#15803D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">report.json</text>
+    </g>
+    <g>
+      <rect x="756" y="379" width="126" height="20" rx="5.5" fill="#F1F1F4" stroke="rgba(9,9,11,0.09)" stroke-width="1"/>
+      <text x="764" y="392.5" fill="#52525B" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">base · diff · head</text>
+    </g>
+    
+  <g class="step-glow" style="animation-duration:8.4s;animation-delay:6s">
+    <rect x="652" y="288" width="272" height="120" rx="11" fill="none" stroke="#16A34A" stroke-width="1.6"/>
+    <rect x="666" y="288" width="44" height="3" rx="1.5" fill="#16A34A"/>
+  </g>
+  </g>
+
+  <g class="motion-pulse" opacity="0">
+    <circle r="5.5" fill="#BE185D" opacity="0.26"/>
+    <circle r="2.6" fill="#BE185D"/>
+    <animateMotion path="M 788 214 L 788.0 230.0 Q 788 240 778.0 240.0 L 182.0 240.0 Q 172 240 172.0 250.0 L 172 285" dur="2.6s" begin="0.4s" repeatCount="indefinite"/>
+    <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.12;0.88;1" dur="2.6s" begin="0.4s" repeatCount="indefinite"/>
+  </g>
+
+  <g>
+    <rect x="20" y="440" width="920" height="52" rx="11" fill="#FFFFFF" stroke="rgba(9,9,11,0.16)" stroke-width="1" filter="url(#vd-light-card-shadow)"/>
+    
+    <g>
+      <rect x="36" y="456" width="126" height="20" rx="5.5" fill="rgba(91,97,240,0.10)" stroke="rgba(91,97,240,0.32)" stroke-width="1"/>
+      <text x="44" y="469.5" fill="#4338CA" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">EXEMPLO · DsButton</text>
+    </g>
+    
+    <g>
+      <rect x="178" y="456" width="169" height="20" rx="5.5" fill="rgba(219,39,119,0.10)" stroke="rgba(219,39,119,0.30)" stroke-width="1"/>
+      <text x="186" y="469.5" fill="#9D174D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">contentDiffPercent: 77.7%</text>
+    </g>
+    <text x="355" y="469.5" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">widget</text>
+    
+    <g>
+      <rect x="409" y="456" width="126" height="20" rx="5.5" fill="rgba(234,88,12,0.10)" stroke="rgba(234,88,12,0.30)" stroke-width="1"/>
+      <text x="417" y="469.5" fill="#C2410C" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">diffPercent: 1.07%</text>
+    </g>
+    <text x="543" y="469.5" fill="#52525B" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11">tela inteira</text>
+    
+    <g>
+      <rect x="694" y="456" width="230" height="20" rx="5.5" fill="rgba(22,163,74,0.10)" stroke="rgba(22,163,74,0.30)" stroke-width="1"/>
+      <text x="702" y="469.5" fill="#15803D" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="500">morphix-diff/report.json + tríptico</text>
     </g>
   </g>
   </g>
 
-  <rect x="0.5" y="0.5" width="959" height="423" rx="16" fill="none" stroke="rgba(9,9,11,0.16)" stroke-width="1"/>
+  <rect x="0.5" y="0.5" width="959" height="513" rx="16" fill="none" stroke="rgba(9,9,11,0.16)" stroke-width="1"/>
 </svg>
