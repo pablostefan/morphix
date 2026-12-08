@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T18:05:57Z",
+  "generatedAt": "2026-12-08T18:07:27Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -35,6 +35,13 @@
       "branch": "claude/g0-prototype",
       "shortSha": "c242851d9d0d",
       "builtAt": "2026-12-08T14:41:22Z",
+      "componentCount": 3
+    },
+    {
+      "slug": "claude-g1-graph",
+      "branch": "claude/g1-graph",
+      "shortSha": "9c91d2ff4c9a",
+      "builtAt": "2026-12-08T18:07:03Z",
       "componentCount": 3
     },
     {
