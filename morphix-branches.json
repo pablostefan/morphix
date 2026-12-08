@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T14:00:15Z",
+  "generatedAt": "2026-12-08T14:01:40Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -42,13 +42,6 @@
       "branch": "claude/project-thread-vl00if",
       "shortSha": "04ed0dce599b",
       "builtAt": "2026-12-08T01:17:50Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-readme-screenshots",
-      "branch": "claude/readme-screenshots",
-      "shortSha": "70bbce795b6f",
-      "builtAt": "2026-12-08T13:59:33Z",
       "componentCount": 2
     },
     {
