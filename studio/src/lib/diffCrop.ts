@@ -17,10 +17,10 @@ export interface DiffDisplay {
 
 /** Margin kept around the changed content, in CSS pixels. */
 const PAD = 32;
-const MIN_CSS_W = 340;
-const MIN_CSS_H = 220;
-/** Cap magnification to 1.6x (and never above capture DPR) so 2x captures stay crisp and 1x captures never blur. */
-const MAX_MAGNIFICATION = 1.6;
+const MIN_CSS_W = 200;
+const MIN_CSS_H = 140;
+/** Never draw more than 2x the captured CSS size, so edges stay crisp. */
+const MAX_MAGNIFICATION = 2;
 const MAX_CSS_W = 720;
 const MAX_CSS_H = 440;
 /** Above this share of the image the crop is not worth it. */
@@ -57,9 +57,8 @@ export function computeDiffDisplay(
 
   const natW = crop.width / s;
   const natH = crop.height / s;
-  const maxMag = Math.min(MAX_MAGNIFICATION, s);
   const mag = Math.min(
-    maxMag,
+    MAX_MAGNIFICATION,
     MAX_CSS_W / natW,
     MAX_CSS_H / natH,
   );

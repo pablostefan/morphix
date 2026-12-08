@@ -345,12 +345,8 @@ describe('computeDiffDisplay', () => {
     expect(d.crop.x).toBeGreaterThanOrEqual(0);
     expect(d.crop.x + d.crop.width).toBeLessThanOrEqual(1200);
     expect(d.crop.y + d.crop.height).toBeLessThanOrEqual(760);
-    // Never magnified past 1.6x CSS size (and still within 2x capture pixels).
-    expect(d.cssWidth).toBeLessThanOrEqual(Math.round((d.crop.width / 2) * 1.6));
-    expect(d.cssWidth).toBeGreaterThanOrEqual(340);
-
-    const d1x = computeDiffDisplay(600, 380, 1, { x: 250, y: 170, width: 100, height: 40 });
-    expect(d1x.cssWidth).toBeLessThanOrEqual(d1x.crop.width);
+    // Never magnified past 2x the captured CSS size.
+    expect(d.cssWidth).toBeLessThanOrEqual(Math.round((d.crop.width / 2) * 2));
   });
 
   it('shows the whole image without bbox or when content fills it', () => {

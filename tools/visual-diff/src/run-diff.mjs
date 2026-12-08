@@ -341,9 +341,9 @@ async function main() {
   const themes = parseThemesList(args.themes, args.theme || 'light');
   const primaryTheme = themes[0];
   const textScale = toNumber(args['text-scale'], 1);
-  // Device pixel ratio of the captures (1 to 3). 2 keeps text and edges sharp on
-  // retina displays; Base and Head always share it so the pixel diff stays aligned.
-  const scale = Math.min(3, Math.max(1, Math.round(toNumber(args.scale, 2))));
+  // Device pixel ratio of the captures (1 to 4). 4 keeps text and edges razor-sharp
+  // even when cropped components are magnified 2x on retina displays.
+  const scale = Math.min(4, Math.max(1, Math.round(toNumber(args.scale, 4))));
   const threshold = toNumber(args.threshold, 0.12);
   const minDiffPercent = toNumber(args['min-diff-percent'], 0.01);
   const indirectMinDiffPercent = toNumber(
