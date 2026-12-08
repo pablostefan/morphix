@@ -82,7 +82,8 @@
           "defaultDark": false,
           "args": {
             "label": "Continuar",
-            "variant": "primary"
+            "variant": "primary",
+            "isLoading": false
           }
         },
         {
@@ -91,7 +92,8 @@
           "defaultDark": false,
           "args": {
             "label": "Continuar",
-            "variant": "secondary"
+            "variant": "secondary",
+            "isLoading": false
           }
         },
         {
@@ -100,7 +102,8 @@
           "defaultDark": false,
           "args": {
             "label": "Continuar",
-            "variant": "danger"
+            "variant": "danger",
+            "isLoading": false
           }
         },
         {
@@ -109,6 +112,7 @@
           "defaultDark": false,
           "args": {
             "label": "Continuar",
+            "variant": "primary",
             "isLoading": true
           }
         },
@@ -118,7 +122,9 @@
           "defaultDark": false,
           "args": {
             "label": "Continuar",
-            "onPressed": null
+            "onPressed": null,
+            "variant": "primary",
+            "isLoading": false
           }
         },
         {
@@ -137,8 +143,8 @@
   "build": {
     "branch": "claude/f0-foundation",
     "branchSlug": "claude-f0-foundation",
-    "sha": "8f0a3e476b548abdc556001766922461780c34c3",
-    "shortSha": "8f0a3e476b54",
-    "builtAt": "2026-12-08T14:07:07Z"
+    "sha": "8c7de98a2b0cd801ed4a6399d4ca71a35566ffdc",
+    "shortSha": "8c7de98a2b0c",
+    "builtAt": "2026-12-08T14:13:28Z"
   }
 }
