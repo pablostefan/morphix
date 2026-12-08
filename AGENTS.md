@@ -1,0 +1,40 @@
+# AGENTS.md
+
+Guia curto para agentes de código (Antigravity, Claude Code, Cursor, Codex) neste repositório.
+
+## O que é
+
+Morphix: SDK Flutter (`@Morphix`, `@Story`, knobs, CLI `generate | init | doctor | ci`) + Morphix Studio (React, compara Base × Head) + pipeline de PR (`dart run morphix ci run`, `action.yml`) com diff de pixels, comentário e gate.
+
+## Mapa
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `packages/morphix/` | SDK e CLI. `lib/src/generator/` (scanner de texto, catálogo escondido), `lib/src/ci/` (pipeline de PR), `lib/src/ui/` (app de catálogo) |
+| `packages/morphix_annotations/` | Anotações `@Morphix`, `@Story`, `@MorphixTheme` |
+| `studio/` | Morphix Studio (Vite + React + TypeScript) |
+| `tools/visual-diff/` | Runner Node (Playwright + pixelmatch) que gera `morphix-diff/report.json` |
+| `morphix_design_system/` | DS de exemplo usado para dogfooding |
+| `templates/` | Pipelines para Azure DevOps e GitLab |
+| `docs/` | Documentação (em português). `docs/ci.md` tem config, códigos `MX-xxx` e segurança |
+| `docs/plans/` | **Planos de evolução auditados e executáveis. Comece por [docs/plans/README.md](docs/plans/README.md).** |
+
+## Comandos
+
+```bash
+cd packages/morphix && flutter pub get && flutter analyze && flutter test
+cd morphix_design_system && flutter pub get && flutter test && dart run morphix generate --check
+cd studio && npm ci && npm test && npm run build
+cd tools/visual-diff && npm ci && npm test
+```
+
+O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda os dois primeiros; o job `morphix` faz dogfooding da action (`uses: ./`).
+
+## Regras
+
+- Código, identificadores e UI do Studio em inglês; documentação em português.
+- `morphix.yaml` é lido por um parser próprio (`packages/morphix/lib/src/ci/ci_yaml.dart`): mapas aninhados e listas de escalares, **sem lista de mapas**.
+- Não adicionar dependências pesadas a `packages/morphix` (é dev_dependency do app de quem usa). Ferramentas com `package:analyzer` rodam isoladas (ver `docs/plans/impact-graph.md`).
+- O Studio aceita só `schemaVersion: 1` no manifest e no relatório: mudanças de formato são aditivas.
+- Erros do pipeline usam `MorphixCiError` com código `MX-xxx` (`ci_errors.dart`) e não derrubam o diff visual quando são de um eixo opcional.
+- Ferramenta ainda não lançada: sem preocupação com versionamento ou tags; documentação usa `ref: main`.

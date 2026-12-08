@@ -1,0 +1,227 @@
+# Grafo de impacto
+
+**Estado:** planejado, não implementado. Auditado contra o código em 08/12/2026.
+**Depende de:** [shared-foundation.md](shared-foundation.md) (F0).
+**Alimenta:** [ai-pr-context.md](ai-pr-context.md) (causa da mudança e arquivos do diff).
+**Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw).
+
+## Objetivo
+
+Quando uma PR muda um widget, um token ou o tema, dizer **quais outros componentes dependem disso**, **qual deles mudou de pixel de fato** e **por qual caminho** ("DsCard mudou 3,2% via DsButton"). E usar o mesmo grafo para rodar o diff visual só onde faz sentido em DS grandes.
+
+## Decisões já tomadas
+
+O Pablo ainda não decidiu nada específico deste plano (as perguntas estão abaixo). Valem as decisões gerais do projeto:
+
+- Ferramenta ainda não lançada: sem preocupação com versionamento; `ref: main`.
+- Tudo que roda no repositório do time é open source; multi-repo, histórico e alertas entre times ficam para um eventual Morphix Cloud.
+- Grafo e IA **nunca** bloqueiam a PR; o gate continua sendo o diff visual.
+
+## Perguntas em aberto (para o Pablo)
+
+| # | Pergunta | Padrão recomendado enquanto não houver resposta |
+| --- | --- | --- |
+| 1 | Usar o `dartograph` como motor no protótipo (G0) e decidir depois se migra para `package:analyzer` direto? | Sim no G0; G1 usa `package:analyzer` direto (ver "Motor"). |
+| 2 | Mermaid no comentário já no MVP ou só a lista recolhida? | Só a lista no G1; Mermaid no G2. |
+| 3 | Os apps consumidores ficam no mesmo monorepo do DS ou em repos separados? | Fase G3 começa por monorepo (workspace). |
+| 4 | Mudança em tema/token global deve bloquear ou só avisar? | Só avisar (uma linha "mudança global em N componentes"). |
+| 5 | Ajustar o `morphix-ds-playground` para o `DsCard` usar `DsButton` (caso de teste)? | Sim, é barato e dá o caso de aceite do G1. |
+
+## Como o código funciona hoje (auditoria)
+
+| O que | Onde | Fato |
+| --- | --- | --- |
+| Componente "alterado" | `packages/morphix/lib/src/ci/ci_diff.dart`, `detectChangedComponents` | Só quando muda um arquivo listado em `previewFiles`/`sourcePaths` do próprio componente, `widgets_dirs/<id>.dart`, ou o título/descrição/stories no manifest. `sourcePaths` tem um arquivo só: o da classe. |
+| Quem entra no diff visual | `tools/visual-diff/src/pixel-diff.mjs`, `resolveTargetComponentIds` | `scope: all` compara tudo. `scope: auto` com **até 40 stories** (`--max-stories`) também compara tudo. Acima disso, compara os alterados pelo git; se não houver nenhum, corta **em ordem alfabética** até 40 stories. `scope: changed` compara só os alterados. |
+| Limiar para quem não mudou no git | `tools/visual-diff/src/run-diff.mjs` | Componente fora da lista do git só conta como alterado acima de `indirect-min-diff-percent` (0,15%), contra 0,01% para os alterados. |
+| Componentes "mudaram de pixel" | `ci_command.dart`, `_review` | Todo componente com `status: changed` no relatório entra na tabela da PR, mesmo sem arquivo alterado. |
+| Gerador | `packages/morphix/lib/src/generator/morphix_generator.dart` | Scanner de texto, sem analyzer (2.830 linhas). |
+| Dependências do SDK | `packages/morphix/pubspec.yaml` | `flutter`, `web`, `morphix_annotations`. O pacote é dev_dependency do app do time. |
+| Exemplo deste repo | `morphix_design_system/lib/src/widgets/` | Só `DsButton` e `DsBadge`. O playground (`pablostefan/morphix-ds-playground`) tem 10 componentes e duas marcas; lá `DsCard` usa o `Card` do Material e `DsBanner` usa `TextButton`. |
+
+### Correções ao plano original
+
+1. **"Hoje mexer no `DsSpacing` não coloca ninguém" é verdade só para a lista do git.** Num DS com até 40 stories, o runner já compara todos os componentes e quem mudou de pixel acima de 0,15% aparece na tabela. O que falta de verdade é: (a) a **causa** ("via DsButton"), (b) componentes que dependem da mudança mas ficaram **abaixo de 0,15%** (o limiar indireto esconde mudança pequena e real), e (c) em DS com **mais de 40 stories**, o corte alfabético pode deixar de fora justamente os dependentes. O grafo resolve os três: vira atribuição de causa, permite usar o limiar direto (0,01%) para dependentes estruturais e substitui o corte alfabético por `scope: affected`.
+2. **O analyzer não pode entrar em `packages/morphix`.** Esse pacote é dev_dependency do app do time; o analyzer conflita com o de `build_runner`, `freezed`, `json_serializable`, e o `dartograph` fixa `analyzer >=14.3.0 <14.6.0`. A solução segue o padrão do catálogo escondido: o CLI gera um pacote de ferramenta em `.dart_tool/morphix/graph/` com pubspec próprio e roda `dart run` nele.
+3. **`consumers:` como lista de objetos não cabe no YAML do Morphix** (`ci_yaml.dart` não lê lista de mapas). Use um mapa com chave (ver schema).
+4. **Mermaid não renderiza em todo lugar.** GitHub e GitLab sim; Azure DevOps em comentário de PR não é garantido. O comentário manda Mermaid só em GitHub/GitLab e lista em texto no resto.
+5. **Profundidade e peso são detalhes de exibição.** O que decide o que aparece aberto é a confirmação visual, não o peso. Os pesos do plano original (1.0, 0.7, 0.49...) ficam só para ordenar.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  subgraph CLI["morphix ci run (packages/morphix)"]
+    A[arquivos alterados<br/>gitChangedFiles] --> B[ci_graph.dart<br/>roda a ferramenta]
+    B --> C[símbolos alterados<br/>e dependentes]
+    C --> D[scope: affected<br/>lista de componentes]
+    D --> E[runner visual<br/>Node]
+    E --> F[cruzamento<br/>estrutural × visual]
+    F --> G[morphix-review.json<br/>+ bloco Impacto no comentário]
+  end
+  subgraph TOOL[".dart_tool/morphix/graph (pubspec próprio)"]
+    T[morphix_graph<br/>package:analyzer] --> J[graph.json]
+  end
+  B -- dart run --> T
+  J --> C
+```
+
+### Motor
+
+- **G0 (protótipo):** `dartograph` como está (`dart pub global activate dartograph`, comandos `impact --changed` e `affected <git-ref>`, saída JSON). Serve para validar a ideia em 1 a 2 dias, não para produção.
+- **G1 em diante:** pacote próprio `packages/morphix_graph` (Dart puro, `package:analyzer`), copiado/gerado em `.dart_tool/morphix/graph/` e executado com `dart run morphix_graph`. Motivos: precisamos de nós que o `dartograph` não conhece (widget, token, tema, story), de hash do corpo de cada declaração para o diff Base × Head, e de controle da versão do analyzer.
+- O `dartograph` continua útil como referência de algoritmo e para o comando `dead` (componentes sem uso).
+
+### Modelo do grafo
+
+Uma aresta `A → B` quer dizer "A depende de B". O impacto de mudar B sobe pelas arestas ao contrário.
+
+| Nó (`kind`) | Exemplo no playground | Como reconhecer |
+| --- | --- | --- |
+| `widget` | `DsButton`, `DsCard` | classe com `@Morphix`, ou que estende `StatelessWidget`/`StatefulWidget` dentro de `widgets_dirs` |
+| `token` | `DsSpacing`, `DsRadius`, `DsBrand.aurora` | classe só com membros `static const`, ou top-level `const` |
+| `theme` | `buildDsTheme`, funções com `@MorphixTheme` | função/classe anotada com `@MorphixTheme`, ou que retorna `ThemeData` |
+| `story` | `dsButtonIcon`, `@Story(DsButton)`, `@Preview` | o que o gerador já lista no manifest |
+| `file` | `ds_card.dart` | liga a lista de arquivos da PR aos símbolos |
+| `consumer` | `LoginPage` (G3) | referência a símbolo exportado pelo DS em outro pacote |
+
+| Aresta (`kind`) | Significado | Como detectar no AST resolvido |
+| --- | --- | --- |
+| `uses` | A instancia ou referencia B | `InstanceCreationExpression`, `MethodInvocation`, identificadores com elemento resolvido |
+| `extends` | herança, mixin, `implements` | `ClassDeclaration` |
+| `token` | A lê um membro estático de B | `PrefixedIdentifier`/`PropertyAccess` resolvendo para campo `static const` |
+| `theme` | A chama `Theme.of(context)` ou extensões de tema | invocação com elemento em `ThemeData`/`Theme` |
+| `story` | a story exercita A | metadados do manifest |
+
+Casos difíceis e decisão:
+
+- **Barrels (`export`)**: o nó é o símbolo que declara, nunca o barrel. Sem isso, o barrel liga tudo a tudo.
+- **Tema e marcas**: nó `global`. Mudou, o relatório escreve uma linha "mudança global em N componentes" e **não** lista cada dependente.
+- **Widget escolhido em runtime** (`Type`, `Widget Function()` de fora): aresta `uncertain: true`, mostrada recolhida.
+- **Mudança que não altera a declaração** (comentário, outra classe no mesmo arquivo): o símbolo só conta como alterado se o **hash do corpo** mudou entre Base e Head.
+
+## Mudanças de schema
+
+### `morphix.yaml`
+
+```yaml
+graph:
+  enabled: true
+  max_depth: 3            # dependentes transitivos até esta profundidade
+  globals:                # símbolos tratados como "mudança global"
+    - buildDsTheme
+    - DsBrand
+  comment_mermaid: auto   # auto (GitHub/GitLab) | always | never
+  consumers:              # G3. Mapa com chave, não lista de objetos (limite do ci_yaml.dart)
+    app_checkout:
+      path: apps/checkout     # monorepo: caminho relativo
+diff:
+  scope: affected         # NOVO valor: auto | changed | all | affected
+```
+
+- `scope: affected` só é aceito com `graph.enabled: true`; sem grafo, `doctor` avisa e o CI cai para `auto` com nota `MX-801`.
+- Recomendação: `affected` nas PRs e `all` no job agendado da branch padrão (o mesmo job que hoje roda o `prune`), como rede de segurança.
+
+### `morphix-graph/graph.json` (publicado com o preview)
+
+```json
+{
+  "schemaVersion": 1,
+  "sha": "abc1234",
+  "analyzer": "<versão do package:analyzer>",
+  "nodes": [
+    { "id": "package:ds/src/widgets/ds_card.dart#DsCard", "kind": "widget", "file": "lib/src/widgets/ds_card.dart", "component": "ds_card", "hash": "9f2c..." }
+  ],
+  "edges": [
+    { "from": "...#DsCard", "to": "...#DsButton", "kind": "uses", "uncertain": false }
+  ]
+}
+```
+
+### `morphix-review.json` (sub-objeto `impact`, contrato da F0)
+
+```json
+"impact": {
+  "role": "dependent",
+  "via": ["ds_button"],
+  "path": ["DsCard", "DsButton"],
+  "depth": 1,
+  "visual": "changed"
+}
+```
+
+`role`: `changed` (o próprio símbolo mudou), `dependent`, `global`. `visual`: `changed`, `same`, `unverified` (sem story), `unexpected` (mudou de pixel sem aresta: falso negativo do grafo).
+
+## Arquivos a criar e alterar
+
+| Arquivo | Mudança |
+| --- | --- |
+| `packages/morphix_graph/` (novo pacote Dart puro) | `bin/morphix_graph.dart` (CLI: `build --root <dir> --out graph.json`, `impact --base graph.json --head graph.json --changed <arquivos>`), `lib/src/extract.dart` (visitor do AST), `lib/src/model.dart`, `lib/src/impact.dart`, testes |
+| `packages/morphix/lib/src/ci/ci_graph.dart` (novo) | Gera `.dart_tool/morphix/graph/pubspec.yaml` apontando para `morphix_graph` (mesmo ref do CLI), roda `dart pub get` e `dart run`, lê o resultado. Cache por hash de `pubspec.lock` + arquivos `.dart`. |
+| `packages/morphix/lib/src/ci/ci_config.dart` | `GraphConfig` (`max_depth`, `globals`, `comment_mermaid`, `consumers`); valor `affected` em `diff.scope` |
+| `packages/morphix/lib/src/ci/ci_command.dart` | Em `_review()`: depois de `gitChangedFiles`, chamar o grafo; somar dependentes aos `ids` passados ao runner quando `scope: affected`; passar `--direct-components` (alterados + dependentes estruturais) ao runner |
+| `packages/morphix/lib/src/ci/ci_diff.dart` | Função `crossImpact(structural, visualReport)` que produz `visual: changed/same/unverified/unexpected` |
+| `packages/morphix/lib/src/ci/ci_impact.dart` (novo) | Bloco `<details>` "Impacto" do comentário e o diagrama Mermaid (G2) |
+| `tools/visual-diff/src/pixel-diff.mjs` | `resolveTargetComponentIds` aceita `scope: 'affected'` (usa só a lista recebida, sem corte alfabético) |
+| `tools/visual-diff/src/run-diff.mjs` | Novo argumento `--direct-components`: dependentes estruturais usam `min-diff-percent` em vez do limiar indireto |
+| `studio/src/components/Inspector.tsx` + novo `ImpactPanel.tsx` | Aba Impact: dependentes, caminho, status visual, link para a story |
+| `studio/src/components/ComponentSidebar.tsx` | Selo "via DsButton" |
+| `docs/ci.md` | Seção "Grafo de impacto" e `scope: affected` |
+| `.github/workflows/ds-preview.yml` | Job de checks roda também `cd packages/morphix_graph && dart test` |
+
+## Fases
+
+### G0. Protótipo (1 a 2 dias)
+
+- Script `scripts/graph-prototype.sh` (não entra no CLI) que roda `dartograph impact --changed <arquivo> --format json` no playground para `ds_spacing.dart`, `ds_button.dart` e `ds_theme.dart`.
+- Ajustar o playground para o `DsCard` ter uma ação com `DsButton` (pergunta 5).
+- **Aceite:** a lista de dependentes bate com a leitura manual do código; anotar no plano onde o dartograph errou (barrels, tema, tokens).
+
+### G1. Grafo estrutural no CI (cerca de 1 semana)
+
+- Pacote `morphix_graph` com nós `widget`, `token`, `theme`, `file` e arestas `uses`, `extends`, `token`, `theme`; hash por declaração.
+- `ci_graph.dart` com ferramenta isolada em `.dart_tool/morphix/graph/` e cache.
+- Diff Base × Head do grafo: símbolos com hash diferente; dependentes até `max_depth`; nós `global`.
+- Bloco "Impacto" recolhido no comentário (só lista); `impact` no `morphix-review.json`; `graph.json` publicado.
+- **Aceite:** no playground ajustado, uma PR que muda o padding do `DsButton` lista `DsCard` como dependente "via DsButton"; uma PR que muda `buildDsTheme` gera só a linha "mudança global". Tempo extra do CI abaixo de 60 s no playground.
+- **Testes:** `packages/morphix_graph/test/` com um pacote de fixture (barrel, herança, token, tema, closure); `morphix_ci_test.dart` para o bloco do comentário e o merge no review; o app do time **não** ganha `analyzer` no `pubspec.lock` (teste que roda `init` e confere).
+
+### G2. Cruzamento visual e `scope: affected` (cerca de 1 semana)
+
+- `scope: affected` no runner; dependentes estruturais com limiar direto.
+- Classificação `changed/same/unverified/unexpected` e a linha "mudança sem aresta" quando um componente fora do impacto mudou de pixel.
+- Mermaid no comentário (GitHub/GitLab) com no máximo 15 nós: alterado em destaque, vermelho = mudou de pixel, cinza = verificado sem mudança.
+- Aba Impact e selo no Studio.
+- **Aceite:** no playground com mais de 40 stories (duplicar stories de teste se preciso), uma mudança em `DsSpacing` compara exatamente os componentes que usam o token, em menos tempo que `scope: all`, e o comentário separa "afetado visualmente" de "sem mudança".
+- **Testes:** `tools/visual-diff/test/pixel-diff.test.mjs` para `affected`; snapshot do Mermaid; vitest para `ImpactPanel`.
+
+### G3. Apps consumidores (depende da pergunta 3)
+
+- Monorepo primeiro: `consumers.<nome>.path` analisado no mesmo processo.
+- Depois `usage.json` exportado pelo CI de cada app (`dart run morphix graph --export-usage`) e lido pelo DS.
+- Relatório de quebra de API: parâmetro de construtor removido ou renomeado entre Base e Head contra as chamadas nos consumidores.
+- **Aceite:** remover um parâmetro do `DsButton` lista as chamadas que quebram nos apps configurados.
+
+### G4. Encaixe com IA e MCP
+
+Feito dentro de [ai-pr-context.md](ai-pr-context.md): o pacote de evidências recebe `impact`, e o MCP ganha `morphix_get_dependents(symbol)`.
+
+## Riscos
+
+| Risco | Efeito | Mitigação |
+| --- | --- | --- |
+| Conflito de versão do analyzer no app do time | `pub get` falha no CI do time | Ferramenta isolada em `.dart_tool/morphix/graph/` |
+| Falso negativo (dynamic, reflexão, código gerado, `Type` em runtime) | impacto subestimado | `scope: all` agendado + linha "mudança sem aresta" |
+| Tema/token global liga tudo a tudo | relatório inútil | nó `global`, uma linha |
+| Análise lenta em DS grande | PR lenta | cache do grafo da branch padrão publicado com o preview; Head reanalisa só arquivos alterados e quem os importa |
+| Base sem `graph.json` publicado (primeira execução) | sem diff de grafo | analisar o Base no worktree que já existe para `base_build: local`; se falhar, `MX-802` e só o Head |
+| Mermaid quebra o comentário em Azure | ruído | `comment_mermaid: auto` |
+
+## Referências e exemplos reais
+
+- [Chromatic TurboSnap](https://www.chromatic.com/docs/turbosnap): recaptura só as stories cujo grafo de dependências (Webpack/Vite) toca os arquivos alterados; mudanças em arquivos globais (`preview.js`, `package.json` sem lockfile) recapturam tudo. Limitação que eles documentam: decide por código, não por pixel. O Morphix faz o contrário no G2 (grafo escolhe, pixel confirma).
+- [Nx affected](https://nx.dev/docs/features/ci-features/affected): base/head do git + grafo de projetos; mudança no lockfile afeta tudo por padrão. Modelo para `globals` e para a regra do `pubspec.lock`.
+- [dartograph](https://pub.dev/packages/dartograph) (0.17.0, MIT, `analyzer >=14.3.0 <14.6.0`): `impact`, `affected <git-ref>`, `compare`, `query`, `dead`, saída JSON/SARIF e um servidor MCP próprio. Motor do G0 e referência de algoritmo.
+- [lakos](https://pub.dev/packages/lakos) (2.0.7): grafo de imports/exports Dart em DOT/JSON, ciclos e métricas. Útil para a visão de "saúde do DS", não para símbolos.
+- [package:analyzer](https://pub.dev/documentation/analyzer/latest/): AST resolvido usado no G1.
+- [dependency-cruiser + Mermaid em PR](https://dev.to/mh4gf/visualize-typescript-dependencies-of-changed-files-in-a-pull-request-using-127j): exemplo real de grafo Mermaid de arquivos alterados comentado na PR.

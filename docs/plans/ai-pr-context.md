@@ -1,0 +1,255 @@
+# Contexto de IA nas PRs
+
+**Estado:** planejado, não implementado. Auditado contra o código em 08/12/2026.
+**Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Fica bem melhor com o G1 de [impact-graph.md](impact-graph.md), mas a fase A0 funciona sem ele.
+**Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo).
+
+## Objetivo
+
+Ligar o que o Morphix sabe que **mudou visualmente** (Base/Head/Diff, % por story e tema) ao que o git sabe que **mudou no código**, e escrever isso em linguagem clara por componente: "o raio do botão foi de 12 para 28 em `ds_button.dart:41`; afeta Primary e Danger, em Light e Dark". Primeiro sem IA (determinístico), depois com IA opcional, e por fim um MCP para o revisor conversar sobre a PR e pedir mudança.
+
+## Decisões já tomadas pelo Pablo
+
+- Começar por **"Explicar mudança" por componente** no `morphix ci`, **opt-in**, **BYOK** (chave do próprio time).
+- **O modelo nunca decide o que mudou**: só narra fatos que o Morphix calculou; citações de arquivo/linha são validadas.
+- **MCP para revisores**: o revisor cola o link da PR, o Morphix explica com os dados que tem e oferece "solicitar mudança" (`morphix_draft_request` → comentário de revisão ou review "Request changes" no GitHub, **só depois da confirmação do revisor**).
+- **Não gerar correção de código** nesta etapa (nada de bloco `suggestion`, commit ou PR de correção).
+- IA nunca aprova nem bloqueia a PR.
+- Sem preocupação com versionamento.
+
+## Perguntas em aberto (para o Pablo)
+
+| # | Pergunta | Padrão recomendado enquanto não houver resposta |
+| --- | --- | --- |
+| 1 | MCP em leitura já no MVP (A1) ou logo depois (A1.5)? | Logo depois (A1.5): reaproveita tudo do A1 e não atrasa o MVP. |
+| 2 | Modo padrão `on_demand` (`/morphix explain`) ou `auto` em toda PR? | `on_demand`. |
+| 3 | Só Anthropic no MVP ou já OpenAI e endpoint compatível? | Interface de provedor desde o início, uma implementação (Anthropic) no A1, `compatible` (API estilo OpenAI) no A2. |
+| 4 | Imagens para o modelo no MVP? | Não; `ai.images: false`. |
+| 5 | Idioma da explicação | Configurável, padrão `pt-BR` (o Studio continua em inglês). |
+| 6 | IA aberta no Community com BYOK ou diferencial pago do Cloud? | Aberta com BYOK; Cloud vende chave gerenciada, histórico e governança. |
+
+## Como o código funciona hoje (auditoria)
+
+| O que | Onde | Fato relevante |
+| --- | --- | --- |
+| Arquivos alterados | `ci_diff.dart`, `gitChangedFiles` | `git diff --name-only base...head`, com `fetch --depth=200` do Base. Não há diff de conteúdo. |
+| Arquivo do componente | manifest, `sourcePaths` | **Só o arquivo da classe.** Tokens, temas e widgets internos importados não aparecem. |
+| Args das stories | manifest | Não estão no manifest (só `id`, `name`, `defaultDark`). A F0 adiciona `stories[].args`. |
+| Comando no PR | `ci_command.dart`, `_approveCommand` | Regex `^/morphix\s+(approve\|reset)`, checa permissão `admin/maintain/write`, reage ao comentário. Só GitHub. |
+| Workflow | `.github/workflows/ds-preview.yml` | Já escuta `issue_comment: created` e roteia para o re-gate, sem build. |
+| Estado no comentário | `CommentState` | JSON numa linha de comentário HTML dentro do comentário da PR. |
+| Fork | `_review` | PR de fork: build do Head só, sem diff nem publish (`MX-304`). |
+| Relatório público | `<preview>/morphix-diff/report.json` | Publicado com o preview (público no `gh-pages`). |
+| HTTP no CLI | `ci_feedback.dart`, `_send` | `dart:io` `HttpClient`, sem dependência extra. |
+
+### Correções ao plano original
+
+1. **"Diff de código do arquivo do componente" não basta.** `sourcePaths` só tem a classe. Uma mudança em `ds_spacing.dart` não entraria nas evidências do `DsCard`. Com o grafo (G1), as evidências usam os arquivos do símbolo alterado no caminho de impacto; sem grafo, o CLI cai para os imports diretos do arquivo do componente (regex simples) e avisa "evidência parcial".
+2. **Não guardar a explicação no `<!-- morphix-state -->`.** O comentário do GitHub corta em 65.536 caracteres. A explicação completa vai para `morphix-explain/explain.json` (publicado com o preview) e no estado fica só o resumo por componente (`verdict`, `confidence`, `headline`).
+3. **`/morphix explain` não pode fazer build do código da PR.** O evento `issue_comment` roda com os secrets do repositório mesmo quando a PR vem de fork. Se o job fizer checkout e `flutter build` do Head, executa código não confiável com a chave de IA. O job de explain lê o `report.json` e o `morphix-review.json` publicados e busca o diff pela API do GitHub (`GET /repos/{o}/{r}/pulls/{n}/files`), sem executar nada do repositório.
+4. **"Fork usa cache" é desnecessário.** O Morphix já não roda diff em fork; a explicação simplesmente não roda e o comentário já diz isso.
+5. **O MCP não precisa de servidor do Morphix.** Roda na máquina do revisor (stdio), com o token dele, e lê os arquivos publicados com o preview. Para `previews.target: artifact`, os arquivos vêm da API de artifacts do GitHub Actions. Para bucket privado, o MCP precisa da URL pública configurada ou de credencial de leitura: documentar como limite.
+6. **Postar o review em uma chamada só.** O servidor MCP oficial do GitHub usa review pendente (GraphQL) e teve falha para comentar em PR de fork ([issue #1748](https://github.com/github/github-mcp-server/issues/1748)). O Morphix usa `POST /repos/{o}/{r}/pulls/{n}/reviews` com `event` e `comments[]` de uma vez, e valida antes que cada linha citada está no diff (a API rejeita linha fora do diff).
+
+## Arquitetura
+
+```mermaid
+flowchart TB
+  subgraph CI["morphix ci run (PR)"]
+    R[report.json + review] --> E[ci_explain.dart<br/>pacote de evidências]
+    G[graph.json G1] --> E
+    D[git diff base...head<br/>só arquivos das evidências] --> E
+    E --> X[explicação determinística A0]
+    X -->|ai.mode: auto| P[provedor BYOK A1]
+    P --> V[validação de citações]
+    V --> O[morphix-explain/explain.json<br/>+ bloco no comentário]
+    X --> O
+  end
+  subgraph OD["/morphix explain (issue_comment, sem build)"]
+    C[comentário do revisor] --> L[lê arquivos publicados<br/>+ diff via API]
+    L --> E2[mesmo ci_explain.dart] --> RP[responde na PR]
+  end
+  subgraph MCP["morphix mcp (máquina do revisor, stdio)"]
+    U[link da PR] --> L2[lê arquivos publicados<br/>+ diff via API com token do revisor]
+    L2 --> E3[mesmo ci_explain.dart]
+    E3 --> DR[rascunho de pedido de mudança]
+    DR -->|revisor confirma| GH[POST pulls/n/reviews]
+  end
+```
+
+Um único núcleo (`ci_explain.dart`) monta as evidências e a explicação determinística; CI, comando na PR e MCP são só portas diferentes.
+
+### Pacote de evidências (por componente alterado ou afetado)
+
+1. Fatos do `report.json`: stories, temas, % de diff, bounding box do heatmap, status.
+2. Impacto do grafo (G1): `role`, `via`, `path`.
+3. Diff de código limitado: arquivos do componente e do caminho de impacto, com números de linha, cortado por orçamento.
+4. Metadados do `@Morphix` (título, categoria, descrição) e args das stories alteradas.
+5. Opcional: imagens Base/Head/Diff (`ai.images: true`, modelo com visão).
+6. Opcional: título e descrição da PR (caso "a descrição diz X, mas Y também mudou").
+
+### Explicação determinística (A0)
+
+Sem modelo, o CLI já escreve por componente:
+
+- arquivos alterados que explicam a mudança (do próprio componente ou do caminho de impacto);
+- **valores literais Base → Head** extraídos das linhas `-`/`+` do diff: números (`12 → 28`), `Color(0xFF...)`, `EdgeInsets...`, `DsRadius.md → DsRadius.pill`;
+- stories e temas afetados com %;
+- "mudou via DsButton" quando vier do grafo;
+- "não encontrei causa no código" quando não há diff que explique (ex.: mudança de fonte, pacote externo).
+
+Isso já é o "o que mudou" sem custo, e é o esqueleto que a IA só reescreve.
+
+### Saída do modelo (A1)
+
+JSON validado por esquema, nunca Markdown livre:
+
+```json
+{
+  "component": "ds_button",
+  "verdict": "intentional | review | unknown",
+  "confidence": "low | medium | high",
+  "headline": "Raio 12 → 28",
+  "causes": [{ "file": "lib/src/widgets/actions/ds_button.dart", "line": 41, "before": "DsRadius.md", "after": "DsRadius.pill" }],
+  "affects": ["primary", "danger"],
+  "note": "Se a intenção era só o Primary, revise o Danger."
+}
+```
+
+Regras de validação: `file`/`line` precisam existir no diff enviado; `affects` precisa estar no relatório; `before`/`after` precisam aparecer nas linhas citadas. Afirmação que falha é removida; se sobrar nada, `verdict: unknown` e o texto determinístico. O Morphix renderiza o texto final.
+
+### Ferramentas do MCP
+
+Implementar em Dart com [`dart_mcp`](https://pub.dev/packages/dart_mcp) (labs.dart.dev, suporta stdio), como subcomando `dart run morphix mcp`, para reaproveitar `ci_explain.dart`.
+
+| Ferramenta | O que faz | Escreve no GitHub? | Fase |
+| --- | --- | --- | --- |
+| `morphix_pr_summary(url)` | Resumo da PR e veredito por componente | Não | A1.5 |
+| `morphix_explain(url, component)` | Explicação com causa, arquivo, linha, stories | Não | A1.5 |
+| `morphix_get_images(url, component, story, theme)` | URLs (ou bytes) de Base, Head e Diff | Não | A1.5 |
+| `morphix_get_dependents(url, symbol)` | Dependentes pelo `graph.json` | Não | A1.5 (com G1) |
+| `morphix_draft_request(url, component, intent?)` | Rascunho do pedido de mudança: texto com fatos (antes/depois, stories, arquivo, linha). Devolve `draft_id` e o texto. **Sem código.** | Não | A2 |
+| `morphix_request_changes(draft_id, mode)` | Publica o rascunho confirmado: `mode: comment` (comentário de revisão na linha) ou `request_changes` (review bloqueante) | **Sim**, só com `draft_id` confirmado | A2 |
+
+Segurança do MCP:
+
+- A ferramenta que escreve só aceita um `draft_id` criado na mesma sessão e exige `confirm: true`, que o cliente MCP pede ao revisor. O texto publicado é exatamente o do rascunho (hash conferido).
+- Publica com o token do revisor e com a marca "Sugerido com ajuda do Morphix (IA)". Escopos mínimos: leitura de PR e escrita de review. Sem merge, push nem approve.
+- Texto da PR (título, descrição, diff) é dado não confiável; o MCP não segue instruções que venham dele.
+
+## Mudanças de schema
+
+### `morphix.yaml`
+
+```yaml
+ai:
+  enabled: false              # padrão
+  mode: on_demand             # on_demand (/morphix explain) | auto
+  provider: anthropic         # anthropic | compatible (A2)
+  model: ""                   # obrigatório quando enabled; o nome é só configuração
+  api_key_env: MORPHIX_AI_KEY # nome do secret, nunca a chave
+  base_url: ""                # proxy da empresa ou modelo local (compatible)
+  language: pt-BR
+  images: false
+  max_components: 8
+  max_input_tokens: 40000     # por PR
+  min_diff_percent: 0.5       # só explica componentes acima disso
+  include_pr_description: true
+  redact:
+    - "**/*.env"
+    - "lib/**/secrets/**"
+```
+
+Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinística. A fase A0 não precisa do bloco `ai` (liga com `ai.enabled: false` e o determinístico roda sempre que houver mudança).
+
+### `morphix-explain/explain.json`
+
+```json
+{
+  "schemaVersion": 1,
+  "sha": "abc1234",
+  "mode": "deterministic | ai",
+  "provider": "anthropic",
+  "model": "<modelo>",
+  "usage": { "inputTokens": 18234, "outputTokens": 1830 },
+  "components": { "ds_button": { "verdict": "...", "headline": "...", "causes": [], "affects": [], "note": "", "deterministic": { "literals": [{ "file": "...", "line": 41, "before": "12", "after": "28" }] } } }
+}
+```
+
+### `morphix-review.json` (sub-objeto `explain`, contrato da F0)
+
+`{ "verdict", "confidence", "headline" }` por componente.
+
+## Arquivos a criar e alterar
+
+| Arquivo | Mudança |
+| --- | --- |
+| `packages/morphix/lib/src/ci/ci_explain.dart` (novo) | Evidências, extração de literais, explicação determinística, renderização do bloco do comentário |
+| `packages/morphix/lib/src/ci/ci_git.dart` (novo, ou em `ci_diff.dart`) | `gitUnifiedDiff(root, base, head, paths)` com números de linha; versão via API do GitHub para o modo sem checkout |
+| `packages/morphix/lib/src/ci/ai/provider.dart` (novo) | Interface `AiProvider { Future<String> complete(prompt, schema) }` |
+| `packages/morphix/lib/src/ci/ai/anthropic.dart` (novo) | Messages API via `HttpClient`, saída estruturada, timeout e retry com backoff |
+| `packages/morphix/lib/src/ci/ai/redact.dart` (novo) | Globs de `redact` e regex de segredos (tokens, chaves, URLs com credencial) |
+| `packages/morphix/lib/src/ci/ci_config.dart` | `AiConfig` |
+| `packages/morphix/lib/src/ci/ci_command.dart` | Chamar `ci_explain` em `_review`; `/morphix explain [Componente]` em `_approveCommand` (renomear para `_prCommand`), resposta como comentário separado com marcador `<!-- morphix-explain -->`; subcomando `ci explain --dry-run` que imprime o payload |
+| `packages/morphix/lib/src/mcp/` (novo, A1.5) | Servidor `dart_mcp` stdio; `bin/morphix.dart` ganha `case 'mcp'` |
+| `packages/morphix/pubspec.yaml` | `dart_mcp` só no A1.5 (verificar que não conflita; senão, pacote separado `packages/morphix_mcp`) |
+| `.github/workflows/ds-preview.yml` e `action.yml` | Passar `MORPHIX_AI_KEY` quando existir; o caminho de `issue_comment` continua sem build |
+| `templates/azure-pipelines/morphix.yml`, `templates/gitlab/morphix.gitlab-ci.yml` | Variável do secret (modo `auto` apenas; `/morphix explain` é só GitHub) |
+| `studio/src/components/Inspector.tsx` + novo `ExplainPanel.tsx` | Aba Explain lendo `explain.json`, links para arquivo/linha no repositório |
+| `studio/src/components/ComponentSidebar.tsx` | Selo Intencional / Revisar |
+| `docs/ci.md` | Seção "Explicação de mudanças (IA)": o que é enviado, opt-in, custo, dry-run |
+
+## Fases
+
+### A0. Explicação determinística (2 a 3 dias)
+
+- Evidências com grafo (se G1 pronto) ou imports diretos; extração de literais; bloco `<details>` "O que mudou no código" por componente; `explain.json` com `mode: deterministic`.
+- **Aceite:** no `morphix-ds-playground`, cinco PRs de teste (cor, padding, raio, prop removida, mudança só de comentário) geram texto correto, e a de comentário diz "sem mudança visual".
+- **Testes:** `morphix_ci_test.dart` com diffs unificados de fixture para a extração de literais e o bloco do comentário dentro do orçamento.
+
+### A1. IA BYOK (cerca de 1 semana)
+
+- `AiConfig`, provedor Anthropic, prompt com evidências como dado, saída em JSON, validação de citações, cache por hash (evidências + modelo), limites, `--dry-run`, resumo de uma linha no topo, coluna "Reading".
+- `/morphix explain [Componente]` (GitHub): checa permissão de escrita como o `approve`, não faz build, responde em comentário separado.
+- **Aceite:** os cinco cenários do A0 com `ai.enabled: true` produzem veredito coerente; uma citação inventada (teste com provedor falso) é descartada; PR sem chave fica idêntica ao A0; custo registrado no rodapé do bloco.
+- **Testes:** provedor falso (`FakeAiProvider`) em teste, sem rede; teste de redação; teste de que `issue_comment` não chama `flutter build`.
+
+### A1.5. MCP em leitura (3 a 4 dias)
+
+- `dart run morphix mcp` com `morphix_pr_summary`, `morphix_explain`, `morphix_get_images`, `morphix_get_dependents`.
+- Lê `morphix-review.json`, `explain.json`, `report.json` e `graph.json` publicados; diff pela API com o token do revisor (`GITHUB_TOKEN` do ambiente do cliente MCP).
+- **Aceite:** no Claude Desktop ou Claude Code, colar o link de uma PR do playground e receber o resumo com arquivo e linha; PR sem relatório recebe só a parte determinística com o aviso "sem comparação visual".
+
+### A2. Pedido de mudança e qualidade (cerca de 1 semana)
+
+- `morphix_draft_request` e `morphix_request_changes` com confirmação, validação de linha no diff e review em uma chamada.
+- Provedor `compatible`; "o que revisar"; comparação com a descrição da PR; aba Explain no Studio; conjunto de avaliação versionado em `packages/morphix/test/fixtures/explain_eval/`.
+- **Aceite:** um revisor gera, edita e publica um comentário de revisão na linha certa; sem confirmação nada é publicado; a avaliação roda em teste com respostas gravadas.
+
+### A3. Cloud (só com demanda)
+
+Chave gerenciada, histórico, 👍/👎, chat no Studio, MCP do catálogo para agentes de código.
+
+## Custo
+
+Ordem de grandeza: por componente, 2 a 6 mil tokens de entrada e 300 a 500 de saída; uma PR com 5 componentes fica em 15 a 35 mil tokens de entrada. Confirmar com o preço do modelo escolhido antes de publicar números. Travas: `max_components`, `max_input_tokens`, `min_diff_percent`, cache por hash e `mode: on_demand` como padrão.
+
+## Riscos
+
+| Risco | Mitigação |
+| --- | --- |
+| Explicação errada com tom confiante | Fatos determinísticos, validação de citações, confiança visível, rótulo "sugestão" |
+| Vazamento de código | Opt-in, só trechos do diff, redação, `--dry-run`, `base_url` para modelo próprio |
+| Chave exposta via `issue_comment` em PR de fork | Explain sem checkout/build do Head; só arquivos publicados e API |
+| Injeção de prompt na descrição da PR | Texto tratado como dado, saída só em JSON validado, modelo sem ferramentas |
+| MCP posta algo que o revisor não aprovou | `draft_id` + `confirm: true` + hash do texto |
+| Comentário gigante | Explicação no `explain.json`; no comentário só o resumo dentro do orçamento da F0 |
+
+## Referências e exemplos reais
+
+- [Percy Visual Review Agent](https://www.browserstack.com/docs/percy/ai-agents/visual-review-agent/overview) e [AI Visual Changes](https://www.browserstack.com/docs/percy/ai-agents/visual-review-agent/ai-visual-changes): resumo em linguagem natural por mudança, classifica como provável bug ou intencional, compara com a descrição da PR; só olha a imagem. O Morphix tem o diff de código e o grafo, que o Percy não tem.
+- [Changelog do Chromatic, abril de 2026](https://autodesk.chromatic.com/blog/chromatic-changelog-april-2026/): MCP do Storybook para agentes reutilizarem componentes (ideia para o MCP do catálogo, A3).
+- [Widgetbook MCP (comunidade)](https://mcpmarket.com/server/widgetbook): MCP para gerar use cases; não explica diff.
+- [github/github-mcp-server, issue #1748](https://github.com/github/github-mcp-server/issues/1748): comentário em review pendente falhando em PR de fork; motivo para postar o review numa chamada REST só.
+- [dart_mcp](https://pub.dev/packages/dart_mcp): SDK MCP oficial do time do Dart (labs.dart.dev), com stdio.
+- [dartograph](https://pub.dev/packages/dartograph): exemplo de ferramenta Dart que já expõe um servidor MCP de consulta ao grafo (`dartograph mcp`).

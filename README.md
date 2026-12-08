@@ -410,5 +410,6 @@ npm run dev
 ## Documentação Adicional
 
 - [docs/pr-compare.md](docs/pr-compare.md) — Checklist de validação visual em Pull Requests, modos de comparação, atalhos e troubleshooting.
+- [docs/plans/README.md](docs/plans/README.md) — Planos de evolução (grafo de impacto, IA nas PRs, comparação com Figma), auditados e prontos para execução por agentes.
 - [docs/morphix-playbook.md](docs/morphix-playbook.md) — Playbook técnico detalhado: contratos de `morphix_manifest.json`, `postMessage` e publicação no GitHub Pages.
 - [packages/morphix/README.md](packages/morphix/README.md) — Referência do pacote Flutter `morphix` e seus comandos CLI.
