@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/a0-explain-det",
     "branchSlug": "claude-a0-explain-det",
-    "sha": "a5d24d2d0e26187f41eaabc2be5d40f49d2e3164",
-    "shortSha": "a5d24d2d0e26",
-    "builtAt": "2026-12-08T23:28:01Z"
+    "sha": "3caf41540b934558b2ec1b0ef710061a1b3d2ccc",
+    "shortSha": "3caf41540b93",
+    "builtAt": "2026-12-08T23:38:17Z"
   }
 }
