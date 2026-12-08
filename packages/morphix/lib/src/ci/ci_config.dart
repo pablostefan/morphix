@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'ci_errors.dart';
+import 'ci_tokens.dart' show TokenCategories;
 import 'ci_yaml.dart';
 
 /// Where branch previews (Studio + Flutter build + diff images) are stored.
@@ -114,12 +115,36 @@ class GraphConfig {
   final String commentMermaid;
 }
 
-/// AI PR context axis. Only the on/off switch is read in this phase; the
-/// remaining keys belong to `docs/plans/ai-pr-context.md`.
-class AiConfig {
-  const AiConfig({this.enabled = false});
+/// Design-token check of the AI PR context (`ai.token_check`).
+class TokenCheckConfig {
+  const TokenCheckConfig({
+    this.enabled = true,
+    this.colorDistance = 10.0,
+    this.classes = const <String, String>{},
+  });
 
   final bool enabled;
+
+  /// Largest color distance for which a token is suggested as the nearest.
+  final double colorDistance;
+
+  /// Extra token classes: class name -> `spacing|radius|color|duration`.
+  final Map<String, String> classes;
+}
+
+/// AI PR context axis (docs/plans/ai-pr-context.md).
+class AiConfig {
+  const AiConfig({
+    this.enabled = false,
+    this.tokenCheck = const TokenCheckConfig(),
+    this.triageLargeStoryPercent = 50.0,
+  });
+
+  final bool enabled;
+  final TokenCheckConfig tokenCheck;
+
+  /// A story whose content diff reaches this % counts as large in the triage.
+  final double triageLargeStoryPercent;
 }
 
 /// Figma comparison axis. Only the on/off switch is read in this phase; the
@@ -282,7 +307,7 @@ class MorphixCiConfig {
         bucket: bucket,
       ),
       graph: _graphConfig(map['graph']),
-      ai: AiConfig(enabled: _axisEnabled(map['ai'], 'ai')),
+      ai: _aiConfig(map['ai']),
       figma: FigmaConfig(enabled: _axisEnabled(map['figma'], 'figma')),
     );
   }
@@ -361,6 +386,74 @@ GraphConfig _graphConfig(Object? block) {
     commentMermaid: mermaid,
   );
 }
+
+AiConfig _aiConfig(Object? block) {
+  final enabled = _axisEnabled(block, 'ai');
+  final map = _map(block);
+  final triage = _map(map['triage']);
+  final percentRaw = _str(triage['large_story_percent']);
+  final percent = percentRaw.isEmpty ? 50.0 : double.tryParse(percentRaw);
+  if (percent == null || percent <= 0 || percent > 100) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'ai.triage.large_story_percent "$percentRaw" must be a number '
+          'in (0, 100].',
+    );
+  }
+  return AiConfig(
+    enabled: enabled,
+    tokenCheck: _tokenCheckConfig(map['token_check']),
+    triageLargeStoryPercent: percent,
+  );
+}
+
+TokenCheckConfig _tokenCheckConfig(Object? block) {
+  if (block == null) return const TokenCheckConfig();
+  if (block is! Map<String, Object?>) {
+    return TokenCheckConfig(enabled: _flag(_str(block), 'ai.token_check'));
+  }
+  final enabledRaw = _str(block['enabled']);
+  final distanceRaw = _str(block['color_distance']);
+  final distance = distanceRaw.isEmpty ? 10.0 : double.tryParse(distanceRaw);
+  if (distance == null || distance <= 0) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'ai.token_check.color_distance "$distanceRaw" must be a number '
+          '> 0.',
+    );
+  }
+  final classes = <String, String>{};
+  for (final entry in _map(block['classes']).entries) {
+    final category = _str(entry.value).toLowerCase();
+    if (!TokenCategories.all.contains(category)) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail:
+            'ai.token_check.classes.${entry.key} "$category" must be one '
+            'of ${TokenCategories.all.join(', ')}.',
+      );
+    }
+    classes[entry.key] = category;
+  }
+  return TokenCheckConfig(
+    enabled: enabledRaw.isEmpty
+        ? true
+        : _flag(enabledRaw, 'ai.token_check.enabled'),
+    colorDistance: distance,
+    classes: classes,
+  );
+}
+
+bool _flag(String raw, String key) => switch (raw.toLowerCase()) {
+  'true' || 'yes' || 'on' || '1' => true,
+  'false' || 'no' || 'off' || '0' => false,
+  _ => throw MorphixCiError.of(
+    MorphixCiCode.configInvalid,
+    detail: '$key "$raw" must be true or false.',
+  ),
+};
 
 double _double(Object? value, double fallback) =>
     double.tryParse(_str(value)) ?? fallback;

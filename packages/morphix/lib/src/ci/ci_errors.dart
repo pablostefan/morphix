@@ -136,6 +136,12 @@ enum MorphixCiCode {
     'The code explanation failed.',
     'Check the log of the explanation step; the visual diff still ran.',
   ),
+  tokenCheckFailed(
+    'MX-705',
+    'The design-token check failed.',
+    'Check the log of the explanation step; the explanation and the visual '
+        'diff still ran.',
+  ),
   graphFailed(
     'MX-801',
     'The impact analysis failed.',

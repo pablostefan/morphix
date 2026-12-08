@@ -160,7 +160,10 @@ MorphixDoctorReport runMorphixDoctor({
         hint:
             'O graph ja roda; ai liga so a explicacao deterministica do '
             'codigo (sem modelo nem chave, nada sai da CI); figma ainda e '
-            'apenas lido. Os eixos restantes seguem os planos em docs/plans.',
+            'apenas lido. Os eixos restantes seguem os planos em docs/plans.'
+            '${config.ai.enabled ? ' A explicacao inclui a triagem '
+                      '(intencional/revisar, nunca bloqueia) e a checagem de '
+                      'tokens ${axis(config.ai.tokenCheck.enabled)}.' : ''}',
       ),
     );
   }
