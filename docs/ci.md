@@ -231,6 +231,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-701 | Chave do provedor de IA ausente | Defina a variável citada em `ai.api_key_env`, ou `ai.enabled: false` |
 | MX-702 | O provedor de IA falhou ou estourou o limite | A explicação determinística é usada; rode de novo ou confira a cota |
 | MX-703 | Saída da IA inválida, descartada | Nada a fazer; a explicação determinística aparece |
+| MX-704 | A explicação do código falhou | Veja o log da etapa de explicação; o diff visual rodou normalmente |
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 

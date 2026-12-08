@@ -131,6 +131,11 @@ enum MorphixCiCode {
     'Nothing to do, the deterministic explanation is shown; report it if it '
         'repeats.',
   ),
+  explainFailed(
+    'MX-704',
+    'The code explanation failed.',
+    'Check the log of the explanation step; the visual diff still ran.',
+  ),
   graphFailed(
     'MX-801',
     'The impact analysis failed.',

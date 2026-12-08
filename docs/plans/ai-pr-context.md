@@ -1,6 +1,6 @@
 # Contexto de IA nas PRs
 
-**Estado:** planejado, não implementado. Auditado contra o código em 08/12/2026.
+**Estado:** A0 com núcleo implementado (explicação determinística, pendente de validação em PR); A1 em diante planejado. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Fica bem melhor com o G1 de [impact-graph.md](impact-graph.md), mas a fase A0 funciona sem ele.
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo).
 
@@ -161,7 +161,9 @@ ai:
     - "lib/**/secrets/**"
 ```
 
-Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinística. A fase A0 não precisa do bloco `ai` (liga com `ai.enabled: false` e o determinístico roda sempre que houver mudança).
+Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinística.
+
+**Chave da fase A0 (decidido na implementação, 08/12/2026):** a explicação determinística liga com `ai.enabled: true` (sem `model`, sem chave, nada sai da máquina do CI). Com o bloco ausente ou `ai.enabled: false` o comentário fica byte a byte igual ao de antes, como exige o contrato 1 de [shared-foundation.md](shared-foundation.md). O texto anterior ("liga com `ai.enabled: false`") contradizia esse contrato e foi corrigido. Não há chave nova: `ai.enabled` é o interruptor do eixo `explain`, e `ai.model` (A1) decide se a IA reescreve o texto.
 
 ### `morphix-explain/explain.json`
 
@@ -206,7 +208,14 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 
 - Evidências com grafo (se G1 pronto) ou imports diretos; extração de literais; bloco `<details>` "O que mudou no código" por componente; `explain.json` com `mode: deterministic`.
 - **Aceite:** no `morphix-ds-playground`, cinco PRs de teste (cor, padding, raio, prop removida, mudança só de comentário) geram texto correto, e a de comentário diz "sem mudança visual".
-- **Testes:** `morphix_ci_test.dart` com diffs unificados de fixture para a extração de literais e o bloco do comentário dentro do orçamento.
+- **Testes:** `morphix_ci_explain_test.dart` (e os arquivos de teste das tarefas S-A e S-C) com diffs unificados de fixture para a extração de literais e o bloco do comentário dentro do orçamento.
+- **Implementado (núcleo, Opus):** `packages/morphix/lib/src/ci/ci_explain.dart` (parser de diff unificado, `explainFileDiff`, `explainChanges`, `buildExplainDetails`, `writeExplain`), `gitUnifiedDiff` em `ci_diff.dart`, `MX-704` (`explainFailed`) e a chamada em `_review` (`ci_command.dart`). Detalhes fixados:
+  - Componentes explicados: os de `changes`, os com `status` diferente de `unchanged` no `report.json` e, com grafo, os `changed`/`dependent` do impacto. Ordem: maior % visual, depois título.
+  - Evidências: arquivos do componente (`sourcePaths`, `previewFiles`) mais, com grafo, os arquivos dos símbolos alterados do próprio componente, de `via` e dos globais que ele lê (com seus `feeders`); sem grafo, os imports diretos dos arquivos do componente, seguindo cadeias de `export` (barrels), com `partial: true`. Só entram arquivos que mudaram na PR.
+  - Literais: blocos de linhas `-`/`+` viram tokens (comentários e espaços ignorados), alinhados por LCS; chamadas de tipos de valor (`Color`, `EdgeInsets`, `Duration`, `BorderRadius`...) aparecem inteiras; referência de token (`DsRadius.md`) aparece sozinha; props adicionadas/removidas viram `prop_added`/`prop_removed`; `const`, pontuação e diretivas `import` são ignorados. Bloco só de comentário/formatação é cosmético.
+  - Resultado por componente (`outcome`): `explained`, `no_visual_change` (só cosmético e sem pixel alterado), `code_only` (código mudou, pixels não), `no_cause` (pixels mudaram, nada no código explica), `no_diff` (diff indisponível), `added`, `removed`. `verdict` é sempre `unknown` no modo determinístico; `confidence` é `high` com literais e evidência completa (grafo), `medium` com evidência parcial, `low` sem causa.
+  - `explain.json` segue o esquema acima com `mode: deterministic`, `causes` = literais e o detalhe em `deterministic` (`outcome`, `evidence`, `partial`, `visual`, `stories` com temas, `via`, `files`, `literals` com `kind`, `name`, `line`, `baseLine`).
+  - Bloco do comentário em inglês, como os outros: "What changed in the code (N components)" ou "(no visual change)"; até 6 valores por componente; corte por orçamento com "…and K more, see `morphix-explain/explain.json` in the preview".
 
 ### M1. MCP simples de leitura (primeira entrega do MCP, 3 a 4 dias)
 
