@@ -15,9 +15,9 @@ O **Morphix** une um SDK Flutter leve (`packages/morphix`) com a anotação `@Mo
 - **Navegação rápida**: [Por que Morphix](#por-que-morphix) · [Galeria Visual](#como-funciona-na-prática) · [Fluxo de Produto](#fluxograma-de-produto) · [Arquitetura Técnica](#fluxogramas-técnicos) · [Adoção Rápida](#adoção-rápida-em-qualquer-repositório-flutter) · [Configuração](#configuração-morphixyaml)
 
 <p align="center">
-  <img src="docs/assets/studio-hero-side-by-side.png" alt="Morphix Studio comparando Base main vs Head feat/demo-ds-button-refresh lado a lado com Knobs sincronizados" width="100%" />
+  <img src="docs/assets/studio-hero-side-by-side.png" alt="Morphix Studio comparando o DsButton na Base main vs Head feat/button-refresh (PR #7) no modo Side by side, com o botão Continuar em azul (Base) e verde (Head)" width="100%" />
   <br />
-  <sub><b>Morphix Studio</b> comparando a branch Base (<code>main</code>) vs Head (PR #5) no modo <b>Lado a lado</b>, com árvore de diffs na lateral e painel <b>Knobs</b> sincronizado em tempo real.</sub>
+  <sub><b>Morphix Studio</b> comparando a branch Base (<code>main</code>) vs Head (<code>feat/button-refresh</code>, PR #7) no modo <b>Side by side</b>, com árvore de diffs na lateral, percentuais por story e painel <b>Props</b> ao lado.</sub>
 </p>
 
 ---
@@ -44,25 +44,25 @@ Revisar mudanças de UI em Flutter costuma exigir rodar duas branches localmente
 
 O motor de diff captura snapshots headless das branches **Base** e **Head**, detecta a bounding-box exata do componente renderizado e publica um tríptico (`Base` · `Heatmap Diff` · `Head`) para cada tema configurado em `morphix.yaml`.
 
-| Tema Claro (`light` — 76.4% no componente / 1.18% da tela) | Tema Escuro (`dark` — 76.5% no componente / 1.18% da tela) |
+| Tema Claro (`light` — 77.7% no componente / 1.07% da tela) | Tema Escuro (`dark` — 77.7% no componente / 1.07% da tela) |
 | :---: | :---: |
-| ![Pixel Diff CI Claro no Morphix Studio](docs/assets/studio-pixel-diff-light.png) | ![Pixel Diff CI Escuro no Morphix Studio](docs/assets/studio-pixel-diff-dark.png) |
+| ![Pixel Diff CI Claro do DsButton (Base main, Heatmap Diff e Head feat/button-refresh) no Morphix Studio](docs/assets/studio-pixel-diff-light.png) | ![Pixel Diff CI Escuro do DsButton (Base main, Heatmap Diff e Head feat/button-refresh) no Morphix Studio](docs/assets/studio-pixel-diff-dark.png) |
 
 ---
 
-### 2. Inspeção interativa em Cortina, Review Gate na PR e Guia integrado
+### 2. Inspeção interativa, revisão na PR e guia integrado
 
-Além do snapshot gerado no CI, o revisor interage com os dois builds Flutter Web ao vivo no navegador (redimensionando viewport, trocando texto/estado via **Knobs**, comparando via **Cortina** ou **Live Diff**) e aprova a PR diretamente pelo fluxo de review.
+Além do snapshot gerado no CI, o revisor interage com os dois builds Flutter Web ao vivo no navegador (redimensionando viewport, trocando texto/estado via **Knobs**, comparando via **Swipe** ou **Diff Live**), marca cada componente como revisado e aprova a PR pela barra de revisão.
 
-| Modo Cortina 50/50 (Split Curtain) | Review Gate na PR + Tema Claro do Studio |
+| Modo Swipe com divisor em 50% | Tema Claro da interface do Studio (Side by side) |
 | :---: | :---: |
-| ![Modo Cortina comparando DsButton pixel a pixel](docs/assets/studio-curtain-compare.png) | ![Popover do Review Gate e Tema Claro do Studio](docs/assets/studio-review-gate-light.png) |
+| ![Modo Swipe no Morphix Studio comparando DsButton Base main e Head feat/button-refresh pixel a pixel](docs/assets/studio-curtain-compare.png) | ![Morphix Studio com a interface em tema claro, comparando DsButton no modo Side by side](docs/assets/studio-review-gate-light.png) |
 
 <details>
 <summary><b>Ver modal de onboarding integrado (Guia rápido)</b></summary>
 <br />
 <p align="center">
-  <img src="docs/assets/studio-product-guide.png" alt="Modal Guia rápido de adoção no Morphix Studio" width="90%" />
+  <img src="docs/assets/studio-product-guide.png" alt="Modal Getting started with Morphix (v0.4) no Morphix Studio, com os passos de adoção e os trechos de configuração" width="90%" />
 </p>
 </details>
 
