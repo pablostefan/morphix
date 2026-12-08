@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T18:33:07Z",
+  "generatedAt": "2026-12-08T18:33:13Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -42,6 +42,13 @@
       "branch": "claude/g1-graph",
       "shortSha": "937090032c68",
       "builtAt": "2026-12-08T18:14:50Z",
+      "componentCount": 3
+    },
+    {
+      "slug": "claude-g1-impact-fix",
+      "branch": "claude/g1-impact-fix",
+      "shortSha": "66853e7865a0",
+      "builtAt": "2026-12-08T18:32:50Z",
       "componentCount": 3
     },
     {
