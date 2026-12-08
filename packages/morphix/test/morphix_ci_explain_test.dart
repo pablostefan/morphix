@@ -274,7 +274,7 @@ rename to lib/d.dart
       ).components.firstWhere((c) => c.id == 'ds_button');
       expect(button.evidence, EvidenceSources.graph);
       expect(button.partial, isFalse);
-      expect(button.via, ['DsButton', 'DsRadius']);
+      expect(button.path, ['DsButton', 'DsRadius']);
       expect(button.files.map((f) => f.path), contains('lib/src/tokens.dart'));
       expect(button.confidence, 'high');
     });
@@ -298,6 +298,21 @@ rename to lib/d.dart
       expect(button['affects'], ['primary']);
       final det = button['deterministic'] as Map;
       expect((det['literals'] as List), isNotEmpty);
+      expect(det['visual'], {
+        'status': 'changed',
+        'maxContentDiffPercent': 6.8,
+      });
+      expect(det['path'], isEmpty);
+    });
+
+    test('absent facts are omitted, never written as null', () {
+      final noReport = _explain(report: {'components': <String, Object?>{}});
+      final button =
+          (noReport.toJson()['components']! as Map)['ds_button'] as Map;
+      final det = button['deterministic'] as Map;
+      expect(det.containsKey('visual'), isFalse);
+      final card = (noReport.toJson()['components']! as Map)['ds_card'] as Map;
+      expect(card.toString(), isNot(contains('null')));
     });
   });
 
@@ -459,7 +474,27 @@ rename to lib/d.dart
     );
 
     test('explain off leaves the comment byte-identical', () {
-      expect(comment(details: [?buildExplainDetails(null)]), comment());
+      final empty = ExplainResult(
+        sha: 'head1',
+        baseSha: 'base1',
+        evidence: EvidenceSources.imports,
+        components: const [],
+      );
+      expect(buildExplainDetails(null), isNull);
+      expect(buildExplainDetails(empty), isNull);
+      expect(
+        comment(details: [?buildExplainDetails(null)]),
+        comment(details: const []),
+      );
+      expect(
+        comment(details: [?buildExplainDetails(empty)]),
+        comment(details: const []),
+      );
+      // Not vacuous: the block changes the comment when it is on.
+      expect(
+        comment(details: [buildExplainDetails(_explain())!]),
+        isNot(comment(details: const [])),
+      );
     });
 
     test('explain on adds its block and the axis to the state only', () {

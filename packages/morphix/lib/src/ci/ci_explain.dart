@@ -370,16 +370,21 @@ const redactedValue = '[redacted]';
 /// JWTs and URLs with a user and password.
 final _secretPattern = RegExp(
   r'(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}'
-  r'|sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}'
+  r'|sk-[A-Za-z0-9_-]{16,}|[sr]k_live_[A-Za-z0-9]{16,}'
+  r'|glpat-[A-Za-z0-9_-]{16,}|(?:AKIA|ASIA)[0-9A-Z]{16}'
+  r'|AIza[0-9A-Za-z_-]{30,}|npm_[A-Za-z0-9]{20,}|ya29\.[A-Za-z0-9_-]{16,}'
   r'|xox[abposr]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY'
-  r'|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.'
+  r'|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
   r'|[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@)',
 );
 
-/// Names whose string values are never shown.
+/// Names whose string values are never shown. Anchored at the end, so
+/// `passwordLabel` and `colorToken` are not secrets but `clientSecret` and
+/// `refreshToken` are.
 final _secretName = RegExp(
-  r'(secret|passw(or)?d|api_?key|access_?key|private_?key|credential'
-  r'|auth_?token|bearer)',
+  r'(secret(_?key)?|passw(or)?d|api_?key|access_?key|private_?key'
+  r'|credential|(auth|access|refresh|id|session|api)_?token|bearer(_?token)?)'
+  r's?$',
   caseSensitive: false,
 );
 
@@ -730,8 +735,8 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
     final before = a.sublist(r.aStart, r.aEnd);
     final after = b.sublist(r.bStart, r.bEnd);
     if (_isNoise(before) && _isNoise(after)) continue;
-    if ((before.isNotEmpty && _directives.contains(before.first.text)) ||
-        (after.isNotEmpty && _directives.contains(after.first.text))) {
+    if ((before.isNotEmpty && _inDirective(a, r.aStart)) ||
+        (after.isNotEmpty && _inDirective(b, r.bStart))) {
       continue;
     }
     if (before.isEmpty || after.isEmpty) {
@@ -744,7 +749,7 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
         final name = _propName(part);
         final value = name == null ? part : _trimEdges(part.sublist(2));
         final label = name ?? _nameBefore(ctx, start);
-        final text = redactSecrets(_render(value), name: label);
+        final text = _clip(redactSecrets(_render(value), name: label));
         if (text.isEmpty && name == null) continue;
         out.add(
           CodeLiteral(
@@ -773,12 +778,23 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
         baseLine: before.first.line,
         kind: _kindOf(before, after, b, r.bStart),
         name: name,
-        before: redactSecrets(bt, name: name),
-        after: redactSecrets(at, name: name),
+        before: _clip(redactSecrets(bt, name: name)),
+        after: _clip(redactSecrets(at, name: name)),
       ),
     );
   }
   return out;
+}
+
+/// Whether `toks[index]` belongs to an `import`, `export`, `part` or
+/// `library` statement: its first token follows the previous `;`, `{` or `}`.
+bool _inDirective(List<_Tok> toks, int index) {
+  var k = index;
+  while (k > 0 &&
+      !(toks[k - 1].type == 'p' && ';{}'.contains(toks[k - 1].text))) {
+    k--;
+  }
+  return k < toks.length && _directives.contains(toks[k].text);
 }
 
 bool _isNoise(List<_Tok> toks) =>
@@ -968,7 +984,7 @@ bool _insideCall(List<_Tok> toks, int index, String type) {
   return false;
 }
 
-/// Source-like text of tokens: a space only where the source had one.
+/// Source-like text of tokens, not cut: a space only where the source had one.
 /// A value split over lines (`dart format` style) reads as one line: no
 /// space after an opening or before a closing bracket, and no trailing
 /// comma before a closing bracket.
@@ -990,11 +1006,14 @@ String _render(List<_Tok> toks) {
     out.write(t.text);
     prev = t;
   }
-  final s = out.toString();
-  return s.length <= _maxLiteralLength
-      ? s
-      : '${s.substring(0, _maxLiteralLength - 1)}…';
+  return out.toString();
 }
+
+/// [s] cut to [_maxLiteralLength]. Always after [redactSecrets]: a token
+/// cut in the middle would no longer match its pattern.
+String _clip(String s) => s.length <= _maxLiteralLength
+    ? s
+    : '${s.substring(0, _maxLiteralLength - 1)}…';
 
 // ---------------------------------------------------------------------------
 // Evidence
@@ -1063,7 +1082,7 @@ class ComponentExplanation {
     this.visualStatus,
     this.maxPercent,
     this.stories = const [],
-    this.via = const [],
+    this.path = const [],
     this.files = const [],
   });
 
@@ -1088,8 +1107,9 @@ class ComponentExplanation {
   final double? maxPercent;
   final List<StoryFact> stories;
 
-  /// Graph path from the changed symbol to the component, when dependent.
-  final List<String> via;
+  /// Names on the graph path from the changed symbol to the component, when
+  /// dependent (impact.json `via` holds ids, this holds names).
+  final List<String> path;
 
   /// Evidence files that changed (cosmetic ones included).
   final List<FileExplanation> files;
@@ -1178,11 +1198,13 @@ class ComponentExplanation {
       'evidence': evidence,
       'partial': partial,
       'change': ?change,
-      'visual': visualStatus == null
-          ? null
-          : {'status': visualStatus, 'maxContentDiffPercent': ?maxPercent},
+      if (visualStatus != null)
+        'visual': {
+          'status': visualStatus,
+          'maxContentDiffPercent': ?maxPercent,
+        },
       'stories': [for (final s in stories) s.toJson()],
-      'via': via,
+      'path': path,
       'files': [for (final f in files) f.toJson()],
       'literals': [for (final l in literals) l.toJson()],
     },
@@ -1351,7 +1373,7 @@ ExplainResult explainChanges({
         visualStatus: status,
         maxPercent: pct is num ? pct.toDouble() : null,
         stories: _storyFacts(visual, comp),
-        via: ic != null && ic.role == ImpactRoles.dependent
+        path: ic != null && ic.role == ImpactRoles.dependent
             ? ic.path
             : const [],
         files: files,
@@ -1585,8 +1607,8 @@ String _entry(ComponentExplanation c) {
   head.write(': ${facts.join('; ')}');
 
   final lines = <String>[head.toString()];
-  if (c.via.isNotEmpty) {
-    lines.add('- Changed via ${c.via.map((v) => '`$v`').join(' → ')}');
+  if (c.path.isNotEmpty) {
+    lines.add('- Changed via ${c.path.map((v) => '`$v`').join(' → ')}');
   }
   final literals = c.literals;
   for (final l in literals.take(_maxCommentLiterals)) {

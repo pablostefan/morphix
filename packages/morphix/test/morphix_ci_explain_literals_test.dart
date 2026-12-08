@@ -269,7 +269,7 @@ void main() {
 
     test('a line break between arguments is cosmetic', () {
       final f = patch('''
-@@ -1,2 +1,3 @@
+@@ -1 +1,4 @@
 -Foo(a: 1, b: 2)
 +Foo(
 +  a: 1,
@@ -282,7 +282,7 @@ void main() {
 
     test('an import-only diff changes the file without literals', () {
       final f = patch('''
-@@ -1,3 +1,3 @@
+@@ -1,2 +1,2 @@
 -import 'a.dart';
 +import 'b.dart';
  class A {}
@@ -291,22 +291,6 @@ void main() {
       expect(f.literals, isEmpty);
       expect(f.otherChanges, isTrue);
     });
-
-    test(
-      'a changed import path is not shown as a string literal',
-      () {
-        final f = one("import 'a.dart';", "import 'b.dart';");
-        expect(f.cosmetic, isFalse);
-        expect(f.literals, isEmpty);
-        expect(f.otherChanges, isTrue);
-      },
-      skip:
-          'A0 defect: the diff region is only the quoted path, so the '
-          '`import` directive filter (first token of the region) does not '
-          "fire; output is cosmetic: false, otherChanges: false and one "
-          "string literal ('a.dart' -> 'b.dart', name null); expected "
-          'literals empty and otherChanges: true',
-    );
   });
 
   group('tokens and enums', () {
@@ -848,6 +832,23 @@ rename to lib/d.dart
     redacted('AWS access key', 'AKIAABCDEFGHIJKLMNOP');
     redacted('JWT', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc');
     redacted('private key', '-----BEGIN PRIVATE KEY-----');
+    redacted('Stripe live key', 'sk_live_${'a' * 24}');
+    redacted('Stripe restricted key', 'rk_live_${'a' * 24}');
+    redacted('GitLab token', 'glpat-${'a' * 20}');
+    redacted('AWS temporary key', 'ASIAABCDEFGHIJKLMNOP');
+    redacted('npm token', 'npm_${'a' * 36}');
+    redacted('Google OAuth token', 'ya29.${'a' * 40}');
+    redacted('long JWT', 'eyJ${'a' * 80}.${'b' * 60}.${'c' * 40}');
+    redacted('token starting at column 70', '${'x' * 62}ghp_${'a' * 36}');
+
+    test('a long secret is redacted before the text is cut', () {
+      final f = one(
+        "  k: 'eyJ${'a' * 80}.${'b' * 60}.${'c' * 40}',",
+        "  k: 'x',",
+      );
+      expect(f.literals.single.before, redactedValue);
+      expect(f.literals.single.before, isNot(contains('eyJ')));
+    });
 
     test('URL with user and password', () {
       final f = one("  u: 'https://u:p@host/x',", "  u: 'https://host/x',");
@@ -856,7 +857,17 @@ rename to lib/d.dart
     });
 
     test('strings held by secret-looking names', () {
-      for (final name in ['password', 'apiKey', 'clientSecret']) {
+      for (final name in [
+        'password',
+        'apiKey',
+        'clientSecret',
+        'accessToken',
+        'refresh_token',
+        'idToken',
+        'sessionToken',
+        'apiToken',
+        'authToken',
+      ]) {
         final f = one("  $name: 'a',", "  $name: 'b',");
         final l = f.literals.single;
         expect(l.name, name);
@@ -887,10 +898,22 @@ rename to lib/d.dart
       );
     });
 
+    test('names that only start with a secret word are not secrets', () {
+      for (final name in ['passwordLabel', 'passwordHint', 'secretary']) {
+        final f = one("  $name: 'a',", "  $name: 'b',");
+        final l = f.literals.single;
+        expect(l.before, "'a'", reason: name);
+        expect(l.after, "'b'", reason: name);
+      }
+    });
+
     test('redactSecrets leaves plain values alone', () {
       expect(redactSecrets('12'), '12');
       expect(redactSecrets("'primary'", name: 'colorToken'), "'primary'");
       expect(redactSecrets('DsRadius.md', name: 'password'), 'DsRadius.md');
+      expect(redactSecrets("'x'", name: 'passwordLabel'), "'x'");
+      expect(redactSecrets("'x'", name: 'token'), "'x'");
+      expect(redactSecrets("'x'", name: 'refreshToken'), redactedValue);
       expect(redactSecrets(''), '');
     });
   });

@@ -201,7 +201,7 @@ ai:
 Com `ai.enabled: true`, cada componente alterado ganha um bloco "What changed in the code" no comentário da PR. A explicação é só determinística: lê o diff do código e extrai os valores que mudaram. Nenhum modelo é chamado.
 
 - **O que entra:** os componentes de `changes`, os com pixel alterado e, com grafo, os `changed` e `dependent` do impacto.
-- **Evidências com grafo:** os arquivos dos símbolos alterados no caminho do componente (`via` e os globais que ele lê).
+- **Evidências com grafo:** os arquivos dos símbolos alterados no caminho do componente (os do caminho e os globais que ele lê).
 - **Evidências sem grafo:** os imports diretos dos arquivos do componente, seguindo `export` (barrels). A evidência sai com o aviso "Partial evidence".
 - **O que é extraído:** números, cores, durações, `EdgeInsets`, tokens e enums (`DsRadius.md → DsRadius.pill`), e props adicionadas ou removidas. Comentários, formatação, `const` e vírgula final são ignorados.
 
@@ -217,16 +217,19 @@ Cada componente recebe um resultado:
 | `added` | Componente novo |
 | `removed` | Componente removido |
 
-No modo determinístico, `verdict` é sempre `unknown`. `confidence` é `alta` com literais e evidência completa (grafo), `média` com evidência parcial e `baixa` quando nenhuma causa é encontrada.
+No modo determinístico, `verdict` é sempre `unknown`. `confidence` é `high` em `no_visual_change`, `added` e `removed`; em `explained` e `code_only` é `high` com literais e evidência completa (grafo) e `medium` com evidência parcial ou sem literais; nos demais resultados (`no_cause`, `no_diff`) é `low`.
 
-Exemplo do bloco no comentário (copiado da saída real do código):
+Exemplo do bloco no comentário (saída real do código para o diff de fixture de `morphix_ci_explain_test.dart`):
 
 ```
 <details>
 <summary>What changed in the code (2 components)</summary>
 
 **Button** (`ds_button`): 6.80% in Primary (light, dark)
+- `lib/src/ds_button.dart:39` padding: `EdgeInsets.all(8)` → `EdgeInsets.symmetric(horizontal: 12)`
+- `lib/src/ds_button.dart:40` color: `Color(0xFF2196F3)` → `Color(0xFF4CAF50)`
 - `lib/src/ds_button.dart:41` borderRadius: `DsRadius.md` → `DsRadius.pill`
+- `lib/src/ds_button.dart:42` `elevation` added (`2`)
 - `lib/src/ds_button.dart:43 (Base)` `shadow` removed (was `true`)
 - `lib/src/tokens.dart:2` md: `12` → `28`
 
@@ -242,37 +245,76 @@ _Partial evidence: without the impact graph only the files each component import
 - Se o bloco não couber no orçamento de 60.000 caracteres, o comentário mostra "N items, see them in Morphix Studio."
 - Em uma PR só de comentário, o título é "What changed in the code (no visual change)".
 
-O `explain.json` é publicado no preview do Head, em `morphix-explain/explain.json`, ao lado de `morphix-graph/graph.json`. Exemplo curto:
+O `explain.json` é publicado no preview do Head, em `morphix-explain/explain.json`, ao lado de `morphix-graph/graph.json`. Trecho da saída real para o mesmo diff de fixture (só o `ds_button`, com `causes` e `literals` encurtados para dois itens):
 
 ```json
 {
   "schemaVersion": 1,
-  "sha": "abc1234",
-  "baseSha": "def4567",
+  "sha": "head1",
+  "baseSha": "base1",
   "mode": "deterministic",
-  "evidence": { "partial": false },
+  "evidence": "imports",
   "components": {
     "ds_button": {
       "verdict": "unknown",
-      "confidence": "high",
-      "headline": "Primary: 6.80% changed, borderRadius DsRadius.md → DsRadius.pill",
+      "confidence": "medium",
+      "headline": "color Color(0xFF2196F3) → Color(0xFF4CAF50) in ds_button.dart:40 (+5 more)",
       "causes": [
-        { "file": "lib/src/ds_button.dart", "line": 41, "before": "DsRadius.md", "after": "DsRadius.pill" }
+        {
+          "file": "lib/src/ds_button.dart",
+          "line": 39,
+          "before": "EdgeInsets.all(8)",
+          "after": "EdgeInsets.symmetric(horizontal: 12)"
+        },
+        {
+          "file": "lib/src/ds_button.dart",
+          "baseLine": 43,
+          "before": "true",
+          "after": ""
+        }
       ],
-      "affects": [],
+      "affects": ["primary"],
       "note": "",
       "deterministic": {
         "outcome": "explained",
-        "partial": false,
-        "stories": ["Primary"],
-        "via": [],
-        "files": ["lib/src/ds_button.dart"],
-        "literals": [{ "kind": "token", "name": "borderRadius", "line": 41, "before": "DsRadius.md", "after": "DsRadius.pill" }]
+        "evidence": "imports",
+        "partial": true,
+        "change": "modified",
+        "visual": { "status": "changed", "maxContentDiffPercent": 6.8 },
+        "stories": [
+          { "id": "primary", "name": "Primary", "percent": 6.8, "themes": ["light", "dark"] }
+        ],
+        "path": [],
+        "files": [
+          { "path": "lib/src/ds_button.dart", "change": "modified", "cosmetic": false },
+          { "path": "lib/src/tokens.dart", "change": "modified", "cosmetic": false }
+        ],
+        "literals": [
+          {
+            "file": "lib/src/ds_button.dart",
+            "line": 39,
+            "baseLine": 39,
+            "kind": "code",
+            "name": "padding",
+            "before": "EdgeInsets.all(8)",
+            "after": "EdgeInsets.symmetric(horizontal: 12)"
+          },
+          {
+            "file": "lib/src/ds_button.dart",
+            "baseLine": 43,
+            "kind": "prop_removed",
+            "name": "shadow",
+            "before": "true",
+            "after": ""
+          }
+        ]
       }
     }
   }
 }
 ```
+
+`evidence` é `graph` ou `imports`. `deterministic.path` traz os nomes do caminho do grafo (`DsButton`, `DsRadius`) quando o componente é dependente; o `via` do `impact.json` traz ids. Campos sem valor são omitidos, nunca escritos como `null`: `change` (componente só no diff visual), `visual` (sem comparação visual), `maxContentDiffPercent`, `line` e `baseLine`.
 
 Em `causes`, um valor só removido traz `baseLine` (lado da Base) no lugar de `line`. `morphix-review.json` guarda só `axes.explain` (`enabled`, `mode`, `components`) e, em cada `components.<id>.explain`, `verdict`, `confidence` e `headline`. O estado do comentário (`morphix-state`) guarda só `axes`, nunca a explicação. O detalhe fica em `explain.json`.
 
@@ -313,7 +355,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-602 | Limite de requisições do Figma | Rode de novo mais tarde; a referência fica em cache por versão do arquivo |
 | MX-603 | Node do Figma não encontrado | Confira o `figmaUrl` (node-id) do componente citado |
 | MX-604 | Divergências do Figma aguardando revisão | Revise no Studio e aplique a label (aprova também o visual) |
-| MX-701 | Chave do provedor de IA ausente | Defina a variável citada em `ai.api_key_env`, ou `ai.enabled: false` |
+| MX-701 | Chave do provedor de IA ausente | Defina a variável citada em `ai.api_key_env`, ou limpe `ai.model` |
 | MX-702 | O provedor de IA falhou ou estourou o limite | A explicação determinística é usada; rode de novo ou confira a cota |
 | MX-703 | Saída da IA inválida, descartada | Nada a fazer; a explicação determinística aparece |
 | MX-704 | A explicação do código falhou | Veja o log da etapa de explicação; o diff visual rodou normalmente |
@@ -387,12 +429,13 @@ No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em
 - O `/morphix approve` confere a permissão de quem comentou.
 - Cada job recebe só as permissões listadas acima.
 - No modo determinístico da explicação, nada é enviado para fora da CI.
-- Valores com cara de segredo (prefixos de chave de provedor, chave privada, JWT, URL com usuário e senha) e strings de nomes como `apiKey`, `password` ou `secret` aparecem como `[redacted]` no comentário e no `explain.json`. O `explain.json` é público quando o preview é público.
+- Valores com cara de segredo (prefixos de chave de provedor, chave privada, JWT, URL com usuário e senha) e strings de nomes como `apiKey`, `password`, `clientSecret` ou `refreshToken` (nomes que só começam com a palavra, como `passwordLabel` ou `colorToken`, não contam) aparecem como `[redacted]` no comentário e no `explain.json`. O `explain.json` é público quando o preview é público.
 
 ## Limites desta versão
 
 - No Azure DevOps e no GitLab, o preview de uma PR fechada é removido pela execução agendada (`morphix ci prune`), não na hora. Sem o schedule ele só é sobrescrito no próximo push da branch.
 - O grafo de impacto não enxerga chamada dinâmica, reflexão nem código gerado fora de `lib/`. Apps consumidores (quem usa o DS, como o checkout de um app) ficam para uma fase futura.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.
-- A explicação do código é determinística e cobre só o que está no diff: string de várias linhas e mudanças de fonte, asset ou pacote externo aparecem como "no cause found". Sem grafo, a evidência é parcial.
+- A explicação do código é determinística e cobre só o que está no diff. Mudanças de fonte, asset ou pacote externo aparecem como "no cause found". Sem grafo, a evidência é parcial.
+- O leitor de literais lê o diff linha a linha, então três casos dão resultado impreciso: string `'''` de várias linhas (o corpo vira falsos literais numéricos), hunk que começa dentro de um `/* */` aberto antes dele (o texto do comentário é lido como código) e valor reescrito em várias linhas (`line` aponta a linha da chamada inteira, não a do argumento alterado).
 - O `morphix_mcp` ainda não lê `explain.json` (fase A1.5). A IA (A1) vem depois e só reescreve este texto.

@@ -116,8 +116,8 @@ enum MorphixCiCode {
   aiKeyMissing(
     'MX-701',
     'AI provider key missing.',
-    'Set the environment variable named in ai.api_key_env, or set '
-        'ai.enabled: false.',
+    'Set the environment variable named in ai.api_key_env, or clear '
+        'ai.model.',
   ),
   aiProviderFailed(
     'MX-702',
