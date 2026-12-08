@@ -193,6 +193,38 @@ diff:
 - Ajustar o playground para o `DsCard` ter uma ação com `DsButton` (pergunta 5).
 - **Aceite:** a lista de dependentes bate com a leitura manual do código; anotar no plano onde o dartograph errou (barrels, tema, tokens).
 
+#### Resultado do G0
+
+Alvo: o repositório privado `pablostefan/morphix-ds-playground` não está acessível nesta sessão, então o protótipo rodou contra `morphix_design_system/` (DS de exemplo deste repositório). Como ele não tinha token, tema nem card, foram adicionados o mínimo necessário: `lib/src/tokens/ds_spacing.dart` (`DsSpacing`), `lib/src/theme/ds_theme.dart` (`DsTheme`) e `lib/src/widgets/surfaces/ds_card.dart` (`DsCard`, com um `DsButton` dentro e `@Morphix`, que já gera a story pelo padrão do DS). `DsButton` passou a usar `DsSpacing` no padding. Rodar o protótipo: `scripts/graph-prototype.sh [pacote]`.
+
+**Comandos reais (dartograph 0.17.0).** As flags do plano estavam parcialmente erradas:
+
+- `dartograph impact --changed <changes.json> --format json <package-root>`: `--changed` recebe um **arquivo JSON** com um array de caminhos relativos ao pacote (`["lib/src/tokens/ds_spacing.dart"]`), não o caminho do `.dart`. A raiz do pacote é argumento posicional obrigatório. Outras entradas: `--since <git-ref>`, `--symbol <id>`, `--before <worktree-base>`.
+- `dartograph affected [--format json] <git-ref> <package-root>`: o ref vem **antes** da raiz; só nível de biblioteca (arquivo).
+- Exige `flutter pub get` no pacote. Saída JSON em `impacted[]` (`id`, `kind` file/declaration, `depth`, `path` com a menor cadeia de uso), `callSites`, `tests`, `risk`, `limitations`. `--incremental <dir>` guarda cache de fatos.
+
+**Tempo** (máquina da sessão, 3 execuções): 21,4 s a frio (resolve o SDK do Flutter) e 2,8 s e 2,8 s com o cache quente, para 10 arquivos do pacote.
+
+**Comparação com a leitura manual (grep de imports e usos):**
+
+| Arquivo alterado | Dependentes reais (manual) | Dartograph | Veredito |
+| --- | --- | --- | --- |
+| `ds_spacing.dart` (token) | `ds_button`, `ds_card`, `ds_theme`, barrel, stories do botão (via `ds_button`), teste | Os mesmos, com símbolo (`DsButton.build`, `DsCard.build`, `DsTheme.light/dark`) e profundidade 1 ou 2 | Certo |
+| `ds_button.dart` (componente) | `ds_card`, `ds_button_stories`, barrel, teste | Os mesmos (`DsCard.build`, `dsButtonLongLabel`, `main` do teste) | Certo |
+| `ds_theme.dart` (tema) | Todo widget que lê `Theme.of(context)`: `DsButton`, `DsBadge`, `DsCard` (e apps) | Só o barrel e o teste | **Errado (falso negativo)** |
+
+Onde acertou e onde errou:
+
+- **Tokens:** certo. Constantes `static const` de uma classe viram aresta de uso por símbolo; mudar `DsSpacing` aponta `DsButton.build` e `DsCard.build`, não só o arquivo.
+- **Barrels:** a aresta `export` aparece como dependente de profundidade 1 (o barrel) e arrasta o teste para profundidade 2. Não é erro, mas é ruído: o barrel é "dependente de tudo" e esconde o que importa. O G1 precisa tratar barrel como passagem (resolver export para o consumidor real) e não como nó de impacto.
+- **Tema:** o tema não é importado pelos widgets; ele chega por `Theme.of(context)` em tempo de execução, então não há aresta estática. É o caso que o plano já previa como nó `global`, e o dartograph não o modela. Os widgets do DS que leem `Theme.of` também não são ligados a `DsTheme`.
+- **Extends:** certo. Com uma `DsIconButton extends DsButton` temporária (cópia em `/tmp`, não commitada), mudar `ds_button.dart` listou a subclasse como dependente de profundidade 1.
+- **Stories geradas:** a story "Texto longo" (`@Story`) aparece; as stories geradas a partir de `@Morphix` (Primary, Secondary, ...) vivem em `.dart_tool` e não entram no grafo. O vínculo componente para story precisa vir do Morphix (catálogo), não do dartograph.
+- **Granularidade:** `file-wide-seeds`: todo símbolo do arquivo é semente, não dá para isolar a declaração que mudou. O G1 precisa do hash por declaração.
+- `analysis.status` veio `incomplete` em todas as execuções (limitação estática de despacho dinâmico e callbacks); o `risk.level` é heurístico e não serve ao Morphix.
+
+**Decisão: no-go para o dartograph como motor do G1; seguir com `package:analyzer` direto** (como já previa "Motor"). A leitura estática de imports, usos, `extends` e tokens está correta e rápida, então a abordagem é válida e o algoritmo do dartograph serve de referência. Mas faltam justamente os três nós que o Morphix precisa (tema/`global`, story gerada, hash por declaração), o barrel gera ruído, a saída é de uso geral (risco, call sites) e a versão fixa de `analyzer >=14.3.0 <14.6.0` está fora do nosso controle. Usar o dartograph como oráculo de teste do G1: o grafo do `morphix_graph` precisa reproduzir esta tabela (tokens, componente, `extends`) e acrescentar o tema.
+
 ### G1. Grafo estrutural no CI (cerca de 1 semana)
 
 - Pacote `morphix_graph` com nós `widget`, `token`, `theme`, `file` e arestas `uses`, `extends`, `token`, `theme`; hash por declaração.
