@@ -9,6 +9,7 @@ import {
   Columns3,
   Copy,
   ExternalLink,
+  Eye,
   Flame,
   MoveHorizontal,
   Play,
@@ -755,6 +756,17 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                         >
                           <MoveHorizontal size={13} />
                           {t('Swipe')}
+                        </button>
+                        <button
+                          id="diff-layout-blink"
+                          type="button"
+                          role="tab"
+                          aria-selected={diffLayout === 'blink'}
+                          className={`seg-btn ${diffLayout === 'blink' ? 'active' : ''}`}
+                          onClick={() => setDiffLayout('blink')}
+                        >
+                          <Eye size={13} />
+                          {t('Blink')}
                         </button>
                       </div>
                     </div>

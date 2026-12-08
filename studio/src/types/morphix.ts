@@ -8,7 +8,15 @@ export type CompareMode =
   | 'blink'
   | 'diff';
 
-export type DiffLayout = 'triptych' | 'heatmap' | 'curtain';
+export type DiffLayout = 'triptych' | 'heatmap' | 'curtain' | 'blink';
+
+export interface DiffRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  pixels: number;
+}
 
 export type ViewportPreset = 'auto' | 'mobile' | 'tablet' | 'desktop' | 'custom';
 
@@ -159,6 +167,7 @@ export interface VisualDiffVariantReport {
   contentDiffPercent?: number;
   contentAreaPixels?: number;
   bbox?: DiffBoundingBox | null;
+  regions?: DiffRegion[];
   width: number;
   height: number;
   baseImage?: string;

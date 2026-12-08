@@ -2816,3 +2816,35 @@ select:focus:not(:focus-visible) {
   background: var(--accent-warning-soft);
   border: 1px solid var(--accent-warning);
 }
+
+.diff-region-frame { position: relative; display: inline-block; max-width: 100%; }
+.diff-region-box {
+  position: absolute;
+  padding: 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.diff-region-box:hover, .diff-region-box.active {
+  border-color: var(--accent, #6366f1);
+  background: rgba(99, 102, 241, 0.12);
+}
+.diff-region-num {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: var(--accent, #6366f1);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+.diff-region-panel { padding: 12px; border-top: 1px solid var(--border-strong); }
+.diff-region-crops { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.diff-region-crop { margin: 0; }
+.diff-region-crop figcaption { font-size: 11px; opacity: 0.7; margin-bottom: 4px; }
+.diff-region-crop > div { border: 1px solid var(--border-strong); border-radius: 4px; background-repeat: no-repeat; }
