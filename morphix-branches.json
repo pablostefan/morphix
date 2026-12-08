@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T01:31:31Z",
+  "generatedAt": "2026-12-08T01:36:44Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,6 +14,13 @@
       "branch": "claude/hidden-catalog",
       "shortSha": "8cf8f98660ac",
       "builtAt": "2026-12-08T01:19:51Z",
+      "componentCount": 2
+    },
+    {
+      "slug": "claude-project-thread-5bd1gt",
+      "branch": "claude/project-thread-5bd1gt",
+      "shortSha": "f1b91f5bf7b8",
+      "builtAt": "2026-12-08T01:36:37Z",
       "componentCount": 2
     },
     {
