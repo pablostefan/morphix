@@ -937,6 +937,59 @@ String _storyNameFromFunction(String functionName, String className) {
   return humanizeIdentifier(rest);
 }
 
+/// A sensible placeholder for a required constructor parameter of [type]
+/// that Morphix can fill without `args`, or null when it cannot.
+///
+/// The generated catalog imports `package:flutter/material.dart`, so Flutter
+/// types are available there.
+String? placeholderForType(String type, String paramName) {
+  final t = type.trim();
+  switch (t) {
+    case 'Color':
+      return 'const Color(0xFF6750A4)';
+    case 'IconData':
+      return 'Icons.star';
+    case 'Widget':
+      return 'Text(${_dartString(humanizeIdentifier(paramName))})';
+    case 'Duration':
+      return 'const Duration(milliseconds: 300)';
+    case 'DateTime':
+      return 'DateTime(2024, 1, 1)';
+    case 'Uri':
+      return "Uri.parse('https://example.com')";
+    case 'EdgeInsets':
+    case 'EdgeInsetsGeometry':
+      return 'const EdgeInsets.all(16)';
+    case 'TextStyle':
+      return 'const TextStyle()';
+    case 'Alignment':
+    case 'AlignmentGeometry':
+      return 'Alignment.center';
+    case 'Size':
+      return 'const Size(100, 100)';
+    case 'Offset':
+      return 'Offset.zero';
+    case 'Curve':
+      return 'Curves.easeInOut';
+    case 'BorderRadius':
+    case 'BorderRadiusGeometry':
+      return 'const BorderRadius.all(Radius.circular(8))';
+  }
+  final list = RegExp(r'^(?:List|Iterable)<(.+)>$').firstMatch(t);
+  if (list != null) {
+    return 'const <${list.group(1)}>[]';
+  }
+  final set = RegExp(r'^Set<(.+)>$').firstMatch(t);
+  if (set != null) {
+    return 'const <${set.group(1)}>{}';
+  }
+  final map = RegExp(r'^Map<(.+)>$').firstMatch(t);
+  if (map != null) {
+    return 'const <${map.group(1)}>{}';
+  }
+  return null;
+}
+
 /// The value passed for [p] in static stories, or `null` to omit it.
 String? _baseValue(
   MorphixConstructorParam p,
@@ -976,10 +1029,19 @@ String? _baseValue(
       return '0.0';
     case MorphixParamKind.enumeration:
       return '${qualifiedEnum(p.enumName!)}.${enums[p.enumName!]!.values.first}';
+    case MorphixParamKind.other:
+      final placeholder = placeholderForType(p.type, p.name);
+      if (placeholder != null) {
+        return placeholder;
+      }
+      throw MorphixGeneratorException(
+        'O parametro obrigatorio "${p.name}" (${p.type}) de ${c.className} '
+        '(${c.file.repoPath}) precisa de um valor. Adicione '
+        "args: {'${p.name}': ...} em @Morphix.",
+      );
     case MorphixParamKind.key:
     case MorphixParamKind.callback0:
     case MorphixParamKind.callback1:
-    case MorphixParamKind.other:
       throw MorphixGeneratorException(
         'O parametro obrigatorio "${p.name}" (${p.type}) de ${c.className} '
         '(${c.file.repoPath}) precisa de um valor. Adicione '
@@ -1146,6 +1208,10 @@ GeneratedStory? _playgroundStory(
       case MorphixParamKind.other:
         if (arg != null) {
           values[p.name] = arg;
+        } else if (p.isRequired &&
+            !p.isNullable &&
+            placeholderForType(p.type, p.name) != null) {
+          values[p.name] = placeholderForType(p.type, p.name);
         } else if (p.isRequired && !p.isNullable) {
           throw MorphixGeneratorException(
             'O parametro obrigatorio "${p.name}" (${p.type}) de ${c.className} '

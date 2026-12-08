@@ -54,6 +54,12 @@ Entradas da Action: `config`, `token`, `flutter-channel`, `flutter-version`, `no
 trigger:
   branches:
     include: [main]
+schedules:               # limpeza de previews de PRs fechadas (veja abaixo)
+  - cron: '0 3 * * *'
+    displayName: Remove previews of closed PRs
+    branches:
+      include: [main]
+    always: true
 resources:
   repositories:
     - repository: morphix
@@ -73,6 +79,8 @@ steps:
 2. Em **Branch policies** da `main`, adicione-o em **Build validation**. É isso que roda o Morphix nas PRs.
 3. Dê ao **Build Service** do projeto a permissão **Contribute to pull requests**. O Morphix usa o `System.AccessToken` para comentar e marcar o status.
 
+O Azure DevOps não avisa quando uma PR fecha. O bloco `schedules` roda o pipeline uma vez por dia e, nessa execução, o Morphix só faz a limpeza (veja [Limpeza de previews](#limpeza-de-previews-de-prs-fechadas)). O `System.AccessToken` também precisa poder ler PRs, o que o **Build Service** já faz por padrão.
+
 ### GitLab CI
 
 ```yaml
@@ -82,6 +90,12 @@ include:
 ```
 
 Crie a variável mascarada `MORPHIX_GITLAB_TOKEN` com um project access token de escopo `api`. O `CI_JOB_TOKEN` não pode escrever no MR.
+
+O GitLab também não avisa quando o MR fecha. Crie um **Pipeline schedule** diário na branch padrão (**CI/CD > Schedules**): nessa execução o Morphix só faz a limpeza.
+
+### Limpeza de previews de PRs fechadas
+
+No GitHub o evento de PR fechada remove o preview na hora. Onde esse evento não existe, o pipeline agendado roda `dart run morphix ci prune`: lista as PRs abertas pela API da plataforma e remove do destino todo preview cuja branch não tem PR aberta (a branch principal nunca é removida). O `run` já faz isso sozinho quando detecta uma execução agendada (`BUILD_REASON=Schedule`, `CI_PIPELINE_SOURCE=schedule` ou `GITHUB_EVENT_NAME=schedule`). Use `--dry-run` para só listar o que seria removido. No destino `artifact` não há nada para limpar.
 
 ### Outra CI
 
@@ -175,5 +189,5 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 
 ## Limites desta versão
 
-- No Azure DevOps e no GitLab, o preview de uma PR fechada não é removido automaticamente: o pipeline não roda nesse evento. Ele é sobrescrito no próximo push da branch.
+- No Azure DevOps e no GitLab, o preview de uma PR fechada é removido pela execução agendada (`morphix ci prune`), não na hora. Sem o schedule ele só é sobrescrito no próximo push da branch.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.

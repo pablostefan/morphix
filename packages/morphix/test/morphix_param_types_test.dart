@@ -1,0 +1,139 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/generator/morphix_generator.dart';
+
+void main() {
+  group('placeholderForType', () {
+    test('fills the common Flutter and core types', () {
+      expect(placeholderForType('Color', 'tint'), contains('Color(0x'));
+      expect(placeholderForType('IconData', 'icon'), 'Icons.star');
+      expect(
+        placeholderForType('Widget', 'leadingIcon'),
+        "Text('Leading Icon')",
+      );
+      expect(placeholderForType('Duration', 'd'), contains('Duration('));
+      expect(placeholderForType('DateTime', 'd'), 'DateTime(2024, 1, 1)');
+      expect(placeholderForType('Uri', 'u'), contains('Uri.parse'));
+      expect(placeholderForType('EdgeInsets', 'p'), contains('EdgeInsets.all'));
+      expect(placeholderForType('EdgeInsetsGeometry', 'p'), isNotNull);
+      expect(placeholderForType('TextStyle', 's'), 'const TextStyle()');
+      expect(placeholderForType('Alignment', 'a'), 'Alignment.center');
+      expect(placeholderForType('Size', 's'), contains('Size('));
+      expect(placeholderForType('Offset', 'o'), 'Offset.zero');
+      expect(placeholderForType('Curve', 'c'), 'Curves.easeInOut');
+      expect(placeholderForType('BorderRadius', 'r'), contains('Radius'));
+    });
+
+    test('builds empty collections keeping the type arguments', () {
+      expect(placeholderForType('List<String>', 'x'), 'const <String>[]');
+      expect(placeholderForType('Iterable<int>', 'x'), 'const <int>[]');
+      expect(placeholderForType('Set<String>', 'x'), 'const <String>{}');
+      expect(
+        placeholderForType('Map<String, int>', 'x'),
+        'const <String, int>{}',
+      );
+    });
+
+    test('returns null for types it cannot invent', () {
+      expect(placeholderForType('ImageProvider', 'x'), isNull);
+      expect(placeholderForType('MyModel', 'x'), isNull);
+      expect(placeholderForType('', 'x'), isNull);
+    });
+  });
+
+  group('generator with richer constructors', () {
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('morphix_types_test_');
+      Directory('${tempDir.path}/lib/src/widgets').createSync(recursive: true);
+    });
+
+    tearDown(() => tempDir.deleteSync(recursive: true));
+
+    test('required Flutter-typed params no longer need args', () {
+      File('${tempDir.path}/lib/src/widgets/banner.dart').writeAsStringSync('''
+@Morphix()
+class InfoBanner extends StatelessWidget {
+  const InfoBanner({
+    required this.title,
+    required this.color,
+    required this.icon,
+    required this.child,
+    required this.padding,
+    required this.tags,
+    this.autoHide = const Duration(seconds: 3),
+    this.onDismiss,
+    super.key,
+  });
+
+  final String title;
+  final Color color;
+  final IconData icon;
+  final Widget child;
+  final EdgeInsets padding;
+  final List<String> tags;
+  final Duration autoHide;
+  final VoidCallback? onDismiss;
+}
+''');
+
+      final result = runMorphixGenerator(packageDir: tempDir);
+      final dart = result.catalogDartContent;
+      final banner = result.components.single;
+      expect(banner.stories.map((s) => s.id), contains('playground'));
+      expect(dart, contains("title: 'Title'"));
+      expect(dart, contains('color: const Color(0xFF6750A4)'));
+      expect(dart, contains('icon: Icons.star'));
+      expect(dart, contains("child: Text('Child')"));
+      expect(dart, contains('padding: const EdgeInsets.all(16)'));
+      expect(dart, contains('tags: const <String>[]'));
+    });
+
+    test('explicit args still win over the placeholder', () {
+      File('${tempDir.path}/lib/src/widgets/dot.dart').writeAsStringSync('''
+@Morphix(args: {'color': Colors.red})
+class Dot extends StatelessWidget {
+  const Dot({required this.color, super.key});
+  final Color color;
+}
+''');
+      final dart = runMorphixGenerator(packageDir: tempDir).catalogDartContent;
+      expect(dart, contains('color: Colors.red'));
+      expect(dart, isNot(contains('0xFF6750A4')));
+    });
+
+    test('nullable optional types are omitted, unknown required ones fail', () {
+      final file = File('${tempDir.path}/lib/src/widgets/avatar.dart');
+      file.writeAsStringSync('''
+@Morphix()
+class Avatar extends StatelessWidget {
+  const Avatar({this.color, this.badge, super.key});
+  final Color? color;
+  final Widget? badge;
+}
+''');
+      final dart = runMorphixGenerator(packageDir: tempDir).catalogDartContent;
+      expect(dart, isNot(contains('color:')));
+
+      file.writeAsStringSync('''
+@Morphix()
+class Photo extends StatelessWidget {
+  const Photo({required this.provider, super.key});
+  final ImageProvider provider;
+}
+''');
+      expect(
+        () => runMorphixGenerator(packageDir: tempDir),
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            contains("args: {'provider': ...}"),
+          ),
+        ),
+      );
+    });
+  });
+}

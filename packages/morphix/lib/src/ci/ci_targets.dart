@@ -30,6 +30,12 @@ abstract class PreviewTarget {
   /// Removes the preview of [slug].
   Future<void> remove(String slug);
 
+  /// Slugs of every published branch preview.
+  Future<List<String>> listSlugs();
+
+  /// Removes several previews, ideally in one publish.
+  Future<void> removeAll(Iterable<String> slugs);
+
   static PreviewTarget create(
     MorphixCiConfig config,
     CiContext ctx, {
@@ -219,6 +225,24 @@ class GhPagesTarget implements PreviewTarget {
   Future<void> remove(String slug) async {
     await _commitWith('remove $slug', (root) {
       deleteIfExists('${root.path}/$slug');
+    }, createIfMissing: false);
+  }
+
+  @override
+  Future<List<String>> listSlugs() async {
+    final clone = await _clone('$workDir/pages-read');
+    if (clone == null) return const [];
+    return _slugsIn(clone);
+  }
+
+  @override
+  Future<void> removeAll(Iterable<String> slugs) async {
+    final list = slugs.toList();
+    if (list.isEmpty) return;
+    await _commitWith('remove ${list.length} closed previews', (root) {
+      for (final slug in list) {
+        deleteIfExists('${root.path}/$slug');
+      }
     }, createIfMissing: false);
   }
 
@@ -507,6 +531,19 @@ class BucketTarget implements PreviewTarget {
     await _refreshIndex();
   }
 
+  @override
+  Future<List<String>> listSlugs() => _listSlugs();
+
+  @override
+  Future<void> removeAll(Iterable<String> slugs) async {
+    var any = false;
+    for (final slug in slugs) {
+      await _deletePrefix('$slug/');
+      any = true;
+    }
+    if (any) await _refreshIndex();
+  }
+
   /// Rebuilds morphix-branches.json from the manifests in the bucket.
   Future<void> _refreshIndex() async {
     final scratch = Directory('$workDir/bucket-index');
@@ -615,7 +652,27 @@ class ArtifactTarget implements PreviewTarget {
   }
 
   @override
+  Future<List<String>> listSlugs() async {
+    final root = Directory(siteDir);
+    return root.existsSync() ? _slugsIn(root) : const [];
+  }
+
+  @override
+  Future<void> removeAll(Iterable<String> slugs) async {
+    for (final slug in slugs) {
+      await remove(slug);
+    }
+  }
+
+  @override
   Future<void> remove(String slug) async {
     deleteIfExists('$siteDir/$slug');
   }
 }
+
+/// Folders of [root] that hold a published branch build.
+List<String> _slugsIn(Directory root) => [
+  for (final e in root.listSync())
+    if (e is Directory && File('${e.path}/index.html').existsSync())
+      e.uri.pathSegments.where((s) => s.isNotEmpty).last,
+]..sort();

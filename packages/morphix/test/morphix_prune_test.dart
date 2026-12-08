@@ -1,0 +1,188 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/ci/ci_command.dart';
+import 'package:morphix/src/ci/ci_config.dart';
+import 'package:morphix/src/ci/ci_context.dart';
+import 'package:morphix/src/ci/ci_feedback.dart';
+
+/// Serves [responses] by request path prefix and records the request URLs.
+Future<(HttpServer, List<Uri>)> _serve(Map<String, Object> responses) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  final seen = <Uri>[];
+  server.listen((req) async {
+    seen.add(req.uri);
+    final key = responses.keys.firstWhere(
+      (k) => req.uri.path.contains(k),
+      orElse: () => '',
+    );
+    req.response
+      ..statusCode = key.isEmpty ? 404 : 200
+      ..headers.contentType = ContentType.json
+      ..write(jsonEncode(responses[key] ?? <Object>[]));
+    await req.response.close();
+  });
+  return (server, seen);
+}
+
+CiContext _ctx(CiProvider provider, String api, {String project = '7'}) =>
+    CiContext(
+      provider: provider,
+      event: CiEvent.push,
+      branch: 'main',
+      sha: 'abc123',
+      token: 'secret',
+      apiUrl: api,
+      projectId: project,
+      repoSlug: 'acme/ds',
+    );
+
+void main() {
+  group('openPullRequestBranches', () {
+    test('GitHub: head refs of open pull requests', () async {
+      final (server, seen) = await _serve({
+        '/pulls': [
+          {
+            'head': {'ref': 'feat/a'},
+          },
+          {
+            'head': {'ref': 'fix-b'},
+          },
+        ],
+      });
+      addTearDown(() => server.close(force: true));
+      final branches = await openPullRequestBranches(
+        _ctx(CiProvider.github, 'http://localhost:${server.port}'),
+      );
+      expect(branches, {'feat/a', 'fix-b'});
+      expect(seen.single.queryParameters['state'], 'open');
+    });
+
+    test('GitLab: source branches of opened merge requests', () async {
+      final (server, seen) = await _serve({
+        '/merge_requests': [
+          {'source_branch': 'feature-x'},
+          {'source_branch': 'hotfix'},
+        ],
+      });
+      addTearDown(() => server.close(force: true));
+      final branches = await openPullRequestBranches(
+        _ctx(CiProvider.gitlab, 'http://localhost:${server.port}'),
+      );
+      expect(branches, {'feature-x', 'hotfix'});
+      expect(seen.single.queryParameters['state'], 'opened');
+    });
+
+    test('Azure DevOps: strips refs/heads from active pull requests', () async {
+      final (server, seen) = await _serve({
+        '/pullrequests': {
+          'value': [
+            {'sourceRefName': 'refs/heads/feature/login'},
+            {'sourceRefName': 'refs/heads/main-fix'},
+          ],
+        },
+      });
+      addTearDown(() => server.close(force: true));
+      final branches = await openPullRequestBranches(
+        _ctx(CiProvider.azure, 'http://localhost:${server.port}'),
+      );
+      expect(branches, {'feature/login', 'main-fix'});
+      expect(seen.single.queryParameters['searchCriteria.status'], 'active');
+    });
+
+    test('is null without a token or on a local run', () async {
+      expect(
+        await openPullRequestBranches(
+          const CiContext(
+            provider: CiProvider.gitlab,
+            event: CiEvent.push,
+            branch: 'main',
+            sha: 'a',
+            apiUrl: 'http://localhost:1',
+          ),
+        ),
+        isNull,
+      );
+      expect(
+        await openPullRequestBranches(_ctx(CiProvider.local, 'http://x')),
+        isNull,
+      );
+    });
+  });
+
+  group('prune', () {
+    late Directory root;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('morphix_prune_test_');
+      File('${root.path}/morphix.yaml').writeAsStringSync(
+        'default_branch: main\npreviews:\n  target: artifact\n',
+      );
+      for (final slug in ['main', 'feature-x', 'old-branch']) {
+        Directory(
+          '${root.path}/.morphix/site/$slug',
+        ).createSync(recursive: true);
+        File(
+          '${root.path}/.morphix/site/$slug/index.html',
+        ).writeAsStringSync('');
+      }
+    });
+
+    tearDown(() => root.deleteSync(recursive: true));
+
+    Future<CiRunner> runner(HttpServer server) async {
+      final config = MorphixCiConfig.load('${root.path}/morphix.yaml');
+      return CiRunner(
+        config: config,
+        ctx: _ctx(CiProvider.gitlab, 'http://localhost:${server.port}'),
+        workDir: '${root.path}/.morphix/work',
+      );
+    }
+
+    test('removes previews without an open PR, keeps main', () async {
+      final (server, _) = await _serve({
+        '/merge_requests': [
+          {'source_branch': 'feature-x'},
+        ],
+      });
+      addTearDown(() => server.close(force: true));
+
+      expect(await (await runner(server)).prune(), 0);
+
+      final left = Directory('${root.path}/.morphix/site')
+          .listSync()
+          .map((e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last)
+          .toSet();
+      expect(left, {'main', 'feature-x'});
+    });
+
+    test('--dry-run only lists', () async {
+      final (server, _) = await _serve({'/merge_requests': <Object>[]});
+      addTearDown(() => server.close(force: true));
+
+      expect(await (await runner(server)).prune(dryRun: true), 0);
+      expect(
+        Directory('${root.path}/.morphix/site/old-branch').existsSync(),
+        isTrue,
+      );
+    });
+
+    test('slugifies branch names before comparing', () async {
+      final (server, _) = await _serve({
+        '/merge_requests': [
+          {'source_branch': 'Feature/X'},
+        ],
+      });
+      addTearDown(() => server.close(force: true));
+      await (await runner(server)).prune();
+      expect(slugifiedKept(root), contains('feature-x'));
+    });
+  });
+}
+
+Set<String> slugifiedKept(Directory root) =>
+    Directory('${root.path}/.morphix/site')
+        .listSync()
+        .map((e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last)
+        .toSet();
