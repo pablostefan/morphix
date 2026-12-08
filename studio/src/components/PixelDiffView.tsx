@@ -1,9 +1,10 @@
 import { useT } from '../lib/i18n';
-import React, { useRef, useState } from 'react';
-import { MoveHorizontal, Sparkles } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { MoveHorizontal, Pause, Play, Sparkles } from 'lucide-react';
 import { resolveBranchBaseUrl } from '../lib/iframeBridge';
 import type {
   DiffLayout,
+  DiffRegion,
   ManifestComponent,
   StageTheme,
   VisualDiffComponentReport,
@@ -51,6 +52,20 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   const [curtainPercent, setCurtainPercent] = useState(50);
   const [draggingCurtain, setDraggingCurtain] = useState(false);
   const curtainRef = useRef<HTMLDivElement | null>(null);
+  const [selection, setSelection] = useState<{ key: string; index: number } | null>(null);
+  const storyKey = `${component.id}/${storyId}`;
+  const selectedRegion = selection && selection.key === storyKey ? selection.index : null;
+  const setSelectedRegion = (index: number | null) =>
+    setSelection(index === null ? null : { key: storyKey, index });
+  const [blinkHead, setBlinkHead] = useState(true);
+  const [blinkPlaying, setBlinkPlaying] = useState(true);
+
+  useEffect(() => {
+    if (layout !== 'blink' || !blinkPlaying) return;
+    const id = window.setInterval(() => setBlinkHead((v) => !v), 800);
+    return () => window.clearInterval(id);
+  }, [layout, blinkPlaying]);
+
 
   const resolveAssetUrl = (relativePath?: string): string | null => {
     if (!relativePath) return null;
@@ -73,6 +88,9 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
     componentDiff?.maxContentDiffPercent ??
     componentDiff?.maxDiffPercent ??
     0;
+  const regions: DiffRegion[] = storyDiff?.regions ?? [];
+  const imgW = storyDiff?.width || 1;
+  const imgH = storyDiff?.height || 1;
   const canCompareCurtain = Boolean(baseUrl && headUrl);
   const capturedThemesLabel = (
     availableThemes && availableThemes.length > 0 ? availableThemes : [activeTheme]
@@ -225,13 +243,50 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 </span>
               </div>
               <div className="diff-card-img-wrap large">
-                <img
-                  id="pixel-diff-img-heatmap-large"
-                  src={diffUrl}
-                  alt={`Heatmap ${component.title} (${storyId})`}
-                  className="diff-card-img"
-                />
+                <div className="diff-region-frame">
+                  <img
+                    id="pixel-diff-img-heatmap-large"
+                    src={diffUrl}
+                    alt={`Heatmap ${component.title} (${storyId})`}
+                    className="diff-card-img"
+                  />
+                  {regions.map((r, i) => (
+                    <button
+                      key={`${r.x}-${r.y}`}
+                      type="button"
+                      className={`diff-region-box ${selectedRegion === i ? 'active' : ''}`}
+                      aria-label={`Region ${i + 1}`}
+                      title={`Region ${i + 1}: ${r.width}×${r.height}px`}
+                      style={{
+                        left: `${((r.x - 4) / imgW) * 100}%`,
+                        top: `${((r.y - 4) / imgH) * 100}%`,
+                        width: `${((r.width + 8) / imgW) * 100}%`,
+                        height: `${((r.height + 8) / imgH) * 100}%`,
+                      }}
+                      onClick={() => setSelectedRegion(selectedRegion === i ? null : i)}
+                    >
+                      <span className="diff-region-num">{i + 1}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
+              {regions.length > 0 && (
+                <div className="diff-region-panel">
+                  {selectedRegion === null ? (
+                    <span className="diff-card-sub">
+                      {regions.length} changed region{regions.length === 1 ? '' : 's'}. Click a box for the before/after.
+                    </span>
+                  ) : (
+                    <RegionCrop
+                      region={regions[selectedRegion]}
+                      baseUrl={baseUrl}
+                      headUrl={headUrl}
+                      imgW={imgW}
+                      imgH={imgH}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <div className="diff-card-empty" style={{ minHeight: 280 }}>
@@ -309,6 +364,84 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           )}
         </div>
       )}
+      {layout === 'blink' && (
+        <div className="diff-curtain-shell">
+          {baseUrl && headUrl ? (
+            <>
+              <div className="diff-curtain-controls">
+                <span className={`pane-role-tag ${blinkHead ? 'head' : 'base'}`}>
+                  {blinkHead ? t('Head') : t('Base')}
+                </span>
+                <button
+                  type="button"
+                  className="action-btn"
+                  aria-label={blinkPlaying ? 'Pause blink' : 'Play blink'}
+                  onClick={() => setBlinkPlaying((v) => !v)}
+                >
+                  {blinkPlaying ? <Pause size={13} /> : <Play size={13} />}
+                </button>
+              </div>
+              <div
+                className="diff-image-curtain"
+                style={{ cursor: 'pointer' }}
+                onClick={() => {
+                  setBlinkPlaying(false);
+                  setBlinkHead((v) => !v);
+                }}
+              >
+                <img src={baseUrl} alt={t('Snapshot Base')} className="diff-curtain-img base" draggable={false} />
+                <img
+                  src={headUrl}
+                  alt={t('Snapshot Head')}
+                  className="diff-curtain-img head"
+                  style={{ opacity: blinkHead ? 1 : 0 }}
+                  draggable={false}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="diff-card-empty" style={{ minHeight: 280 }}>
+              {t('Swipe needs Base and Head snapshots of the same story.')}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const RegionCrop: React.FC<{
+  region: DiffRegion;
+  baseUrl: string | null;
+  headUrl: string | null;
+  imgW: number;
+  imgH: number;
+}> = ({ region, baseUrl, headUrl, imgW, imgH }) => {
+  const pad = 12;
+  const x = Math.max(0, region.x - pad);
+  const y = Math.max(0, region.y - pad);
+  const w = Math.min(imgW - x, region.width + pad * 2);
+  const h = Math.min(imgH - y, region.height + pad * 2);
+  const scale = Math.max(1, Math.min(6, 360 / w, 240 / h));
+  const crop = (url: string | null, label: string) => (
+    <figure className="diff-region-crop">
+      <figcaption>{label}</figcaption>
+      <div
+        style={{
+          width: w * scale,
+          height: h * scale,
+          backgroundImage: url ? `url(${url})` : undefined,
+          backgroundSize: `${imgW * scale}px ${imgH * scale}px`,
+          backgroundPosition: `-${x * scale}px -${y * scale}px`,
+          imageRendering: 'pixelated',
+        }}
+      />
+    </figure>
+  );
+  return (
+    <div className="diff-region-crops">
+      {crop(baseUrl, 'Base')}
+      {crop(headUrl, 'Head')}
     </div>
   );
 };
