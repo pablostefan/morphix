@@ -159,9 +159,37 @@ figma:
   enabled: false
 ```
 
-Nesta versão eles só são lidos e validados; `dart run morphix doctor` avisa quando um está ligado. Valor inválido dá `MX-102`. Segredos nunca ficam no arquivo: só o nome da variável de ambiente.
+Nesta versão a IA e o Figma só são lidos e validados; `dart run morphix doctor` avisa quando um deles está ligado. O grafo de impacto já roda na PR, como descrito abaixo. Valor inválido dá `MX-102`. Segredos nunca ficam no arquivo: só o nome da variável de ambiente.
 
 Detalhes de cada eixo: [Grafo de impacto](plans/impact-graph.md), [Contexto de IA na PR](plans/ai-pr-context.md) e [Comparação com o Figma](plans/figma-comparison.md).
+
+### Grafo de impacto
+
+Com `graph.enabled: true`, a PR mostra quais componentes dependem do que mudou. Chaves do bloco:
+
+```yaml
+graph:
+  enabled: false         # padrão false
+  max_depth: 3           # dependentes transitivos até esta profundidade (padrão 3)
+  globals:               # declarações tratadas como mudança global, além do tema
+    - buildDsTheme
+    - DsBrand
+  comment_mermaid: auto  # auto (GitHub e GitLab) | always | never; lido nesta versão, usado numa versão futura
+```
+
+Na PR, o CLI analisa o pacote de `package_dir` com uma ferramenta isolada em `.dart_tool/morphix/graph/`. O `analyzer` não entra no `pubspec.lock` do app. O grafo do Head é comparado com o do Base pelo hash de cada declaração, então editar só um comentário não conta como mudança. Depois, o CLI lista os componentes que dependem do que mudou, até `max_depth`, com o caminho:
+
+```
+- **Card** (`ds_card`) via ds_button: DsCard → DsButton
+```
+
+Tema (`Theme.of(context)`, funções com `@MorphixTheme` ou que retornam `ThemeData`) e os nomes em `globals` não listam dependentes: geram uma linha só, como "**Global change:** `DsTheme` changed, affecting 12 components.".
+
+O Base vem do `morphix-graph/graph.json` publicado com o preview da branch padrão (gerado no push para ela) ou é construído localmente. Sem nenhum dos dois, o CLI usa só o Head: toda declaração dos arquivos alterados conta como alterada, e o comentário traz a nota `MX-802`.
+
+O grafo e o bloco "Impact" do comentário nunca bloqueiam a PR. O gate continua sendo o diff visual.
+
+A primeira análise resolve o SDK do Flutter, o que leva cerca de 20 s. O grafo fica em cache em `.dart_tool/morphix/graph/cache/` (chave: fontes do pacote, locks, fontes do `morphix_graph` quando local e versão do Dart). O cache só persiste onde o `.dart_tool` sobrevive, ou seja, em execuções locais; os caches de CI não o incluem, então lá cada execução refaz a análise.
 
 ## Aprovação
 
@@ -204,7 +232,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-702 | O provedor de IA falhou ou estourou o limite | A explicação determinística é usada; rode de novo ou confira a cota |
 | MX-703 | Saída da IA inválida, descartada | Nada a fazer; a explicação determinística aparece |
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
-| MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal; até lá vale o grafo estrutural do Head |
+| MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 
 Os códigos `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` muda o status da PR.
 
@@ -248,6 +276,24 @@ No preview do Head é publicado o `morphix-review.json`, ao lado do `morphix_man
 
 Todo campo novo é opcional. O Studio trata ausência como eixo desligado.
 
+Com o grafo ligado, o preview do Head também publica `morphix-graph/graph.json`. Ele tem nós `widget`, `token`, `theme`, `story`, `symbol` e `file`, e arestas `uses`, `extends`, `token` e `theme`. Arestas com `uncertain: true` são de widget escolhido em runtime. O arquivo tem `schemaVersion: 1`, e as mudanças nele são só aditivas. Exemplo:
+
+```json
+{
+  "schemaVersion": 1,
+  "sha": "abc1234",
+  "package": "morphix_design_system",
+  "nodes": [
+    { "id": "package:ds/src/widgets/ds_card.dart#DsCard", "kind": "widget", "name": "DsCard", "file": "lib/src/widgets/ds_card.dart", "component": "ds_card", "hash": "9f2c..." }
+  ],
+  "edges": [
+    { "from": "package:ds/src/widgets/ds_card.dart#DsCard", "to": "package:ds/src/widgets/ds_button.dart#DsButton", "kind": "uses", "uncertain": false }
+  ]
+}
+```
+
+No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em `components.<id>.impact`, com `role` (`changed`, `dependent` ou `global`), `via`, `path` e `depth`.
+
 ## Segurança
 
 - O token da CI só é usado para publicar o preview e escrever na PR. Ele nunca aparece no log.
@@ -258,4 +304,5 @@ Todo campo novo é opcional. O Studio trata ausência como eixo desligado.
 ## Limites desta versão
 
 - No Azure DevOps e no GitLab, o preview de uma PR fechada é removido pela execução agendada (`morphix ci prune`), não na hora. Sem o schedule ele só é sobrescrito no próximo push da branch.
+- O grafo de impacto não enxerga chamada dinâmica, reflexão nem código gerado fora de `lib/`. Apps consumidores (quem usa o DS, como o checkout de um app) ficam para uma fase futura.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.

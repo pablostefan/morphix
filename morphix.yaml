@@ -14,3 +14,6 @@ diff:
   max_allowed_percent: 0
   fail_on_changes: false
   approval_label: morphix-approved
+
+graph:
+  enabled: true
