@@ -122,8 +122,6 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   const imgW = storyDiff?.width || 1;
   const imgH = storyDiff?.height || 1;
   const display = computeDiffDisplay(imgW, imgH, scale, storyDiff?.bbox);
-  const pixelated = display.cssWidth * snapshotZoom > display.crop.width;
-  const zoomClass = pixelated ? ' diff-img-pixelated' : '';
   const canCompareCurtain = Boolean(baseUrl && headUrl);
   const capturedThemesLabel = (
     availableThemes && availableThemes.length > 0 ? availableThemes : [activeTheme]
@@ -384,7 +382,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 <img
                   src={baseUrl}
                   alt={t('Snapshot Base')}
-                  className={`diff-curtain-img base${zoomClass}`}
+                  className="diff-curtain-img base"
                   style={cropImgStyle(display, imgW, imgH)}
                   draggable={false}
                 />
@@ -395,7 +393,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                   <img
                     src={headUrl}
                     alt={t('Snapshot Head')}
-                    className={`diff-curtain-img head${zoomClass}`}
+                    className="diff-curtain-img head"
                     style={cropImgStyle(display, imgW, imgH)}
                     draggable={false}
                   />
@@ -457,14 +455,14 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 <img
                   src={baseUrl}
                   alt={t('Snapshot Base')}
-                  className={`diff-curtain-img base${zoomClass}`}
+                  className="diff-curtain-img base"
                   style={cropImgStyle(display, imgW, imgH)}
                   draggable={false}
                 />
                 <img
                   src={headUrl}
                   alt={t('Snapshot Head')}
-                  className={`diff-curtain-img head${zoomClass}`}
+                  className="diff-curtain-img head"
                   style={{ ...cropImgStyle(display, imgW, imgH), opacity: blinkHead ? 1 : 0 }}
                   draggable={false}
                 />

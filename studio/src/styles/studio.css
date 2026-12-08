@@ -1350,10 +1350,6 @@ button {
   position: absolute;
 }
 
-.diff-img-pixelated {
-  image-rendering: pixelated;
-}
-
 .live-diff-legend {
   font-size: 11px;
   color: var(--text-muted);
