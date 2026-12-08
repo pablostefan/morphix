@@ -1,6 +1,6 @@
 # Grafo de impacto
 
-**Estado:** planejado, não implementado. Auditado contra o código em 08/12/2026.
+**Estado:** G0 feito (dartograph no-go). G1 em andamento: extrator, CLI e diff em `packages/morphix_graph`; falta `ci_graph.dart`, bloco do comentário e docs. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0).
 **Alimenta:** [ai-pr-context.md](ai-pr-context.md) (causa da mudança e arquivos do diff).
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw).
@@ -145,14 +145,64 @@ diff:
   "schemaVersion": 1,
   "sha": "abc1234",
   "analyzer": "<versão do package:analyzer>",
+  "package": "morphix_design_system",
+  "errors": 0,
   "nodes": [
-    { "id": "package:ds/src/widgets/ds_card.dart#DsCard", "kind": "widget", "file": "lib/src/widgets/ds_card.dart", "component": "ds_card", "hash": "9f2c..." }
+    { "id": "package:ds/src/widgets/ds_card.dart#DsCard", "kind": "widget", "name": "DsCard", "file": "lib/src/widgets/ds_card.dart", "component": "ds_card", "hash": "9f2c..." },
+    { "id": "morphix:theme", "kind": "theme", "name": "Theme.of(context)", "hash": "...", "global": true }
   ],
   "edges": [
-    { "from": "...#DsCard", "to": "...#DsButton", "kind": "uses", "uncertain": false }
+    { "from": "...#DsCard", "to": "...#DsButton", "kind": "uses", "uncertain": false },
+    { "from": "...#DsCard", "to": "morphix:theme", "kind": "theme", "uncertain": false },
+    { "from": "morphix:theme", "to": "...#DsTheme", "kind": "theme", "uncertain": false }
   ]
 }
 ```
+
+Detalhes fixados na implementação do G1 (`packages/morphix_graph/lib/src/model.dart`; tudo aditivo ao contrato acima):
+
+- `id`: `package:<pacote>/<caminho>#<Nome>` para declarações, a URI da biblioteca para nós `file`, `morphix:theme` para o tema ambiente. `file` é relativo à raiz do pacote analisado, com `/`.
+- `kind` aceita também `story` (função com `@Story`/`@Preview`, herda o `component` do widget de `@Story(Widget)`) e `symbol` (qualquer outra declaração de topo: enum, `State`, extensão, helper). A classe `State<W>` herda o `component` de `W`.
+- `name`, `package` (nome do pacote analisado), `errors` (arquivos com erro de resolução: o grafo ainda serve, mas pode faltar aresta) e `global` (omitido quando `false`).
+- **Tema ambiente:** o nó sintético `morphix:theme` (`global: true`) recebe uma aresta `theme` de cada declaração que chama `Theme.of`/`Theme.maybeOf`/`CupertinoTheme.of` e aponta para cada declaração `theme` do pacote. É ele que liga `DsButton` a `DsTheme`, onde o dartograph não via aresta.
+- **Hash:** SHA-256 (16 hex) dos tokens da declaração, de suas anotações em diante; comentários (inclusive `///`) e espaços não contam. Nós `file` têm o hash do arquivo inteiro, mas o diff só olha declarações.
+- **Barrels:** diretivas `export` não geram aresta. A referência resolve para a biblioteca que declara o símbolo, então quem importa o barrel aponta direto para a declaração e o barrel é só um nó `file` sem declarações.
+- Arestas: `extends` vem de `extends`/`with`/`implements`/`on`; `token` e `theme` quando o alvo é um nó desse tipo; `uses` no resto, incluindo referências dentro de closures. Um `Type` usado como valor (`DsButton` sem construtor, `@Story(DsButton)`) dá `uncertain: true`; uma referência certa ao mesmo alvo vence. Referências em comentários de documentação (`[DsButton]`) não contam.
+
+### Interface do `morphix_graph` (usada por `ci_graph.dart`)
+
+```text
+morphix_graph build  --root <pacote> [--include lib]... [--global Nome]...
+                     [--sha <sha>] [--sdk <dart-sdk>] [--out graph.json]
+morphix_graph impact --head <graph.json> [--base <graph.json>]
+                     [--changed <caminho>]... [--changed-from <arquivo>]
+                     [--max-depth 3] [--global Nome]... [--out impact.json]
+```
+
+- `build` precisa de `pubspec.yaml` e `.dart_tool/package_config.json` em `--root` (`flutter pub get` antes). `--include` é relativo a `--root` (padrão `lib`).
+- `impact`: caminhos de `--changed`/`--changed-from` (um por linha) são **relativos à raiz do pacote analisado**, não do repositório. Com `--base`, um símbolo mudou quando foi adicionado, removido ou mudou de hash, só nos arquivos alterados (a Base publicada pode estar à frente do merge base). Sem `--base` (MX-802), toda declaração dos arquivos alterados conta como alterada (`change: "file"`).
+- Dependentes sobem pelas arestas ao contrário até `--max-depth`, nunca através de um nó `global` (vira uma entrada em `globals`) nem de outro símbolo alterado (assim `via` lista só as causas mais próximas). Caminhos com aresta `uncertain` só são usados quando não há caminho certo.
+- Sem `--out`, o JSON vai para o stdout; logs vão para o stderr.
+- Códigos de saída: `0` sucesso, `64` argumentos errados, `65` entrada inválida (sem pubspec ou `package_config.json`, `graph.json` inválido ou com outro `schemaVersion`), `70` a análise quebrou. Qualquer código diferente de 0 vira `MX-801` no CLI.
+
+Saída de `impact` (`impact.json`, não publicada; o resumo vai para `morphix-review.json`):
+
+```json
+{
+  "schemaVersion": 1,
+  "baseAvailable": true,
+  "maxDepth": 3,
+  "changed": [{ "id": "...#DsButton", "name": "DsButton", "kind": "widget", "change": "modified", "file": "lib/...", "component": "ds_button" }],
+  "dependents": [{ "id": "...#DsCard", "name": "DsCard", "kind": "widget", "component": "ds_card", "depth": 1, "path": ["DsCard", "DsButton"], "via": ["...#DsButton"], "uncertain": false }],
+  "globals": [{ "id": "...#DsTheme", "name": "DsTheme", "reason": "changed", "path": ["DsTheme"], "components": ["ds_badge", "ds_button", "ds_card"] }],
+  "components": {
+    "ds_button": { "role": "changed", "via": [], "path": ["DsButton"], "depth": 0 },
+    "ds_card": { "role": "dependent", "via": ["ds_button"], "path": ["DsCard", "DsButton"], "depth": 1 }
+  }
+}
+```
+
+`change`: `added`, `modified`, `removed`, `file`. `globals[].reason`: `changed` (o próprio nó global mudou) ou `dependent` (um símbolo alterado chega nele, ex.: token lido pelo tema). `components` já tem a forma de `components.<id>.impact` do `morphix-review.json` (sem `visual`, que é do G2); `uncertain: true` aparece só quando verdadeiro. Os ids de `components` saem do nome da classe (mesma regra do gerador) e podem incluir widgets que não são componentes do manifest: `ci_graph.dart` filtra pelos ids do manifest do Head.
 
 ### `morphix-review.json` (sub-objeto `impact`, contrato da F0)
 
@@ -177,7 +227,7 @@ diff:
 | `packages/morphix/lib/src/ci/ci_config.dart` | `GraphConfig` (`max_depth`, `globals`, `comment_mermaid`, `consumers`); valor `affected` em `diff.scope` |
 | `packages/morphix/lib/src/ci/ci_command.dart` | Em `_review()`: depois de `gitChangedFiles`, chamar o grafo; somar dependentes aos `ids` passados ao runner quando `scope: affected`; passar `--direct-components` (alterados + dependentes estruturais) ao runner |
 | `packages/morphix/lib/src/ci/ci_diff.dart` | Função `crossImpact(structural, visualReport)` que produz `visual: changed/same/unverified/unexpected` |
-| `packages/morphix/lib/src/ci/ci_impact.dart` (novo) | Bloco `<details>` "Impacto" do comentário e o diagrama Mermaid (G2) |
+| `packages/morphix/lib/src/ci/ci_impact.dart` (novo) | Modelo `GraphImpact` que lê o `impact.json` da ferramenta (sem importar `morphix_graph`), bloco `<details>` "Impacto" do comentário e o diagrama Mermaid (G2) |
 | `tools/visual-diff/src/pixel-diff.mjs` | `resolveTargetComponentIds` aceita `scope: 'affected'` (usa só a lista recebida, sem corte alfabético) |
 | `tools/visual-diff/src/run-diff.mjs` | Novo argumento `--direct-components`: dependentes estruturais usam `min-diff-percent` em vez do limiar indireto |
 | `studio/src/components/Inspector.tsx` + novo `ImpactPanel.tsx` | Aba Impact: dependentes, caminho, status visual, link para a story |

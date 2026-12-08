@@ -1,0 +1,194 @@
+/// Command line of `morphix_graph`. Interface used by
+/// `packages/morphix/lib/src/ci/ci_graph.dart`:
+///
+/// ```text
+/// morphix_graph build  --root <pkg> [--include lib]... [--global Name]...
+///                      [--sha <sha>] [--out graph.json]
+/// morphix_graph impact --head <graph.json> [--base <graph.json>]
+///                      [--changed <path>]... [--changed-from <file>]
+///                      [--max-depth 3] [--global Name]... [--out impact.json]
+/// ```
+///
+/// Without `--out` the JSON goes to stdout. Logs go to stderr.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:args/args.dart';
+
+import 'extract.dart';
+import 'impact.dart';
+import 'model.dart';
+
+/// Success.
+const exitOk = 0;
+
+/// Wrong arguments (sysexits `EX_USAGE`).
+const exitUsage = 64;
+
+/// Bad input: missing package, pubspec or `package_config.json`, invalid
+/// graph JSON (sysexits `EX_DATAERR`).
+const exitInput = 65;
+
+/// Analysis crashed (sysexits `EX_SOFTWARE`).
+const exitFailure = 70;
+
+ArgParser _buildParser() => ArgParser()
+  ..addOption('root', help: 'Package root (with pubspec.yaml).')
+  ..addMultiOption(
+    'include',
+    defaultsTo: const ['lib'],
+    help: 'Folders analyzed, relative to --root.',
+  )
+  ..addMultiOption(
+    'global',
+    help: 'Declaration names (or ids) reported as global changes.',
+  )
+  ..addOption('sha', defaultsTo: '', help: 'Commit stored in the graph.')
+  ..addOption('sdk', help: 'Dart SDK path (default: the running SDK).')
+  ..addOption('out', help: 'Output file (default: stdout).');
+
+ArgParser _impactParser() => ArgParser()
+  ..addOption('head', help: 'Head graph.json.')
+  ..addOption('base', help: 'Base graph.json (optional).')
+  ..addMultiOption(
+    'changed',
+    help: 'Changed file, relative to the analyzed package root.',
+  )
+  ..addOption(
+    'changed-from',
+    help: 'File with one changed path per line (same rule as --changed).',
+  )
+  ..addOption('max-depth', defaultsTo: '3')
+  ..addMultiOption(
+    'global',
+    help: 'Extra declaration names (or ids) reported as global changes.',
+  )
+  ..addOption('out', help: 'Output file (default: stdout).');
+
+String get _usage =>
+    'Usage:\n'
+    '  morphix_graph build --root <pkg> [options]\n'
+    '${_buildParser().usage}\n\n'
+    '  morphix_graph impact --head <graph.json> [options]\n'
+    '${_impactParser().usage}';
+
+/// Runs the CLI and returns the exit code.
+Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
+  final stdoutSink = out ?? stdout;
+  final log = err ?? stderr;
+  if (args.isEmpty || args.first == '--help' || args.first == '-h') {
+    log.writeln(_usage);
+    return args.isEmpty ? exitUsage : exitOk;
+  }
+  final command = args.first;
+  final rest = args.sublist(1);
+  try {
+    switch (command) {
+      case 'build':
+        final a = _buildParser().parse(rest);
+        final root = a.option('root');
+        if (root == null || root.isEmpty) {
+          throw const _UsageError('build needs --root.');
+        }
+        final watch = Stopwatch()..start();
+        final graph = await buildGraph(
+          rootDir: root,
+          include: a.multiOption('include'),
+          globals: a.multiOption('global'),
+          sha: a.option('sha') ?? '',
+          sdkPath: a.option('sdk'),
+        );
+        log.writeln(
+          'morphix_graph: ${graph.nodes.length} nodes, '
+          '${graph.edges.length} edges, ${graph.errors} file(s) with errors '
+          'in ${watch.elapsedMilliseconds} ms.',
+        );
+        _write(graph.toJson(), a.option('out'), stdoutSink);
+        return exitOk;
+      case 'impact':
+        final a = _impactParser().parse(rest);
+        final headPath = a.option('head');
+        if (headPath == null || headPath.isEmpty) {
+          throw const _UsageError('impact needs --head.');
+        }
+        final maxDepth = int.tryParse(a.option('max-depth') ?? '');
+        if (maxDepth == null || maxDepth < 1) {
+          throw const _UsageError('--max-depth must be 1 or more.');
+        }
+        final basePath = a.option('base');
+        List<String>? changed;
+        final changedFrom = a.option('changed-from');
+        if (a.wasParsed('changed') || changedFrom != null) {
+          changed = [
+            ...a.multiOption('changed'),
+            if (changedFrom != null)
+              ...(await _readInput(
+                changedFrom,
+              )).split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty),
+          ];
+        }
+        final result = computeImpact(
+          head: await readGraph(headPath),
+          base: basePath == null || basePath.isEmpty
+              ? null
+              : await readGraph(basePath),
+          changedFiles: changed,
+          maxDepth: maxDepth,
+          globals: a.multiOption('global'),
+        );
+        _write(result.toJson(), a.option('out'), stdoutSink);
+        return exitOk;
+      default:
+        log.writeln('Unknown command "$command".\n\n$_usage');
+        return exitUsage;
+    }
+  } on ArgParserException catch (e) {
+    log.writeln('${e.message}\n\n$_usage');
+    return exitUsage;
+  } on _UsageError catch (e) {
+    log.writeln('morphix_graph: ${e.message}\n\n$_usage');
+    return exitUsage;
+  } on FormatException catch (e) {
+    log.writeln('morphix_graph: invalid input: ${e.message}');
+    return exitInput;
+  } on GraphInputException catch (e) {
+    log.writeln('morphix_graph: ${e.message}');
+    return exitInput;
+  } on FileSystemException catch (e) {
+    log.writeln('morphix_graph: ${e.message} (${e.path})');
+    return exitInput;
+  } on Object catch (e, st) {
+    log.writeln('morphix_graph: analysis failed: $e\n$st');
+    return exitFailure;
+  }
+}
+
+class _UsageError implements Exception {
+  const _UsageError(this.message);
+
+  final String message;
+}
+
+/// Reads a `graph.json`. Throws [FormatException] when it is not a graph.
+Future<Graph> readGraph(String path) async {
+  final json = jsonDecode(await _readInput(path));
+  if (json is! Map<String, Object?>) {
+    throw FormatException('$path is not a graph.json object.');
+  }
+  return Graph.fromJson(json);
+}
+
+Future<String> _readInput(String path) => File(path).readAsString();
+
+void _write(Map<String, Object?> json, String? path, IOSink stdoutSink) {
+  final text = '${const JsonEncoder.withIndent('  ').convert(json)}\n';
+  if (path == null || path.isEmpty) {
+    stdoutSink.write(text);
+    return;
+  }
+  File(path)
+    ..parent.createSync(recursive: true)
+    ..writeAsStringSync(text);
+}

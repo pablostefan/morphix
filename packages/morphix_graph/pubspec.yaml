@@ -1,0 +1,27 @@
+name: morphix_graph
+description: "Structural impact graph of a Flutter design system (widgets, tokens, theme) for the Morphix PR pipeline. Runs isolated from the team's app."
+version: 0.1.0
+publish_to: none
+homepage: https://github.com/pablostefan/morphix
+repository: https://github.com/pablostefan/morphix
+
+# Never a dependency of `morphix` or of the team's app: `morphix ci run`
+# generates `.dart_tool/morphix/graph/pubspec.yaml` pointing here and runs
+# `dart run morphix_graph` in that folder (docs/plans/impact-graph.md).
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  # 14.3.0 is the oldest 14.x that resolves with Dart 3.11; Flutter stable
+  # (Dart 3.14) resolves 14.7.x. Keep the upper bound on the major.
+  analyzer: ">=14.3.0 <15.0.0"
+  args: ^2.7.0
+  crypto: ^3.0.6
+  path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0
+
+executables:
+  morphix_graph: morphix_graph
