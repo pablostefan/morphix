@@ -2,6 +2,8 @@
 
 Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **Nenhum deles está implementado.**
 
+Quem implementa e com qual modelo está em [execution.md](execution.md) (Opus decide e revisa, Sonnet implementa, Haiku procura e documenta; subagentes em `.claude/agents/`).
+
 Leia primeiro [shared-foundation.md](shared-foundation.md): os três planos escrevem no mesmo `morphix.yaml`, no mesmo `report.json`, no mesmo comentário de PR e no mesmo Studio. Essa base comum define os contratos uma vez, para os planos não se atropelarem.
 
 ## Estado
@@ -63,7 +65,7 @@ Os detalhes e as correções estão em cada plano; aqui está o que muda a execu
 
 ## Como um agente deve trabalhar nestes planos
 
-- Leia [../../AGENTS.md](../../AGENTS.md) (comandos de teste e regras do repositório) e depois a base comum.
+- Leia [../../AGENTS.md](../../AGENTS.md) e [execution.md](execution.md) (divisão por modelo e formato do briefing) (comandos de teste e regras do repositório) e depois a base comum.
 - Execute uma fase por vez, na ordem acima. Cada fase tem critério de aceite e testes; não marque como pronta sem eles.
 - Mantenha os contratos da base comum. Se precisar mudar um contrato, mude primeiro [shared-foundation.md](shared-foundation.md) e depois o código.
 - Ao terminar uma fase, atualize a coluna "Estado" da tabela acima e a seção "Estado" do plano.

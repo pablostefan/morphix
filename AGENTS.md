@@ -17,7 +17,7 @@ Morphix: SDK Flutter (`@Morphix`, `@Story`, knobs, CLI `generate | init | doctor
 | `morphix_design_system/` | DS de exemplo usado para dogfooding |
 | `templates/` | Pipelines para Azure DevOps e GitLab |
 | `docs/` | Documentação (em português). `docs/ci.md` tem config, códigos `MX-xxx` e segurança |
-| `docs/plans/` | **Planos de evolução auditados e executáveis. Comece por [docs/plans/README.md](docs/plans/README.md).** |
+| `docs/plans/` | **Planos de evolução auditados e executáveis. Comece por [docs/plans/README.md](docs/plans/README.md); a divisão por modelo está em [docs/plans/execution.md](docs/plans/execution.md).** |
 
 ## Comandos
 
@@ -38,3 +38,4 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda os dois primeiros; 
 - O Studio aceita só `schemaVersion: 1` no manifest e no relatório: mudanças de formato são aditivas.
 - Erros do pipeline usam `MorphixCiError` com código `MX-xxx` (`ci_errors.dart`) e não derrubam o diff visual quando são de um eixo opcional.
 - Ferramenta ainda não lançada: sem preocupação com versionamento ou tags; documentação usa `ref: main`.
+- Subagentes do Claude Code para os planos: `.claude/agents/` (architect e reviewer em Opus, implementer em Sonnet, scout em Haiku).
