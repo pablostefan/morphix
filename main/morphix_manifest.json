@@ -57,7 +57,7 @@
         "morphix_design_system/lib/src/widgets/actions/ds_button.dart"
       ],
       "previewFiles": [
-        "morphix_ds_catalog/lib/src/stories/ds_button_stories.dart"
+        "morphix_design_system/lib/src/widgets/ds_button_stories.dart"
       ],
       "stories": [
         {
@@ -101,8 +101,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "3c2b1df49b1f42c5dc7e158156c6179e8dbfc073",
-    "shortSha": "3c2b1df49b1f",
-    "builtAt": "2026-12-07T22:51:23Z"
+    "sha": "66911debd25976cd34e78b235deaa7c7a58c09a4",
+    "shortSha": "66911debd259",
+    "builtAt": "2026-12-08T01:21:04Z"
   }
 }
