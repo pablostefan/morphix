@@ -16,12 +16,13 @@ Ligar o que o Morphix sabe que **mudou visualmente** (Base/Head/Diff, % por stor
 - **Não gerar correção de código** nesta etapa (nada de bloco `suggestion`, commit ou PR de correção).
 - IA nunca aprova nem bloqueia a PR.
 - Sem preocupação com versionamento.
+- **MCP: começar simples** (08/12/2026): A1.5 só em leitura, com poucas ferramentas. Ficar mais robusto depois, com foco em ajudar o desenvolvedor a fazer as correções necessárias (fase A4).
 
 ## Perguntas em aberto (para o Pablo)
 
 | # | Pergunta | Padrão recomendado enquanto não houver resposta |
 | --- | --- | --- |
-| 1 | MCP em leitura já no MVP (A1) ou logo depois (A1.5)? | Logo depois (A1.5): reaproveita tudo do A1 e não atrasa o MVP. |
+| 1 | MCP em leitura já no MVP (A1) ou logo depois (A1.5)? | Decidido: começar simples, A1.5 só leitura; robustez para o dev corrigir no A4. |
 | 2 | Modo padrão `on_demand` (`/morphix explain`) ou `auto` em toda PR? | `on_demand`. |
 | 3 | Só Anthropic no MVP ou já OpenAI e endpoint compatível? | Interface de provedor desde o início, uma implementação (Anthropic) no A1, `compatible` (API estilo OpenAI) no A2. |
 | 4 | Imagens para o modelo no MVP? | Não; `ai.images: false`. |
@@ -225,6 +226,23 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 - `morphix_draft_request` e `morphix_request_changes` com confirmação, validação de linha no diff e review em uma chamada.
 - Provedor `compatible`; "o que revisar"; comparação com a descrição da PR; aba Explain no Studio; conjunto de avaliação versionado em `packages/morphix/test/fixtures/explain_eval/`.
 - **Aceite:** um revisor gera, edita e publica um comentário de revisão na linha certa; sem confirmação nada é publicado; a avaliação roda em teste com respostas gravadas.
+
+### A4. MCP para o autor da PR: ajudar a corrigir (futuro, depois do A2)
+
+Direção pedida pelo Pablo: o MCP deixa de servir só ao revisor e passa a ajudar quem escreveu a PR a resolver o que o Morphix apontou. O princípio continua o mesmo: **o Morphix não escreve código**. Ele entrega ao agente de código do desenvolvedor (Claude Code, Cursor, Antigravity) o contexto exato e um jeito de verificar o resultado; quem edita o arquivo é o agente, na máquina do dev, com a revisão dele.
+
+| Ferramenta | O que faz |
+| --- | --- |
+| `morphix_pr_todo(url)` | Lista o que precisa de atenção na PR: regressões prováveis, pedidos de mudança dos revisores, divergências de Figma, dependentes afetados sem story |
+| `morphix_fix_context(url, component)` | Pacote para corrigir: valor esperado (Base, token do DS ou Figma) e valor atual, arquivo e linha, stories e temas afetados, imagens Base/Head/Diff, caminho no grafo |
+| `morphix_verify(component, story?)` | Roda o catálogo local (`dart run morphix serve` em modo headless) e compara com o Base ou o Figma, devolvendo o novo %. Fecha o ciclo "corrigi → conferi" sem esperar o CI |
+| `morphix_find_usages(symbol)` | Onde um componente ou token é usado (grafo + consumidores), antes de mudar uma API |
+| `morphix_catalog_search(query)` | Componentes e tokens existentes do DS, para o agente reutilizar em vez de criar outro (MCP do catálogo) |
+| `morphix_reply_review(thread_id, text)` | Responde ao comentário do revisor depois da correção, com confirmação do dev |
+
+**Aceite:** no playground, uma PR com padding errado sinalizada pelo Morphix é corrigida por um agente usando só `morphix_fix_context` e `morphix_verify`, e o diff volta a 0% antes do push.
+
+Pré-requisitos: A1.5 (leitura), G1 (grafo), e para `morphix_verify` um modo de captura local reaproveitando o runner (`tools/visual-diff`).
 
 ### A3. Cloud (só com demanda)
 
