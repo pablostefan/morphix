@@ -2793,3 +2793,14 @@ select:focus:not(:focus-visible) {
     padding: 0 6px;
   }
 }
+
+.knobs-warning {
+  margin: 12px 16px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
