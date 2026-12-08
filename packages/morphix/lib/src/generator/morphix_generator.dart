@@ -954,9 +954,13 @@ GeneratedComponent _previewComponent(
   Map<String, String> seenIds,
 ) {
   final raw = target.raw;
-  final base = raw.kind == RawPreviewKind.function
+  var base = raw.kind == RawPreviewKind.function
       ? raw.name
       : raw.name.replaceAll('.', '_');
+  // `bannerPreview` is shown as "Banner", not "Banner Preview".
+  if (base.length > 'Preview'.length && base.endsWith('Preview')) {
+    base = base.substring(0, base.length - 'Preview'.length);
+  }
   var id = componentIdFromClassName(base);
   if (seenIds.containsKey(id)) {
     var n = 2;

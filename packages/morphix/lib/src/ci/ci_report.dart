@@ -237,9 +237,7 @@ String buildPrComment({
     ..writeln()
     ..writeln(verdictLine(verdict))
     ..writeln()
-    ..writeln(
-      '**Base** ${ctx.baseBranch} → **Head** ${ctx.branch}',
-    )
+    ..writeln('**Base** ${ctx.baseBranch} → **Head** ${ctx.branch}')
     ..writeln();
 
   if (links.hasSite && changes.isNotEmpty) {
@@ -336,7 +334,8 @@ String buildPrComment({
         _Row(
           pct: maxPct,
           title: title,
-          line: '| **$title** | ${change.name} | $stories | $cell | $linkCell |',
+          line:
+              '| **$title** | ${change.name} | $stories | $cell | $linkCell |',
         ),
       );
     }

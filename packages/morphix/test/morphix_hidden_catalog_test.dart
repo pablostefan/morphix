@@ -85,6 +85,11 @@ void main() {
       expect(main, contains('lightTheme()'));
       expect(main, contains('darkTheme()'));
       expect(main, contains('Brand'));
+      // unnamed themes lead the brand list so they are the default brand
+      expect(
+        main.indexOf("id: 'default'"),
+        lessThan(main.indexOf("id: 'brand'")),
+      );
 
       // Nothing generated in the team's own tree.
       expect(

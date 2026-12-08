@@ -158,6 +158,16 @@ Widget dot() => const Dot();
       expect(ids, containsAll(['dot', 'dot_preview']));
     });
 
+    test('drops the Preview suffix from the component name', () {
+      File('${tempDir.path}/lib/src/widgets/b.dart').writeAsStringSync('''
+@Preview()
+Widget bannerPreview() => const Placeholder();
+''');
+      final c = runMorphixGenerator(packageDir: tempDir).components.single;
+      expect(c.id, 'banner');
+      expect(c.title, 'Banner');
+    });
+
     test('a wrapper from another file is ignored instead of breaking', () {
       File('${tempDir.path}/lib/src/widgets/p.dart').writeAsStringSync('''
 @Preview(wrapper: elsewhere)
