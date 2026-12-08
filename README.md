@@ -257,6 +257,18 @@ Widget dsButtonLongLabel(BuildContext context) =>
 
 O Morphix escaneia os `widgets_dirs` do `morphix.yaml` (ou o `lib/` do pacote) e monta o app do catálogo sozinho em `.dart_tool/morphix/catalog`. Nada disso vai para o Git: o repositório do time guarda só as anotações, o `morphix.yaml` e o workflow.
 
+### Já usa o `@Preview` do Flutter?
+
+O Morphix também lê os previews nativos (`package:flutter/widget_previews.dart`), sem nenhuma anotação nova. Funções top-level, métodos `static` e construtores sem argumentos obrigatórios com `@Preview` viram componentes do catálogo, um story por anotação:
+
+```dart
+@Preview(name: 'Light', group: 'Buttons')
+@Preview(name: 'Dark', group: 'Buttons', brightness: Brightness.dark)
+Widget primaryButton() => const PrimaryButton(label: 'Continuar');
+```
+
+Lidos: `name` (nome do story), `group` (categoria), `brightness` (tema inicial), `size` (quando é `Size(largura, altura)` literal) e `wrapper` (função pública do mesmo arquivo). Anotações customizadas que estendem `Preview` entram como um story, mas o Morphix não executa o `transform()` delas. `theme`, `textScaleFactor` e `localizations` são ignorados por enquanto.
+
 ### 3. Ver o catálogo (sem `main.dart`, sem arquivos gerados)
 
 ```bash

@@ -518,6 +518,7 @@ MorphixGenerationResult runMorphixGenerator({
   final classes = <DiscoveredMorphixClass>[];
   final stories = <DiscoveredStoryFunction>[];
   final themes = <DiscoveredThemeFunction>[];
+  final previewTargets = <DiscoveredPreviewTarget>[];
   final enums = <String, _EnumInfo>{};
   final parsedFiles = <_ParsedFile>[];
 
@@ -526,7 +527,8 @@ MorphixGenerationResult runMorphixGenerator({
     final mentionsMorphix =
         content.contains('@Morphix') ||
         content.contains('@Story') ||
-        content.contains('@MorphixTheme');
+        content.contains('@MorphixTheme') ||
+        content.contains('Preview(');
     final parsed = parseMorphixSource(content);
     for (final e in parsed.enums.entries) {
       enums.putIfAbsent(e.key, () => _EnumInfo(e.value, path));
@@ -534,6 +536,7 @@ MorphixGenerationResult runMorphixGenerator({
     if (!mentionsMorphix ||
         (parsed.classes.isEmpty &&
             parsed.stories.isEmpty &&
+            parsed.previews.isEmpty &&
             parsed.themes.isEmpty)) {
       if (parsed.enums.isNotEmpty) {
         parsedFiles.add(_ParsedFile(path, parsed));
@@ -584,10 +587,14 @@ MorphixGenerationResult runMorphixGenerator({
   for (final pf in parsedFiles) {
     if (pf.parsed.classes.isEmpty &&
         pf.parsed.stories.isEmpty &&
+        pf.parsed.previews.isEmpty &&
         pf.parsed.themes.isEmpty) {
       continue;
     }
     final file = sourceFileFor(pf.path);
+    for (final t in pf.parsed.previews) {
+      previewTargets.add(DiscoveredPreviewTarget(raw: t, file: file));
+    }
     for (final t in pf.parsed.themes) {
       themes.add(
         DiscoveredThemeFunction(
@@ -635,6 +642,7 @@ MorphixGenerationResult runMorphixGenerator({
   final build = _buildComponents(
     classes: classes,
     stories: stories,
+    previews: previewTargets,
     enums: enums,
     enumFile: enumFile,
   );
@@ -773,6 +781,7 @@ String _dartString(String value) => "'${_escapeDartSingleQuoted(value)}'";
 _BuildOutput _buildComponents({
   required List<DiscoveredMorphixClass> classes,
   required List<DiscoveredStoryFunction> stories,
+  List<DiscoveredPreviewTarget> previews = const [],
   required Map<String, _EnumInfo> enums,
   required MorphixSourceFile Function(String enumName) enumFile,
 }) {
@@ -810,6 +819,9 @@ _BuildOutput _buildComponents({
   }
   for (final s in stories) {
     uris.add(s.file.importUri);
+  }
+  for (final p in previews) {
+    uris.add(p.file.importUri);
   }
   final sortedUris = uris.toList()..sort();
   final aliases = <String, String>{
@@ -924,8 +936,88 @@ _BuildOutput _buildComponents({
     );
   }
 
+  for (final target in previews) {
+    components.add(
+      _previewComponent(target, aliases[target.file.importUri]!, seenIds),
+    );
+  }
+
   components.sort((a, b) => a.id.compareTo(b.id));
   return _BuildOutput(components, aliases);
+}
+
+/// A component for something annotated with Flutter's `@Preview`: one story
+/// per annotation.
+GeneratedComponent _previewComponent(
+  DiscoveredPreviewTarget target,
+  String alias,
+  Map<String, String> seenIds,
+) {
+  final raw = target.raw;
+  final base = raw.kind == RawPreviewKind.function
+      ? raw.name
+      : raw.name.replaceAll('.', '_');
+  var id = componentIdFromClassName(base);
+  if (seenIds.containsKey(id)) {
+    var n = 2;
+    final root = '${id}_preview';
+    id = root;
+    while (seenIds.containsKey(id)) {
+      id = '${root}_${n++}';
+    }
+  }
+  seenIds[id] = raw.name;
+
+  final call = switch (raw.kind) {
+    RawPreviewKind.function =>
+      '$alias.${raw.name}()${raw.returnsBuilder ? '(context)' : ''}',
+    RawPreviewKind.staticMethod =>
+      '$alias.${raw.owner}.${raw.name}()${raw.returnsBuilder ? '(context)' : ''}',
+    RawPreviewKind.constructor => '$alias.${raw.name}()',
+  };
+
+  final list = raw.previews.isEmpty ? const [RawPreview()] : raw.previews;
+  final stories = <GeneratedStory>[];
+  final storyIds = <String>{};
+  for (var i = 0; i < list.length; i++) {
+    final pv = list[i];
+    final name = (pv.name != null && pv.name!.trim().isNotEmpty)
+        ? pv.name!.trim()
+        : (list.length == 1 ? 'Preview' : 'Preview ${i + 1}');
+    var storyId = slugifyIdentifier(name, fallback: 'preview');
+    var n = 2;
+    final rootId = storyId;
+    while (!storyIds.add(storyId)) {
+      storyId = '$rootId-${n++}';
+    }
+    var expr = call;
+    if (pv.wrapper != null) expr = '$alias.${pv.wrapper}($expr)';
+    if (pv.width != null && pv.height != null) {
+      expr = 'SizedBox(width: ${pv.width}, height: ${pv.height}, child: $expr)';
+    }
+    stories.add(
+      GeneratedStory(
+        id: storyId,
+        name: name,
+        defaultDark: pv.dark,
+        builderExpression: expr,
+      ),
+    );
+  }
+
+  final group = list
+      .map((p) => p.group?.trim() ?? '')
+      .firstWhere((g) => g.isNotEmpty, orElse: () => '');
+  return GeneratedComponent(
+    id: id,
+    title: humanizeIdentifier(id),
+    description: '',
+    category: group.isNotEmpty ? group : 'Flutter previews',
+    tags: const <String>['flutter-preview'],
+    sourcePaths: <String>[target.file.repoPath],
+    previewFiles: const <String>[],
+    stories: stories,
+  );
 }
 
 String _storyNameFromFunction(String functionName, String className) {
@@ -1437,13 +1529,69 @@ class RawThemeFunction {
   final bool dark;
 }
 
+/// One `@Preview(...)` (Flutter's widget previewer) on a target.
+class RawPreview {
+  const RawPreview({
+    this.name,
+    this.group,
+    this.dark = false,
+    this.width,
+    this.height,
+    this.wrapper,
+  });
+
+  final String? name;
+  final String? group;
+  final bool dark;
+  final double? width;
+  final double? height;
+
+  /// Public function of the same file that wraps the previewed widget.
+  final String? wrapper;
+}
+
+enum RawPreviewKind { function, staticMethod, constructor }
+
+/// A function, static method or constructor annotated with Flutter's
+/// `@Preview`.
+class RawPreviewTarget {
+  const RawPreviewTarget({
+    required this.kind,
+    required this.name,
+    required this.previews,
+    this.owner,
+    this.returnsBuilder = false,
+  });
+
+  final RawPreviewKind kind;
+
+  /// Function or static method name; for a constructor, `Cls` or `Cls.named`.
+  final String name;
+
+  /// Class that declares the static method or constructor.
+  final String? owner;
+  final bool returnsBuilder;
+  final List<RawPreview> previews;
+}
+
+/// A [RawPreviewTarget] found in [file].
+class DiscoveredPreviewTarget {
+  const DiscoveredPreviewTarget({required this.raw, required this.file});
+
+  final RawPreviewTarget raw;
+  final MorphixSourceFile file;
+}
+
 class ParsedMorphixSource {
   const ParsedMorphixSource({
     required this.classes,
     required this.stories,
     required this.enums,
     this.themes = const <RawThemeFunction>[],
+    this.previews = const <RawPreviewTarget>[],
   });
+
+  final List<RawPreviewTarget> previews;
 
   final List<RawMorphixClass> classes;
   final List<RawStoryFunction> stories;
@@ -1460,8 +1608,11 @@ ParsedMorphixSource parseMorphixSource(String source) {
   final classes = <RawMorphixClass>[];
   final stories = <RawStoryFunction>[];
   final themes = <RawThemeFunction>[];
+  final previews = <RawPreviewTarget>[];
   final enums = <String, List<String>>{};
   var braceDepth = 0;
+  String? lastClass;
+  String? currentClass;
 
   while (!cursor.isAtEnd) {
     cursor.skipWhitespaceAndComments();
@@ -1474,6 +1625,7 @@ ParsedMorphixSource parseMorphixSource(String source) {
 
     final ch = cursor.peek();
     if (ch == '{') {
+      if (braceDepth == 0) currentClass = lastClass;
       braceDepth++;
       cursor.advance();
       continue;
@@ -1481,6 +1633,19 @@ ParsedMorphixSource parseMorphixSource(String source) {
     if (ch == '}') {
       if (braceDepth > 0) braceDepth--;
       cursor.advance();
+      continue;
+    }
+
+    if (ch == '@' &&
+        braceDepth <= 1 &&
+        _atPreviewAnnotation(cursor) &&
+        !cursor.startsWithAnnotation('Morphix')) {
+      final target = _parsePreviewTarget(
+        cursor,
+        source,
+        braceDepth == 1 ? currentClass : null,
+      );
+      if (target != null) previews.add(target);
       continue;
     }
 
@@ -1505,6 +1670,10 @@ ParsedMorphixSource parseMorphixSource(String source) {
 
     if (_isIdentStart(ch)) {
       final word = cursor.readIdentifier();
+      if (braceDepth == 0 && word == 'class') {
+        cursor.skipWhitespaceAndComments();
+        lastClass = cursor.readIdentifier();
+      }
       if (braceDepth == 0 && word == 'enum') {
         cursor.skipWhitespaceAndComments();
         final name = cursor.readIdentifier();
@@ -1530,7 +1699,154 @@ ParsedMorphixSource parseMorphixSource(String source) {
     stories: stories,
     enums: enums,
     themes: themes,
+    previews: previews,
   );
+}
+
+/// True when the cursor is on `@Preview`, `@pkg.Preview` or a custom
+/// annotation whose name ends in `Preview` (a `Preview` subclass).
+bool _atPreviewAnnotation(_DartSourceScanner cursor) {
+  final saved = cursor.pos;
+  cursor.advance();
+  final start = cursor.pos;
+  cursor.readQualifiedIdentifier();
+  final name = cursor.source.substring(start, cursor.pos);
+  cursor.pos = saved;
+  final last = name.split('.').last;
+  return last.endsWith('Preview') && last != 'MorphixPreview';
+}
+
+RawPreview _parsePreviewArgs(String? rawArgs, String source) {
+  String? name;
+  String? group;
+  var dark = false;
+  double? width;
+  double? height;
+  String? wrapper;
+  if (rawArgs != null) {
+    for (final arg in _splitTopLevel(rawArgs)) {
+      final colon = _findTopLevelColon(arg);
+      if (colon <= 0) continue;
+      final key = arg.substring(0, colon).trim();
+      final value = arg.substring(colon + 1).trim();
+      switch (key) {
+        case 'name':
+          name = _parseSingleStringExpression(value);
+        case 'group':
+          group = _parseSingleStringExpression(value);
+        case 'brightness':
+          dark = value.endsWith('Brightness.dark') || value == '.dark';
+        case 'size':
+          final m = RegExp(
+            r'^(?:const\s+)?Size\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*\)$',
+          ).firstMatch(value);
+          if (m != null) {
+            width = double.tryParse(m.group(1)!);
+            height = double.tryParse(m.group(2)!);
+          }
+        case 'wrapper':
+          // Only a public function of the same file can be called from the
+          // generated catalog.
+          if (RegExp(r'^[a-zA-Z][A-Za-z0-9_]*$').hasMatch(value) &&
+              RegExp('\\b$value\\s*\\(').hasMatch(source)) {
+            wrapper = value;
+          }
+      }
+    }
+  }
+  return RawPreview(
+    name: name,
+    group: group,
+    dark: dark,
+    width: width,
+    height: height,
+    wrapper: wrapper,
+  );
+}
+
+/// Parses stacked `@Preview` annotations and the declaration under them.
+/// Returns null when the target cannot be previewed (private, instance
+/// method, constructor with required arguments).
+RawPreviewTarget? _parsePreviewTarget(
+  _DartSourceScanner cursor,
+  String source,
+  String? owner,
+) {
+  final previews = <RawPreview>[];
+  final tokens = <String>[];
+  while (!cursor.isAtEnd) {
+    cursor.skipWhitespaceAndComments();
+    final ch = cursor.peek();
+    if (ch == '@') {
+      if (_atPreviewAnnotation(cursor)) {
+        cursor.advance();
+        cursor.readQualifiedIdentifier();
+        cursor.skipWhitespaceAndComments();
+        String? args;
+        if (cursor.peek() == '(') {
+          args = cursor.readBalancedGroup('(', ')');
+        }
+        previews.add(_parsePreviewArgs(args, source));
+      } else {
+        _skipOtherAnnotation(cursor);
+      }
+      continue;
+    }
+    if (ch == '<') {
+      cursor.readBalancedGroup('<', '>');
+      continue;
+    }
+    if (ch == '(') {
+      if (tokens.isEmpty) return null;
+      final params = cursor.readBalancedGroup('(', ')').trim();
+      final needsArgs =
+          params.isNotEmpty &&
+          (params.contains('required ') ||
+              !(params.startsWith('{') || params.startsWith('[')));
+      if (needsArgs) return null;
+      final last = tokens.last;
+      if (owner != null) {
+        if (last == owner || last.startsWith('$owner.')) {
+          if (last.split('.').any((p) => p.startsWith('_'))) return null;
+          return RawPreviewTarget(
+            kind: RawPreviewKind.constructor,
+            name: last,
+            owner: owner,
+            previews: previews,
+          );
+        }
+        if (!tokens.contains('static') || last.startsWith('_')) return null;
+        return RawPreviewTarget(
+          kind: RawPreviewKind.staticMethod,
+          name: last,
+          owner: owner,
+          returnsBuilder:
+              tokens.length >= 2 &&
+              tokens[tokens.length - 2] == 'WidgetBuilder',
+          previews: previews,
+        );
+      }
+      if (last.startsWith('_')) return null;
+      return RawPreviewTarget(
+        kind: RawPreviewKind.function,
+        name: last,
+        returnsBuilder:
+            tokens.length >= 2 && tokens[tokens.length - 2] == 'WidgetBuilder',
+        previews: previews,
+      );
+    }
+    if (_isIdentStart(ch)) {
+      final start = cursor.pos;
+      cursor.readQualifiedIdentifier();
+      final word = cursor.source.substring(start, cursor.pos);
+      if (word == 'class') return null;
+      tokens.add(word);
+      continue;
+    }
+    if (ch == '{' || ch == ';') return null;
+    cursor.advance();
+  }
+  return null;
 }
 
 RawThemeFunction _parseThemeFunction(_DartSourceScanner cursor) {

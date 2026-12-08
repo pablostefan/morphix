@@ -1,5 +1,6 @@
 ## Unreleased
 
+* Reads Flutter's native `@Preview` (top-level functions, static methods and constructors): each becomes a catalog component with one story per annotation (`name`, `group`, `brightness`, literal `size` and same-file `wrapper` are honored).
 * Hidden catalog: the catalog app is generated in `.dart_tool/morphix/catalog` and never committed. `morphix.yaml` has no `catalog_dir` anymore (new `package_dir` and `title`); `catalog_dir` keeps the old committed app working. `init` defaults to hidden mode (`--catalog-dir` opts out, `--package-dir` sets the package).
 * New `@MorphixTheme` annotation (in `morphix_annotations`) for the light/dark themes and extra brands of the catalog.
 * `doctor`, the GitHub Action and the Azure/GitLab templates follow `package_dir`. New error `MX-105` when the catalog cannot be generated.
