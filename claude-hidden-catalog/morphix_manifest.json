@@ -101,8 +101,8 @@
   "build": {
     "branch": "claude/hidden-catalog",
     "branchSlug": "claude-hidden-catalog",
-    "sha": "6bab164bd3256f5371305268008a14ab7e83a3c5",
-    "shortSha": "6bab164bd325",
-    "builtAt": "2026-12-08T01:18:22Z"
+    "sha": "8cf8f98660ac63f4c0b291460b6c54f20e45b1ab",
+    "shortSha": "8cf8f98660ac",
+    "builtAt": "2026-12-08T01:19:51Z"
   }
 }
