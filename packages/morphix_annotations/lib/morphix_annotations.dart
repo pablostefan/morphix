@@ -99,3 +99,36 @@ class Story {
   /// Whether this story prefers dark mode.
   final bool defaultDark;
 }
+
+/// Registers a theme used to render the catalog.
+///
+/// Annotate a public top-level function that takes no arguments and returns a
+/// `ThemeData`. Use it when your components need your own theme (colors,
+/// typography, extensions) instead of the default Material theme:
+///
+/// ```dart
+/// @MorphixTheme()
+/// ThemeData lightTheme() => buildLightTheme();
+///
+/// @MorphixTheme(dark: true)
+/// ThemeData darkTheme() => buildDarkTheme();
+/// ```
+///
+/// For several brands give each one a [name]; Studio then shows a brand
+/// switcher:
+///
+/// ```dart
+/// @MorphixTheme(name: 'Core')
+/// ThemeData coreLight() => ...;
+/// @MorphixTheme(name: 'Core', dark: true)
+/// ThemeData coreDark() => ...;
+/// ```
+class MorphixTheme {
+  const MorphixTheme({this.name, this.dark = false});
+
+  /// Brand name. Leave it out for the default theme of the catalog.
+  final String? name;
+
+  /// Whether this is the dark variant. Defaults to the light variant.
+  final bool dark;
+}

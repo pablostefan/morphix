@@ -56,7 +56,8 @@ runs:
           exit 1
         fi
         root="$(cd "$(dirname "$CONFIG")" && pwd)"
-        catalog="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+        catalog="$(sed -n 's/^package_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+        [[ -n "$catalog" ]] || catalog="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
         catalog="${catalog:-.}"
         echo "root=$root" >> "$GITHUB_OUTPUT"
         echo "catalog=$root/$catalog" >> "$GITHUB_OUTPUT"

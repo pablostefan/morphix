@@ -36,12 +36,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for dir in packages/morphix morphix_design_system morphix_ds_catalog; do
+          for dir in packages/morphix morphix_design_system; do
             echo "::group::$dir"
             (cd "$dir" && flutter pub get && flutter analyze && flutter test)
             echo "::endgroup::"
           done
-          (cd morphix_ds_catalog && dart run morphix generate --check)
+          (cd morphix_design_system && dart run morphix generate --check)
 
   # Dogfooding: the same action teams use, from this checkout.
   morphix:

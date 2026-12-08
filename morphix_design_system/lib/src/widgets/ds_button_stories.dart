@@ -1,7 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
-import 'package:morphix_design_system/morphix_design_system.dart';
+import 'package:morphix_annotations/morphix_annotations.dart';
+import 'actions/ds_button.dart';
 
 // As stories Primary, Secondary, Danger, Loading, Disabled e Playground do
 // DsButton são geradas a partir do construtor (veja @Morphix em ds_button.dart).

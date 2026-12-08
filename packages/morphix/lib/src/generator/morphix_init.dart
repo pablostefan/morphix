@@ -7,6 +7,7 @@ class MorphixInitResult {
     required this.skippedFiles,
     required this.detectedWidgetsDirs,
     required this.catalogDir,
+    this.packageDir = '',
     required this.defaultBranch,
     required this.workflowRef,
     this.ci = MorphixInitCi.github,
@@ -16,7 +17,12 @@ class MorphixInitResult {
   final List<String> createdFiles;
   final List<String> skippedFiles;
   final List<String> detectedWidgetsDirs;
+
+  /// Legacy catalog app folder; empty in hidden-catalog mode (the default).
   final String catalogDir;
+
+  /// Package where `dart run morphix` runs (hidden mode); empty = root.
+  final String packageDir;
   final String defaultBranch;
   final String workflowRef;
 
@@ -125,7 +131,8 @@ List<String> detectWidgetsDirs(
 /// repository when null), and optionally a starter preview catalog.
 MorphixInitResult runMorphixInit({
   required Directory rootDir,
-  String catalogDir = 'morphix_ds_catalog',
+  String? catalogDir,
+  String? packageDir,
   String defaultBranch = 'main',
   String workflowRef = 'main',
   MorphixInitCi? ci,
@@ -134,12 +141,12 @@ MorphixInitResult runMorphixInit({
 }) {
   final effectiveCi = ci ?? MorphixInitCi.detect(rootDir);
   final notes = <String>[];
-  final normalizedCatalogDir = catalogDir
-      .replaceAll('\\', '/')
-      .replaceAll(RegExp(r'^/+|/+$'), '');
-  final effectiveCatalogDir = normalizedCatalogDir.isEmpty
-      ? 'morphix_ds_catalog'
-      : normalizedCatalogDir;
+  String clean(String v) =>
+      v.replaceAll('\\', '/').replaceAll(RegExp(r'^/+|/+\$'), '');
+  // Hidden catalog is the default: only an explicit catalogDir keeps the
+  // legacy committed catalog app.
+  final effectiveCatalogDir = catalogDir == null ? '' : clean(catalogDir);
+  final hidden = effectiveCatalogDir.isEmpty;
   final effectiveBranch = defaultBranch.trim().isEmpty
       ? 'main'
       : defaultBranch.trim();
@@ -147,8 +154,17 @@ MorphixInitResult runMorphixInit({
 
   final detectedWidgetsDirs = detectWidgetsDirs(
     rootDir,
-    excludeCatalogDir: effectiveCatalogDir,
+    excludeCatalogDir: hidden ? 'morphix_ds_catalog' : effectiveCatalogDir,
   );
+
+  // Package that holds `morphix` as dev_dependency: explicit, else the
+  // package of the first widgets dir when it is not the root.
+  var effectivePackageDir = packageDir == null ? '' : clean(packageDir);
+  if (hidden && effectivePackageDir.isEmpty && packageDir == null) {
+    final first = detectedWidgetsDirs.first;
+    final idx = first.indexOf('/lib/');
+    if (idx > 0) effectivePackageDir = first.substring(0, idx);
+  }
 
   final createdFiles = <String>[];
   final skippedFiles = <String>[];
@@ -190,8 +206,7 @@ previews:
 
   writeManagedFile('morphix.yaml', '''
 # Morphix: previews e revisao visual do design system
-catalog_dir: $effectiveCatalogDir
-default_branch: $effectiveBranch
+${hidden ? '' : 'catalog_dir: $effectiveCatalogDir\n'}${effectivePackageDir.isEmpty ? '' : 'package_dir: $effectivePackageDir\n'}default_branch: $effectiveBranch
 flutter_channel: stable
 widgets_dirs:
 $widgetsYamlLines
@@ -254,12 +269,18 @@ diff:
       );
     case MorphixInitCi.none:
       notes.add(
-        'Na sua CI, rode "dart run morphix ci" dentro de $effectiveCatalogDir '
+        'Na sua CI, rode "dart run morphix ci" dentro de '
+        '${hidden ? (effectivePackageDir.isEmpty ? 'o projeto' : effectivePackageDir) : effectiveCatalogDir} '
         'com Flutter e Node.js 20+ instalados (veja docs/ci.md).',
       );
   }
 
-  if (withExample) {
+  if (withExample && hidden) {
+    writeManagedFile(
+      '${detectedWidgetsDirs.first}/sample_button.dart',
+      _sampleButtonSource,
+    );
+  } else if (withExample) {
     writeManagedFile('$effectiveCatalogDir/lib/main.dart', '''
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -281,42 +302,7 @@ Widget morphixStarterApp() {
 
     writeManagedFile(
       '$effectiveCatalogDir/lib/src/widgets/sample_button.dart',
-      '''
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
-
-/// Componente inicial gerado pelo dart run morphix init.
-///
-/// O Morphix gera as stories Default, Outlined, Disabled e Playground a partir
-/// do construtor. Para uma story extra, escreva uma funcao com
-/// @Story(SampleButton).
-@Morphix(
-  args: {'label': 'Continuar'},
-  category: 'Actions',
-  tags: ['button', 'starter'],
-)
-class SampleButton extends StatelessWidget {
-  const SampleButton({
-    required this.label,
-    this.onPressed,
-    this.outlined = false,
-    super.key,
-  });
-
-  final String label;
-  final VoidCallback? onPressed;
-  final bool outlined;
-
-  @override
-  Widget build(BuildContext context) {
-    final child = Text(label);
-    return outlined
-        ? OutlinedButton(onPressed: onPressed, child: child)
-        : FilledButton(onPressed: onPressed, child: child);
-  }
-}
-''',
+      _sampleButtonSource,
     );
   }
 
@@ -325,6 +311,7 @@ class SampleButton extends StatelessWidget {
     skippedFiles: skippedFiles,
     detectedWidgetsDirs: detectedWidgetsDirs,
     catalogDir: effectiveCatalogDir,
+    packageDir: effectivePackageDir,
     defaultBranch: effectiveBranch,
     workflowRef: effectiveRef,
     ci: effectiveCi,
@@ -407,4 +394,41 @@ String gitlabIncludeTemplate({required String ref}) =>
     '''
 include:
   - remote: https://raw.githubusercontent.com/pablostefan/morphix/$ref/templates/gitlab/morphix.gitlab-ci.yml
+''';
+
+const _sampleButtonSource = '''
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+/// Componente inicial gerado pelo dart run morphix init.
+///
+/// O Morphix gera as stories Default, Outlined, Disabled e Playground a partir
+/// do construtor. Para uma story extra, escreva uma funcao com
+/// @Story(SampleButton).
+@Morphix(
+  args: {'label': 'Continuar'},
+  category: 'Actions',
+  tags: ['button', 'starter'],
+)
+class SampleButton extends StatelessWidget {
+  const SampleButton({
+    required this.label,
+    this.onPressed,
+    this.outlined = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool outlined;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Text(label);
+    return outlined
+        ? OutlinedButton(onPressed: onPressed, child: child)
+        : FilledButton(onPressed: onPressed, child: child);
+  }
+}
 ''';

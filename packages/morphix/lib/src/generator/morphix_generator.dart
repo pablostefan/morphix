@@ -182,6 +182,33 @@ class GeneratedComponent {
   final String? figmaUrl;
 }
 
+/// A top-level function annotated with `@MorphixTheme`.
+class DiscoveredThemeFunction {
+  const DiscoveredThemeFunction({
+    required this.functionName,
+    required this.file,
+    this.name,
+    this.dark = false,
+  });
+
+  final String functionName;
+  final MorphixSourceFile file;
+
+  /// Brand name, or null for the default theme.
+  final String? name;
+  final bool dark;
+}
+
+/// A Dart package whose files the catalog imports.
+class MorphixSourcePackage {
+  const MorphixSourcePackage(this.name, this.root);
+
+  final String name;
+
+  /// Absolute path of the package folder.
+  final String root;
+}
+
 class MorphixGenerationResult {
   const MorphixGenerationResult({
     required this.components,
@@ -189,7 +216,15 @@ class MorphixGenerationResult {
     required this.manifestJsonContent,
     required this.catalogOutOfSync,
     required this.manifestOutOfSync,
+    this.themes = const <DiscoveredThemeFunction>[],
+    this.packages = const <MorphixSourcePackage>[],
   });
+
+  /// `@MorphixTheme` functions found while scanning.
+  final List<DiscoveredThemeFunction> themes;
+
+  /// Packages the generated catalog imports (only filled in hidden mode).
+  final List<MorphixSourcePackage> packages;
 
   final List<GeneratedComponent> components;
   final String catalogDartContent;
@@ -435,15 +470,21 @@ List<File> _listDartFiles(Directory dir) {
 /// `morphix.yaml` for `@Morphix` classes and `@Story` functions, then
 /// generates (or checks) `lib/morphix_catalog.g.dart` and
 /// `web/morphix_manifest.json`.
+///
+/// With [hiddenCatalog] the catalog package is generated (see
+/// `morphix_hidden_catalog.dart`): its own `lib/` is not scanned, the
+/// pubspec is not checked and the packages the catalog must depend on are
+/// returned in [MorphixGenerationResult.packages].
 MorphixGenerationResult runMorphixGenerator({
   required Directory packageDir,
   bool checkOnly = false,
   String? repoRoot,
   List<String>? widgetsDirs,
+  bool hiddenCatalog = false,
 }) {
   final catalogRoot = _canonical(packageDir.path);
   final libDir = Directory('$catalogRoot/lib');
-  if (!libDir.existsSync()) {
+  if (!hiddenCatalog && !libDir.existsSync()) {
     throw MorphixGeneratorException(
       'Diretorio lib/ nao encontrado em ${packageDir.path}.',
     );
@@ -455,8 +496,10 @@ MorphixGenerationResult runMorphixGenerator({
   final dirs = widgetsDirs ?? readWidgetsDirs(root);
 
   final filesByPath = <String, File>{};
-  for (final f in _listDartFiles(libDir)) {
-    filesByPath[_canonical(f.path)] = f;
+  if (!hiddenCatalog) {
+    for (final f in _listDartFiles(libDir)) {
+      filesByPath[_canonical(f.path)] = f;
+    }
   }
   for (final rel in dirs) {
     final dir = Directory(rel.startsWith('/') ? rel : '$root/$rel');
@@ -474,19 +517,24 @@ MorphixGenerationResult runMorphixGenerator({
 
   final classes = <DiscoveredMorphixClass>[];
   final stories = <DiscoveredStoryFunction>[];
+  final themes = <DiscoveredThemeFunction>[];
   final enums = <String, _EnumInfo>{};
   final parsedFiles = <_ParsedFile>[];
 
   for (final path in sortedPaths) {
     final content = filesByPath[path]!.readAsStringSync();
     final mentionsMorphix =
-        content.contains('@Morphix') || content.contains('@Story');
+        content.contains('@Morphix') ||
+        content.contains('@Story') ||
+        content.contains('@MorphixTheme');
     final parsed = parseMorphixSource(content);
     for (final e in parsed.enums.entries) {
       enums.putIfAbsent(e.key, () => _EnumInfo(e.value, path));
     }
     if (!mentionsMorphix ||
-        (parsed.classes.isEmpty && parsed.stories.isEmpty)) {
+        (parsed.classes.isEmpty &&
+            parsed.stories.isEmpty &&
+            parsed.themes.isEmpty)) {
       if (parsed.enums.isNotEmpty) {
         parsedFiles.add(_ParsedFile(path, parsed));
       }
@@ -495,9 +543,11 @@ MorphixGenerationResult runMorphixGenerator({
     parsedFiles.add(_ParsedFile(path, parsed));
   }
 
+  final usedPackages = <String, MorphixSourcePackage>{};
+
   MorphixSourceFile sourceFileFor(String path) {
     final repoPath = _relativeTo(path, root);
-    if (path.startsWith('$catalogRoot/lib/')) {
+    if (!hiddenCatalog && path.startsWith('$catalogRoot/lib/')) {
       return MorphixSourceFile(
         importUri: path.substring('$catalogRoot/lib/'.length),
         repoPath: repoPath,
@@ -510,7 +560,11 @@ MorphixGenerationResult runMorphixGenerator({
         'entao o catalogo nao consegue importa-lo.',
       );
     }
-    if (pkg.root != catalogRoot &&
+    if (hiddenCatalog) {
+      usedPackages[pkg.name] = MorphixSourcePackage(pkg.name, pkg.root);
+    }
+    if (!hiddenCatalog &&
+        pkg.root != catalogRoot &&
         !RegExp(
           '^\\s+${pkg.name}\\s*:',
           multiLine: true,
@@ -528,8 +582,22 @@ MorphixGenerationResult runMorphixGenerator({
   }
 
   for (final pf in parsedFiles) {
-    if (pf.parsed.classes.isEmpty && pf.parsed.stories.isEmpty) continue;
+    if (pf.parsed.classes.isEmpty &&
+        pf.parsed.stories.isEmpty &&
+        pf.parsed.themes.isEmpty) {
+      continue;
+    }
     final file = sourceFileFor(pf.path);
+    for (final t in pf.parsed.themes) {
+      themes.add(
+        DiscoveredThemeFunction(
+          functionName: t.functionName,
+          file: file,
+          name: t.name,
+          dark: t.dark,
+        ),
+      );
+    }
     for (final c in pf.parsed.classes) {
       classes.add(
         DiscoveredMorphixClass(
@@ -601,6 +669,9 @@ MorphixGenerationResult runMorphixGenerator({
     manifestJsonContent: manifestJson,
     catalogOutOfSync: catalogOutOfSync,
     manifestOutOfSync: manifestOutOfSync,
+    themes: themes,
+    packages: usedPackages.values.toList()
+      ..sort((a, b) => a.name.compareTo(b.name)),
   );
 }
 
@@ -1287,15 +1358,30 @@ class RawStoryFunction {
 }
 
 /// Everything the generator needs from one Dart file.
+/// A function found under `@MorphixTheme`.
+class RawThemeFunction {
+  const RawThemeFunction({
+    required this.functionName,
+    this.name,
+    this.dark = false,
+  });
+
+  final String functionName;
+  final String? name;
+  final bool dark;
+}
+
 class ParsedMorphixSource {
   const ParsedMorphixSource({
     required this.classes,
     required this.stories,
     required this.enums,
+    this.themes = const <RawThemeFunction>[],
   });
 
   final List<RawMorphixClass> classes;
   final List<RawStoryFunction> stories;
+  final List<RawThemeFunction> themes;
 
   /// Enum name -> value names, in declaration order.
   final Map<String, List<String>> enums;
@@ -1307,6 +1393,7 @@ ParsedMorphixSource parseMorphixSource(String source) {
   final cursor = _DartSourceScanner(source);
   final classes = <RawMorphixClass>[];
   final stories = <RawStoryFunction>[];
+  final themes = <RawThemeFunction>[];
   final enums = <String, List<String>>{};
   var braceDepth = 0;
 
@@ -1345,6 +1432,11 @@ ParsedMorphixSource parseMorphixSource(String source) {
       continue;
     }
 
+    if (braceDepth == 0 && cursor.startsWithAnnotation('MorphixTheme')) {
+      themes.add(_parseThemeFunction(cursor));
+      continue;
+    }
+
     if (_isIdentStart(ch)) {
       final word = cursor.readIdentifier();
       if (braceDepth == 0 && word == 'enum') {
@@ -1367,7 +1459,68 @@ ParsedMorphixSource parseMorphixSource(String source) {
     cursor.advance();
   }
 
-  return ParsedMorphixSource(classes: classes, stories: stories, enums: enums);
+  return ParsedMorphixSource(
+    classes: classes,
+    stories: stories,
+    enums: enums,
+    themes: themes,
+  );
+}
+
+RawThemeFunction _parseThemeFunction(_DartSourceScanner cursor) {
+  cursor.expect('@MorphixTheme');
+  cursor.skipWhitespaceAndComments();
+  String? name;
+  var dark = false;
+  if (cursor.peek() == '(') {
+    for (final arg in _splitTopLevel(cursor.readBalancedGroup('(', ')'))) {
+      final colon = _findTopLevelColon(arg);
+      if (colon <= 0) continue;
+      final key = arg.substring(0, colon).trim();
+      final value = arg.substring(colon + 1).trim();
+      if (key == 'name') name = _parseSingleStringExpression(value);
+      if (key == 'dark') dark = value == 'true';
+    }
+  }
+  final tokens = <String>[];
+  while (!cursor.isAtEnd) {
+    cursor.skipWhitespaceAndComments();
+    final ch = cursor.peek();
+    if (ch == '@') {
+      _skipOtherAnnotation(cursor);
+      continue;
+    }
+    if (ch == '<') {
+      cursor.readBalancedGroup('<', '>');
+      continue;
+    }
+    if (ch == '(') {
+      if (tokens.isEmpty) break;
+      final fnName = tokens.last;
+      if (fnName.startsWith('_')) {
+        throw MorphixGeneratorException(
+          'A funcao "$fnName" com @MorphixTheme e privada. Remova o "_" '
+          'inicial.',
+        );
+      }
+      return RawThemeFunction(functionName: fnName, name: name, dark: dark);
+    }
+    if (_isIdentStart(ch)) {
+      final word = cursor.readIdentifier();
+      if (word == 'class') {
+        throw MorphixGeneratorException(
+          '@MorphixTheme vai em funcoes top-level que retornam ThemeData.',
+        );
+      }
+      tokens.add(word);
+      continue;
+    }
+    if (ch == '{' || ch == ';') break;
+    cursor.advance();
+  }
+  throw MorphixGeneratorException(
+    'Nenhuma funcao encontrada apos @MorphixTheme.',
+  );
 }
 
 List<String> _parseEnumValues(String body) {

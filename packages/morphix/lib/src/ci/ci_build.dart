@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../generator/morphix_generator.dart';
+import '../generator/morphix_hidden_catalog.dart';
+import 'ci_config.dart';
 import 'ci_errors.dart';
 import 'ci_process.dart';
 
@@ -25,6 +27,31 @@ class BuildStamp {
 /// prepares the output for hosting under `<baseHref>`.
 ///
 /// Returns the directory with the ready-to-host build.
+/// Returns the catalog app to build for the checkout at [rootDir]: the
+/// team's own (`catalog_dir`) or, when the catalog is hidden, one generated
+/// under `.dart_tool/morphix/catalog` from the annotations.
+String prepareCatalog(MorphixCiConfig config, {String? rootDir}) {
+  final root = rootDir ?? config.rootDir;
+  if (!config.hiddenCatalog) {
+    return '$root/${config.catalogDir}';
+  }
+  logStep('Generating the catalog from ${config.widgetsDirs.join(', ')}');
+  try {
+    final hidden = materializeHiddenCatalog(
+      rootDir: root,
+      widgetsDirs: config.widgetsDirs,
+      title: config.title,
+    );
+    logInfo('${hidden.result.components.length} component(s) found.');
+    return hidden.dir.path;
+  } on MorphixGeneratorException catch (e) {
+    throw MorphixCiError.of(
+      MorphixCiCode.catalogGenerationFailed,
+      detail: e.message,
+    );
+  }
+}
+
 Future<Directory> buildCatalogWeb({
   required String catalogPath,
   required String baseHref,

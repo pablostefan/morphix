@@ -22,6 +22,13 @@ enum MorphixCiCode {
     'Generated catalog files are out of date.',
     'Run "dart run morphix generate" in the catalog and commit the result.',
   ),
+  catalogGenerationFailed(
+    'MX-105',
+    'Generating the catalog from the annotations failed.',
+    'Read the message above: annotate widgets with @Morphix(), or fix '
+        'widgets_dirs in morphix.yaml. "dart run morphix generate" shows the '
+        'same error locally.',
+  ),
   buildFailed(
     'MX-201',
     'flutter build web failed.',

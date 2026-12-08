@@ -185,9 +185,10 @@ class CiRunner {
   /// Builds the catalog of the checked-out commit into [dest].
   Future<Directory> _buildHead(Directory dest) async {
     final web = await buildCatalogWeb(
-      catalogPath: config.catalogPath,
+      catalogPath: prepareCatalog(config),
       baseHref: target.baseHref(ctx.branchSlug),
       stamp: _stamp(ctx.branch, ctx.sha),
+      checkGenerated: !config.hiddenCatalog,
     );
     deleteIfExists(dest.path);
     copyDirectory(web, dest);
@@ -448,9 +449,8 @@ class CiRunner {
         workingDirectory: config.rootDir,
         failCode: MorphixCiCode.baseBuildFailed,
       );
-      final rel = config.catalogPath.substring(config.rootDir.length);
       final web = await buildCatalogWeb(
-        catalogPath: '$tree$rel',
+        catalogPath: prepareCatalog(config, rootDir: tree),
         baseHref: target.baseHref(ctx.baseSlug),
         stamp: _stamp(ctx.baseBranch, sha),
         checkGenerated: false,

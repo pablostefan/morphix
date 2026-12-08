@@ -3,6 +3,7 @@ import 'dart:io';
 import '../ci/ci_config.dart';
 import '../ci/ci_errors.dart';
 import 'morphix_generator.dart';
+import 'morphix_hidden_catalog.dart';
 
 /// Diagnostic check severity reported by [runMorphixDoctor].
 enum MorphixCheckSeverity { ok, warning, error }
@@ -59,6 +60,7 @@ class MorphixDoctorReport {
 class _ParsedMorphixYaml {
   _ParsedMorphixYaml({
     this.catalogDir = '',
+    this.packageDir = '',
     this.defaultBranch = 'main',
     this.flutterChannel = 'stable',
     this.widgetsDirs = const <String>[],
@@ -71,6 +73,7 @@ class _ParsedMorphixYaml {
   });
 
   final String catalogDir;
+  final String packageDir;
   final String defaultBranch;
   final String flutterChannel;
   final List<String> widgetsDirs;
@@ -111,6 +114,7 @@ String _stripInlineComment(String line) {
 
 _ParsedMorphixYaml _parseMorphixYaml(String content) {
   var catalogDir = '';
+  var packageDir = '';
   var defaultBranch = 'main';
   var flutterChannel = 'stable';
   final widgetsDirs = <String>[];
@@ -164,6 +168,8 @@ _ParsedMorphixYaml _parseMorphixYaml(String content) {
         switch (key) {
           case 'catalog_dir':
             catalogDir = val.replaceAll(RegExp(r'/+$'), '');
+          case 'package_dir':
+            packageDir = val.replaceAll(RegExp(r'/+$'), '');
           case 'default_branch':
             if (val.isNotEmpty) defaultBranch = val;
           case 'flutter_channel':
@@ -217,6 +223,7 @@ _ParsedMorphixYaml _parseMorphixYaml(String content) {
 
   return _ParsedMorphixYaml(
     catalogDir: catalogDir,
+    packageDir: packageDir,
     defaultBranch: defaultBranch,
     flutterChannel: flutterChannel,
     widgetsDirs: widgetsDirs,
@@ -263,18 +270,7 @@ MorphixDoctorReport runMorphixDoctor({
   }
 
   final config = _parseMorphixYaml(configFile.readAsStringSync());
-  if (config.catalogDir.isEmpty) {
-    checks.add(
-      MorphixDoctorCheck(
-        id: 'config',
-        title: 'Arquivo de configuracao ($configPath)',
-        severity: MorphixCheckSeverity.error,
-        detail: '"catalog_dir" esta vazio ou ausente em $configPath.',
-        hint: 'Defina "catalog_dir: morphix_ds_catalog" em $configPath.',
-      ),
-    );
-    return MorphixDoctorReport(rootDir: rootDir.path, checks: checks);
-  }
+  final hiddenMode = config.catalogDir.isEmpty;
 
   final themesSummary = config.diffThemes.isNotEmpty
       ? config.diffThemes.join('+')
@@ -288,7 +284,7 @@ MorphixDoctorReport runMorphixDoctor({
       title: 'Arquivo de configuracao ($configPath)',
       severity: MorphixCheckSeverity.ok,
       detail:
-          'catalog_dir=${config.catalogDir}, default_branch=${config.defaultBranch}, channel=${config.flutterChannel}, $diffSummary.',
+          '${hiddenMode ? 'catalogo escondido (.dart_tool)' : 'catalog_dir=${config.catalogDir}'}, default_branch=${config.defaultBranch}, channel=${config.flutterChannel}, $diffSummary.',
     ),
   );
 
@@ -375,148 +371,152 @@ MorphixDoctorReport runMorphixDoctor({
     }
   }
 
-  // 3. catalog_pubspec
-  final catalogDir = Directory(_joinPath(rootDir.path, config.catalogDir));
-  final pubspecFile = File(_joinPath(catalogDir.path, 'pubspec.yaml'));
-  if (!catalogDir.existsSync() || !pubspecFile.existsSync()) {
-    checks.add(
-      MorphixDoctorCheck(
-        id: 'catalog_pubspec',
-        title: 'Pacote do catalogo (${config.catalogDir})',
-        severity: MorphixCheckSeverity.error,
-        detail: '${config.catalogDir}/pubspec.yaml nao encontrado.',
-        hint:
-            'Crie o app Flutter do catalogo ou ajuste catalog_dir em $configPath.',
-      ),
-    );
+  // 3. catalog (hidden mode generates it; legacy checks the committed app)
+  if (hiddenMode) {
+    checks.addAll(_checkHiddenCatalog(rootDir, config));
   } else {
-    final pubspecContent = pubspecFile.readAsStringSync();
-    final hasMorphixDep = RegExp(
-      r'^\s*morphix\s*:',
-      multiLine: true,
-    ).hasMatch(pubspecContent);
-    if (!hasMorphixDep) {
+    final catalogDir = Directory(_joinPath(rootDir.path, config.catalogDir));
+    final pubspecFile = File(_joinPath(catalogDir.path, 'pubspec.yaml'));
+    if (!catalogDir.existsSync() || !pubspecFile.existsSync()) {
       checks.add(
         MorphixDoctorCheck(
           id: 'catalog_pubspec',
           title: 'Pacote do catalogo (${config.catalogDir})',
-          severity: MorphixCheckSeverity.warning,
-          detail:
-              '${config.catalogDir}/pubspec.yaml encontrado, mas a dependencia "morphix:" nao foi detectada.',
+          severity: MorphixCheckSeverity.error,
+          detail: '${config.catalogDir}/pubspec.yaml nao encontrado.',
           hint:
-              'Adicione "morphix" nas dependencias de ${config.catalogDir}/pubspec.yaml.',
+              'Crie o app Flutter do catalogo ou ajuste catalog_dir em $configPath.',
         ),
       );
     } else {
-      checks.add(
-        MorphixDoctorCheck(
-          id: 'catalog_pubspec',
-          title: 'Pacote do catalogo (${config.catalogDir})',
-          severity: MorphixCheckSeverity.ok,
-          detail:
-              '${config.catalogDir}/pubspec.yaml configurado com dependencia morphix.',
-        ),
-      );
-    }
-  }
-
-  // 4. web_enabled
-  final webIndex = File(_joinPath(catalogDir.path, 'web/index.html'));
-  if (!webIndex.existsSync()) {
-    checks.add(
-      MorphixDoctorCheck(
-        id: 'web_enabled',
-        title: 'Suporte Flutter Web',
-        severity: MorphixCheckSeverity.error,
-        detail: '${config.catalogDir}/web/index.html nao encontrado.',
-        hint:
-            'Execute "cd ${config.catalogDir} && flutter create --platforms=web ."',
-      ),
-    );
-  } else {
-    checks.add(
-      MorphixDoctorCheck(
-        id: 'web_enabled',
-        title: 'Suporte Flutter Web',
-        severity: MorphixCheckSeverity.ok,
-        detail: '${config.catalogDir}/web/index.html presente.',
-      ),
-    );
-  }
-
-  // 5. registry_sync
-  if (!Directory(_joinPath(catalogDir.path, 'lib')).existsSync()) {
-    checks.add(
-      MorphixDoctorCheck(
-        id: 'registry_sync',
-        title: 'Sincronizacao de catalogo & manifesto',
-        severity: MorphixCheckSeverity.error,
-        detail: 'Diretorio ${config.catalogDir}/lib nao encontrado.',
-        hint:
-            'Crie o app de catalogo em ${config.catalogDir} (ou use --with-example no init).',
-      ),
-    );
-  } else {
-    try {
-      final gen = runMorphixGenerator(
-        packageDir: catalogDir,
-        checkOnly: true,
-        repoRoot: rootDir.path,
-        widgetsDirs: config.widgetsDirs,
-      );
-      final storiesTotal = gen.components.fold<int>(
-        0,
-        (acc, comp) => acc + comp.stories.length,
-      );
-      if (gen.components.isEmpty) {
+      final pubspecContent = pubspecFile.readAsStringSync();
+      final hasMorphixDep = RegExp(
+        r'^\s*morphix\s*:',
+        multiLine: true,
+      ).hasMatch(pubspecContent);
+      if (!hasMorphixDep) {
         checks.add(
           MorphixDoctorCheck(
-            id: 'registry_sync',
-            title: 'Sincronizacao de catalogo & manifesto',
+            id: 'catalog_pubspec',
+            title: 'Pacote do catalogo (${config.catalogDir})',
             severity: MorphixCheckSeverity.warning,
             detail:
-                'Nenhuma classe com @Morphix encontrada em ${config.catalogDir}/lib nem nos widgets_dirs.',
+                '${config.catalogDir}/pubspec.yaml encontrado, mas a dependencia "morphix:" nao foi detectada.',
             hint:
-                'Adicione @Morphix() na classe do widget ou rode "dart run morphix init --with-example".',
-          ),
-        );
-      } else if (!gen.isInSync) {
-        final outOfSyncFiles = <String>[
-          if (gen.catalogOutOfSync) 'lib/morphix_catalog.g.dart',
-          if (gen.manifestOutOfSync) 'web/morphix_manifest.json',
-        ];
-        checks.add(
-          MorphixDoctorCheck(
-            id: 'registry_sync',
-            title: 'Sincronizacao de catalogo & manifesto',
-            severity: MorphixCheckSeverity.error,
-            detail: 'Desatualizado ou ausente: ${outOfSyncFiles.join(', ')}.',
-            hint:
-                'Execute "cd ${config.catalogDir} && dart run morphix generate".',
+                'Adicione "morphix" nas dependencias de ${config.catalogDir}/pubspec.yaml.',
           ),
         );
       } else {
         checks.add(
           MorphixDoctorCheck(
-            id: 'registry_sync',
-            title: 'Sincronizacao de catalogo & manifesto',
+            id: 'catalog_pubspec',
+            title: 'Pacote do catalogo (${config.catalogDir})',
             severity: MorphixCheckSeverity.ok,
             detail:
-                '${gen.components.length} componente(s) e $storiesTotal story(ies) sincronizados.',
+                '${config.catalogDir}/pubspec.yaml configurado com dependencia morphix.',
           ),
         );
       }
-    } on MorphixGeneratorException catch (e) {
+    }
+
+    // 4. web_enabled
+    final webIndex = File(_joinPath(catalogDir.path, 'web/index.html'));
+    if (!webIndex.existsSync()) {
+      checks.add(
+        MorphixDoctorCheck(
+          id: 'web_enabled',
+          title: 'Suporte Flutter Web',
+          severity: MorphixCheckSeverity.error,
+          detail: '${config.catalogDir}/web/index.html nao encontrado.',
+          hint:
+              'Execute "cd ${config.catalogDir} && flutter create --platforms=web ."',
+        ),
+      );
+    } else {
+      checks.add(
+        MorphixDoctorCheck(
+          id: 'web_enabled',
+          title: 'Suporte Flutter Web',
+          severity: MorphixCheckSeverity.ok,
+          detail: '${config.catalogDir}/web/index.html presente.',
+        ),
+      );
+    }
+
+    // 5. registry_sync
+    if (!Directory(_joinPath(catalogDir.path, 'lib')).existsSync()) {
       checks.add(
         MorphixDoctorCheck(
           id: 'registry_sync',
           title: 'Sincronizacao de catalogo & manifesto',
           severity: MorphixCheckSeverity.error,
-          detail: e.message,
+          detail: 'Diretorio ${config.catalogDir}/lib nao encontrado.',
           hint:
-              'Corrija as anotacoes @Morphix / @Story e rode "dart run morphix generate".',
+              'Crie o app de catalogo em ${config.catalogDir} (ou use --with-example no init).',
         ),
       );
+    } else {
+      try {
+        final gen = runMorphixGenerator(
+          packageDir: catalogDir,
+          checkOnly: true,
+          repoRoot: rootDir.path,
+          widgetsDirs: config.widgetsDirs,
+        );
+        final storiesTotal = gen.components.fold<int>(
+          0,
+          (acc, comp) => acc + comp.stories.length,
+        );
+        if (gen.components.isEmpty) {
+          checks.add(
+            MorphixDoctorCheck(
+              id: 'registry_sync',
+              title: 'Sincronizacao de catalogo & manifesto',
+              severity: MorphixCheckSeverity.warning,
+              detail:
+                  'Nenhuma classe com @Morphix encontrada em ${config.catalogDir}/lib nem nos widgets_dirs.',
+              hint:
+                  'Adicione @Morphix() na classe do widget ou rode "dart run morphix init --with-example".',
+            ),
+          );
+        } else if (!gen.isInSync) {
+          final outOfSyncFiles = <String>[
+            if (gen.catalogOutOfSync) 'lib/morphix_catalog.g.dart',
+            if (gen.manifestOutOfSync) 'web/morphix_manifest.json',
+          ];
+          checks.add(
+            MorphixDoctorCheck(
+              id: 'registry_sync',
+              title: 'Sincronizacao de catalogo & manifesto',
+              severity: MorphixCheckSeverity.error,
+              detail: 'Desatualizado ou ausente: ${outOfSyncFiles.join(', ')}.',
+              hint:
+                  'Execute "cd ${config.catalogDir} && dart run morphix generate".',
+            ),
+          );
+        } else {
+          checks.add(
+            MorphixDoctorCheck(
+              id: 'registry_sync',
+              title: 'Sincronizacao de catalogo & manifesto',
+              severity: MorphixCheckSeverity.ok,
+              detail:
+                  '${gen.components.length} componente(s) e $storiesTotal story(ies) sincronizados.',
+            ),
+          );
+        }
+      } on MorphixGeneratorException catch (e) {
+        checks.add(
+          MorphixDoctorCheck(
+            id: 'registry_sync',
+            title: 'Sincronizacao de catalogo & manifesto',
+            severity: MorphixCheckSeverity.error,
+            detail: e.message,
+            hint:
+                'Corrija as anotacoes @Morphix / @Story e rode "dart run morphix generate".',
+          ),
+        );
+      }
     }
   }
 
@@ -524,6 +524,85 @@ MorphixDoctorReport runMorphixDoctor({
   checks.add(_checkCiPipeline(rootDir, previewsTarget));
 
   return MorphixDoctorReport(rootDir: rootDir.path, checks: checks);
+}
+
+List<MorphixDoctorCheck> _checkHiddenCatalog(
+  Directory rootDir,
+  _ParsedMorphixYaml config,
+) {
+  final checks = <MorphixDoctorCheck>[];
+  final pkgPath = config.packageDir.isEmpty
+      ? rootDir.path
+      : _joinPath(rootDir.path, config.packageDir);
+  final where = config.packageDir.isEmpty
+      ? 'pubspec.yaml'
+      : '${config.packageDir}/pubspec.yaml';
+  final pubspec = File(_joinPath(pkgPath, 'pubspec.yaml'));
+  if (!pubspec.existsSync()) {
+    checks.add(
+      MorphixDoctorCheck(
+        id: 'catalog_package',
+        title: 'Pacote com o Morphix ($where)',
+        severity: MorphixCheckSeverity.error,
+        detail: '$where nao encontrado.',
+        hint:
+            'Ajuste "package_dir" no morphix.yaml para o pacote que tem morphix como dev_dependency.',
+      ),
+    );
+    return checks;
+  }
+  final text = pubspec.readAsStringSync();
+  final missing = [
+    if (!RegExp(r'^\s+morphix:', multiLine: true).hasMatch(text)) 'morphix',
+    if (!RegExp(r'^\s+morphix_annotations:', multiLine: true).hasMatch(text))
+      'morphix_annotations',
+  ];
+  checks.add(
+    MorphixDoctorCheck(
+      id: 'catalog_package',
+      title: 'Pacote com o Morphix ($where)',
+      severity: missing.isEmpty
+          ? MorphixCheckSeverity.ok
+          : MorphixCheckSeverity.error,
+      detail: missing.isEmpty
+          ? 'morphix e morphix_annotations declarados.'
+          : 'Faltando em $where: ${missing.join(', ')}.',
+      hint: missing.isEmpty
+          ? null
+          : 'Adicione ${missing.join(' e ')} em dev_dependencies e rode "dart pub get".',
+    ),
+  );
+  try {
+    final dirs = config.widgetsDirs;
+    final catalog = materializeHiddenCatalog(
+      rootDir: rootDir.path,
+      widgetsDirs: dirs,
+    );
+    final stories = catalog.result.components.fold<int>(
+      0,
+      (acc, c) => acc + c.stories.length,
+    );
+    checks.add(
+      MorphixDoctorCheck(
+        id: 'registry_sync',
+        title: 'Catalogo gerado a partir das anotacoes',
+        severity: MorphixCheckSeverity.ok,
+        detail:
+            '${catalog.result.components.length} componente(s) e $stories story(ies) encontrados (catalogo em .dart_tool, fora do Git).',
+      ),
+    );
+  } on MorphixGeneratorException catch (e) {
+    checks.add(
+      MorphixDoctorCheck(
+        id: 'registry_sync',
+        title: 'Catalogo gerado a partir das anotacoes',
+        severity: MorphixCheckSeverity.error,
+        detail: e.message,
+        hint: 'Anote widgets com @Morphix (ou @Story) e confira widgets_dirs.',
+      ),
+    );
+  }
+  return checks;
 }
 
 String _readIfExists(String path) {
