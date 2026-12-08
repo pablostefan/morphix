@@ -255,40 +255,36 @@ Widget dsButtonLongLabel(BuildContext context) =>
     DsButton(label: 'Confirmar e continuar para o pagamento', onPressed: () {});
 ```
 
-O catálogo escaneia o próprio `lib/` e os `widgets_dirs` do `morphix.yaml`.
+O Morphix escaneia os `widgets_dirs` do `morphix.yaml` (ou o `lib/` do pacote) e monta o app do catálogo sozinho em `.dart_tool/morphix/catalog`. Nada disso vai para o Git: o repositório do time guarda só as anotações, o `morphix.yaml` e o workflow.
 
-### 3. Gerar o catálogo e configurar `main.dart` (com suporte opcional Multi-Brand)
+### 3. Ver o catálogo (sem `main.dart`, sem arquivos gerados)
 
 ```bash
-dart run morphix generate   # ou: dart run morphix serve (gera e abre no Chrome)
+dart run morphix serve      # gera o catálogo escondido e abre no Chrome
+dart run morphix generate   # só regenera (útil para conferir se há erro nas anotações)
 ```
+
+Os temas do catálogo também saem de anotações. Sem `@MorphixTheme` o catálogo usa o tema padrão do Material:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
-import 'morphix_catalog.g.dart';
+@MorphixTheme()               // tema claro do catálogo
+ThemeData lightTheme() => buildLightTheme();
 
-void main() {
-  runApp(
-    MorphixApp(
-      title: 'My DS Catalog',
-      components: morphixGeneratedComponents,
-      // Opcional: seletor de marca/tema sincronizado no catálogo local e no Studio
-      // themePresets: [
-      //   MorphixThemePreset(id: 'core', name: 'Core', lightTheme: coreLight, darkTheme: coreDark),
-      //   MorphixThemePreset(id: 'alt', name: 'Alt Brand', lightTheme: altLight),
-      // ],
-    ),
-  );
-}
+@MorphixTheme(dark: true)     // tema escuro
+ThemeData darkTheme() => buildDarkTheme();
+
+@MorphixTheme(name: 'Alt Brand') // marca extra no seletor (multi-brand)
+ThemeData altBrandTheme() => buildAltTheme();
 ```
+
+> Anotação nova exige reiniciar o `serve`: o hot reload não relê os arquivos.
+> O app de catálogo versionado continua suportado com `catalog_dir:` no `morphix.yaml` e `init --catalog-dir`.
 
 ### 4. Gerar a CI e validar com `morphix doctor`
 
 ```bash
 dart run morphix init --with-example     # detecta GitHub, Azure ou GitLab (ou --ci <nome>)
-cd morphix_ds_catalog && dart run morphix generate
-cd .. && dart run morphix doctor
+dart run morphix doctor
 ```
 
 Toda a pipeline está na CLI `dart run morphix ci`, então ela roda na CI do próprio time. No GitHub, o arquivo gerado chama a Action:
@@ -312,14 +308,11 @@ Para Azure Pipelines e GitLab CI há templates prontos em `templates/`. Os previ
 ## Configuração (`morphix.yaml`)
 
 ```yaml
-catalog_dir: morphix_ds_catalog
+package_dir: morphix_design_system   # pacote com morphix em dev_dependencies (onde roda "dart run morphix")
+title: Morphix DS Catalog
 default_branch: main
 widgets_dirs:
-  - morphix_design_system
-  - morphix_ds_catalog/lib
-test_dirs:
-  - packages/morphix
-  - morphix_ds_catalog
+  - morphix_design_system/lib
 diff:
   themes:
     - light
@@ -355,7 +348,6 @@ morphix/
 ├── studio/                  # Morphix Compare Studio (React + TypeScript + Vite)
 ├── tools/visual-diff/       # Runner headless Playwright + pixelmatch (multi-tema + bounding-box contentDiffPercent)
 ├── morphix_design_system/   # Pacote de exemplo do Design System em Flutter (DsButton, DsBadge)
-├── morphix_ds_catalog/      # Catálogo Flutter de exemplo (app gerado + stories extras com @Story)
 ├── scripts/preview-local.sh # Script local para build completo (Studio + Flutter Web)
 ├── morphix.yaml             # Configuração de diretórios e matriz do Visual Diff / Review Gate
 ├── .github/workflows/
@@ -381,11 +373,10 @@ Requer **Flutter (`stable`)**, **Dart `^3.11.4`** e **Node.js `22`**.
 ### Catálogo Flutter para desenvolvimento diário
 
 ```bash
-cd morphix_ds_catalog
+cd morphix_design_system
 flutter pub get
-dart run morphix generate
 flutter test
-flutter run -d chrome
+dart run morphix serve
 ```
 
 ### Morphix Studio + Flutter Web completos em ambiente local

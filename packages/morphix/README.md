@@ -67,35 +67,26 @@ Widget dsButtonLongLabel(BuildContext context) =>
 | `maxBoolStories` | `3` | Max `bool` parameters that get their own story. |
 | `id`, `title`, `description`, `category`, `tags`, `figmaUrl`, `defaultDark` | derived | Overrides. |
 
-The catalog scans its own `lib/` plus the `widgets_dirs` listed in `morphix.yaml`, so the catalog app must depend on your design system package.
-
-Then run, inside the catalog app:
+Morphix scans the `widgets_dirs` of `morphix.yaml` and builds the catalog app itself in `.dart_tool/morphix/catalog`. Nothing generated is committed: your repository keeps the annotations, `morphix.yaml` and the workflow.
 
 ```bash
-dart run morphix generate   # or: dart run morphix serve
+dart run morphix init --with-example   # morphix.yaml + CI + a sample widget
+dart run morphix serve                 # generates the hidden catalog and opens Chrome
+dart run morphix doctor                # validates the setup
 ```
 
-Or bootstrap CI and validate the repository setup:
-
-```bash
-dart run morphix init --with-example
-dart run morphix doctor
-```
-
-And wire the generated registry in `lib/main.dart` (optionally passing `themePresets` for multi-brand apps):
+Themes come from annotations too:
 
 ```dart
-import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
+@MorphixTheme()
+ThemeData lightTheme() => buildLightTheme();
 
-import 'morphix_catalog.g.dart';
+@MorphixTheme(dark: true)
+ThemeData darkTheme() => buildDarkTheme();
 
-void main() {
-  runApp(
-    MorphixApp(
-      title: 'My DS Catalog',
-      components: morphixGeneratedComponents,
-    ),
-  );
-}
+@MorphixTheme(name: 'Alt Brand') // extra brand in the selector
+ThemeData altTheme() => buildAltTheme();
 ```
+
+Restart `serve` after adding annotations (hot reload does not rescan files). A committed catalog app is still supported with `catalog_dir:` in `morphix.yaml`.
+

@@ -150,7 +150,8 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | --- | --- | --- |
 | MX-101 | `morphix.yaml` não encontrado | `dart run morphix init` na raiz, ou `--config` |
 | MX-102 | Valor inválido no `morphix.yaml` | Corrija a chave citada; `dart run morphix doctor` confere |
-| MX-103 | App de catálogo não encontrado | Ajuste `catalog_dir` |
+| MX-103 | App de catálogo não encontrado | Ajuste `catalog_dir` (modo legado) ou use o catálogo escondido, sem `catalog_dir` |
+| MX-105 | Falha ao gerar o catálogo escondido | Confira `package_dir`, `widgets_dirs` e as anotações `@Morphix` |
 | MX-104 | Arquivos gerados desatualizados | `dart run morphix generate` no catálogo e commit |
 | MX-201 | `flutter build web` falhou | Veja o log do build |
 | MX-202 | Sem Base para comparar | Rode o Morphix na branch principal, ou `diff.base_build: local` |
