@@ -1280,6 +1280,7 @@ button {
 
 .diff-card-img {
   display: block;
+  width: auto;
   max-width: 100%;
   max-height: 440px;
   height: auto;
@@ -1336,12 +1337,17 @@ button {
   pointer-events: none;
 }
 
-.diff-curtain-img.head {
+.diff-curtain-head-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.diff-curtain-img.head {
+  position: absolute;
 }
 
 .live-diff-legend {

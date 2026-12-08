@@ -818,6 +818,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 headBranch={urlState.headBranch}
                 headUrlOverride={urlState.headUrlOverride}
                 headVersion={urlState.headVersion}
+                scale={diffReport?.scale}
                 isDefaultStageState={snapshotMatchesStage}
                 onSwitchToLiveDiff={() =>
                   setDiffSourceByKey((prev) => ({

@@ -25,6 +25,15 @@ const graphDirName = 'morphix-graph';
 /// File name of the published graph.
 const graphFileName = 'graph.json';
 
+/// File name of the published impact (output of `morphix_graph impact`,
+/// unfiltered), read by `morphix_mcp` next to [graphFileName].
+const impactFileName = 'impact.json';
+
+/// Path of the impact file published with the preview of [headDir], read by
+/// `morphix_mcp`.
+String publishedImpactPath(String headDir) =>
+    '$headDir/$graphDirName/$impactFileName';
+
 const _maxCacheFiles = 10;
 
 /// `pubspec.yaml` of the isolated tool package. With [localPath] the tool

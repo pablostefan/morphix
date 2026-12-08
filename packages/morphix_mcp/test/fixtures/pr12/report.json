@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "baseSlug": "main",
+  "baseSha": "111111111111",
+  "headSlug": "feat-button-radius",
+  "headSha": "abcdef123456",
+  "theme": "light",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "summary": {
+    "totalComponents": 3,
+    "changedComponents": 2,
+    "totalStories": 4,
+    "changedStories": 3,
+    "maxDiffPercent": 3.4,
+    "maxContentDiffPercent": 6.8
+  },
+  "components": {
+    "ds_button": {
+      "status": "changed",
+      "maxContentDiffPercent": 6.8,
+      "changedStories": 2,
+      "totalStories": 2,
+      "stories": {
+        "primary": {
+          "status": "changed",
+          "diffPercent": 3.4,
+          "contentDiffPercent": 6.8,
+          "baseImage": "morphix-diff/ds_button/primary/base.png",
+          "headImage": "morphix-diff/ds_button/primary/head.png",
+          "diffImage": "morphix-diff/ds_button/primary/diff.png",
+          "variants": {
+            "light": {
+              "status": "changed",
+              "diffPercent": 3.4,
+              "contentDiffPercent": 6.8,
+              "baseImage": "morphix-diff/ds_button/primary/base.png",
+              "headImage": "morphix-diff/ds_button/primary/head.png",
+              "diffImage": "morphix-diff/ds_button/primary/diff.png"
+            },
+            "dark": {
+              "status": "changed",
+              "diffPercent": 3.05,
+              "contentDiffPercent": 6.1,
+              "baseImage": "morphix-diff/ds_button/primary/dark/base.png",
+              "headImage": "morphix-diff/ds_button/primary/dark/head.png",
+              "diffImage": "morphix-diff/ds_button/primary/dark/diff.png"
+            }
+          }
+        },
+        "danger": {
+          "status": "changed",
+          "diffPercent": 2.5,
+          "contentDiffPercent": 5.0,
+          "baseImage": "morphix-diff/ds_button/danger/base.png",
+          "headImage": "morphix-diff/ds_button/danger/head.png",
+          "diffImage": "morphix-diff/ds_button/danger/diff.png",
+          "variants": {
+            "light": {
+              "status": "changed",
+              "diffPercent": 2.5,
+              "contentDiffPercent": 5.0,
+              "baseImage": "morphix-diff/ds_button/danger/base.png",
+              "headImage": "morphix-diff/ds_button/danger/head.png",
+              "diffImage": "morphix-diff/ds_button/danger/diff.png"
+            },
+            "dark": {
+              "status": "unchanged",
+              "diffPercent": 0.0,
+              "contentDiffPercent": 0
+            }
+          }
+        }
+      }
+    },
+    "ds_card": {
+      "status": "changed",
+      "maxContentDiffPercent": 1.2,
+      "changedStories": 1,
+      "totalStories": 1,
+      "stories": {
+        "basic": {
+          "status": "changed",
+          "diffPercent": 0.6,
+          "contentDiffPercent": 1.2,
+          "baseImage": "morphix-diff/ds_card/basic/base.png",
+          "headImage": "morphix-diff/ds_card/basic/head.png",
+          "diffImage": "morphix-diff/ds_card/basic/diff.png",
+          "variants": {
+            "light": {
+              "status": "changed",
+              "diffPercent": 0.6,
+              "contentDiffPercent": 1.2,
+              "baseImage": "morphix-diff/ds_card/basic/base.png",
+              "headImage": "morphix-diff/ds_card/basic/head.png",
+              "diffImage": "morphix-diff/ds_card/basic/diff.png"
+            },
+            "dark": {
+              "status": "unchanged",
+              "diffPercent": 0.0,
+              "contentDiffPercent": 0
+            }
+          }
+        }
+      }
+    },
+    "ds_badge": {
+      "status": "unchanged",
+      "maxContentDiffPercent": 0,
+      "changedStories": 0,
+      "totalStories": 1,
+      "stories": {
+        "basic": {
+          "status": "unchanged",
+          "diffPercent": 0.0,
+          "contentDiffPercent": 0,
+          "variants": {
+            "light": {
+              "status": "unchanged",
+              "diffPercent": 0.0,
+              "contentDiffPercent": 0
+            },
+            "dark": {
+              "status": "unchanged",
+              "diffPercent": 0.0,
+              "contentDiffPercent": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

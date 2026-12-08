@@ -341,6 +341,9 @@ async function main() {
   const themes = parseThemesList(args.themes, args.theme || 'light');
   const primaryTheme = themes[0];
   const textScale = toNumber(args['text-scale'], 1);
+  // Device pixel ratio of the captures (1 to 4). 4 keeps text and edges razor-sharp
+  // even when cropped components are magnified 2x on retina displays.
+  const scale = Math.min(4, Math.max(1, Math.round(toNumber(args.scale, 4))));
   const threshold = toNumber(args.threshold, 0.12);
   const minDiffPercent = toNumber(args['min-diff-percent'], 0.01);
   const indirectMinDiffPercent = toNumber(
@@ -397,7 +400,7 @@ async function main() {
 
     const context = await browser.newContext({
       viewport: { width, height },
-      deviceScaleFactor: 1,
+      deviceScaleFactor: scale,
     });
 
     const firstBaseComp = baseManifest.components?.[0];
@@ -526,6 +529,7 @@ async function main() {
 
             const result = comparePngBuffers(baseBuffer, headBuffer, {
               threshold,
+              scale,
             });
             const isVariantChanged = result.diffPercent >= effThreshold;
             const variantEntry = {
@@ -628,14 +632,14 @@ async function main() {
 
             variants[activeTheme] = {
               status: 'added',
-              diffPixels: width * height,
-              totalPixels: width * height,
+              diffPixels: width * height * scale * scale,
+              totalPixels: width * height * scale * scale,
               diffPercent: 100,
               contentDiffPercent: 100,
-              contentAreaPixels: width * height,
+              contentAreaPixels: width * height * scale * scale,
               bbox: null,
-              width,
-              height,
+              width: width * scale,
+              height: height * scale,
               headImage: `${relPrefix}/head.png`,
             };
           }
@@ -649,14 +653,14 @@ async function main() {
 
           storyReports[sid] = {
             status: 'added',
-            diffPixels: width * height,
-            totalPixels: width * height,
+            diffPixels: width * height * scale * scale,
+            totalPixels: width * height * scale * scale,
             diffPercent: 100,
             contentDiffPercent: 100,
-            contentAreaPixels: width * height,
+            contentAreaPixels: width * height * scale * scale,
             bbox: null,
-            width,
-            height,
+            width: width * scale,
+            height: height * scale,
             headImage: variants[primaryTheme].headImage,
             variants,
           };
@@ -683,14 +687,14 @@ async function main() {
 
             variants[activeTheme] = {
               status: 'removed',
-              diffPixels: width * height,
-              totalPixels: width * height,
+              diffPixels: width * height * scale * scale,
+              totalPixels: width * height * scale * scale,
               diffPercent: 100,
               contentDiffPercent: 100,
-              contentAreaPixels: width * height,
+              contentAreaPixels: width * height * scale * scale,
               bbox: null,
-              width,
-              height,
+              width: width * scale,
+              height: height * scale,
               baseImage: `${relPrefix}/base.png`,
             };
           }
@@ -704,14 +708,14 @@ async function main() {
 
           storyReports[sid] = {
             status: 'removed',
-            diffPixels: width * height,
-            totalPixels: width * height,
+            diffPixels: width * height * scale * scale,
+            totalPixels: width * height * scale * scale,
             diffPercent: 100,
             contentDiffPercent: 100,
-            contentAreaPixels: width * height,
+            contentAreaPixels: width * height * scale * scale,
             bbox: null,
-            width,
-            height,
+            width: width * scale,
+            height: height * scale,
             baseImage: variants[primaryTheme].baseImage,
             variants,
           };
@@ -753,6 +757,7 @@ async function main() {
       headSlug: args['head-slug'] || headManifest.build?.branchSlug || 'head',
       headSha: args['head-sha'] || headManifest.build?.shortSha || '',
       viewport: { width, height },
+      scale,
       theme: primaryTheme,
       themes,
       textScale,

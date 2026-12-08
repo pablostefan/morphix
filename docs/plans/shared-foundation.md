@@ -55,6 +55,7 @@ O runner continua gravando `morphix-diff/report.json` como hoje (o Studio já pu
   morphix-diff/report.json       # existe (eixo visual)
   morphix-review.json            # NOVO: agregado por componente
   morphix-graph/graph.json       # impact-graph.md
+  morphix-graph/impact.json      # impact-graph.md (saída de `impact`, sem filtro; lida pelo morphix_mcp, M1)
   morphix-explain/explain.json   # ai-pr-context.md (modo auto)
   morphix-figma/report.json      # figma-comparison.md
   morphix-figma/<componente>/<story>/{figma,head,diff}.png

@@ -180,6 +180,8 @@ Future<void> runVisualDiff({
       '${diff.height}',
       '--text-scale',
       '${diff.textScale}',
+      '--scale',
+      '${diff.scale}',
       '--threshold',
       '${diff.threshold}',
       '--min-diff-percent',
