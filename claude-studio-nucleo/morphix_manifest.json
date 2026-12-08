@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "id": "ds_badge",
+      "title": "Ds Badge",
+      "description": "Badge semântico para destacar status curto em cards e listas.",
+      "category": "Feedback",
+      "tags": [
+        "badge",
+        "pill",
+        "status"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/feedback/ds_badge.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "neutral",
+          "name": "Neutral",
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "neutral"
+          }
+        },
+        {
+          "id": "success",
+          "name": "Success",
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "success"
+          }
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "warning"
+          }
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "error"
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
+    },
+    {
+      "id": "ds_button",
+      "title": "Ds Button",
+      "description": "Botão de ação principal do design system com variantes e estados.",
+      "category": "Actions",
+      "tags": [
+        "actions",
+        "button",
+        "cta"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/actions/ds_button.dart"
+      ],
+      "previewFiles": [
+        "morphix_design_system/lib/src/widgets/ds_button_stories.dart"
+      ],
+      "stories": [
+        {
+          "id": "primary",
+          "name": "Primary",
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "isLoading": false
+          }
+        },
+        {
+          "id": "secondary",
+          "name": "Secondary",
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "secondary",
+            "isLoading": false
+          }
+        },
+        {
+          "id": "danger",
+          "name": "Danger",
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "danger",
+            "isLoading": false
+          }
+        },
+        {
+          "id": "loading",
+          "name": "Loading",
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "isLoading": true
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "onPressed": null,
+            "variant": "primary",
+            "isLoading": false
+          }
+        },
+        {
+          "id": "texto_longo",
+          "name": "Texto longo",
+          "defaultDark": false
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
+    },
+    {
+      "id": "ds_card",
+      "title": "Ds Card",
+      "description": "Card com título e uma ação principal.",
+      "category": "Surfaces",
+      "tags": [
+        "card",
+        "surface"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/surfaces/ds_card.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "args": {
+            "title": "Resumo do pedido",
+            "actionLabel": "Continuar"
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "args": {
+            "title": "Resumo do pedido",
+            "actionLabel": "Continuar",
+            "onAction": null
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
+    }
+  ],
+  "build": {
+    "branch": "claude/studio-nucleo",
+    "branchSlug": "claude-studio-nucleo",
+    "sha": "82a8d070ddd9b025c5e30fe36746f4d5adbc06f3",
+    "shortSha": "82a8d070ddd9",
+    "builtAt": "2026-12-08T18:17:50Z"
+  }
+}

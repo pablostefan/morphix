@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T18:17:19Z",
+  "generatedAt": "2026-12-08T18:18:36Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -78,6 +78,13 @@
       "shortSha": "04ed0dce599b",
       "builtAt": "2026-12-08T01:17:50Z",
       "componentCount": 2
+    },
+    {
+      "slug": "claude-studio-nucleo",
+      "branch": "claude/studio-nucleo",
+      "shortSha": "82a8d070ddd9",
+      "builtAt": "2026-12-08T18:17:50Z",
+      "componentCount": 3
     },
     {
       "slug": "claude-studio-tests",
