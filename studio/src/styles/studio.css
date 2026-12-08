@@ -1622,8 +1622,7 @@ body {
 
 .topbar-left {
   gap: 10px;
-  flex: 1;
-  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .topbar-center {
@@ -1632,9 +1631,16 @@ body {
 }
 
 .topbar-right {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   justify-content: flex-end;
   gap: 10px;
+}
+
+@media (max-width: 1280px) {
+  .review-progress-text {
+    display: none;
+  }
 }
 
 .brand {
