@@ -1,6 +1,6 @@
 # Execução dos planos: qual modelo faz o quê
 
-**Objetivo:** implementar os planos com qualidade, gastando Opus só onde ele faz diferença. Vale para Claude Code (subagentes em `.claude/agents/`) e serve de guia para o Antigravity ou qualquer outro agente.
+**Objetivo:** implementar os planos com qualidade, gastando Opus só onde ele faz diferença. Vale para Claude Code (subagentes em `.claude/agents/`) e para o Antigravity (regra em `.agents/rules/`, skills em `.agents/skills/`); serve de guia para qualquer outro agente.
 
 ## Modelos e custo (dezembro de 2026)
 

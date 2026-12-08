@@ -39,3 +39,4 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `
 - Erros do pipeline usam `MorphixCiError` com código `MX-xxx` (`ci_errors.dart`) e não derrubam o diff visual quando são de um eixo opcional.
 - Ferramenta ainda não lançada: sem preocupação com versionamento ou tags; documentação usa `ref: main`.
 - Subagentes do Claude Code para os planos: `.claude/agents/` (architect e reviewer em Opus, implementer em Sonnet, scout em Haiku).
+- Antigravity: regra em `.agents/rules/`, skills em `.agents/skills/` (implementar tarefa, revisar fase, batedor). Este `AGENTS.md` já é carregado sempre.
