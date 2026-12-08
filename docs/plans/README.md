@@ -23,6 +23,7 @@ flowchart LR
   G0 --> G1[G1 graph.json<br/>+ bloco Dependentes]
   F0 --> A0[A0 Explicação<br/>determinística]
   G1 --> A0
+  G1 --> G15[G1.5 Página Graph<br/>no Studio]
   G1 --> G2[G2 scope: affected<br/>+ cruzamento visual]
   A0 --> A1[A1 IA BYOK<br/>on_demand]
   G2 --> A1
@@ -35,7 +36,7 @@ flowchart LR
 1. **F0, base comum** (2 a 3 dias). Sem ela, cada plano inventa seu próprio campo no relatório e seu próprio bloco no comentário.
 2. **G0 e G1, grafo estrutural** (cerca de 1 semana). Vem antes da IA porque dá a ela a causa ("mudou porque o `DsSpacing.md` mudou") e o conjunto certo de arquivos para o diff de código. Também corrige um problema real de hoje (o corte alfabético acima de 40 stories, ver o plano do grafo).
 3. **A0, explicação determinística** (2 a 3 dias). Já entrega valor sem chave de API e vira o esqueleto da IA.
-4. **G2, scope `affected` e cruzamento visual** (cerca de 1 semana).
+4. **G1.5, página Graph no Studio** (3 a 5 dias) e **G2, scope `affected` e cruzamento visual** (cerca de 1 semana).
 5. **A1, IA BYOK sob demanda** (cerca de 1 semana), depois **A1.5, MCP em leitura** (3 a 4 dias) e **A2, MCP com pedido de mudança** (cerca de 1 semana).
 6. **Figma**: só quando o Pablo decidir retomar. Ele depende apenas da F0, então pode entrar em paralelo a qualquer momento.
 7. Depois: G3 (apps consumidores), camada de tokens do Figma, Cloud.

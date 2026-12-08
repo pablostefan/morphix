@@ -100,6 +100,22 @@ Casos difíceis e decisão:
 - **Widget escolhido em runtime** (`Type`, `Widget Function()` de fora): aresta `uncertain: true`, mostrada recolhida.
 - **Mudança que não altera a declaração** (comentário, outra classe no mesmo arquivo): o símbolo só conta como alterado se o **hash do corpo** mudou entre Base e Head.
 
+### Página "Graph" no Studio (pedido do Pablo em 08/12/2026)
+
+Uma página própria no Studio para ver a estrutura do design system, não só o impacto de uma PR.
+
+- **Endereço:** `?view=graph` no Studio (o Studio guarda o estado na query string, em `studio/src/lib/urlState.ts`; um caminho `/graph` exigiria fallback de SPA no gh-pages). Entrada no `TopBar` ao lado de Compare e Catalog. `StudioView` passa a ser `'compare' | 'catalog' | 'graph'`.
+- **Dados:** o `morphix-graph/graph.json` publicado com o preview da branch escolhida (por padrão a `main`). Não precisa de PR.
+- **Layout em camadas, da esquerda para a direita:** tokens → tema → widgets base → widgets compostos → (G3) apps consumidores. A direção importa mais que a forma, então nada de layout de força.
+- **Interação:**
+  - busca por componente ou token;
+  - clicar num nó destaca quem ele usa e quem usa ele (o "raio de explosão"), esmaece o resto e oferece "abrir story";
+  - filtro por tipo de nó e por profundidade.
+- **Sobreposição de PR:** abrindo a página a partir de uma comparação (`?view=graph&compare=1&head=<slug>`), os nós alterados ficam em destaque e os dependentes ganham cor por status visual (mudou, igual, sem story). É a mesma informação do bloco do comentário, em forma de grafo.
+- **Painel de saúde:** componentes sem story (cobertura), componentes sem uso, ciclos, e os tokens mais usados. Tudo sai do mesmo `graph.json`.
+- **Implementação:** [React Flow (`@xyflow/react`)](https://reactflow.dev/) para desenhar e [elkjs](https://github.com/kieler/elkjs) para o layout em camadas, carregados sob demanda (lazy import) para não pesar o Studio de quem não abre a página. Arquivos: `studio/src/components/GraphView.tsx`, `studio/src/lib/graphLayout.ts`, `studio/src/lib/manifestLoader.ts` (`fetchGraph`), `studio/src/types/morphix.ts`.
+- **Fase:** G1.5, logo depois do G1 (só precisa do `graph.json`). **Aceite:** no playground, a página mostra os 10 componentes e os tokens em camadas, clicar em `DsSpacing` destaca quem consome o token, e um DS de 200 nós abre em menos de 2 s.
+
 ## Mudanças de schema
 
 ### `morphix.yaml`
@@ -185,6 +201,10 @@ diff:
 - Bloco "Impacto" recolhido no comentário (só lista); `impact` no `morphix-review.json`; `graph.json` publicado.
 - **Aceite:** no playground ajustado, uma PR que muda o padding do `DsButton` lista `DsCard` como dependente "via DsButton"; uma PR que muda `buildDsTheme` gera só a linha "mudança global". Tempo extra do CI abaixo de 60 s no playground.
 - **Testes:** `packages/morphix_graph/test/` com um pacote de fixture (barrel, herança, token, tema, closure); `morphix_ci_test.dart` para o bloco do comentário e o merge no review; o app do time **não** ganha `analyzer` no `pubspec.lock` (teste que roda `init` e confere).
+
+### G1.5. Página Graph no Studio (3 a 5 dias)
+
+Ver "Página Graph no Studio" acima. **Testes:** vitest para `graphLayout.ts` (camadas e destaque do raio de explosão) e para `fetchGraph` devolvendo `null` em preview sem grafo.
 
 ### G2. Cruzamento visual e `scope: affected` (cerca de 1 semana)
 
