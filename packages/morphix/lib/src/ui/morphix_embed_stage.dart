@@ -233,7 +233,6 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         'contentWidth': _contentSize!.width,
         'contentHeight': _contentSize!.height,
       },
-      'components': widget.components.map((c) => c.toManifestJson()).toList(),
     });
   }
 

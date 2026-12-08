@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/generator/morphix_doctor.dart';
-import 'package:morphix/src/generator/morphix_generator.dart';
 import 'package:morphix/src/generator/morphix_init.dart';
 
 void main() {
@@ -13,82 +12,81 @@ void main() {
       addTearDown(() => tempDir.deleteSync(recursive: true));
 
       Directory('${tempDir.path}/lib/src/widgets').createSync(recursive: true);
-      Directory(
-        '${tempDir.path}/morphix_ds_catalog/web',
-      ).createSync(recursive: true);
-
-      File('${tempDir.path}/morphix_ds_catalog/pubspec.yaml').writeAsStringSync(
-        '''
-name: sample_catalog
-version: 0.1.0
-dependencies:
-  flutter:
-    sdk: flutter
-  morphix: ^0.3.0
-''',
-      );
-      File(
-        '${tempDir.path}/morphix_ds_catalog/web/index.html',
-      ).writeAsStringSync('<html><body></body></html>');
+      File('${tempDir.path}/pubspec.yaml').writeAsStringSync('''
+name: sample_ds
+dev_dependencies:
+  morphix: ^0.5.0
+  morphix_annotations: ^0.5.0
+''');
 
       runMorphixInit(
         rootDir: tempDir,
-        catalogDir: 'morphix_ds_catalog',
+        ci: MorphixInitCi.github,
         withExample: true,
       );
-      runMorphixGenerator(
-        packageDir: Directory('${tempDir.path}/morphix_ds_catalog'),
-      );
 
-      final report = runMorphixDoctor(rootDir: tempDir);
-      expect(report.hasErrors, isFalse);
-      expect(report.errorCount, 0);
-      expect(report.warningCount, 0);
-      expect(report.checks, hasLength(7));
-      expect(
-        report.checks.map((c) => c.id),
-        containsAll(['previews', 'workflows']),
+      final report = runMorphixDoctor(
+        rootDir: tempDir,
+        morphixPackageRoot: Directory.current.path,
       );
+      expect(
+        report.checks.where((c) => c.severity != MorphixCheckSeverity.ok),
+        isEmpty,
+      );
+      expect(report.hasErrors, isFalse);
+      expect(report.checks.map((c) => c.id), [
+        'config',
+        'previews',
+        'widgets_dirs',
+        'catalog_package',
+        'registry_sync',
+        'workflows',
+      ]);
 
       final json = report.toJson();
       expect(json['hasErrors'], isFalse);
       expect(json['errorCount'], 0);
-      expect((json['checks'] as List).length, 7);
+      expect((json['checks'] as List).length, 6);
     },
   );
 
   test(
-    'runMorphixDoctor flags missing config, missing web, and out-of-sync catalog with hints',
+    'runMorphixDoctor flags missing config, dependencies and annotations',
     () {
-      final missingRoot = Directory.systemTemp.createTempSync(
-        'morphix_doctor_empty_',
-      );
-      addTearDown(() => missingRoot.deleteSync(recursive: true));
+      final root = Directory.systemTemp.createTempSync('morphix_doctor_empty_');
+      addTearDown(() => root.deleteSync(recursive: true));
 
-      final missingReport = runMorphixDoctor(rootDir: missingRoot);
+      final missingReport = runMorphixDoctor(rootDir: root);
       expect(missingReport.hasErrors, isTrue);
       expect(missingReport.checks.first.id, 'config');
       expect(missingReport.checks.first.hint, contains('morphix init'));
 
-      // Now initialize with example without running generate or creating web/
-      runMorphixInit(
-        rootDir: missingRoot,
-        catalogDir: 'my_catalog',
-        withExample: true,
+      Directory('${root.path}/lib/src/widgets').createSync(recursive: true);
+      File('${root.path}/pubspec.yaml').writeAsStringSync(
+        'name: broken_ds\ndev_dependencies:\n  morphix: any\n',
       );
-      File('${missingRoot.path}/my_catalog/pubspec.yaml').writeAsStringSync(
-        'name: my_catalog\ndependencies:\n  flutter:\n    sdk: flutter\n',
-      );
+      runMorphixInit(rootDir: root, ci: MorphixInitCi.none);
 
-      final brokenReport = runMorphixDoctor(rootDir: missingRoot);
-      expect(brokenReport.hasErrors, isTrue);
-
-      final byId = {for (final c in brokenReport.checks) c.id: c};
-      expect(byId['web_enabled']?.severity, MorphixCheckSeverity.error);
-      expect(byId['web_enabled']?.hint, contains('flutter create'));
+      final report = runMorphixDoctor(rootDir: root);
+      expect(report.hasErrors, isTrue);
+      final byId = {for (final c in report.checks) c.id: c};
+      expect(byId['catalog_package']?.severity, MorphixCheckSeverity.error);
+      expect(byId['catalog_package']?.detail, contains('morphix_annotations'));
       expect(byId['registry_sync']?.severity, MorphixCheckSeverity.error);
-      expect(byId['registry_sync']?.hint, contains('morphix generate'));
-      expect(byId['catalog_pubspec']?.severity, MorphixCheckSeverity.warning);
+      expect(byId['registry_sync']?.detail, contains('@Morphix'));
     },
   );
+
+  test('runMorphixDoctor reports an invalid morphix.yaml value', () {
+    final root = Directory.systemTemp.createTempSync('morphix_doctor_bad_');
+    addTearDown(() => root.deleteSync(recursive: true));
+    File(
+      '${root.path}/morphix.yaml',
+    ).writeAsStringSync('previews:\n  target: s3\n');
+
+    final report = runMorphixDoctor(rootDir: root);
+    expect(report.checks.single.id, 'config');
+    expect(report.checks.single.severity, MorphixCheckSeverity.error);
+    expect(report.checks.single.detail, contains('MX-102'));
+  });
 }

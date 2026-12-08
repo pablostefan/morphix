@@ -41,8 +41,6 @@ enum MorphixCanvasBackground {
     }
   }
 
-  String get queryValue => name;
-
   String get label {
     switch (this) {
       case MorphixCanvasBackground.surface:
@@ -76,20 +74,12 @@ class MorphixStory {
   final MorphixKnobsWidgetBuilder? knobsBuilder;
   final bool defaultDark;
 
-  bool get hasKnobs => knobsBuilder != null;
-
   Widget buildWidget(BuildContext context, MorphixKnobs knobs) {
     if (knobsBuilder != null) {
       return knobsBuilder!(context, knobs);
     }
     return builder!(context);
   }
-
-  Map<String, dynamic> toManifestJson() => <String, dynamic>{
-    'id': id,
-    'name': name,
-    'defaultDark': defaultDark,
-  };
 }
 
 /// A registered design system component and its preview stories.
@@ -129,17 +119,6 @@ class MorphixComponent {
     }
     return stories.first;
   }
-
-  Map<String, dynamic> toManifestJson() => <String, dynamic>{
-    'id': id,
-    'title': title,
-    'description': description,
-    'category': category,
-    'tags': tags,
-    'sourcePaths': sourcePaths,
-    if (figmaUrl != null && figmaUrl!.isNotEmpty) 'figmaUrl': figmaUrl,
-    'stories': stories.map((story) => story.toManifestJson()).toList(),
-  };
 }
 
 /// Theme preset pairing light and optional dark [ThemeData] for multi-brand

@@ -43,7 +43,7 @@ export const DEMO_BASE_MANIFEST: MorphixManifest = {
       category: 'Actions',
       tags: ['button', 'cta', 'actions'],
       sourcePaths: ['morphix_design_system/lib/src/widgets/actions/ds_button.dart'],
-      previewFiles: ['morphix_ds_catalog/lib/src/stories/ds_button_stories.dart'],
+      previewFiles: ['morphix_design_system/lib/src/widgets/ds_button_stories.dart'],
       stories: [
         { id: 'primary', name: 'Primary', defaultDark: false },
         { id: 'secondary', name: 'Secondary', defaultDark: false },

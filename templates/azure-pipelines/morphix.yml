@@ -62,17 +62,16 @@ steps:
         exit 1
       fi
       ROOT="$(dirname "$CONFIG")"
-      CATALOG="$(sed -n 's/^package_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
-      [[ -n "$CATALOG" ]] || CATALOG="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+      PACKAGE_DIR="$(sed -n 's/^package_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
       echo "##vso[task.setvariable variable=MORPHIX_CONFIG]$CONFIG"
       echo "##vso[task.setvariable variable=MORPHIX_ROOT]$ROOT"
-      echo "##vso[task.setvariable variable=MORPHIX_CATALOG]$ROOT/${CATALOG:-.}"
+      echo "##vso[task.setvariable variable=MORPHIX_PACKAGE]$ROOT/${PACKAGE_DIR:-.}"
     displayName: Read morphix.yaml
 
   - ${{ if eq(parameters.azureSubscription, '') }}:
     - bash: |
         set -euo pipefail
-        cd "$(MORPHIX_CATALOG)"
+        cd "$(MORPHIX_PACKAGE)"
         flutter pub get
         args=(ci run --config "$(MORPHIX_CONFIG)")
         if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi
@@ -90,7 +89,7 @@ steps:
         scriptLocation: inlineScript
         inlineScript: |
           set -euo pipefail
-          cd "$(MORPHIX_CATALOG)"
+          cd "$(MORPHIX_PACKAGE)"
           flutter pub get
           args=(ci run --config "$(MORPHIX_CONFIG)")
           if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi

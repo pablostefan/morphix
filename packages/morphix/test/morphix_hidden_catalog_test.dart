@@ -135,28 +135,21 @@ void main() {
   });
 
   group('config', () {
-    test('without catalog_dir the catalog is hidden', () {
+    test('commandDir is the package with the Morphix dependency', () {
       final config = MorphixCiConfig.fromYaml(
         'package_dir: packages/ds\nwidgets_dirs:\n  - packages/ds/lib\n',
         rootDir: root.path,
       );
-      expect(config.hiddenCatalog, isTrue);
-      expect(config.catalogPath, endsWith('.dart_tool/morphix/catalog'));
       expect(config.commandDir, endsWith('packages/ds'));
-    });
-
-    test('catalog_dir keeps the legacy committed catalog', () {
-      final config = MorphixCiConfig.fromYaml(
-        'catalog_dir: app\n',
-        rootDir: root.path,
+      expect(
+        hiddenCatalogPath(root.path),
+        endsWith('.dart_tool/morphix/catalog'),
       );
-      expect(config.hiddenCatalog, isFalse);
-      expect(config.catalogPath, endsWith('/app'));
     });
   });
 
   group('init', () {
-    test('defaults to hidden catalog with the package detected', () {
+    test('detects the package that holds the widgets', () {
       Directory('${root.path}/lib').deleteSync(recursive: true);
       Directory(
         '${root.path}/packages/ds/lib/src/widgets',
@@ -167,8 +160,7 @@ void main() {
         withExample: true,
       );
       final yaml = File('${root.path}/morphix.yaml').readAsStringSync();
-      expect(yaml, isNot(contains('catalog_dir')));
-      expect(result.catalogDir, isEmpty);
+      expect(result.packageDir, 'packages/ds');
       expect(yaml, contains('package_dir: packages/ds'));
       expect(
         File(
@@ -178,16 +170,13 @@ void main() {
       );
     });
 
-    test('--catalog-dir opts into the legacy catalog', () {
-      runMorphixInit(
+    test('--package-dir drops leading and trailing slashes', () {
+      final result = runMorphixInit(
         rootDir: root,
-        catalogDir: 'catalog_app',
+        packageDir: '/packages/ds/',
         ci: MorphixInitCi.none,
       );
-      expect(
-        File('${root.path}/morphix.yaml').readAsStringSync(),
-        contains('catalog_dir: catalog_app'),
-      );
+      expect(result.packageDir, 'packages/ds');
     });
   });
 }

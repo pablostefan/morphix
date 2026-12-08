@@ -196,9 +196,6 @@ class StudioLinks {
 
   String asset(String path) =>
       '$siteUrl/${ctx.branchSlug}/$path?v=${ctx.shortSha}';
-
-  String get branchStudio =>
-      '$siteUrl/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}';
 }
 
 /// Components and stories listed before the rest is folded or left to Studio.

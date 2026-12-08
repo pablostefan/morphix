@@ -32,8 +32,8 @@ Usage: dart run morphix ci [run|prune|context] [options]
 Options:
   --config <path>     morphix.yaml (default: ./morphix.yaml, then parents)
   --work-dir <path>   scratch folder (default: <root>/.morphix/work)
-  --studio-ref <ref>  release tag of the Studio and diff runner
-                      (default: v$morphixAssetsVersion)
+  --studio-ref <ref>  release tag or branch of the Studio and diff runner
+                      (default: release v$morphixAssetsVersion, else main)
 ''';
 
 /// Entry point of `morphix ci`. Returns the process exit code.
@@ -204,7 +204,6 @@ class CiRunner {
       catalogPath: prepareCatalog(config),
       baseHref: target.baseHref(ctx.branchSlug),
       stamp: _stamp(ctx.branch, ctx.sha),
-      checkGenerated: !config.hiddenCatalog,
     );
     deleteIfExists(dest.path);
     copyDirectory(web, dest);
@@ -339,8 +338,6 @@ class CiRunner {
       head: headComps,
       base: baseComps,
       changedFiles: files,
-      catalogDir: config.catalogDir,
-      widgetsDirs: config.widgetsDirs,
     );
 
     // Pixel diff.
@@ -352,7 +349,9 @@ class CiRunner {
               for (final e in changes.entries)
                 if (e.value != ComponentChange.removed) e.key,
             ];
-      if (ids.isNotEmpty || config.diff.scope == 'all') {
+      // auto also runs with no component in the git diff: a change to a
+      // shared token or theme only shows up in the pixels.
+      if (ids.isNotEmpty || config.diff.scope != 'changed') {
         try {
           final runner = await resolveDiffRunner(
             rootDir: config.rootDir,
@@ -511,7 +510,6 @@ class CiRunner {
         catalogPath: prepareCatalog(config, rootDir: tree),
         baseHref: target.baseHref(ctx.baseSlug),
         stamp: _stamp(ctx.baseBranch, sha),
-        checkGenerated: false,
       );
       deleteIfExists(dest.path);
       copyDirectory(web, dest);

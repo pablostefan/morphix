@@ -17,7 +17,6 @@ void main() {
 
       final result = runMorphixInit(
         rootDir: tempDir,
-        catalogDir: 'catalog_app',
         defaultBranch: 'develop',
         workflowRef: 'v1',
       );
@@ -32,7 +31,8 @@ void main() {
       );
 
       final yaml = File('${tempDir.path}/morphix.yaml').readAsStringSync();
-      expect(yaml, contains('catalog_dir: catalog_app'));
+      expect(yaml, contains('package_dir: packages/design_system'));
+      expect(yaml, isNot(contains('catalog_dir')));
       expect(yaml, contains('default_branch: develop'));
       expect(yaml, contains('- packages/design_system/lib/src/widgets'));
       expect(yaml, contains('diff:'));
@@ -60,29 +60,31 @@ void main() {
   );
 
   test(
-    'runMorphixInit --with-example gera catalogo valido para runMorphixGenerator e respeita idempotencia',
+    'runMorphixInit --with-example cria um widget valido e respeita idempotencia',
     () {
       final tempDir = Directory.systemTemp.createTempSync('morphix_init_ex_');
       addTearDown(() => tempDir.deleteSync(recursive: true));
+      File('${tempDir.path}/pubspec.yaml').writeAsStringSync('name: ds\n');
 
       final first = runMorphixInit(
         rootDir: tempDir,
-        catalogDir: 'my_catalog',
+        packageDir: '/',
         withExample: true,
       );
-
+      expect(first.packageDir, isEmpty);
       expect(
         first.createdFiles,
         containsAll([
           'morphix.yaml',
           '.github/workflows/morphix.yml',
-          'my_catalog/lib/main.dart',
-          'my_catalog/lib/src/widgets/sample_button.dart',
+          'lib/src/widgets/sample_button.dart',
         ]),
       );
 
-      final catalogDir = Directory('${tempDir.path}/my_catalog');
-      final generated = runMorphixGenerator(packageDir: catalogDir);
+      final generated = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: first.detectedWidgetsDirs,
+      );
       expect(generated.components, hasLength(1));
       expect(generated.components.first.id, 'sample_button');
       expect(
@@ -90,30 +92,16 @@ void main() {
         equals(['default', 'outlined', 'disabled', 'playground']),
       );
 
-      final catalogFile = File('${catalogDir.path}/lib/morphix_catalog.g.dart');
-      final mainFile = File('${catalogDir.path}/lib/main.dart');
-      expect(catalogFile.existsSync(), isTrue);
-      expect(
-        mainFile.readAsStringSync(),
-        contains('morphixGeneratedComponents'),
-      );
-
-      final second = runMorphixInit(
-        rootDir: tempDir,
-        catalogDir: 'my_catalog',
-        withExample: true,
-        force: false,
-      );
+      final second = runMorphixInit(rootDir: tempDir, withExample: true);
       expect(second.createdFiles, isEmpty);
-      expect(second.skippedFiles, hasLength(4));
+      expect(second.skippedFiles, hasLength(3));
 
       final forced = runMorphixInit(
         rootDir: tempDir,
-        catalogDir: 'my_catalog',
         withExample: true,
         force: true,
       );
-      expect(forced.createdFiles, hasLength(4));
+      expect(forced.createdFiles, hasLength(3));
     },
   );
 

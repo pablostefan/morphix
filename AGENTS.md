@@ -23,12 +23,12 @@ Morphix: SDK Flutter (`@Morphix`, `@Story`, knobs, CLI `generate | init | doctor
 
 ```bash
 cd packages/morphix && flutter pub get && flutter analyze && flutter test
-cd morphix_design_system && flutter pub get && flutter test && dart run morphix generate --check
+cd morphix_design_system && flutter pub get && flutter test && dart run morphix generate
 cd studio && npm ci && npm test && npm run build
 cd tools/visual-diff && npm ci && npm test
 ```
 
-O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda os dois primeiros; o job `morphix` faz dogfooding da action (`uses: ./`).
+O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `morphix` faz dogfooding da action (`uses: ./`).
 
 ## Regras
 

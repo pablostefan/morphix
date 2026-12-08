@@ -35,9 +35,8 @@ variables:
         exit 1
       fi
       ROOT="$(dirname "$CONFIG")"
-      CATALOG="$(sed -n 's/^package_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
-      [[ -n "$CATALOG" ]] || CATALOG="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
-      cd "$ROOT/${CATALOG:-.}"
+      PACKAGE_DIR="$(sed -n 's/^package_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+      cd "$ROOT/${PACKAGE_DIR:-.}"
       flutter pub get
       args=(ci run --config "$CONFIG")
       if [[ -n "$MORPHIX_STUDIO_REF" ]]; then args+=(--studio-ref "$MORPHIX_STUDIO_REF"); fi

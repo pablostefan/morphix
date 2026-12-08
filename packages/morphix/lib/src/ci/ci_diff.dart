@@ -13,8 +13,6 @@ Map<String, ComponentChange> detectChangedComponents({
   required List<Map<String, Object?>> head,
   required List<Map<String, Object?>> base,
   required List<String> changedFiles,
-  required String catalogDir,
-  List<String> widgetsDirs = const [],
 }) {
   final headById = {for (final c in head) '${c['id']}': c};
   final baseById = {for (final c in base) '${c['id']}': c};
@@ -28,20 +26,13 @@ Map<String, ComponentChange> detectChangedComponents({
       result[id] = ComponentChange.added;
       continue;
     }
-    final candidates = <String>{};
-    for (final key in ['previewFiles', 'sourcePaths']) {
-      final list = comp[key];
-      if (list is! List) continue;
-      for (final p in list) {
-        final n = _norm('$p');
-        candidates
-          ..add(n)
-          ..add('$catalogDir/$n');
-      }
-    }
-    for (final wd in widgetsDirs) {
-      candidates.add('${_norm(wd)}/$id.dart');
-    }
+    // sourcePaths and previewFiles are relative to the repository root, like
+    // the paths git reports.
+    final candidates = <String>{
+      for (final key in ['previewFiles', 'sourcePaths'])
+        if (comp[key] case final List list)
+          for (final p in list) _norm('$p'),
+    };
     final baseComp = baseById[id];
     final metaChanged =
         baseComp != null &&

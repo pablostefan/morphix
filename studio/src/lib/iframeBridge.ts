@@ -135,7 +135,6 @@ export interface FlutterReadyMessage {
   brand?: string;
   brands?: BrandPresetOption[];
   knobs?: KnobDescriptor[];
-  components?: unknown[];
   contentWidth?: number;
   contentHeight?: number;
 }

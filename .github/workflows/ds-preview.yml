@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Tests of this repository (the Morphix SDK, the example design system and
-  # catalog). Teams using Morphix keep their own test jobs.
+  # Tests of this repository (the Morphix SDK, the example design system,
+  # the Studio and the diff runner). Teams using Morphix keep their own.
   checks:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled' && github.event.action != 'unlabeled')
     runs-on: ubuntu-latest
@@ -32,16 +32,26 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Analyze and test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Analyze and test (Dart)
         shell: bash
         run: |
           set -euo pipefail
-          for dir in packages/morphix morphix_design_system; do
+          for dir in packages/morphix_annotations packages/morphix morphix_design_system; do
             echo "::group::$dir"
-            (cd "$dir" && flutter pub get && flutter analyze && flutter test)
+            (cd "$dir" && flutter pub get && flutter analyze)
+            if [[ -d "$dir/test" ]]; then (cd "$dir" && flutter test); fi
             echo "::endgroup::"
           done
-          (cd morphix_design_system && dart run morphix generate --check)
+          (cd morphix_design_system && dart run morphix generate)
+      - name: Lint and test (Studio, visual diff)
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd studio && npm ci && npm run lint && npm test && npm run build)
+          (cd tools/visual-diff && npm ci && npm test)
 
   # Dogfooding: the same action teams use, from this checkout.
   morphix:
