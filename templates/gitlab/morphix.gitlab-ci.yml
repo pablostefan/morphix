@@ -8,6 +8,10 @@
 # Then add a masked CI/CD variable MORPHIX_GITLAB_TOKEN (project access token
 # with the "api" scope, role Reporter or higher) so Morphix can write the MR
 # note, the commit status and read labels.
+#
+# GitLab has no "MR closed" trigger. Create a Pipeline schedule (CI/CD >
+# Schedules, daily, default branch): on a schedule Morphix only removes the
+# previews of branches without an open merge request.
 variables:
   MORPHIX_CONFIG: morphix.yaml
   MORPHIX_STUDIO_REF: ''
@@ -51,3 +55,4 @@ morphix:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"

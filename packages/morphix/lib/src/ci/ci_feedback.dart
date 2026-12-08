@@ -487,3 +487,71 @@ Future<bool> tryFeedback(String what, Future<void> Function() action) async {
     return false;
   }
 }
+
+/// Source branches of the pull / merge requests that are still open, or null
+/// when the CI has no API access (no token, local run).
+///
+/// Used to prune previews of closed PRs on CIs that have no "closed" trigger
+/// (Azure DevOps, GitLab) and as a safety net on GitHub.
+Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
+  if (ctx.token.isEmpty || ctx.apiUrl.isEmpty) return null;
+  final branches = <String>{};
+  switch (ctx.provider) {
+    case CiProvider.github:
+      for (var page = 1; page <= 20; page++) {
+        final r = await _send(
+          'GET',
+          '${ctx.apiUrl}/repos/${ctx.repoSlug}/pulls?state=open&per_page=100&page=$page',
+          headers: {
+            'Authorization': 'Bearer ${ctx.token}',
+            'Accept': 'application/vnd.github+json',
+          },
+        );
+        final items = _list(r.json);
+        for (final pr in items) {
+          if (pr is Map && pr['head'] is Map) {
+            final ref = (pr['head'] as Map)['ref'];
+            if (ref != null) branches.add('$ref');
+          }
+        }
+        if (items.length < 100) break;
+      }
+    case CiProvider.azure:
+      for (var skip = 0; skip < 2000; skip += 100) {
+        final r = await _send(
+          'GET',
+          '${ctx.apiUrl}/git/repositories/${ctx.projectId}/pullrequests'
+              '?searchCriteria.status=active&\$top=100&\$skip=$skip&api-version=7.1',
+          headers: {'Authorization': 'Bearer ${ctx.token}'},
+        );
+        final items = _list(r.json);
+        for (final pr in items) {
+          if (pr is Map && pr['sourceRefName'] != null) {
+            branches.add(
+              '${pr['sourceRefName']}'.replaceFirst('refs/heads/', ''),
+            );
+          }
+        }
+        if (items.length < 100) break;
+      }
+    case CiProvider.gitlab:
+      for (var page = 1; page <= 20; page++) {
+        final r = await _send(
+          'GET',
+          '${ctx.apiUrl}/projects/${Uri.encodeComponent(ctx.projectId)}'
+              '/merge_requests?state=opened&per_page=100&page=$page',
+          headers: {'PRIVATE-TOKEN': ctx.token},
+        );
+        final items = _list(r.json);
+        for (final mr in items) {
+          if (mr is Map && mr['source_branch'] != null) {
+            branches.add('${mr['source_branch']}');
+          }
+        }
+        if (items.length < 100) break;
+      }
+    case CiProvider.local:
+      return null;
+  }
+  return branches;
+}

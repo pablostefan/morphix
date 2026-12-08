@@ -14,7 +14,7 @@ import 'ci_targets.dart';
 
 const _usage =
     '''
-Usage: dart run morphix ci [run|context] [options]
+Usage: dart run morphix ci [run|prune|context] [options]
 
   run (default)   Does what the CI event needs:
                     push            build and publish the branch preview
@@ -22,6 +22,11 @@ Usage: dart run morphix ci [run|context] [options]
                                     comment and set the review status
                     PR closed       remove the branch preview
                     label/comment   re-evaluate the review status
+  prune           (also what `run` does on a scheduled pipeline)
+                  Removes the previews of branches that no longer have an
+                  open pull request. Run it on a schedule on Azure DevOps and
+                  GitLab, which have no "PR closed" trigger.
+                  Add --dry-run to only list them.
   context         Prints what Morphix detected about this CI run.
 
 Options:
@@ -37,6 +42,7 @@ Future<int> runCiCommand(List<String> args) async {
   String? configPath;
   String? workDir;
   String? studioRef;
+  var dryRun = false;
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String next() {
@@ -48,7 +54,7 @@ Future<int> runCiCommand(List<String> args) async {
     }
 
     switch (a) {
-      case 'run' || 'context':
+      case 'run' || 'context' || 'prune':
         sub = a;
       case '--config':
         configPath = next();
@@ -56,6 +62,8 @@ Future<int> runCiCommand(List<String> args) async {
         workDir = next();
       case '--studio-ref':
         studioRef = next();
+      case '--dry-run':
+        dryRun = true;
       case '-h' || '--help':
         stdout.write(_usage);
         return 0;
@@ -103,6 +111,14 @@ Future<int> runCiCommand(List<String> args) async {
     workDir: workDir ?? '${config.rootDir}/.morphix/work',
     studioRef: studioRef,
   );
+  // A scheduled pipeline (Azure DevOps, GitLab, GitHub) only prunes.
+  final scheduled =
+      Platform.environment['BUILD_REASON'] == 'Schedule' ||
+      Platform.environment['CI_PIPELINE_SOURCE'] == 'schedule' ||
+      Platform.environment['GITHUB_EVENT_NAME'] == 'schedule';
+  if (sub == 'prune' || (sub == 'run' && scheduled)) {
+    return runner.prune(dryRun: dryRun);
+  }
   return runner.run();
 }
 
@@ -222,6 +238,48 @@ class CiRunner {
       '${url.isEmpty ? 'Saved as the `morphix-site` artifact.' : '- Studio: $url/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}'}',
     );
     return 0;
+  }
+
+  /// Removes the previews whose branch has no open PR any more.
+  Future<int> prune({bool dryRun = false}) async {
+    logStep('Pruning previews of closed pull requests');
+    Directory(workDir).createSync(recursive: true);
+    try {
+      final open = await openPullRequestBranches(ctx);
+      if (open == null) {
+        throw MorphixCiError.of(
+          MorphixCiCode.feedbackPermission,
+          detail:
+              'prune needs the CI token to list open pull requests '
+              '(MORPHIX_TOKEN, SYSTEM_ACCESSTOKEN or MORPHIX_GITLAB_TOKEN).',
+        );
+      }
+      final keep = {...open.map(slugify), slugify(config.defaultBranch)};
+      final stale = [
+        for (final slug in await target.listSlugs())
+          if (!keep.contains(slug)) slug,
+      ];
+      if (stale.isEmpty) {
+        logInfo('Nothing to prune.');
+        return 0;
+      }
+      logInfo(
+        '${stale.length} preview(s) without an open PR: ${stale.join(', ')}',
+      );
+      if (dryRun) {
+        logInfo('Dry run: nothing was removed.');
+        return 0;
+      }
+      await target.removeAll(stale);
+      writeJobSummary(
+        '## Morphix\n\nRemoved ${stale.length} preview(s) of closed pull '
+        'requests: ${stale.map((s) => '`$s`').join(', ')}.',
+      );
+      return 0;
+    } on MorphixCiError catch (e) {
+      stderr.writeln('\n$e');
+      return 1;
+    }
   }
 
   Future<int> _closed() async {

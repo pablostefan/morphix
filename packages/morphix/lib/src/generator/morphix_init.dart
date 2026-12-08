@@ -267,6 +267,11 @@ diff:
         'Crie a variavel mascarada MORPHIX_GITLAB_TOKEN (project access token '
         'com escopo api).',
       );
+      notes.add(
+        'Para apagar previews de MRs fechados, crie um Pipeline schedule '
+        '(CI/CD > Schedules, uma vez por dia): o Morphix so faz a limpeza '
+        'nessa execucao.',
+      );
     case MorphixInitCi.none:
       notes.add(
         'Na sua CI, rode "dart run morphix ci" dentro de '
@@ -373,6 +378,16 @@ trigger:
   branches:
     include:
       - $defaultBranch
+
+# Azure DevOps has no "PR closed" trigger: once a day Morphix removes the
+# previews of branches that no longer have an open PR.
+schedules:
+  - cron: '0 3 * * *'
+    displayName: Remove previews of closed PRs
+    branches:
+      include:
+        - $defaultBranch
+    always: true
 
 resources:
   repositories:
