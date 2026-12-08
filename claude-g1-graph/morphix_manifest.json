@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/g1-graph",
     "branchSlug": "claude-g1-graph",
-    "sha": "9c91d2ff4c9a34e8df4ebe8e4348e836649b230a",
-    "shortSha": "9c91d2ff4c9a",
-    "builtAt": "2026-12-08T18:07:03Z"
+    "sha": "937090032c6880b19615f18a94fb0d51bdb30dc3",
+    "shortSha": "937090032c68",
+    "builtAt": "2026-12-08T18:14:50Z"
   }
 }
