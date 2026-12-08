@@ -290,6 +290,17 @@ export const App: React.FC = () => {
     [stageKey],
   );
 
+  const handleInvalidKnobs = useCallback(
+    (message: string, revertKnobs?: KnobValues) => {
+      setKnobValuesByKey((prev) => {
+        if (!revertKnobs) return prev;
+        return { ...prev, [stageKey]: revertKnobs };
+      });
+      showToast(`Invalid combination: ${message}`);
+    },
+    [stageKey, showToast],
+  );
+
   const handleKnobsReset = useCallback(() => {
     setKnobValuesByKey((prev) => {
       if (!prev[stageKey]) return prev;
@@ -620,6 +631,7 @@ export const App: React.FC = () => {
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
                 onBrandsDiscovered={handleBrandsDiscovered}
+                onInvalidKnobs={handleInvalidKnobs}
                 onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
                 onEffectiveZoomChange={handleEffectiveZoomChange}
                 onSelectStory={(storyId) =>
@@ -647,6 +659,7 @@ export const App: React.FC = () => {
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
                 onBrandsDiscovered={handleBrandsDiscovered}
+                onInvalidKnobs={handleInvalidKnobs}
                 onEffectiveZoomChange={handleEffectiveZoomChange}
                 onSelectStory={(storyId) =>
                   setUrlState((prev) => ({ ...prev, storyId }))

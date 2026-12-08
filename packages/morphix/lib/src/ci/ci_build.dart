@@ -55,6 +55,8 @@ Future<Directory> buildCatalogWeb({
   logStep('Resolving catalog dependencies');
   await runStreaming('flutter', ['pub', 'get'], workingDirectory: catalog.path);
 
+  final invalid = await _findInvalidStories(catalog);
+
   logStep('Building catalog for the web ($baseHref)');
   await runStreaming('flutter', [
     'build',
@@ -67,7 +69,69 @@ Future<Directory> buildCatalogWeb({
 
   final out = Directory('$catalogPath/build/web');
   stampBuild(out, stamp);
+  _dropInvalidStories(out, invalid);
   return out;
+}
+
+/// Builds every story once in debug mode (where `assert`s run) and returns
+/// the ones whose constructor failed an `assert`. The web build is a release
+/// build, so it cannot tell. A failure of the check itself is not fatal.
+Future<List<Map<String, Object?>>> _findInvalidStories(
+  Directory catalog,
+) async {
+  final report = File('${catalog.path}/$invalidStoriesReportPath');
+  if (report.existsSync()) report.deleteSync();
+  logStep('Checking that every story satisfies its asserts');
+  try {
+    await runStreaming('flutter', [
+      'test',
+      'test/$storiesCheckTestName',
+    ], workingDirectory: catalog.path);
+    if (!report.existsSync()) return const [];
+    final decoded = jsonDecode(report.readAsStringSync());
+    return [
+      for (final item in decoded as List)
+        Map<String, Object?>.from(item as Map),
+    ];
+  } on Object catch (e) {
+    logWarn('Assert check skipped: $e');
+    return const [];
+  }
+}
+
+/// Removes the stories that fail an `assert` from the built manifest, so the
+/// Studio and the pixel diff skip them, and lists them under
+/// `invalidStories` for the PR comment.
+void _dropInvalidStories(Directory webDir, List<Map<String, Object?>> invalid) {
+  if (invalid.isEmpty) return;
+  final file = File('${webDir.path}/morphix_manifest.json');
+  if (!file.existsSync()) return;
+  final manifest = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+  for (final component in (manifest['components'] as List? ?? const [])) {
+    final c = component as Map<String, Object?>;
+    final bad = {
+      for (final i in invalid)
+        if (i['component'] == c['id']) i['story'],
+    };
+    if (bad.isEmpty) continue;
+    final stories = (c['stories'] as List).cast<Map<String, Object?>>();
+    final kept = [
+      for (final s in stories)
+        if (!bad.contains(s['id'])) s,
+    ];
+    // Keep one story so the component still renders.
+    if (kept.isNotEmpty) c['stories'] = kept;
+  }
+  manifest['invalidStories'] = invalid;
+  file.writeAsStringSync(
+    '${const JsonEncoder.withIndent('  ').convert(manifest)}\n',
+  );
+  for (final i in invalid) {
+    logWarn(
+      '${MorphixCiCode.invalidStories.code}: ${i['component']}/${i['story']} '
+      'fails an assert: ${i['message']}',
+    );
+  }
 }
 
 /// Adds cache-busting, build metadata and per-component redirect pages to
@@ -126,6 +190,16 @@ void stampBuild(Directory webDir, BuildStamp stamp) {
 </html>
 ''');
   }
+}
+
+/// Stories left out of a built manifest because they fail an `assert`.
+List<Map<String, Object?>> readInvalidStories(String manifestPath) {
+  final file = File(manifestPath);
+  if (!file.existsSync()) return const [];
+  final manifest = jsonDecode(file.readAsStringSync());
+  final list = manifest is Map ? manifest['invalidStories'] : null;
+  if (list is! List) return const [];
+  return [for (final i in list) Map<String, Object?>.from(i as Map)];
 }
 
 /// Reads the component list of a built manifest (empty when missing).

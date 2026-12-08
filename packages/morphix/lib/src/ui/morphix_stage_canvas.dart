@@ -77,6 +77,7 @@ class MorphixStageCanvas extends StatelessWidget {
     this.themePresets = const <MorphixThemePreset>[],
     this.onKnobsDiscovered,
     this.onContentSize,
+    this.onInvalidKnobs,
     super.key,
   });
 
@@ -91,6 +92,11 @@ class MorphixStageCanvas extends StatelessWidget {
   /// Reports the unscaled size of the rendered story (not called for the
   /// all-stories gallery). Morphix Studio uses it to fit the zoom.
   final ValueChanged<Size>? onContentSize;
+
+  /// Called when the current knob values make the story's constructor throw
+  /// (typically an `assert`). Receives the message and the last knob values
+  /// that built fine (null when none did) so the host can revert to them.
+  final MorphixInvalidCallback? onInvalidKnobs;
 
   @override
   Widget build(BuildContext context) {
@@ -150,10 +156,18 @@ class MorphixStageCanvas extends StatelessWidget {
                                 _StoryGalleryCard(
                                   story: item,
                                   child: Builder(
-                                    builder: (innerContext) => item.buildWidget(
-                                      innerContext,
-                                      MorphixKnobs(),
-                                    ),
+                                    builder: (innerContext) {
+                                      try {
+                                        return item.buildWidget(
+                                          innerContext,
+                                          MorphixKnobs(),
+                                        );
+                                      } catch (e) {
+                                        return MorphixInvalidNotice(
+                                          message: morphixDescribeError(e),
+                                        );
+                                      }
+                                    },
                                   ),
                                 ),
                             ],
@@ -164,7 +178,6 @@ class MorphixStageCanvas extends StatelessWidget {
                   );
                 }
 
-                final knobs = MorphixKnobs(values: stageState.knobValues);
                 return Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),
@@ -180,15 +193,14 @@ class MorphixStageCanvas extends StatelessWidget {
                         ),
                         child: _SizeReporter(
                           onSize: onContentSize,
-                          child: Builder(
-                            builder: (innerContext) {
-                              final built = story!.buildWidget(
-                                innerContext,
-                                knobs,
-                              );
-                              _notifyKnobsPostFrame(knobs.descriptors);
-                              return built;
-                            },
+                          child: MorphixSafeStory(
+                            key: ValueKey(
+                              '${stageState.componentId}/${story!.id}',
+                            ),
+                            story: story!,
+                            knobValues: stageState.knobValues,
+                            onKnobsDiscovered: onKnobsDiscovered,
+                            onInvalid: onInvalidKnobs,
                           ),
                         ),
                       ),
@@ -412,5 +424,157 @@ class _CheckerboardPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _CheckerboardPainter oldDelegate) {
     return oldDelegate.isDark != isDark;
+  }
+}
+
+/// Reports that the story could not be built with the current knobs.
+/// [revertTo] holds the last knob values that built fine, or null.
+typedef MorphixInvalidCallback =
+    void Function(String? message, Map<String, dynamic>? revertTo);
+
+/// A readable message for an error thrown while building a story, e.g. the
+/// message of a failed `assert` in a widget constructor.
+String morphixDescribeError(Object error) {
+  if (error is AssertionError) {
+    final message = error.message;
+    if (message != null && '$message'.trim().isNotEmpty) {
+      return '$message'.trim();
+    }
+  }
+  return error.toString().replaceFirst(RegExp(r'^[A-Za-z]*Error: '), '');
+}
+
+/// Builds a story and survives an invalid knob combination.
+///
+/// When the constructor throws (e.g. a failed `assert`), it keeps showing the
+/// last combination that built fine, with a notice carrying the message, and
+/// tells the host through [onInvalid] so it can revert the knob.
+class MorphixSafeStory extends StatefulWidget {
+  const MorphixSafeStory({
+    required this.story,
+    required this.knobValues,
+    this.onKnobsDiscovered,
+    this.onInvalid,
+    super.key,
+  });
+
+  final MorphixStory story;
+  final Map<String, dynamic> knobValues;
+  final ValueChanged<List<MorphixKnobDescriptor>>? onKnobsDiscovered;
+  final MorphixInvalidCallback? onInvalid;
+
+  @override
+  State<MorphixSafeStory> createState() => _MorphixSafeStoryState();
+}
+
+class _MorphixSafeStoryState extends State<MorphixSafeStory> {
+  Map<String, dynamic>? _lastValid;
+  String? _reported;
+
+  @override
+  Widget build(BuildContext context) {
+    final knobs = MorphixKnobs(values: widget.knobValues);
+    Widget? built;
+    String? error;
+    try {
+      built = widget.story.buildWidget(context, knobs);
+      _lastValid = Map<String, dynamic>.of(widget.knobValues);
+    } catch (e) {
+      error = morphixDescribeError(e);
+    }
+
+    if (error == null) {
+      _notify(knobs.descriptors, null, null);
+      return built!;
+    }
+
+    Widget? fallback;
+    var descriptors = knobs.descriptors;
+    final revert = _lastValid;
+    if (revert != null) {
+      try {
+        final fallbackKnobs = MorphixKnobs(values: revert);
+        fallback = widget.story.buildWidget(context, fallbackKnobs);
+        descriptors = fallbackKnobs.descriptors;
+      } catch (_) {
+        fallback = null;
+      }
+    }
+    _notify(descriptors, error, fallback == null ? null : revert);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MorphixInvalidNotice(message: error, showingLastValid: fallback != null),
+        if (fallback != null) ...[const SizedBox(height: 12), fallback],
+      ],
+    );
+  }
+
+  void _notify(
+    List<MorphixKnobDescriptor> descriptors,
+    String? error,
+    Map<String, dynamic>? revertTo,
+  ) {
+    final discovered = widget.onKnobsDiscovered;
+    final invalid = widget.onInvalid;
+    final first = _reported != error;
+    _reported = error;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      discovered?.call(descriptors);
+      if (first && (error != null || invalid != null)) {
+        invalid?.call(error, revertTo);
+      }
+    });
+  }
+}
+
+/// Card shown instead of the red error screen when a story is invalid.
+class MorphixInvalidNotice extends StatelessWidget {
+  const MorphixInvalidNotice({
+    required this.message,
+    this.showingLastValid = false,
+    super.key,
+  });
+
+  final String message;
+  final bool showingLastValid;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 420),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Combinação inválida',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: scheme.onErrorContainer,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(message, style: TextStyle(color: scheme.onErrorContainer)),
+          if (showingLastValid) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Mostrando a última combinação válida.',
+              style: TextStyle(
+                fontSize: 12,
+                color: scheme.onErrorContainer.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }

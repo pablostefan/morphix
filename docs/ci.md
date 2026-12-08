@@ -170,6 +170,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-203 | O build da Base falhou | A branch principal precisa compilar sozinha |
 | MX-204 | O runner de diff falhou | Node.js 20+ e download do Chromium |
 | MX-205 | Comando obrigatório não instalado | Instale o comando citado ou use o template da sua CI |
+| MX-206 | Stories que falham um `assert` do construtor | Ficam fora do preview e do diff. Corrija os valores em `@Morphix(args: ...)` ou use `skipStories` |
 | MX-301 | A publicação falhou | Credenciais e permissões do destino |
 | MX-302 | Push no gh-pages recusado | `contents: write`, ou outro `previews.target` |
 | MX-303 | Credenciais do bucket ausentes ou recusadas | Configure OIDC ou as chaves do provedor |

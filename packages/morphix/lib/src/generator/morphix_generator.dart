@@ -27,6 +27,7 @@ class ParsedMorphixAnnotation {
     this.auto = true,
     this.playground = true,
     this.maxBoolStories = 3,
+    this.skipStories = const <String>[],
     this.defaultDark = false,
   });
 
@@ -42,6 +43,7 @@ class ParsedMorphixAnnotation {
   final bool auto;
   final bool playground;
   final int maxBoolStories;
+  final List<String> skipStories;
   final bool defaultDark;
 }
 
@@ -747,7 +749,11 @@ _BuildOutput _buildComponents({
     }
 
     if (ann.auto) {
+      final skipped = {
+        for (final name in ann.skipStories) slugifyIdentifier(name),
+      };
       for (final story in _autoStories(c, classAlias, qualifiedEnum, enums)) {
+        if (skipped.contains(story.id)) continue;
         addStory(story, 'gerada a partir do construtor');
       }
     }
@@ -1856,6 +1862,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
   var auto = true;
   var playground = true;
   var maxBoolStories = 3;
+  var skipStories = const <String>[];
   var defaultDark = false;
 
   for (final arg in _splitTopLevel(rawArgs)) {
@@ -1884,6 +1891,8 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
         playground = value != 'false';
       case 'maxBoolStories':
         maxBoolStories = int.tryParse(value) ?? 3;
+      case 'skipStories':
+        skipStories = _parseStringListExpression(value);
       case 'defaultDark':
         defaultDark = value == 'true';
     }
@@ -1900,6 +1909,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
     auto: auto,
     playground: playground,
     maxBoolStories: maxBoolStories,
+    skipStories: skipStories,
     defaultDark: defaultDark,
   );
 }

@@ -36,6 +36,7 @@ interface PreviewFrameProps {
   onLoadInfoChange: (info: FrameLoadInfo) => void;
   onKnobsDiscovered?: (knobs: KnobDescriptor[]) => void;
   onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
+  onInvalidKnobs?: (message: string, revertKnobs?: KnobValues) => void;
   onContentSize?: (width: number, height: number) => void;
   onRetry: () => void;
 }
@@ -72,6 +73,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   onLoadInfoChange,
   onKnobsDiscovered,
   onBrandsDiscovered,
+  onInvalidKnobs,
   onContentSize,
   onRetry,
 }) => {
@@ -81,6 +83,8 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   const onLoadInfoRef = useRef(onLoadInfoChange);
   const onKnobsDiscoveredRef = useRef(onKnobsDiscovered);
   const onBrandsDiscoveredRef = useRef(onBrandsDiscovered);
+  const onInvalidKnobsRef = useRef(onInvalidKnobs);
+  const lastInvalidRef = useRef<string | null>(null);
   const onContentSizeRef = useRef(onContentSize);
 
   const latestSyncRef = useRef({
@@ -117,6 +121,10 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   useEffect(() => {
     onLoadInfoRef.current = onLoadInfoChange;
   }, [onLoadInfoChange]);
+
+  useEffect(() => {
+    onInvalidKnobsRef.current = onInvalidKnobs;
+  }, [onInvalidKnobs]);
 
   useEffect(() => {
     onKnobsDiscoveredRef.current = onKnobsDiscovered;
@@ -218,6 +226,14 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
         msg.contentHeight > 0
       ) {
         onContentSizeRef.current?.(msg.contentWidth, msg.contentHeight);
+      }
+
+      const invalidMessage = msg.invalid?.message ?? null;
+      if (invalidMessage !== lastInvalidRef.current) {
+        lastInvalidRef.current = invalidMessage;
+        if (invalidMessage) {
+          onInvalidKnobsRef.current?.(invalidMessage, msg.invalid?.revertKnobs);
+        }
       }
 
       if (Array.isArray(msg.brands)) {

@@ -34,6 +34,7 @@ class Morphix {
     this.auto = true,
     this.playground = true,
     this.maxBoolStories = 3,
+    this.skipStories = const <String>[],
     this.defaultDark = false,
   });
 
@@ -72,6 +73,14 @@ class Morphix {
 
   /// Maximum number of `bool` parameters that get their own story.
   final int maxBoolStories;
+
+  /// Names of generated stories to drop, e.g. `['Disabled']`.
+  ///
+  /// Use it for a generated story that violates an `assert` of the
+  /// constructor. Morphix already notices those: Studio refuses a knob
+  /// combination that fails an `assert` and `morphix ci` reports and skips
+  /// stories that throw, so this is only needed to silence the report.
+  final List<String> skipStories;
 
   /// Whether the generated stories prefer dark mode.
   final bool defaultDark;

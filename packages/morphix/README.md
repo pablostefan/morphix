@@ -72,6 +72,7 @@ Widget dsButtonLongLabel(BuildContext context) =>
 | `auto` | `true` | Generate stories from the constructor. |
 | `playground` | `true` | Generate the `Playground` story with knobs. |
 | `maxBoolStories` | `3` | Max `bool` parameters that get their own story. |
+| `skipStories` | `[]` | Names of generated stories to drop (e.g. `['Disabled']`). |
 | `id`, `title`, `description`, `category`, `tags`, `figmaUrl`, `defaultDark` | derived | Overrides. |
 
 Morphix scans the `widgets_dirs` of `morphix.yaml` and builds the catalog app itself in `.dart_tool/morphix/catalog`. Nothing generated is committed: your repository keeps the annotations, `morphix.yaml` and the workflow.

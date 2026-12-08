@@ -137,6 +137,8 @@ export interface FlutterReadyMessage {
   knobs?: KnobDescriptor[];
   contentWidth?: number;
   contentHeight?: number;
+  /** Set when the knob values made the widget constructor throw (assert). */
+  invalid?: { message?: string; revertKnobs?: KnobValues };
 }
 
 export function parseFlutterMessage(raw: unknown): FlutterReadyMessage | null {
