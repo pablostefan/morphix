@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T19:29:07Z",
+  "generatedAt": "2026-12-08T23:07:06Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -57,6 +57,13 @@
       "shortSha": "8cf8f98660ac",
       "builtAt": "2026-12-08T01:19:51Z",
       "componentCount": 2
+    },
+    {
+      "slug": "claude-m1-mcp",
+      "branch": "claude/m1-mcp",
+      "shortSha": "46dcbd775e81",
+      "builtAt": "2026-12-08T23:06:49Z",
+      "componentCount": 3
     },
     {
       "slug": "claude-project-thread-5bd1gt",
