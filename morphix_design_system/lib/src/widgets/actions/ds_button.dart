@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:morphix_annotations/morphix_annotations.dart';
+import '../../tokens/ds_radius.dart';
 import '../../tokens/ds_spacing.dart';
 
 /// Visual variants for [DsButton].
@@ -41,7 +42,7 @@ class DsButton extends StatelessWidget {
 
     switch (variant) {
       case DsButtonVariant.primary:
-        background = isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
+        background = isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5);
         foreground = Colors.white;
       case DsButtonVariant.secondary:
         background = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
@@ -68,7 +69,7 @@ class DsButton extends StatelessWidget {
           vertical: DsSpacing.md,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(DsRadius.md),
           side: borderSide ?? BorderSide.none,
         ),
         textStyle: const TextStyle(
