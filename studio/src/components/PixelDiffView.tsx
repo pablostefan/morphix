@@ -1,6 +1,7 @@
 import { useT } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { MoveHorizontal, Pause, Play, Sparkles } from 'lucide-react';
+import { computeDiffDisplay, type DiffDisplay } from '../lib/diffCrop';
 import { resolveBranchBaseUrl } from '../lib/iframeBridge';
 import type {
   DiffLayout,
@@ -23,8 +24,35 @@ interface PixelDiffViewProps {
   headBranch: string;
   headUrlOverride?: string;
   headVersion: string;
+  /** Device pixel ratio of the captures (1 when the report predates it). */
+  scale?: number;
   isDefaultStageState: boolean;
   onSwitchToLiveDiff: () => void;
+}
+
+/** Frame that shows only the cropped part of a capture, at its display size. */
+function cropFrameStyle(d: DiffDisplay): React.CSSProperties {
+  return {
+    width: '100%',
+    maxWidth: d.cssWidth,
+    aspectRatio: `${d.crop.width} / ${d.crop.height}`,
+  };
+}
+
+/** Positions the full capture inside the frame so only the crop shows. */
+function cropImgStyle(
+  d: DiffDisplay,
+  imgW: number,
+  imgH: number,
+): React.CSSProperties {
+  return {
+    position: 'absolute',
+    width: `${(imgW / d.crop.width) * 100}%`,
+    height: `${(imgH / d.crop.height) * 100}%`,
+    left: `${(-d.crop.x / d.crop.width) * 100}%`,
+    top: `${(-d.crop.y / d.crop.height) * 100}%`,
+    maxWidth: 'none',
+  };
 }
 
 function formatPercent(value: number): string {
@@ -45,6 +73,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   headBranch,
   headUrlOverride,
   headVersion,
+  scale = 1,
   isDefaultStageState,
   onSwitchToLiveDiff,
 }) => {
@@ -91,6 +120,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   const regions: DiffRegion[] = storyDiff?.regions ?? [];
   const imgW = storyDiff?.width || 1;
   const imgH = storyDiff?.height || 1;
+  const display = computeDiffDisplay(imgW, imgH, scale, storyDiff?.bbox);
   const canCompareCurtain = Boolean(baseUrl && headUrl);
   const capturedThemesLabel = (
     availableThemes && availableThemes.length > 0 ? availableThemes : [activeTheme]
@@ -256,12 +286,12 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                       type="button"
                       className={`diff-region-box ${selectedRegion === i ? 'active' : ''}`}
                       aria-label={`Region ${i + 1}`}
-                      title={`Region ${i + 1}: ${r.width}×${r.height}px`}
+                      title={`Region ${i + 1}: ${Math.round(r.width / scale)}×${Math.round(r.height / scale)}px`}
                       style={{
-                        left: `${((r.x - 4) / imgW) * 100}%`,
-                        top: `${((r.y - 4) / imgH) * 100}%`,
-                        width: `${((r.width + 8) / imgW) * 100}%`,
-                        height: `${((r.height + 8) / imgH) * 100}%`,
+                        left: `${((r.x - 4 * scale) / imgW) * 100}%`,
+                        top: `${((r.y - 4 * scale) / imgH) * 100}%`,
+                        width: `${((r.width + 8 * scale) / imgW) * 100}%`,
+                        height: `${((r.height + 8 * scale) / imgH) * 100}%`,
                       }}
                       onClick={() => setSelectedRegion(selectedRegion === i ? null : i)}
                     >
@@ -283,6 +313,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                       headUrl={headUrl}
                       imgW={imgW}
                       imgH={imgH}
+                      dpr={scale}
                     />
                   )}
                 </div>
@@ -321,6 +352,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               <div
                 ref={curtainRef}
                 className="diff-image-curtain"
+                style={cropFrameStyle(display)}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture?.(e.pointerId);
                   setDraggingCurtain(true);
@@ -338,13 +370,17 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                   src={baseUrl}
                   alt={t('Snapshot Base')}
                   className="diff-curtain-img base"
+                  style={cropImgStyle(display, imgW, imgH)}
                   draggable={false}
                 />
                 <img
                   src={headUrl}
                   alt={t('Snapshot Head')}
                   className="diff-curtain-img head"
-                  style={{ clipPath: `inset(0 0 0 ${curtainPercent}%)` }}
+                  style={{
+                    ...cropImgStyle(display, imgW, imgH),
+                    clipPath: `inset(0 0 0 ${curtainPercent}%)`,
+                  }}
                   draggable={false}
                 />
                 <div
@@ -383,18 +419,24 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               </div>
               <div
                 className="diff-image-curtain"
-                style={{ cursor: 'pointer' }}
+                style={{ ...cropFrameStyle(display), cursor: 'pointer' }}
                 onClick={() => {
                   setBlinkPlaying(false);
                   setBlinkHead((v) => !v);
                 }}
               >
-                <img src={baseUrl} alt={t('Snapshot Base')} className="diff-curtain-img base" draggable={false} />
+                <img
+                  src={baseUrl}
+                  alt={t('Snapshot Base')}
+                  className="diff-curtain-img base"
+                  style={cropImgStyle(display, imgW, imgH)}
+                  draggable={false}
+                />
                 <img
                   src={headUrl}
                   alt={t('Snapshot Head')}
                   className="diff-curtain-img head"
-                  style={{ opacity: blinkHead ? 1 : 0 }}
+                  style={{ ...cropImgStyle(display, imgW, imgH), opacity: blinkHead ? 1 : 0 }}
                   draggable={false}
                 />
               </div>
@@ -416,13 +458,14 @@ const RegionCrop: React.FC<{
   headUrl: string | null;
   imgW: number;
   imgH: number;
-}> = ({ region, baseUrl, headUrl, imgW, imgH }) => {
-  const pad = 12;
+  dpr: number;
+}> = ({ region, baseUrl, headUrl, imgW, imgH, dpr }) => {
+  const pad = 12 * dpr;
   const x = Math.max(0, region.x - pad);
   const y = Math.max(0, region.y - pad);
   const w = Math.min(imgW - x, region.width + pad * 2);
   const h = Math.min(imgH - y, region.height + pad * 2);
-  const scale = Math.max(1, Math.min(6, 360 / w, 240 / h));
+  const scale = Math.max(1 / dpr, Math.min(6, 360 / w, 240 / h));
   const crop = (url: string | null, label: string) => (
     <figure className="diff-region-crop">
       <figcaption>{label}</figcaption>
