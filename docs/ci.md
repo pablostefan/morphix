@@ -183,7 +183,7 @@ Na PR, o CLI analisa o pacote de `package_dir` com uma ferramenta isolada em `.d
 - **Card** (`ds_card`) via ds_button: DsCard → DsButton
 ```
 
-Tema (`Theme.of(context)`, funções com `@MorphixTheme` ou que retornam `ThemeData`) e os nomes em `globals` não listam dependentes: geram uma linha só, como "**Global change:** `DsTheme` changed, affecting 12 components.".
+Tema (`Theme.of(context)`, funções com `@MorphixTheme` ou que retornam `ThemeData`) e os nomes em `globals` não listam dependentes: geram uma linha só, que nomeia os componentes afetados (pelo título do manifest, até 6 e "and K more") e, quando um token alterado alimenta o tema, quem o alimenta: "**Global change:** `DsTheme` changed (fed by `DsRadius`, `DsSpacing`), affecting Ds Badge, Ds Button, Ds Card.". O título do bloco conta os componentes distintos dessa linha e da lista: "Impact (3 components affected, global change)"; sem mudança global ele conta só os dependentes ("Impact (2 dependents)").
 
 O Base vem do `morphix-graph/graph.json` publicado com o preview da branch padrão (gerado no push para ela) ou é construído localmente. Sem nenhum dos dois, o CLI usa só o Head: toda declaração dos arquivos alterados conta como alterada, e o comentário traz a nota `MX-802`.
 

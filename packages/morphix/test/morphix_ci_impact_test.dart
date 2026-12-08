@@ -105,12 +105,10 @@ void main() {
         },
       ),
     )!;
-    expect(d.summary, 'Impact (global change)');
+    expect(d.summary, 'Impact (3 components affected, global change)');
+    expect(d.items, 3);
     final body = d.render(2000);
-    expect(
-      body,
-      '**Global change:** `DsTheme` changed, affecting 3 components.',
-    );
+    expect(body, '**Global change:** `DsTheme` changed, affecting a, b, c.');
     expect(body, isNot(contains('- **')));
   });
 
@@ -132,17 +130,98 @@ void main() {
         },
       ),
     )!;
-    expect(d.summary, 'Impact (1 dependent, global change)');
+    expect(d.summary, 'Impact (2 components affected, global change)');
     final body = d.render(2000);
     expect(
       body,
       contains(
         '**Global change:** `DsTheme` reaches `DsSpacing` '
-        '(DsTheme ← DsSpacing), affecting 2 components.',
+        '(DsTheme ← DsSpacing), affecting ds_badge, ds_card.',
       ),
     );
     expect(body, contains('(`ds_card`)'));
-    expect(body, isNot(contains('ds_badge')));
+  });
+
+  group('theme and the tokens it reads changed', () {
+    final impact = _impact(
+      changed: const [
+        _button,
+        {'id': 'ds/theme.dart#DsTheme', 'name': 'DsTheme', 'global': true},
+        {'id': 'ds/radius.dart#DsRadius', 'name': 'DsRadius'},
+        {'id': 'ds/spacing.dart#DsSpacing', 'name': 'DsSpacing'},
+      ],
+      globals: [
+        {
+          'id': 'ds/theme.dart#DsTheme',
+          'name': 'DsTheme',
+          'reason': 'changed',
+          'path': ['DsTheme'],
+          'components': ['ds_badge', 'ds_button', 'ds_card'],
+          'feeders': ['DsRadius', 'DsSpacing'],
+        },
+      ],
+      components: {
+        'ds_badge': {'role': 'global', 'depth': 2},
+        'ds_button': {'role': 'changed', 'depth': 0},
+        'ds_card': {
+          'role': 'dependent',
+          'via': ['DsSpacing', 'ds_button'],
+          'path': ['DsCard', 'DsSpacing'],
+          'depth': 1,
+        },
+      },
+    );
+    const titles = {
+      'ds_badge': 'Ds Badge',
+      'ds_button': 'Ds Button',
+      'ds_card': 'Ds Card',
+    };
+
+    test('the global line names the feeders and every component', () {
+      final d = buildImpactDetails(impact, titles: titles)!;
+      expect(d.summary, 'Impact (3 components affected, global change)');
+      expect(d.items, 3);
+      expect(
+        d.render(2000),
+        '**Global change:** `DsTheme` changed (fed by `DsRadius`, '
+        '`DsSpacing`), affecting Ds Badge, Ds Button, Ds Card.\n\n'
+        'Changed: `DsButton`, `DsTheme`, `DsRadius`, `DsSpacing`\n\n'
+        '- **Ds Card** (`ds_card`) via DsSpacing, ds_button: '
+        'DsCard → DsSpacing',
+      );
+    });
+
+    test('the feeders survive onlyComponents', () {
+      final g = impact.onlyComponents({'ds_card'}).globals.single;
+      expect(g.feeders, ['DsRadius', 'DsSpacing']);
+      expect(g.components, ['ds_card']);
+    });
+
+    test('more than six components list six and count the rest', () {
+      final ids = [for (var i = 1; i <= 8; i++) 'c$i'];
+      final body = buildImpactDetails(
+        _impact(
+          changed: const [],
+          globals: [
+            {
+              'id': 'ds/theme.dart#DsTheme',
+              'name': 'DsTheme',
+              'reason': 'changed',
+              'path': ['DsTheme'],
+              'components': ids,
+            },
+          ],
+          components: {
+            for (final id in ids) id: {'role': 'global', 'depth': 1},
+          },
+        ),
+      )!.render(2000);
+      expect(
+        body,
+        '**Global change:** `DsTheme` changed, affecting '
+        'c1, c2, c3, c4, c5, c6, and 2 more.',
+      );
+    });
   });
 
   test('uncertain dependents go to the folded sub-block', () {
@@ -254,6 +333,31 @@ void main() {
       final stub = comment(details: details, maxLength: full.length - 20);
       expect(stub, contains('1 items, see them in Morphix Studio.'));
       expect(stub, isNot(contains('via ds_button')));
+    });
+
+    test('a global change becomes the stub with the affected count', () {
+      final details = [
+        buildImpactDetails(
+          _impact(
+            globals: [
+              {
+                'id': 'ds/theme.dart#DsTheme',
+                'name': 'DsTheme',
+                'reason': 'changed',
+                'path': ['DsTheme'],
+                'components': ['a', 'b', 'c'],
+              },
+            ],
+            components: {
+              for (final id in ['a', 'b', 'c'])
+                id: {'role': 'global', 'depth': 1},
+            },
+          ),
+        )!,
+      ];
+      final full = comment(details: details);
+      final stub = comment(details: details, maxLength: full.length - 20);
+      expect(stub, contains('3 items, see them in Morphix Studio.'));
     });
 
     test('without details the comment is unchanged', () {
