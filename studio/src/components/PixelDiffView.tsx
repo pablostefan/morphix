@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React, { useRef, useState } from 'react';
 import { MoveHorizontal, Sparkles } from 'lucide-react';
 import { resolveBranchBaseUrl } from '../lib/iframeBridge';
@@ -46,6 +47,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   isDefaultStageState,
   onSwitchToLiveDiff,
 }) => {
+  const t = useT();
   const [curtainPercent, setCurtainPercent] = useState(50);
   const [draggingCurtain, setDraggingCurtain] = useState(false);
   const curtainRef = useRef<HTMLDivElement | null>(null);
@@ -75,7 +77,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   const capturedThemesLabel = (
     availableThemes && availableThemes.length > 0 ? availableThemes : [activeTheme]
   )
-    .map((t) => (t === 'dark' ? 'Dark' : 'Light'))
+    .map((th) => (th === 'dark' ? t('Dark') : t('Light')))
     .join(' + ');
 
   const updateCurtainFromClientX = (clientX: number) => {
@@ -104,7 +106,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             className="action-btn primary"
             onClick={onSwitchToLiveDiff}
           >
-            Switch to Live
+            {t('Switch to Live')}
           </button>
         </div>
       )}
@@ -115,7 +117,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             className={`diff-card ${canCompareCurtain ? 'clickable' : ''}`}
             title={
               canCompareCurtain
-                ? 'Click to swipe between Base and Head'
+                ? t('Click to swipe between Base and Head')
                 : undefined
             }
             onClick={() => {
@@ -123,7 +125,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             }}
           >
             <div className="diff-card-header">
-              <span className="pane-role-tag base">Base</span>
+              <span className="pane-role-tag base">{t('Base')}</span>
               <span className="diff-card-sub">
                 {component.id} / {storyId}
               </span>
@@ -139,8 +141,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               ) : (
                 <div className="diff-card-empty">
                   {effectiveStatus === 'added'
-                    ? 'Component or story added in Head'
-                    : 'No Base image saved for this story'}
+                    ? t('Component or story added in Head')
+                    : t('No Base image saved for this story')}
                 </div>
               )}
             </div>
@@ -148,13 +150,13 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
 
           <div
             className={`diff-card highlight ${diffUrl ? 'clickable' : ''}`}
-            title={diffUrl ? 'Click to enlarge the heatmap' : undefined}
+            title={diffUrl ? t('Click to enlarge the heatmap') : undefined}
             onClick={() => {
               if (diffUrl) onChangeLayout('heatmap');
             }}
           >
             <div className="diff-card-header">
-              <span className="diff-status-pill changed">Heatmap Diff</span>
+              <span className="diff-status-pill changed">{t('Heatmap Diff')}</span>
               <span className="diff-card-sub">{formatPercent(primaryPercent)}</span>
             </div>
             <div className="diff-card-img-wrap">
@@ -169,7 +171,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 <div className="diff-card-empty">
                   {effectiveStatus === 'unchanged'
                     ? '0% difference, no heatmap needed'
-                    : 'No heatmap for an added or removed story'}
+                    : t('No heatmap for an added or removed story')}
                 </div>
               )}
             </div>
@@ -179,7 +181,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             className={`diff-card ${canCompareCurtain ? 'clickable' : ''}`}
             title={
               canCompareCurtain
-                ? 'Click to swipe between Base and Head'
+                ? t('Click to swipe between Base and Head')
                 : undefined
             }
             onClick={() => {
@@ -187,7 +189,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             }}
           >
             <div className="diff-card-header">
-              <span className="pane-role-tag head">Head</span>
+              <span className="pane-role-tag head">{t('Head')}</span>
               <span className="diff-card-sub">
                 {component.id} / {storyId}
               </span>
@@ -203,8 +205,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               ) : (
                 <div className="diff-card-empty">
                   {effectiveStatus === 'removed'
-                    ? 'Component or story removed in Head'
-                    : 'No Head image saved for this story'}
+                    ? t('Component or story removed in Head')
+                    : t('No Head image saved for this story')}
                 </div>
               )}
             </div>
@@ -217,7 +219,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           {diffUrl ? (
             <div className="diff-card highlight" style={{ maxWidth: 820, width: '100%' }}>
               <div className="diff-card-header">
-                <span className="diff-status-pill changed">Heatmap Pixel Diff</span>
+                <span className="diff-status-pill changed">{t('Heatmap Pixel Diff')}</span>
                 <span className="diff-card-sub">
                   {formatPercent(primaryPercent)} · {component.id}/{storyId}
                 </span>
@@ -234,8 +236,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           ) : (
             <div className="diff-card-empty" style={{ minHeight: 280 }}>
               {effectiveStatus === 'unchanged'
-                ? 'No visual change detected for this story (0.00%).'
-                : 'Heatmap unavailable. Use Triptych to see the captured images.'}
+                ? t('No visual change detected for this story (0.00%).')
+                : t('Heatmap unavailable. Use Triptych to see the captured images.')}
             </div>
           )}
         </div>
@@ -246,18 +248,18 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           {baseUrl && headUrl ? (
             <>
               <div className="diff-curtain-controls">
-                <span className="pane-role-tag base">Base</span>
+                <span className="pane-role-tag base">{t('Base')}</span>
                 <input
                   id="diff-image-curtain-slider"
                   type="range"
                   min={0}
                   max={100}
                   value={curtainPercent}
-                  aria-label="Swipe position between snapshots"
+                  aria-label={t('Swipe position between snapshots')}
                   className="overlay-range"
                   onChange={(e) => setCurtainPercent(Number(e.target.value))}
                 />
-                <span className="pane-role-tag head">Head</span>
+                <span className="pane-role-tag head">{t('Head')}</span>
                 <span className="vp-readout">{curtainPercent}%</span>
               </div>
 
@@ -279,13 +281,13 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               >
                 <img
                   src={baseUrl}
-                  alt="Snapshot Base"
+                  alt={t('Snapshot Base')}
                   className="diff-curtain-img base"
                   draggable={false}
                 />
                 <img
                   src={headUrl}
-                  alt="Snapshot Head"
+                  alt={t('Snapshot Head')}
                   className="diff-curtain-img head"
                   style={{ clipPath: `inset(0 0 0 ${curtainPercent}%)` }}
                   draggable={false}
@@ -302,7 +304,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             </>
           ) : (
             <div className="diff-card-empty" style={{ minHeight: 280 }}>
-              Swipe needs Base and Head snapshots of the same story.
+              {t('Swipe needs Base and Head snapshots of the same story.')}
             </div>
           )}
         </div>

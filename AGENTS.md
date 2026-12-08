@@ -32,7 +32,7 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `
 
 ## Regras
 
-- Código, identificadores e UI do Studio em inglês; documentação em português.
+- Código e identificadores em inglês. A UI do Studio é bilíngue: o texto-fonte fica em inglês e o dicionário PT-BR (padrão) está em `studio/src/lib/pt.ts`, usado via `useT()`; todo texto novo precisa de entrada no dicionário. Documentação em português.
 - `morphix.yaml` é lido por um parser próprio (`packages/morphix/lib/src/ci/ci_yaml.dart`): mapas aninhados e listas de escalares, **sem lista de mapas**.
 - Não adicionar dependências pesadas a `packages/morphix` (é dev_dependency do app de quem usa). Ferramentas com `package:analyzer` rodam isoladas (ver `docs/plans/impact-graph.md`).
 - O Studio aceita só `schemaVersion: 1` no manifest e no relatório: mudanças de formato são aditivas.

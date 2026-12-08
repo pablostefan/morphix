@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React, { useEffect, useState } from 'react';
 import {
   computeFitZoom,
@@ -53,6 +54,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   onCopyText,
   onRetryFrames,
 }) => {
+  const t = useT();
   const [loadInfo, setLoadInfo] = useState<FrameLoadInfo>({ status: 'loading' });
   const dims = resolveViewportDimensions(urlState);
   const [measurePaneRef, paneSize] = useElementSize<HTMLDivElement>();
@@ -85,7 +87,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
             fontSize: 13,
           }}
         >
-          No components registered in this branch.
+          {t('No components registered in this branch.')}
         </div>
       </div>
     );
@@ -117,7 +119,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
 
         <div className="toolbar-group">
           {component.stories.length > 0 && (
-            <div className="story-chips-inline" role="tablist" aria-label="Stories">
+            <div className="story-chips-inline" role="tablist" aria-label={t('Stories')}>
               {component.stories.map((story) => {
                 const active = story.id === effectiveStoryId;
                 return (
@@ -156,7 +158,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
             onClick={onCompareWithOtherBranch}
           >
             <Columns2 size={13} />
-            Compare with another branch
+            {t('Compare with another branch')}
           </button>
         </div>
       </div>
@@ -164,14 +166,14 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
       <section className="compare-pane" style={{ flex: 1 }}>
         <div className="pane-header">
           <div className="pane-header-left">
-            <span className="pane-role-tag head">Preview</span>
+            <span className="pane-role-tag head">{t('Preview')}</span>
             <span className="pane-branch-name">{urlState.headBranch}</span>
             <span className="sha-chip">{component.id}</span>
           </div>
           <div className="pane-header-right">
             {loadInfo.status === 'ready' && (
               <span className="status-pill ready">
-                ● Ready{loadInfo.latencyMs ? ` ${loadInfo.latencyMs}ms` : ''}
+                ● {t('Ready')}{loadInfo.latencyMs ? ` ${loadInfo.latencyMs}ms` : ''}
               </span>
             )}
             <a
@@ -179,16 +181,16 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
               href={directUrl}
               target="_blank"
               rel="noreferrer"
-              title="Open the Flutter build in a new tab"
-              aria-label="Open the Flutter build in a new tab"
+              title={t('Open the Flutter build in a new tab')}
+              aria-label={t('Open the Flutter build in a new tab')}
             >
               <ExternalLink size={13} />
             </a>
             <button
               type="button"
               className="icon-btn ghost"
-              title="Copy direct URL"
-              aria-label="Copy direct URL"
+              title={t('Copy direct URL')}
+              aria-label={t('Copy direct URL')}
               onClick={() => onCopyText(directUrl, 'Component URL copied')}
             >
               <Copy size={13} />

@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { KnobDescriptor, KnobValue, KnobValues } from '../types/morphix';
@@ -15,10 +16,11 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   onChange,
   onReset,
 }) => {
+  const t = useT();
   const hasOverrides = Object.keys(values).length > 0;
 
   return (
-    <div className="knobs-panel" aria-label="Props">
+    <div className="knobs-panel" aria-label={t('Props')}>
       <div className="knobs-header">
         <span className="knobs-title">
           {knobs.length} {knobs.length === 1 ? 'prop' : 'props'}
@@ -27,12 +29,12 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
           id="knobs-reset-btn"
           type="button"
           className="text-btn"
-          title="Reset to default values"
+          title={t('Reset to default values')}
           disabled={!hasOverrides}
           onClick={onReset}
         >
           <RotateCcw size={12} />
-          Reset
+          {t('Reset')}
         </button>
       </div>
 
@@ -131,7 +133,7 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
       </div>
 
       <div className="knobs-footer">
-        Changes apply live to both Base and Head.
+        {t('Changes apply live to both Base and Head.')}
       </div>
     </div>
   );
