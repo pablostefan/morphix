@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T14:21:22Z",
+  "generatedAt": "2026-12-08T14:41:30Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -29,6 +29,13 @@
       "shortSha": "ccac4dd6c6b2",
       "builtAt": "2026-12-08T01:42:00Z",
       "componentCount": 2
+    },
+    {
+      "slug": "claude-g0-prototype",
+      "branch": "claude/g0-prototype",
+      "shortSha": "c242851d9d0d",
+      "builtAt": "2026-12-08T14:41:22Z",
+      "componentCount": 3
     },
     {
       "slug": "claude-hidden-catalog",
