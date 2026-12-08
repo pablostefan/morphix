@@ -7,6 +7,7 @@ import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_diff.dart';
 import 'ci_errors.dart';
+import 'ci_explain.dart';
 import 'ci_feedback.dart';
 import 'ci_graph.dart';
 import 'ci_impact.dart';
@@ -294,6 +295,63 @@ class CiRunner {
     }
   }
 
+  /// Deterministic explanation of the change, written to
+  /// `morphix-explain/explain.json` in the Head preview. Null (with an
+  /// MX-704 note) when it fails; never stops the visual diff or the publish.
+  ExplainResult? _explain({
+    required Directory headDir,
+    required List<String> files,
+    required Map<String, ComponentChange> changes,
+    required List<Map<String, Object?>> head,
+    required List<Map<String, Object?>> base,
+    required Map<String, Object?>? report,
+    required GraphImpact? impact,
+    required List<String> notes,
+  }) {
+    try {
+      logStep('Explaining the code change');
+      final repoRoot =
+          runCapture('git', [
+            'rev-parse',
+            '--show-toplevel',
+          ], workingDirectory: config.rootDir) ??
+          config.rootDir;
+      // Graph paths are relative to the analyzed package.
+      final graphPrefix = impact == null
+          ? ''
+          : _repoRelative(repoRoot, config.commandDir);
+      final result = explainChanges(
+        sha: ctx.sha,
+        baseSha: ctx.baseSha,
+        changes: changes,
+        head: head,
+        base: base,
+        report: report,
+        changedFiles: files,
+        impact: impact,
+        graphPrefix: graphPrefix,
+        loadDiffs: (paths) {
+          final text = gitUnifiedDiff(repoRoot, ctx.baseSha, ctx.sha, paths);
+          return text == null ? null : parseUnifiedDiff(text);
+        },
+        readFile: (path) {
+          final f = File('$repoRoot/$path');
+          return f.existsSync() ? f.readAsStringSync() : null;
+        },
+      );
+      writeExplain(headDir.path, result);
+      return result;
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.explainFailed,
+        detail: e is MorphixCiError ? e.message : '$e',
+      );
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return null;
+    }
+  }
+
   Future<Directory?> _studio() async {
     try {
       return await resolveStudioDist(
@@ -524,6 +582,27 @@ class CiRunner {
         components: impactReviewComponents(impact),
       );
     }
+    // Explanation of the code change (deterministic, A0). On with
+    // `ai.enabled: true`; nothing leaves the CI machine in this mode.
+    final explain = config.ai.enabled
+        ? _explain(
+            headDir: headDir,
+            files: files,
+            changes: changes,
+            head: headComps,
+            base: baseComps,
+            report: report,
+            impact: impact,
+            notes: notes,
+          )
+        : null;
+    if (explain != null) {
+      review = review.withAxis(
+        'explain',
+        explain.reviewAxis(),
+        components: explain.reviewComponents(),
+      );
+    }
     try {
       writeReview(headDir.path, review);
     } on FileSystemException catch (e) {
@@ -570,7 +649,7 @@ class CiRunner {
       links: links,
       notes: notes,
       axes: review.axes,
-      details: [?impactDetails],
+      details: [?impactDetails, ?buildExplainDetails(explain)],
     );
     _writeOutputs(comment, verdict, report, review);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
@@ -794,6 +873,20 @@ Future<Set<String>> _orEmpty(Future<Set<String>> Function() read) async {
     logWarn('Could not read PR labels: $e');
     return <String>{};
   }
+}
+
+/// [dir] relative to [repoRoot] (`packages/ds`), or empty when it is the
+/// root or outside it.
+String _repoRelative(String repoRoot, String dir) {
+  String norm(String p) {
+    final d = Directory(p);
+    final real = d.existsSync() ? d.resolveSymbolicLinksSync() : p;
+    return real.replaceAll(r'\', '/').replaceAll(RegExp(r'/+$'), '');
+  }
+
+  final root = norm(repoRoot);
+  final path = norm(dir);
+  return path.startsWith('$root/') ? path.substring(root.length + 1) : '';
 }
 
 String _manifestSha(Directory dir) {
