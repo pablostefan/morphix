@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-08T18:05:49.459Z",
+  "generatedAt": "2026-12-08T18:07:45.889Z",
   "baseBranch": "main",
   "baseSlug": "main",
   "baseSha": "fc9d8ab186511d9e096f0d9734377d48dfcf5844",
   "headBranch": "claude/project-thread-bb3ura",
   "headSlug": "claude-project-thread-bb3ura",
-  "headSha": "944473e97434feb64162bc42730ae6716a7df3ed",
+  "headSha": "23ae944df14744f5b9067ae35d7552047f954f17",
   "viewport": {
     "width": 600,
     "height": 380
@@ -23,7 +23,7 @@
     "totalStories": 15,
     "changedStories": 0,
     "maxDiffPercent": 0.001,
-    "maxContentDiffPercent": 0.05
+    "maxContentDiffPercent": 0.08
   },
   "components": {
     "ds_badge": {
@@ -288,7 +288,7 @@
     "ds_button": {
       "status": "unchanged",
       "maxDiffPercent": 0.001,
-      "maxContentDiffPercent": 0.05,
+      "maxContentDiffPercent": 0.08,
       "changedStories": 0,
       "totalStories": 7,
       "stories": {
@@ -444,10 +444,10 @@
         },
         "loading": {
           "status": "unchanged",
-          "diffPixels": 2,
+          "diffPixels": 3,
           "totalPixels": 228000,
           "diffPercent": 0.001,
-          "contentDiffPercent": 0.05,
+          "contentDiffPercent": 0.08,
           "contentAreaPixels": 3904,
           "bbox": {
             "x": 239,
@@ -460,10 +460,10 @@
           "variants": {
             "light": {
               "status": "unchanged",
-              "diffPixels": 1,
+              "diffPixels": 2,
               "totalPixels": 228000,
-              "diffPercent": 0,
-              "contentDiffPercent": 0.03,
+              "diffPercent": 0.001,
+              "contentDiffPercent": 0.05,
               "contentAreaPixels": 3840,
               "bbox": {
                 "x": 240,
@@ -476,10 +476,10 @@
             },
             "dark": {
               "status": "unchanged",
-              "diffPixels": 2,
+              "diffPixels": 3,
               "totalPixels": 228000,
               "diffPercent": 0.001,
-              "contentDiffPercent": 0.05,
+              "contentDiffPercent": 0.08,
               "contentAreaPixels": 3904,
               "bbox": {
                 "x": 239,

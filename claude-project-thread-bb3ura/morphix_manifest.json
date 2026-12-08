@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/project-thread-bb3ura",
     "branchSlug": "claude-project-thread-bb3ura",
-    "sha": "944473e97434feb64162bc42730ae6716a7df3ed",
-    "shortSha": "944473e97434",
-    "builtAt": "2026-12-08T18:05:25Z"
+    "sha": "23ae944df14744f5b9067ae35d7552047f954f17",
+    "shortSha": "23ae944df147",
+    "builtAt": "2026-12-08T18:07:18Z"
   }
 }
