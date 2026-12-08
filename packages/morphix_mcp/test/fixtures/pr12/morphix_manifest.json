@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "build": {
+    "branch": "feat/Button-Radius",
+    "branchSlug": "feat-button-radius",
+    "sha": "abcdef1234567890abcdef1234567890abcdef12"
+  },
+  "components": [
+    {
+      "id": "ds_button",
+      "title": "DsButton",
+      "sourcePaths": [
+        "lib/src/widgets/actions/ds_button.dart"
+      ],
+      "stories": [
+        {
+          "id": "primary",
+          "name": "Primary"
+        },
+        {
+          "id": "danger",
+          "name": "Danger"
+        }
+      ]
+    },
+    {
+      "id": "ds_card",
+      "title": "DsCard",
+      "sourcePaths": [
+        "lib/src/widgets/ds_card.dart"
+      ],
+      "stories": [
+        {
+          "id": "basic",
+          "name": "Basic"
+        }
+      ]
+    },
+    {
+      "id": "ds_badge",
+      "title": "DsBadge",
+      "sourcePaths": [
+        "lib/src/widgets/ds_badge.dart"
+      ],
+      "stories": [
+        {
+          "id": "basic",
+          "name": "Basic"
+        }
+      ]
+    }
+  ]
+}

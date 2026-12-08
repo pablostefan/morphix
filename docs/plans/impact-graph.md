@@ -185,7 +185,7 @@ morphix_graph impact --head <graph.json> [--base <graph.json>]
 - Sem `--out`, o JSON vai para o stdout; logs vão para o stderr.
 - Códigos de saída: `0` sucesso, `64` argumentos errados, `65` entrada inválida (sem pubspec ou `package_config.json`, `graph.json` inválido ou com outro `schemaVersion`), `70` a análise quebrou. Qualquer código diferente de 0 vira `MX-801` no CLI.
 
-Saída de `impact` (`impact.json`, não publicada; o resumo vai para `morphix-review.json`):
+Saída de `impact` (`impact.json`; o resumo vai para `morphix-review.json`). Desde o M1 (`ai-pr-context.md`) o `ci_command.dart` grava o arquivo em `<preview do Head>/morphix-graph/impact.json` (constante `impactFileName` em `ci_graph.dart`), publicado ao lado do `graph.json` e sem o filtro do manifest, para o `morphix_mcp` mostrar símbolos alterados e `feeders` dos globais. Arquivo ausente (preview antigo, grafo desligado ou falho) não é erro: o MCP cai para `components.<id>.impact` do `morphix-review.json`.
 
 ```json
 {

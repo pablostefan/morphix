@@ -278,7 +278,7 @@ class CiRunner {
         changedFiles: changed,
         maxDepth: config.graph.maxDepth,
         globals: config.graph.globals,
-        outFile: '$workDir/graph-impact.json',
+        outFile: publishedImpactPath(headDir.path),
       );
       return impact.onlyComponents(componentIds);
     } on Object catch (e) {
@@ -288,6 +288,8 @@ class CiRunner {
       );
       logWarn(err.toString());
       notes.add('${err.message} ${err.code.fix}');
+      final partial = File(publishedImpactPath(headDir.path));
+      if (partial.existsSync()) partial.deleteSync();
       return null;
     }
   }

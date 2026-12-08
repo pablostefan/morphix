@@ -239,4 +239,13 @@ graph:
       expect(text, isNot(contains('  morphix_graph:')));
     }
   });
+
+  group('publishedImpactPath', () {
+    test('points at the impact file inside the preview graph folder', () {
+      expect(
+        publishedImpactPath('/w/head'),
+        '/w/head/morphix-graph/impact.json',
+      );
+    });
+  });
 }
