@@ -4,6 +4,8 @@ import type { KnobDescriptor, KnobValue, KnobValues } from '../types/morphix';
 
 interface KnobsPanelProps {
   knobs: KnobDescriptor[];
+  /** Knob ids exposed by the Base frame; null/undefined = unknown. */
+  baseKnobIds?: string[] | null;
   values: KnobValues;
   onChange: (id: string, value: KnobValue) => void;
   onReset: () => void;
@@ -11,11 +13,18 @@ interface KnobsPanelProps {
 
 export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   knobs,
+  baseKnobIds,
   values,
   onChange,
   onReset,
 }) => {
   const hasOverrides = Object.keys(values).length > 0;
+  const missingInBase = baseKnobIds
+    ? knobs.filter((k) => !baseKnobIds.includes(k.id))
+    : [];
+  const unknownToHead = baseKnobIds
+    ? baseKnobIds.filter((id) => !knobs.some((k) => k.id === id))
+    : [];
 
   return (
     <div className="knobs-panel" aria-label="Props">
@@ -129,6 +138,16 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
           );
         })}
       </div>
+
+      {missingInBase.length > 0 && (
+        <div className="knobs-warning" role="alert">
+          Not in Base: {missingInBase.map((k) => k.id).join(', ')}. Base ignores{' '}
+          {missingInBase.length === 1 ? 'this prop' : 'these props'}
+          {unknownToHead.length > 0 &&
+            ` (Base has: ${unknownToHead.join(', ')})`}
+          . Rename or add it on Base to compare.
+        </div>
+      )}
 
       <div className="knobs-footer">
         Changes apply live to both Base and Head.

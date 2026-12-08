@@ -85,6 +85,9 @@ export const App: React.FC = () => {
   );
 
   // Keyed by `${componentId}::${storyId}` so switching component/story resets cleanly
+  const [baseKnobsByKey, setBaseKnobsByKey] = useState<
+    Record<string, KnobDescriptor[]>
+  >({});
   const [knobsSchemaByKey, setKnobsSchemaByKey] = useState<
     Record<string, KnobDescriptor[]>
   >({});
@@ -245,6 +248,13 @@ export const App: React.FC = () => {
     return knobsSchemaByKey[stageKey] ?? [];
   }, [knobsSchemaByKey, stageKey, selectedStoryId]);
 
+  // Ids of knobs the Base frame exposes; null until Base reports (or if it can't).
+  const baseKnobIds = useMemo(() => {
+    if (!isCompare) return null;
+    const base = baseKnobsByKey[stageKey];
+    return base ? base.map((k) => k.id) : null;
+  }, [isCompare, baseKnobsByKey, stageKey]);
+
   const activeKnobValues = useMemo(
     () => knobValuesByKey[stageKey] ?? {},
     [knobValuesByKey, stageKey],
@@ -260,6 +270,20 @@ export const App: React.FC = () => {
           existing &&
           JSON.stringify(existing) === JSON.stringify(knobs)
         ) {
+          return prev;
+        }
+        return { ...prev, [key]: knobs };
+      });
+    },
+    [],
+  );
+
+  const handleBaseKnobsDiscovered = useCallback(
+    (componentId: string, storyId: string, knobs: KnobDescriptor[]) => {
+      const key = `${componentId}::${storyId}`;
+      setBaseKnobsByKey((prev) => {
+        const existing = prev[key];
+        if (existing && JSON.stringify(existing) === JSON.stringify(knobs)) {
           return prev;
         }
         return { ...prev, [key]: knobs };
@@ -619,6 +643,7 @@ export const App: React.FC = () => {
                 blinkShowHead={blinkShowHead}
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
+                onBaseKnobsDiscovered={handleBaseKnobsDiscovered}
                 onBrandsDiscovered={handleBrandsDiscovered}
                 onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
                 onEffectiveZoomChange={handleEffectiveZoomChange}
@@ -691,6 +716,7 @@ export const App: React.FC = () => {
               stageTheme={urlState.stageTheme}
               diffReport={studioData?.diffReport ?? null}
               knobs={discoveredKnobs}
+              baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
               onChangeTab={setInspectorTab}
               onKnobChange={handleKnobChange}

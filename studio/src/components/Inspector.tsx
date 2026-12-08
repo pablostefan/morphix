@@ -26,6 +26,7 @@ interface InspectorProps {
   stageTheme: StageTheme;
   diffReport: VisualDiffReport | null;
   knobs: KnobDescriptor[];
+  baseKnobIds?: string[] | null;
   knobValues: KnobValues;
   onChangeTab: (tab: InspectorTab) => void;
   onKnobChange: (id: string, value: KnobValue) => void;
@@ -53,6 +54,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   stageTheme,
   diffReport,
   knobs,
+  baseKnobIds,
   knobValues,
   onChangeTab,
   onKnobChange,
@@ -118,6 +120,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           (knobs.length > 0 ? (
             <KnobsPanel
               knobs={knobs}
+              baseKnobIds={baseKnobIds}
               values={knobValues}
               onChange={onKnobChange}
               onReset={onKnobsReset}
