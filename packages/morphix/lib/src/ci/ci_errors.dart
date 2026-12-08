@@ -11,17 +11,6 @@ enum MorphixCiCode {
     'morphix.yaml has an invalid value.',
     'Fix the key named above. "dart run morphix doctor" checks the file.',
   ),
-  catalogMissing(
-    'MX-103',
-    'The catalog app was not found.',
-    'Set catalog_dir in morphix.yaml to the Flutter app that depends on '
-        'morphix.',
-  ),
-  generateOutOfSync(
-    'MX-104',
-    'Generated catalog files are out of date.',
-    'Run "dart run morphix generate" in the catalog and commit the result.',
-  ),
   catalogGenerationFailed(
     'MX-105',
     'Generating the catalog from the annotations failed.',

@@ -6,7 +6,6 @@ class MorphixInitResult {
     required this.createdFiles,
     required this.skippedFiles,
     required this.detectedWidgetsDirs,
-    required this.catalogDir,
     this.packageDir = '',
     required this.defaultBranch,
     required this.workflowRef,
@@ -18,10 +17,7 @@ class MorphixInitResult {
   final List<String> skippedFiles;
   final List<String> detectedWidgetsDirs;
 
-  /// Legacy catalog app folder; empty in hidden-catalog mode (the default).
-  final String catalogDir;
-
-  /// Package where `dart run morphix` runs (hidden mode); empty = root.
+  /// Package where `dart run morphix` runs; empty = root.
   final String packageDir;
   final String defaultBranch;
   final String workflowRef;
@@ -67,13 +63,9 @@ String _joinPath(String a, String b) {
 }
 
 /// Auto-detects Flutter widget source folders in [rootDir].
-List<String> detectWidgetsDirs(
-  Directory rootDir, {
-  String excludeCatalogDir = 'morphix_ds_catalog',
-}) {
+List<String> detectWidgetsDirs(Directory rootDir) {
   final detected = <String>[];
-  final excludedTopDirs = <String>{
-    excludeCatalogDir.split('/').first,
+  const excludedTopDirs = <String>{
     '.git',
     '.dart_tool',
     'build',
@@ -128,10 +120,9 @@ List<String> detectWidgetsDirs(
 }
 
 /// Scaffolds `morphix.yaml`, the CI pipeline for [ci] (detected from the
-/// repository when null), and optionally a starter preview catalog.
+/// repository when null), and optionally a starter widget.
 MorphixInitResult runMorphixInit({
   required Directory rootDir,
-  String? catalogDir,
   String? packageDir,
   String defaultBranch = 'main',
   String workflowRef = 'main',
@@ -142,25 +133,18 @@ MorphixInitResult runMorphixInit({
   final effectiveCi = ci ?? MorphixInitCi.detect(rootDir);
   final notes = <String>[];
   String clean(String v) =>
-      v.replaceAll('\\', '/').replaceAll(RegExp(r'^/+|/+\$'), '');
-  // Hidden catalog is the default: only an explicit catalogDir keeps the
-  // legacy committed catalog app.
-  final effectiveCatalogDir = catalogDir == null ? '' : clean(catalogDir);
-  final hidden = effectiveCatalogDir.isEmpty;
+      v.replaceAll('\\', '/').replaceAll(RegExp(r'^/+|/+$'), '');
   final effectiveBranch = defaultBranch.trim().isEmpty
       ? 'main'
       : defaultBranch.trim();
   final effectiveRef = workflowRef.trim().isEmpty ? 'main' : workflowRef.trim();
 
-  final detectedWidgetsDirs = detectWidgetsDirs(
-    rootDir,
-    excludeCatalogDir: hidden ? 'morphix_ds_catalog' : effectiveCatalogDir,
-  );
+  final detectedWidgetsDirs = detectWidgetsDirs(rootDir);
 
   // Package that holds `morphix` as dev_dependency: explicit, else the
   // package of the first widgets dir when it is not the root.
   var effectivePackageDir = packageDir == null ? '' : clean(packageDir);
-  if (hidden && effectivePackageDir.isEmpty && packageDir == null) {
+  if (packageDir == null) {
     final first = detectedWidgetsDirs.first;
     final idx = first.indexOf('/lib/');
     if (idx > 0) effectivePackageDir = first.substring(0, idx);
@@ -206,8 +190,7 @@ previews:
 
   writeManagedFile('morphix.yaml', '''
 # Morphix: previews e revisao visual do design system
-${hidden ? '' : 'catalog_dir: $effectiveCatalogDir\n'}${effectivePackageDir.isEmpty ? '' : 'package_dir: $effectivePackageDir\n'}default_branch: $effectiveBranch
-flutter_channel: stable
+${effectivePackageDir.isEmpty ? '' : 'package_dir: $effectivePackageDir\n'}default_branch: $effectiveBranch
 widgets_dirs:
 $widgetsYamlLines
 
@@ -275,38 +258,14 @@ diff:
     case MorphixInitCi.none:
       notes.add(
         'Na sua CI, rode "dart run morphix ci" dentro de '
-        '${hidden ? (effectivePackageDir.isEmpty ? 'o projeto' : effectivePackageDir) : effectiveCatalogDir} '
+        '${effectivePackageDir.isEmpty ? 'o projeto' : effectivePackageDir} '
         'com Flutter e Node.js 20+ instalados (veja docs/ci.md).',
       );
   }
 
-  if (withExample && hidden) {
+  if (withExample) {
     writeManagedFile(
       '${detectedWidgetsDirs.first}/sample_button.dart',
-      _sampleButtonSource,
-    );
-  } else if (withExample) {
-    writeManagedFile('$effectiveCatalogDir/lib/main.dart', '''
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
-
-import 'morphix_catalog.g.dart';
-
-void main() {
-  runApp(morphixStarterApp());
-}
-
-Widget morphixStarterApp() {
-  return MorphixApp(
-    title: 'Design System Catalog',
-    components: morphixGeneratedComponents,
-  );
-}
-''');
-
-    writeManagedFile(
-      '$effectiveCatalogDir/lib/src/widgets/sample_button.dart',
       _sampleButtonSource,
     );
   }
@@ -315,7 +274,6 @@ Widget morphixStarterApp() {
     createdFiles: createdFiles,
     skippedFiles: skippedFiles,
     detectedWidgetsDirs: detectedWidgetsDirs,
-    catalogDir: effectiveCatalogDir,
     packageDir: effectivePackageDir,
     defaultBranch: effectiveBranch,
     workflowRef: effectiveRef,

@@ -12,8 +12,11 @@ const morphixAssetsVersion = '0.5.0';
 /// Resolves the Studio `dist/` folder.
 ///
 /// Order: a `studio/` source folder in [rootDir] (the Morphix repo itself),
-/// then the release asset of [ref] (default `v<version>`, falling back to the
-/// latest release), then a sparse clone of [ref] built with npm.
+/// then the release asset of [ref] (default `v<version>`), then a sparse
+/// clone of [ref] (default: the default branch) built with npm.
+///
+/// There is no fallback to the latest release: an older Studio may not read
+/// what this CLI writes.
 Future<Directory> resolveStudioDist({
   required String rootDir,
   required String workDir,
@@ -59,30 +62,23 @@ Future<Directory?> _downloadAsset({
   required String marker,
   String? ref,
 }) async {
+  final tag = ref ?? 'v$morphixAssetsVersion';
+  if (tag == 'main') return null;
   requireCommand('curl', why: 'downloads Morphix release assets');
   requireCommand('tar', why: 'unpacks Morphix release assets');
-  final tags = <String?>[
-    if (ref != null && ref != 'main' && ref != 'latest') ref,
-    if (ref == null) 'v$morphixAssetsVersion',
-    null, // latest release
-  ];
-  for (final tag in tags) {
-    final url = tag == null
-        ? '$morphixRepoUrl/releases/latest/download/$asset'
-        : '$morphixRepoUrl/releases/download/$tag/$asset';
-    deleteIfExists(dest);
-    Directory(dest).createSync(recursive: true);
-    final archive = '$dest.tar.gz';
-    final ok =
-        runCapture('curl', ['-fsSL', url, '-o', archive]) != null &&
-        runCapture('tar', ['-xzf', archive, '-C', dest]) != null;
-    deleteIfExists(archive);
-    if (ok && File('$dest/$marker').existsSync()) {
-      logInfo('Using $asset from $url');
-      return Directory(dest);
-    }
+  final url = '$morphixRepoUrl/releases/download/$tag/$asset';
+  deleteIfExists(dest);
+  Directory(dest).createSync(recursive: true);
+  final archive = '$dest.tar.gz';
+  final ok =
+      runCapture('curl', ['-fsSL', url, '-o', archive]) != null &&
+      runCapture('tar', ['-xzf', archive, '-C', dest]) != null;
+  deleteIfExists(archive);
+  if (ok && File('$dest/$marker').existsSync()) {
+    logInfo('Using $asset from $url');
+    return Directory(dest);
   }
-  logWarn('$asset is not available in the releases; building from source.');
+  logWarn('$asset is not in release $tag; building from source.');
   return null;
 }
 
@@ -94,7 +90,7 @@ Future<Directory> _sparseClone(String path, String dest, String? ref) async {
     '1',
     '--filter=blob:none',
     '--sparse',
-    if (ref != null && ref != 'latest') ...['--branch', ref],
+    if (ref != null) ...['--branch', ref],
     '$morphixRepoUrl.git',
     dest,
   ], failCode: MorphixCiCode.toolMissing);

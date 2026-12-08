@@ -1,7 +1,6 @@
 package_dir: morphix_design_system
 title: Morphix DS Catalog
 default_branch: main
-flutter_channel: stable
 widgets_dirs:
   - morphix_design_system/lib/src/widgets
 

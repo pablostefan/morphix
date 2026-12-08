@@ -85,8 +85,6 @@ class MorphixConstructorParam {
 
   /// For [MorphixParamKind.enumeration], the enum type name.
   final String? enumName;
-
-  bool get isOptional => !isRequired;
 }
 
 /// A widget class annotated with `@Morphix`.
@@ -129,8 +127,7 @@ class DiscoveredStoryFunction {
 class MorphixSourceFile {
   const MorphixSourceFile({required this.importUri, required this.repoPath});
 
-  /// URI used by `lib/morphix_catalog.g.dart` to import the file: relative
-  /// (`src/x.dart`) for files of the catalog package, `package:` otherwise.
+  /// `package:` URI used by `lib/morphix_catalog.g.dart` to import the file.
   final String importUri;
 
   /// Path relative to the repository root, with `/` separators.
@@ -214,8 +211,6 @@ class MorphixGenerationResult {
     required this.components,
     required this.catalogDartContent,
     required this.manifestJsonContent,
-    required this.catalogOutOfSync,
-    required this.manifestOutOfSync,
     this.themes = const <DiscoveredThemeFunction>[],
     this.packages = const <MorphixSourcePackage>[],
   });
@@ -223,16 +218,12 @@ class MorphixGenerationResult {
   /// `@MorphixTheme` functions found while scanning.
   final List<DiscoveredThemeFunction> themes;
 
-  /// Packages the generated catalog imports (only filled in hidden mode).
+  /// Packages the generated catalog imports.
   final List<MorphixSourcePackage> packages;
 
   final List<GeneratedComponent> components;
   final String catalogDartContent;
   final String manifestJsonContent;
-  final bool catalogOutOfSync;
-  final bool manifestOutOfSync;
-
-  bool get isInSync => !catalogOutOfSync && !manifestOutOfSync;
 }
 
 String slugifyIdentifier(String input, {String fallback = 'default'}) {
@@ -358,51 +349,6 @@ String findMorphixRepoRoot(String start) {
   return gitRoot ?? _canonical(start);
 }
 
-/// Reads `widgets_dirs` from `morphix.yaml` (relative to [repoRoot]).
-List<String> readWidgetsDirs(String repoRoot) {
-  final file = File('$repoRoot/morphix.yaml');
-  if (!file.existsSync()) {
-    return const <String>[];
-  }
-  final result = <String>[];
-  var inList = false;
-  for (final rawLine in file.readAsLinesSync()) {
-    final line = rawLine.replaceFirst(RegExp(r'\s+#.*$'), '');
-    if (line.trim().isEmpty || line.trimLeft().startsWith('#')) {
-      continue;
-    }
-    final isTopLevel = !line.startsWith(' ') && !line.startsWith('\t');
-    if (isTopLevel) {
-      inList = line.trim().startsWith('widgets_dirs:');
-      if (inList) {
-        final inline = line.trim().substring('widgets_dirs:'.length).trim();
-        if (inline.startsWith('[') && inline.endsWith(']')) {
-          result.addAll(
-            inline
-                .substring(1, inline.length - 1)
-                .split(',')
-                .map((s) => s.trim().replaceAll(RegExp('''^['"]|['"]\$'''), ''))
-                .where((s) => s.isNotEmpty),
-          );
-          inList = false;
-        }
-      }
-      continue;
-    }
-    final trimmed = line.trim();
-    if (inList && trimmed.startsWith('- ')) {
-      final value = trimmed
-          .substring(2)
-          .trim()
-          .replaceAll(RegExp('''^['"]|['"]\$'''), '');
-      if (value.isNotEmpty) {
-        result.add(_normalize(value));
-      }
-    }
-  }
-  return result;
-}
-
 class _PackageInfo {
   const _PackageInfo(this.root, this.name);
 
@@ -466,42 +412,21 @@ List<File> _listDartFiles(Directory dir) {
 // Entry point
 // ---------------------------------------------------------------------------
 
-/// Scans the catalog package at [packageDir] and the `widgets_dirs` listed in
-/// `morphix.yaml` for `@Morphix` classes and `@Story` functions, then
-/// generates (or checks) `lib/morphix_catalog.g.dart` and
-/// `web/morphix_manifest.json`.
+/// Scans [widgetsDirs] (relative to [repoRoot]) for `@Morphix` classes,
+/// `@Story` and `@MorphixTheme` functions and Flutter `@Preview`s, and
+/// renders the catalog registry and manifest.
 ///
-/// With [hiddenCatalog] the catalog package is generated (see
-/// `morphix_hidden_catalog.dart`): its own `lib/` is not scanned, the
-/// pubspec is not checked and the packages the catalog must depend on are
-/// returned in [MorphixGenerationResult.packages].
+/// With [outputDir], writes `lib/morphix_catalog.g.dart` and
+/// `web/morphix_manifest.json` there (the hidden catalog app, see
+/// `morphix_hidden_catalog.dart`).
 MorphixGenerationResult runMorphixGenerator({
-  required Directory packageDir,
-  bool checkOnly = false,
-  String? repoRoot,
-  List<String>? widgetsDirs,
-  bool hiddenCatalog = false,
+  required String repoRoot,
+  required List<String> widgetsDirs,
+  Directory? outputDir,
 }) {
-  final catalogRoot = _canonical(packageDir.path);
-  final libDir = Directory('$catalogRoot/lib');
-  if (!hiddenCatalog && !libDir.existsSync()) {
-    throw MorphixGeneratorException(
-      'Diretorio lib/ nao encontrado em ${packageDir.path}.',
-    );
-  }
-
-  final root = repoRoot != null
-      ? _canonical(repoRoot)
-      : findMorphixRepoRoot(catalogRoot);
-  final dirs = widgetsDirs ?? readWidgetsDirs(root);
-
+  final root = _canonical(repoRoot);
   final filesByPath = <String, File>{};
-  if (!hiddenCatalog) {
-    for (final f in _listDartFiles(libDir)) {
-      filesByPath[_canonical(f.path)] = f;
-    }
-  }
-  for (final rel in dirs) {
+  for (final rel in widgetsDirs) {
     final dir = Directory(rel.startsWith('/') ? rel : '$root/$rel');
     for (final f in _listDartFiles(dir)) {
       filesByPath[_canonical(f.path)] = f;
@@ -509,10 +434,6 @@ MorphixGenerationResult runMorphixGenerator({
   }
   final sortedPaths = filesByPath.keys.toList()..sort();
 
-  final catalogPubspec = File('$catalogRoot/pubspec.yaml');
-  final catalogPubspecText = catalogPubspec.existsSync()
-      ? catalogPubspec.readAsStringSync()
-      : '';
   final packageCache = <String, _PackageInfo?>{};
 
   final classes = <DiscoveredMorphixClass>[];
@@ -550,12 +471,6 @@ MorphixGenerationResult runMorphixGenerator({
 
   MorphixSourceFile sourceFileFor(String path) {
     final repoPath = _relativeTo(path, root);
-    if (!hiddenCatalog && path.startsWith('$catalogRoot/lib/')) {
-      return MorphixSourceFile(
-        importUri: path.substring('$catalogRoot/lib/'.length),
-        repoPath: repoPath,
-      );
-    }
     final pkg = _findPackage(path, packageCache);
     if (pkg == null || !path.startsWith('${pkg.root}/lib/')) {
       throw MorphixGeneratorException(
@@ -563,21 +478,7 @@ MorphixGenerationResult runMorphixGenerator({
         'entao o catalogo nao consegue importa-lo.',
       );
     }
-    if (hiddenCatalog) {
-      usedPackages[pkg.name] = MorphixSourcePackage(pkg.name, pkg.root);
-    }
-    if (!hiddenCatalog &&
-        pkg.root != catalogRoot &&
-        !RegExp(
-          '^\\s+${pkg.name}\\s*:',
-          multiLine: true,
-        ).hasMatch(catalogPubspecText)) {
-      throw MorphixGeneratorException(
-        'O catalogo precisa depender do pacote "${pkg.name}" para importar '
-        '$repoPath. Adicione "${pkg.name}" em dependencies no pubspec.yaml '
-        'do catalogo.',
-      );
-    }
+    usedPackages[pkg.name] = MorphixSourcePackage(pkg.name, pkg.root);
     return MorphixSourceFile(
       importUri: 'package:${pkg.name}/${path.substring(pkg.root.length + 5)}',
       repoPath: repoPath,
@@ -649,34 +550,19 @@ MorphixGenerationResult runMorphixGenerator({
   final catalogDart = _renderCatalogDart(build);
   final manifestJson = _renderManifestJson(build.components);
 
-  final catalogFile = File('$catalogRoot/lib/morphix_catalog.g.dart');
-  final webDir = Directory('$catalogRoot/web');
-  final manifestFile = File('${webDir.path}/morphix_manifest.json');
-
-  final currentCatalog = catalogFile.existsSync()
-      ? catalogFile.readAsStringSync().replaceAll('\r\n', '\n')
-      : null;
-  final currentManifest = manifestFile.existsSync()
-      ? manifestFile.readAsStringSync().replaceAll('\r\n', '\n')
-      : null;
-
-  final catalogOutOfSync = currentCatalog != catalogDart;
-  final manifestOutOfSync = currentManifest != manifestJson;
-
-  if (!checkOnly) {
-    catalogFile.writeAsStringSync(catalogDart);
-    if (!webDir.existsSync()) {
-      webDir.createSync(recursive: true);
-    }
-    manifestFile.writeAsStringSync(manifestJson);
+  if (outputDir != null) {
+    File('${outputDir.path}/lib/morphix_catalog.g.dart')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(catalogDart);
+    File('${outputDir.path}/web/morphix_manifest.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(manifestJson);
   }
 
   return MorphixGenerationResult(
     components: build.components,
     catalogDartContent: catalogDart,
     manifestJsonContent: manifestJson,
-    catalogOutOfSync: catalogOutOfSync,
-    manifestOutOfSync: manifestOutOfSync,
     themes: themes,
     packages: usedPackages.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name)),

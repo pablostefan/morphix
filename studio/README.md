@@ -1,22 +1,22 @@
 # Morphix Studio
 
-Web UI (React + TypeScript + Vite) for comparing Flutter Design System previews side-by-side in Pull Requests and browsing component catalogs.
+Web UI (React + TypeScript + Vite) that compares the Base and Head previews of a Flutter design system on pull requests and browses the component catalog.
 
 ## Development
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-When run standalone without mounted Flutter Web builds, Studio starts in interactive `Demo local` mode.
+Without published previews next to it, the Studio opens in **Demo** mode with sample data.
 
-## Production Build
+## Checks and build
 
 ```bash
 npm run lint
-npx tsc --noEmit
-npm run build
+npm test
+npm run build   # tsc -b + vite build
 ```
 
-Built assets use relative `./assets/...` paths so the static bundle runs cleanly at any GitHub Pages repository subpath.
+Built assets use relative `./assets/...` paths, so the bundle works under any subpath (GitHub Pages, a bucket prefix). `dart run morphix ci` builds it from this folder, from a release asset or from a clone of the repository.

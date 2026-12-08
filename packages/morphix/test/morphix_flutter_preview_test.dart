@@ -102,6 +102,7 @@ Widget aPreview() => const A();
 
     setUp(() {
       tempDir = Directory.systemTemp.createTempSync('morphix_preview_test_');
+      File('${tempDir.path}/pubspec.yaml').writeAsStringSync('name: ds\n');
       Directory('${tempDir.path}/lib/src/widgets').createSync(recursive: true);
     });
 
@@ -122,7 +123,10 @@ Widget primaryButton() => const Placeholder();
 WidgetBuilder fromBuilder() => (context) => const Placeholder();
 ''',
       );
-      final result = runMorphixGenerator(packageDir: tempDir);
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
       final byId = {for (final c in result.components) c.id: c};
       final primary = byId['primary_button']!;
       expect(primary.category, 'Buttons');
@@ -153,7 +157,8 @@ class Dot extends StatelessWidget {
 Widget dot() => const Dot();
 ''');
       final ids = runMorphixGenerator(
-        packageDir: tempDir,
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
       ).components.map((c) => c.id).toList();
       expect(ids, containsAll(['dot', 'dot_preview']));
     });
@@ -163,7 +168,10 @@ Widget dot() => const Dot();
 @Preview()
 Widget bannerPreview() => const Placeholder();
 ''');
-      final c = runMorphixGenerator(packageDir: tempDir).components.single;
+      final c = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      ).components.single;
       expect(c.id, 'banner');
       expect(c.title, 'Banner');
     });
@@ -173,7 +181,10 @@ Widget bannerPreview() => const Placeholder();
 @Preview(wrapper: elsewhere)
 Widget p() => const Placeholder();
 ''');
-      final dart = runMorphixGenerator(packageDir: tempDir).catalogDartContent;
+      final dart = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      ).catalogDartContent;
       expect(dart, contains('_m0.p()'));
       expect(dart, isNot(contains('elsewhere')));
     });

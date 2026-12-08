@@ -65,9 +65,6 @@ class MorphixKnobs {
   List<MorphixKnobDescriptor> get descriptors =>
       List<MorphixKnobDescriptor>.unmodifiable(_descriptors.values);
 
-  List<Map<String, dynamic>> toJsonList() =>
-      _descriptors.values.map((d) => d.toJson()).toList();
-
   /// Editable string knob.
   String text(String id, {required String initial, String? label}) {
     final raw = _values[id];

@@ -371,7 +371,7 @@ export function resolveTargetComponentIds({
   }
 
   if (scope === 'changed') {
-    return allIds;
+    return [];
   }
 
   // Fallback cap when scope === 'auto' exceeds maxStories with no targeted git diffs

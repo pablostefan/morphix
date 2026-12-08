@@ -55,14 +55,10 @@ HiddenCatalog materializeHiddenCatalog({
       if (d.existsSync()) d.deleteSync(recursive: true);
     }
   }
-  Directory('${dir.path}/lib').createSync(recursive: true);
-  Directory('${dir.path}/web').createSync(recursive: true);
-
   final result = runMorphixGenerator(
-    packageDir: dir,
     repoRoot: root,
     widgetsDirs: dirs,
-    hiddenCatalog: true,
+    outputDir: dir,
   );
   if (result.components.isEmpty) {
     throw MorphixGeneratorException(

@@ -41,6 +41,7 @@ void main() {
 
     setUp(() {
       tempDir = Directory.systemTemp.createTempSync('morphix_gen_test_');
+      File('${tempDir.path}/pubspec.yaml').writeAsStringSync('name: ds\n');
       Directory(
         '${tempDir.path}/lib/src/widgets/actions',
       ).createSync(recursive: true);
@@ -57,8 +58,10 @@ void main() {
         '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',
       ).writeAsStringSync(_buttonSource);
 
-      final result = runMorphixGenerator(packageDir: tempDir);
-      expect(result.catalogOutOfSync, isTrue);
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
       expect(result.components, hasLength(1));
 
       final button = result.components.single;
@@ -84,7 +87,9 @@ void main() {
       final dart = result.catalogDartContent;
       expect(
         dart,
-        contains("import 'src/widgets/actions/ds_button.dart' as _m0;"),
+        contains(
+          "import 'package:ds/src/widgets/actions/ds_button.dart' as _m0;",
+        ),
       );
       expect(
         dart,
@@ -116,8 +121,12 @@ void main() {
       expect(component['previewFiles'], isEmpty);
       expect((component['stories'] as List), hasLength(6));
 
-      final second = runMorphixGenerator(packageDir: tempDir, checkOnly: true);
-      expect(second.isInSync, isTrue);
+      final second = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      expect(second.catalogDartContent, dart);
+      expect(second.manifestJsonContent, result.manifestJsonContent);
     });
 
     test('adds @Story functions and records their files', () {
@@ -144,7 +153,10 @@ Widget dsButtonCustomKnobs(BuildContext context, MorphixKnobs knobs) =>
     const SizedBox();
 ''');
 
-      final result = runMorphixGenerator(packageDir: tempDir);
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
       final button = result.components.single;
       expect(button.stories.map((s) => s.name), [
         'Primary',
@@ -193,7 +205,10 @@ class InfoCard extends StatelessWidget {
 Widget infoCardDefault() => const SizedBox();
 ''');
 
-      final card = runMorphixGenerator(packageDir: tempDir).components.single;
+      final card = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      ).components.single;
       expect(card.id, 'info_card');
       expect(card.title, 'Info Card');
       expect(card.description, 'Card de informacao.');
@@ -231,7 +246,10 @@ class Chip2 extends StatelessWidget {
 }
 ''');
 
-      final result = runMorphixGenerator(packageDir: tempDir);
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
       final chip = result.components.single;
       expect(chip.category, 'General');
       expect(chip.stories.map((s) => s.id), [
@@ -259,11 +277,6 @@ class Chip2 extends StatelessWidget {
 
     test('imports widgets_dirs from other packages with package: URIs', () {
       final root = tempDir;
-      File('${root.path}/morphix.yaml').writeAsStringSync('''
-catalog_dir: catalog
-widgets_dirs:
-  - ds/lib/src
-''');
       Directory('${root.path}/ds/lib/src/feedback').createSync(recursive: true);
       File('${root.path}/ds/pubspec.yaml').writeAsStringSync('name: my_ds\n');
       File('${root.path}/ds/lib/src/feedback/badge.dart').writeAsStringSync('''
@@ -274,40 +287,41 @@ class DsBadge extends StatelessWidget {
   final String label;
 }
 ''');
-      Directory('${root.path}/catalog/lib').createSync(recursive: true);
-      final catalogPubspec = File('${root.path}/catalog/pubspec.yaml')
-        ..writeAsStringSync(
-          'name: catalog\ndependencies:\n  flutter:\n    sdk: flutter\n',
-        );
 
-      expect(
-        () =>
-            runMorphixGenerator(packageDir: Directory('${root.path}/catalog')),
-        throwsA(
-          isA<MorphixGeneratorException>().having(
-            (e) => e.message,
-            'message',
-            contains('"my_ds"'),
-          ),
-        ),
-      );
-
-      catalogPubspec.writeAsStringSync(
-        'name: catalog\ndependencies:\n  my_ds:\n    path: ../ds\n',
-      );
       final result = runMorphixGenerator(
-        packageDir: Directory('${root.path}/catalog'),
+        repoRoot: root.path,
+        widgetsDirs: const ['ds/lib/src'],
       );
       final badge = result.components.single;
       expect(badge.sourcePaths, ['ds/lib/src/feedback/badge.dart']);
       expect(badge.category, 'Feedback');
+      expect(result.packages.map((p) => p.name), ['my_ds']);
       expect(
         result.catalogDartContent,
         contains("import 'package:my_ds/src/feedback/badge.dart' as _m0;"),
       );
+    });
+
+    test('a file outside lib/ of a package is reported', () {
+      Directory('${tempDir.path}/tool').createSync();
+      File('${tempDir.path}/tool/x.dart').writeAsStringSync('''
+@Morphix()
+class X extends StatelessWidget {
+  const X({super.key});
+}
+''');
       expect(
-        result.catalogDartContent,
-        contains("import 'package:my_ds/src/feedback/badge.dart';"),
+        () => runMorphixGenerator(
+          repoRoot: tempDir.path,
+          widgetsDirs: const ['tool'],
+        ),
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            contains('tool/x.dart'),
+          ),
+        ),
       );
     });
 
@@ -319,7 +333,10 @@ class DsBadge extends StatelessWidget {
 Widget missingStory() => const SizedBox();
 ''');
       expect(
-        () => runMorphixGenerator(packageDir: tempDir),
+        () => runMorphixGenerator(
+          repoRoot: tempDir.path,
+          widgetsDirs: const ['lib'],
+        ),
         throwsA(
           isA<MorphixGeneratorException>().having(
             (e) => e.message,
@@ -337,7 +354,10 @@ class Avatar extends StatelessWidget {
 }
 ''');
       expect(
-        () => runMorphixGenerator(packageDir: tempDir),
+        () => runMorphixGenerator(
+          repoRoot: tempDir.path,
+          widgetsDirs: const ['lib'],
+        ),
         throwsA(
           isA<MorphixGeneratorException>().having(
             (e) => e.message,
@@ -358,7 +378,10 @@ class Tag extends StatelessWidget {
 Widget tagPlayground() => const SizedBox();
 ''');
       expect(
-        () => runMorphixGenerator(packageDir: tempDir),
+        () => runMorphixGenerator(
+          repoRoot: tempDir.path,
+          widgetsDirs: const ['lib'],
+        ),
         throwsA(
           isA<MorphixGeneratorException>().having(
             (e) => e.message,

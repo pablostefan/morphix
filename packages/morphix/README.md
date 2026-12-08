@@ -12,11 +12,11 @@ Lightweight Flutter design system catalog SDK and visual PR comparison runtime.
 - `MorphixApp` with automatic local developer catalog UI and clean `?embed=1` stage
 - `postMessage` synchronization via `package:web` + `dart:js_interop`
 - `dart run morphix init` to auto-detect `widgets_dirs`, scaffold `morphix.yaml`, `.github/workflows/morphix.yml` (with PR Light/Dark visual diff, Visual Review Check Run gate, `/morphix approve`, and auto-cleanup), and optional starter example (`--with-example`)
-- `dart run morphix doctor` to diagnose config, Flutter Web target, codegen sync, and GitHub Actions setup
+- `dart run morphix doctor` to diagnose the config, the package with the Morphix dependencies, the annotations and the CI pipeline
 
 ## Usage
 
-Your design system depends only on the annotations package:
+Your design system depends on the annotations package and runs the CLI from `morphix` as a dev dependency:
 
 ```yaml
 dependencies:
@@ -24,6 +24,13 @@ dependencies:
     git:
       url: https://github.com/pablostefan/morphix.git
       path: packages/morphix_annotations
+      ref: main
+
+dev_dependencies:
+  morphix:
+    git:
+      url: https://github.com/pablostefan/morphix.git
+      path: packages/morphix
       ref: main
 ```
 
@@ -88,5 +95,5 @@ ThemeData darkTheme() => buildDarkTheme();
 ThemeData altTheme() => buildAltTheme();
 ```
 
-Restart `serve` after adding annotations (hot reload does not rescan files). A committed catalog app is still supported with `catalog_dir:` in `morphix.yaml`.
+Restart `serve` after adding annotations (hot reload does not rescan files).
 

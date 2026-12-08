@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import '../generator/morphix_hidden_catalog.dart';
 import 'ci_errors.dart';
 import 'ci_yaml.dart';
 
@@ -43,7 +42,6 @@ class PreviewsConfig {
     this.publicUrl = '',
     this.ghPagesBranch = 'gh-pages',
     this.bucket,
-    this.retentionDays = 14,
   });
 
   final PreviewTargetKind target;
@@ -53,7 +51,6 @@ class PreviewsConfig {
   final String publicUrl;
   final String ghPagesBranch;
   final BucketConfig? bucket;
-  final int retentionDays;
 }
 
 class DiffConfig {
@@ -95,11 +92,9 @@ class DiffConfig {
 class MorphixCiConfig {
   const MorphixCiConfig({
     required this.rootDir,
-    this.catalogDir = '',
     this.packageDir = '',
     this.title = 'Design System Catalog',
     this.defaultBranch = 'main',
-    this.flutterChannel = 'stable',
     this.widgetsDirs = const [],
     this.diff = const DiffConfig(),
     this.previews = const PreviewsConfig(),
@@ -108,31 +103,21 @@ class MorphixCiConfig {
   /// Repository root (where `morphix.yaml` lives).
   final String rootDir;
 
-  /// Catalog app committed by the team. Empty means Morphix generates the
-  /// catalog under `.dart_tool/morphix/catalog` (hidden catalog).
-  final String catalogDir;
-
-  /// Package with `morphix` in its pubspec, where `dart run morphix` runs
-  /// when the catalog is hidden. Relative to [rootDir]; empty is the root.
+  /// Package with `morphix` in its pubspec, where `dart run morphix` runs.
+  /// Relative to [rootDir]; empty is the root. Read by `doctor` and by the
+  /// CI templates (to find where to run the CLI).
   final String packageDir;
 
   /// Title of the generated catalog app.
   final String title;
   final String defaultBranch;
-  final String flutterChannel;
   final List<String> widgetsDirs;
   final DiffConfig diff;
   final PreviewsConfig previews;
 
-  bool get hiddenCatalog => catalogDir.isEmpty;
-
-  String get catalogPath =>
-      hiddenCatalog ? hiddenCatalogPath(rootDir) : _join(rootDir, catalogDir);
-
   /// Folder where the CI runs `flutter pub get` and `dart run morphix`.
-  String get commandDir => hiddenCatalog
-      ? (packageDir.isEmpty ? rootDir : _join(rootDir, packageDir))
-      : catalogPath;
+  String get commandDir =>
+      packageDir.isEmpty ? rootDir : _join(rootDir, packageDir);
 
   static MorphixCiConfig load(String configPath) {
     final file = File(configPath);
@@ -216,11 +201,9 @@ class MorphixCiConfig {
 
     return MorphixCiConfig(
       rootDir: rootDir,
-      catalogDir: _trimSlashes(_str(map['catalog_dir'])),
       packageDir: _trimSlashes(_str(map['package_dir'])),
       title: _str(map['title'], 'Design System Catalog'),
       defaultBranch: _str(map['default_branch'], 'main'),
-      flutterChannel: _str(map['flutter_channel'], 'stable'),
       widgetsDirs: _list(map['widgets_dirs']).map(_trimSlashes).toList(),
       diff: DiffConfig(
         enabled: _bool(diff['enabled'], true),
@@ -249,7 +232,6 @@ class MorphixCiConfig {
         publicUrl: _str(previews['public_url']).replaceAll(RegExp(r'/+$'), ''),
         ghPagesBranch: _str(previews['branch'], 'gh-pages'),
         bucket: bucket,
-        retentionDays: int.tryParse(_str(previews['retention_days'])) ?? 14,
       ),
     );
   }

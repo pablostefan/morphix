@@ -178,4 +178,28 @@ test('resolveTargetComponentIds honors auto, changed, and all scopes', () => {
     }),
     ['ds_badge', 'ds_button', 'ds_chip'],
   );
+
+  // A change git cannot tie to a component (a shared token, a theme):
+  // auto still compares a small catalog, changed compares nothing.
+  const same = { components: baseManifest.components };
+  assert.deepEqual(
+    resolveTargetComponentIds({
+      baseManifest,
+      headManifest: same,
+      gitChangedIds: [],
+      scope: 'auto',
+      maxStories: 40,
+    }),
+    ['ds_badge', 'ds_button'],
+  );
+  assert.deepEqual(
+    resolveTargetComponentIds({
+      baseManifest,
+      headManifest: same,
+      gitChangedIds: [],
+      scope: 'changed',
+      maxStories: 40,
+    }),
+    [],
+  );
 });

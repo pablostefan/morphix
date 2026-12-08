@@ -6,7 +6,7 @@ Este guia descreve como validar visualmente componentes alterados em Pull Reques
 
 Quando uma PR e aberta ou atualizada, o `dart run morphix ci` (pela Action, pelo template do Azure ou do GitLab):
 
-1. Confere se `lib/morphix_catalog.g.dart` e `web/morphix_manifest.json` estao em dia (`MX-104` se nao estiverem).
+1. Gera o app de catalogo a partir das anotacoes em `.dart_tool/morphix/catalog` (`MX-105` se alguma anotacao for invalida).
 2. Compila o catalogo Flutter Web da branch Head com `--pwa-strategy=none` e cache-busting em `flutter_bootstrap.js` e `main.dart.js`.
 3. Pega a Base publicada pela branch principal. Se ainda nao existir, compila a Base no proprio job (`diff.base_build`).
 4. Captura Base e Head em navegador headless (`tools/visual-diff`) em Light e Dark, gerando `morphix-diff/report.json` com o `%` do componente (`contentDiffPercent`), o `%` da tela e as imagens `base.png`, `head.png` e `diff.png`.
@@ -60,6 +60,6 @@ A barra do Studio mostra os trÃªs modos principais; os outros ficam no menu **â‹
 
 ## Troubleshooting rapido
 
-- **Build mudou na PR mas o Studio mostra estado antigo**: verifique se o step `Patch cache-busting, manifest metadata, and component redirects` executou no workflow da branch e use `Shift` + `R` para recarregar os iframes com novo timestamp.
+- **Build mudou na PR mas o Studio mostra estado antigo**: o `morphix ci` coloca o sha do commit em `flutter_bootstrap.js` e `main.dart.js` (cache-busting); use `Shift` + `R` para recarregar os iframes.
 - **Componente novo mostra "nao existe neste build" na Base**: comportamento esperado quando um componente acabou de ser criado na branch Head e ainda nao existe na `main`.
-- **PR de fork**: por seguranca do GitHub Actions, PRs vindas de forks executam validacao e testes (`generate --check`, `analyze`, `test`), mas nao publicam em `gh-pages`.
+- **PR de fork**: por seguranca do GitHub Actions, PRs vindas de forks compilam o catalogo, mas nao publicam previews nem recebem segredos (`MX-304`).

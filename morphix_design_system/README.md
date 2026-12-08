@@ -1,8 +1,8 @@
 # morphix_design_system
 
-Example Flutter Design System package used by `morphix_ds_catalog` to demonstrate the Morphix workflow (`@Morphix` nas classes dos widgets, `morphix.yaml`, Reusable GitHub Actions, and Morphix Studio PR Compare).
+Design system de exemplo usado para testar o Morphix neste repositório (dogfooding): os widgets têm `@Morphix` na classe, o `morphix.yaml` da raiz aponta para cá (`package_dir: morphix_design_system`) e o catálogo é gerado em `.dart_tool/morphix/catalog` pelo `dart run morphix generate`, `serve` ou `ci`.
 
-## Included Widgets
+## Widgets
 
-- `DsButton`: action button supporting `DsButtonVariant.primary`, `secondary`, `danger`, disabled state, and `isLoading`.
-- `DsBadge`: status pill supporting `DsBadgeTone.neutral`, `success`, `warning`, and `error`.
+- `DsButton`: botão com `DsButtonVariant.primary`, `secondary` e `danger`, estado desabilitado e `isLoading`.
+- `DsBadge`: selo com `DsBadgeTone.neutral`, `success`, `warning` e `error`.

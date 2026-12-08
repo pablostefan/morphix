@@ -14,7 +14,7 @@ void main() {
   group('parseYamlSubset', () {
     test('reads nested maps, lists, inline values and comments', () {
       final map = parseYamlSubset('''
-catalog_dir: catalog # comment
+title: Catalog # comment
 widgets_dirs:
   - lib/a
   - "lib/b"
@@ -25,7 +25,7 @@ previews:
   bucket:
     provider: r2
 ''');
-      expect(map['catalog_dir'], 'catalog');
+      expect(map['title'], 'Catalog');
       expect(map['widgets_dirs'], ['lib/a', 'lib/b']);
       final diff = map['diff']! as Map;
       expect(diff['themes'], ['light', 'dark']);
@@ -37,10 +37,11 @@ previews:
   group('MorphixCiConfig', () {
     test('defaults to gh-pages and the diff defaults', () {
       final c = MorphixCiConfig.fromYaml(
-        'catalog_dir: app\nwidgets_dirs:\n  - lib\n',
+        'package_dir: app\nwidgets_dirs:\n  - lib\n',
         rootDir: '/repo',
       );
-      expect(c.catalogPath, '/repo/app');
+      expect(c.commandDir, '/repo/app');
+      expect(c.widgetsDirs, ['lib']);
       expect(c.previews.target, PreviewTargetKind.ghPages);
       expect(c.diff.themes, ['light', 'dark']);
       expect(c.diff.approvalLabel, 'morphix-approved');
@@ -49,7 +50,7 @@ previews:
     test('bucket target needs a name and a public_url (MX-102)', () {
       expect(
         () => MorphixCiConfig.fromYaml(
-          'catalog_dir: app\npreviews:\n  target: bucket\n  bucket:\n    provider: s3\n',
+          'previews:\n  target: bucket\n  bucket:\n    provider: s3\n',
           rootDir: '/repo',
         ),
         throwsA(
@@ -61,7 +62,7 @@ previews:
         ),
       );
       final ok = MorphixCiConfig.fromYaml(
-        'catalog_dir: app\npreviews:\n  target: bucket\n'
+        'previews:\n  target: bucket\n'
         '  public_url: https://cdn.example.com/ds\n'
         '  bucket:\n    provider: azure\n    name: previews\n    account: acc\n',
         rootDir: '/repo',
@@ -178,8 +179,6 @@ previews:
         {'id': 'old', 'stories': []},
       ],
       changedFiles: ['ds/lib/button.dart'],
-      catalogDir: 'catalog',
-      widgetsDirs: const ['ds/lib'],
     );
     expect(changes, {
       'button': ComponentChange.modified,
@@ -263,10 +262,7 @@ previews:
       prNumber: '5',
       prUrl: 'https://gitlab.com/g/p/-/merge_requests/5',
     );
-    final config = MorphixCiConfig.fromYaml(
-      'catalog_dir: app\n',
-      rootDir: '/r',
-    );
+    const config = MorphixCiConfig(rootDir: '/r');
     final report = {
       'summary': {
         'changedComponents': 1,
@@ -337,10 +333,7 @@ previews:
       prNumber: '5',
       repoSlug: 'o/r',
     );
-    final config = MorphixCiConfig.fromYaml(
-      'catalog_dir: app\n',
-      rootDir: '/r',
-    );
+    const config = MorphixCiConfig(rootDir: '/r');
     final ids = [for (var i = 0; i < 7; i++) 'c$i'];
     final comps = [
       for (final id in ids) {'id': id, 'title': 'Comp $id', 'stories': []},

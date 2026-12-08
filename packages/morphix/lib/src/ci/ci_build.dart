@@ -23,18 +23,10 @@ class BuildStamp {
   String get shortSha => sha.length > 12 ? sha.substring(0, 12) : sha;
 }
 
-/// Checks the generated catalog files, builds the catalog for the web and
-/// prepares the output for hosting under `<baseHref>`.
-///
-/// Returns the directory with the ready-to-host build.
-/// Returns the catalog app to build for the checkout at [rootDir]: the
-/// team's own (`catalog_dir`) or, when the catalog is hidden, one generated
-/// under `.dart_tool/morphix/catalog` from the annotations.
+/// Generates the catalog app of the checkout at [rootDir] (default: the
+/// config root) under `.dart_tool/morphix/catalog` and returns its path.
 String prepareCatalog(MorphixCiConfig config, {String? rootDir}) {
   final root = rootDir ?? config.rootDir;
-  if (!config.hiddenCatalog) {
-    return '$root/${config.catalogDir}';
-  }
   logStep('Generating the catalog from ${config.widgetsDirs.join(', ')}');
   try {
     final hidden = materializeHiddenCatalog(
@@ -52,37 +44,16 @@ String prepareCatalog(MorphixCiConfig config, {String? rootDir}) {
   }
 }
 
+/// Builds the catalog app at [catalogPath] for the web and prepares the
+/// output for hosting under [baseHref]. Returns the ready-to-host build.
 Future<Directory> buildCatalogWeb({
   required String catalogPath,
   required String baseHref,
   required BuildStamp stamp,
-  bool checkGenerated = true,
 }) async {
   final catalog = Directory(catalogPath);
-  if (!File('$catalogPath/pubspec.yaml').existsSync()) {
-    throw MorphixCiError.of(
-      MorphixCiCode.catalogMissing,
-      detail: 'No pubspec.yaml in $catalogPath.',
-    );
-  }
-
   logStep('Resolving catalog dependencies');
   await runStreaming('flutter', ['pub', 'get'], workingDirectory: catalog.path);
-
-  if (checkGenerated) {
-    logStep('Checking generated catalog files');
-    final result = runMorphixGenerator(packageDir: catalog, checkOnly: true);
-    if (!result.isInSync) {
-      throw MorphixCiError.of(
-        MorphixCiCode.generateOutOfSync,
-        detail: [
-          if (result.catalogOutOfSync) 'lib/morphix_catalog.g.dart',
-          if (result.manifestOutOfSync) 'web/morphix_manifest.json',
-        ].join(' and '),
-      );
-    }
-    logInfo('${result.components.length} component(s) in sync.');
-  }
 
   logStep('Building catalog for the web ($baseHref)');
   await runStreaming('flutter', [

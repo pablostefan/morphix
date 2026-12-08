@@ -56,11 +56,10 @@ runs:
           exit 1
         fi
         root="$(cd "$(dirname "$CONFIG")" && pwd)"
-        catalog="$(sed -n 's/^package_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
-        [[ -n "$catalog" ]] || catalog="$(sed -n 's/^catalog_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
-        catalog="${catalog:-.}"
+        package="$(sed -n 's/^package_dir:[[:space:]]*["'\'']\{0,1\}\([^"'\''#]*\).*/\1/p' "$CONFIG" | head -n1 | xargs)"
+        package="${package:-.}"
         echo "root=$root" >> "$GITHUB_OUTPUT"
-        echo "catalog=$root/$catalog" >> "$GITHUB_OUTPUT"
+        echo "package=$root/$package" >> "$GITHUB_OUTPUT"
         echo "config=$root/$(basename "$CONFIG")" >> "$GITHUB_OUTPUT"
 
     - name: Set up Flutter
@@ -77,7 +76,7 @@ runs:
 
     - name: Run Morphix
       shell: bash
-      working-directory: ${{ steps.cfg.outputs.catalog }}
+      working-directory: ${{ steps.cfg.outputs.package }}
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
         MORPHIX_TOKEN: ${{ inputs.token }}

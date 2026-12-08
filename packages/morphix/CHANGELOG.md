@@ -1,7 +1,15 @@
 ## Unreleased
 
+* **Breaking:** the committed catalog app (`catalog_dir`, `init --catalog-dir`) was removed. The catalog is always generated in `.dart_tool/morphix/catalog`; `generate` no longer takes `--check` and errors `MX-103`/`MX-104` are gone.
+* Removed the deprecated reusable workflows (`reusable-preview.yml`, `reusable-approve.yml`, `reusable-cleanup.yml`), `cleanup-preview.yml` and `scripts/preview-local.sh`.
+* Removed the unused `flutter_channel` and `previews.retention_days` keys of `morphix.yaml` (the Flutter channel is an input of the Action and of the templates).
+* `ci` no longer falls back to the latest GitHub release for the Studio and the diff runner (it could serve an older Studio): it uses the release of this CLI version, else builds `main` (or `--studio-ref`).
+* `diff.scope: auto` now runs the pixel diff even when git ties no component to the change (a shared token or theme), so small catalogs are always compared.
+* `doctor` finds `morphix.yaml` from any folder of the repository and reads it with the same parser as `ci`.
+* The embed `ready` message no longer carries the full component list (the Studio never read it).
+
 * Reads Flutter's native `@Preview` (top-level functions, static methods and constructors): each becomes a catalog component with one story per annotation (`name`, `group`, `brightness`, literal `size` and same-file `wrapper` are honored).
-* Hidden catalog: the catalog app is generated in `.dart_tool/morphix/catalog` and never committed. `morphix.yaml` has no `catalog_dir` anymore (new `package_dir` and `title`); `catalog_dir` keeps the old committed app working. `init` defaults to hidden mode (`--catalog-dir` opts out, `--package-dir` sets the package).
+* Hidden catalog: the catalog app is generated in `.dart_tool/morphix/catalog` and never committed (new `package_dir` and `title` in `morphix.yaml`; `init --package-dir` sets the package).
 * New `@MorphixTheme` annotation (in `morphix_annotations`) for the light/dark themes and extra brands of the catalog.
 * `doctor`, the GitHub Action and the Azure/GitLab templates follow `package_dir`. New error `MX-105` when the catalog cannot be generated.
 

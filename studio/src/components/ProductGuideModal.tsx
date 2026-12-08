@@ -16,9 +16,9 @@ const GUIDE_STEPS: Array<{
 }> = [
   {
     step: '1',
-    title: 'Add the SDK to your Flutter catalog',
-    desc: 'Add the Morphix package to the dependencies of your design system catalog app.',
-    code: `dependencies:\n  morphix:\n    git:\n      url: https://github.com/pablostefan/morphix.git\n      path: packages/morphix\n      ref: main`,
+    title: 'Add Morphix to your design system',
+    desc: 'In the package with your widgets: the annotations in dependencies, the CLI in dev_dependencies.',
+    code: `dependencies:\n  morphix_annotations:\n    git:\n      url: https://github.com/pablostefan/morphix.git\n      path: packages/morphix_annotations\n      ref: main\n\ndev_dependencies:\n  morphix:\n    git:\n      url: https://github.com/pablostefan/morphix.git\n      path: packages/morphix\n      ref: main`,
     copyLabel: 'pubspec.yaml snippet copied',
   },
   {
@@ -30,15 +30,15 @@ const GUIDE_STEPS: Array<{
   },
   {
     step: '3',
-    title: 'Generate, add the workflow, check the setup',
-    desc: 'Use the CLI to generate the catalog, create morphix.yaml and the Actions workflow, and check everything before your first PR.',
-    code: `dart run morphix init --with-example\ncd morphix_ds_catalog && dart run morphix generate\ncd .. && dart run morphix doctor`,
-    copyLabel: 'Comandos CLI copiados',
+    title: 'Create the config and the CI, check the setup',
+    desc: 'init writes morphix.yaml and the CI pipeline; serve opens the catalog, generated in .dart_tool and never committed.',
+    code: `dart run morphix init\ndart run morphix doctor\ndart run morphix serve`,
+    copyLabel: 'CLI commands copied',
   },
   {
     step: '4',
     title: 'Visual diff and the PR approval gate',
-    desc: 'CI compares Base and Head in Light and Dark using the widget bounds, publishes a Check Run and lets you approve with a comment.',
+    desc: 'CI compares Base and Head in Light and Dark using the widget bounds, sets the review status and lets you approve with the label or a comment.',
     code: `# On any PR with a visual change:\n/morphix approve\n# Or to withdraw the approval:\n/morphix reset`,
     copyLabel: '/morphix approve copied',
   },

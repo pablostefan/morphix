@@ -47,6 +47,7 @@ void main() {
 
     setUp(() {
       tempDir = Directory.systemTemp.createTempSync('morphix_types_test_');
+      File('${tempDir.path}/pubspec.yaml').writeAsStringSync('name: ds\n');
       Directory('${tempDir.path}/lib/src/widgets').createSync(recursive: true);
     });
 
@@ -79,7 +80,10 @@ class InfoBanner extends StatelessWidget {
 }
 ''');
 
-      final result = runMorphixGenerator(packageDir: tempDir);
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
       final dart = result.catalogDartContent;
       final banner = result.components.single;
       expect(banner.stories.map((s) => s.id), contains('playground'));
@@ -99,7 +103,10 @@ class Dot extends StatelessWidget {
   final Color color;
 }
 ''');
-      final dart = runMorphixGenerator(packageDir: tempDir).catalogDartContent;
+      final dart = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      ).catalogDartContent;
       expect(dart, contains('color: Colors.red'));
       expect(dart, isNot(contains('0xFF6750A4')));
     });
@@ -114,7 +121,10 @@ class Avatar extends StatelessWidget {
   final Widget? badge;
 }
 ''');
-      final dart = runMorphixGenerator(packageDir: tempDir).catalogDartContent;
+      final dart = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      ).catalogDartContent;
       expect(dart, isNot(contains('color:')));
 
       file.writeAsStringSync('''
@@ -125,7 +135,10 @@ class Photo extends StatelessWidget {
 }
 ''');
       expect(
-        () => runMorphixGenerator(packageDir: tempDir),
+        () => runMorphixGenerator(
+          repoRoot: tempDir.path,
+          widgetsDirs: const ['lib'],
+        ),
         throwsA(
           isA<MorphixGeneratorException>().having(
             (e) => e.message,
