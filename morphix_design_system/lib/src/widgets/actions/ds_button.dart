@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:morphix_annotations/morphix_annotations.dart';
+import '../../tokens/ds_spacing.dart';
 
 /// Visual variants for [DsButton].
 enum DsButtonVariant {
@@ -62,7 +63,10 @@ class DsButton extends StatelessWidget {
         disabledForegroundColor:
             isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
         elevation: 0,
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: DsSpacing.lg,
+          vertical: DsSpacing.md,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: borderSide ?? BorderSide.none,
