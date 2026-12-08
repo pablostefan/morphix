@@ -75,6 +75,11 @@ Legenda: **O** Opus 5.5, **S** Sonnet 5.5, **H** Haiku 5.5. "‖" = pode rodar e
 | --- | --- | --- |
 | A0 extração de literais Base → Head do diff | **S** | Parsing com testes de fixture |
 | A0 montagem de evidências (grafo ou imports) | **S** | |
+| A0.5 regras de triagem (sinais → veredito) | **O** | Regra errada vira falso "intencional" silencioso |
+| A0.6 tabela de tokens e casamento com o mais próximo | **O** | Mesmo motivo; distância de cor |
+| A0.5/A0.6 cenários e fixtures | **S** ‖ | Depois que o Opus fixou as regras |
+| A0.5/A0.6 ligação na CI, config, `doctor`, `MX-705` | **S** ‖ | Mecânico |
+| A0.5/A0.6 `docs/ci.md` | **H** ‖ | Texto |
 | A1 prompt, esquema de saída e validação de citações | **O** | Qualidade e alucinação |
 | A1 caminho do `/morphix explain` sem build (secrets) | **O** | Segurança |
 | A1 cliente HTTP do provedor, cache, limites, `--dry-run` | **S** ‖ | Mecânico |

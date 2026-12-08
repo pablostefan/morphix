@@ -19,6 +19,8 @@ import 'ci_diff.dart';
 import 'ci_impact.dart';
 import 'ci_report.dart';
 import 'ci_review.dart';
+import 'ci_tokens.dart';
+import 'ci_triage.dart';
 
 /// Folder of the explain axis in the Head preview, next to the manifest.
 const explainDirName = 'morphix-explain';
@@ -1084,6 +1086,7 @@ class ComponentExplanation {
     this.stories = const [],
     this.path = const [],
     this.files = const [],
+    this.triage,
   });
 
   final String id;
@@ -1116,8 +1119,12 @@ class ComponentExplanation {
 
   List<CodeLiteral> get literals => [for (final f in files) ...f.literals];
 
-  /// Deterministic mode does not judge intent.
-  String get verdict => 'unknown';
+  /// Deterministic triage (A0.5): signals from the code diff, the graph and
+  /// the pixel diff. Null when not computed (then [verdict] is `unknown`).
+  final Triage? triage;
+
+  /// `intentional`, `review` or `unknown`: a hint, never a gate.
+  String get verdict => triage?.verdict ?? TriageVerdicts.unknown;
 
   String get confidence {
     switch (outcome) {
@@ -1169,11 +1176,13 @@ class ComponentExplanation {
         '${l.line != null ? ':${l.line}' : ''}$more';
   }
 
-  /// The `explain` sub-object of `morphix-review.json`.
+  /// The `explain` sub-object of `morphix-review.json`. `reasons` holds
+  /// only the signal codes; the full reasons are in `explain.json`.
   Map<String, Object?> toReviewJson() => {
     'verdict': verdict,
     'confidence': confidence,
     'headline': headline,
+    if (triage != null) 'reasons': [for (final r in triage!.reasons) r.code],
   };
 
   /// The component entry of `explain.json`.
@@ -1193,6 +1202,8 @@ class ComponentExplanation {
     ],
     'affects': [for (final s in stories) s.id],
     'note': '',
+    if (triage != null)
+      'reasons': [for (final r in triage!.reasons) r.toJson()],
     'deterministic': {
       'outcome': outcome,
       'evidence': evidence,
@@ -1230,6 +1241,7 @@ class ExplainResult {
     required this.baseSha,
     required this.evidence,
     required this.components,
+    this.tokenCheck,
   });
 
   final String sha;
@@ -1238,6 +1250,10 @@ class ExplainResult {
   /// One of [EvidenceSources], for the whole PR.
   final String evidence;
   final List<ComponentExplanation> components;
+
+  /// Hardcoded values checked against the design-system tokens (A0.6).
+  /// Null when the token check did not run.
+  final TokenCheckResult? tokenCheck;
 
   /// `axes.explain` of `morphix-review.json`.
   ReviewAxis reviewAxis() => ReviewAxis(
@@ -1258,6 +1274,24 @@ class ExplainResult {
     'mode': 'deterministic',
     'evidence': evidence,
     'components': {for (final c in components) c.id: c.toJson()},
+    if (tokenCheck != null) 'tokenCheck': tokenCheck!.toJson(),
+  };
+}
+
+/// Result of the token check (A0.6): `tokenCheck` of `explain.json`.
+class TokenCheckResult {
+  const TokenCheckResult({required this.table, this.findings = const []});
+
+  final TokenTable table;
+  final List<TokenFinding> findings;
+
+  Map<String, Object?> toJson() => {
+    'tokens': table.tokens.length,
+    'owners': {
+      for (final c in TokenCategories.all)
+        if (table.ownersOf(c).isNotEmpty) c: table.ownersOf(c),
+    },
+    'findings': [for (final f in findings) f.toJson()],
   };
 }
 
@@ -1283,6 +1317,9 @@ ExplainResult explainChanges({
   String? Function(String path)? readFile,
   GraphImpact? impact,
   String graphPrefix = '',
+  TriageOptions triageOptions = const TriageOptions(),
+  TokenTable? tokens,
+  TokenCheckOptions tokenOptions = const TokenCheckOptions(),
 }) {
   final headById = {for (final c in head) '${c['id']}': c};
   final baseById = {for (final c in base) '${c['id']}': c};
@@ -1360,6 +1397,27 @@ ExplainResult explainChanges({
           : ExplainOutcomes.noVisualChange;
     }
     final ic = impact?.components[id];
+    final path = ic != null && ic.role == ImpactRoles.dependent
+        ? ic.path
+        : const <String>[];
+    final stories = _storyFacts(visual, comp);
+    final role =
+        ic?.role ??
+        (impact != null && impact.globals.any((g) => g.components.contains(id))
+            ? ImpactRoles.global
+            : null);
+    final triage = triageComponent(
+      outcome: outcome,
+      visualStatus: status,
+      files: files,
+      stories: stories,
+      graph: impact != null,
+      role: role,
+      uncertain: ic?.uncertain ?? false,
+      path: path,
+      ownFiles: _componentFiles(comp),
+      options: triageOptions,
+    );
     explanations.add(
       ComponentExplanation(
         id: id,
@@ -1372,11 +1430,10 @@ ExplainResult explainChanges({
         change: change,
         visualStatus: status,
         maxPercent: pct is num ? pct.toDouble() : null,
-        stories: _storyFacts(visual, comp),
-        path: ic != null && ic.role == ImpactRoles.dependent
-            ? ic.path
-            : const [],
+        stories: stories,
+        path: path,
         files: files,
+        triage: triage,
       ),
     );
   }
@@ -1390,6 +1447,65 @@ ExplainResult explainChanges({
     baseSha: baseSha,
     evidence: impact != null ? EvidenceSources.graph : EvidenceSources.imports,
     components: explanations,
+    tokenCheck: tokens == null
+        ? null
+        : _tokenCheck(
+            tokens,
+            tokenOptions,
+            byPath.values,
+            evidence,
+            {
+              for (final id in ids)
+                id: _componentFiles(headById[id] ?? baseById[id] ?? const {}),
+            },
+            {
+              for (final c in [...head, ...base])
+                if (c['previewFiles'] case final List list)
+                  for (final p in list) _norm('$p'),
+            },
+          ),
+  );
+}
+
+/// Checks the Head values of the evidence files against [table]. Story files
+/// ([previews]) and tests hold demo values and are skipped.
+TokenCheckResult _tokenCheck(
+  TokenTable table,
+  TokenCheckOptions options,
+  Iterable<FileExplanation> files,
+  Map<String, Set<String>> evidence,
+  Map<String, Set<String>> own,
+  Set<String> previews,
+) {
+  final skip = {
+    ...previews,
+    for (final f in files)
+      if (f.path.contains('/test/') ||
+          f.path.startsWith('test/') ||
+          f.path.endsWith('_test.dart'))
+        f.path,
+  };
+  final findings = checkTokens(
+    [for (final f in files) ...f.literals],
+    table,
+    options: options,
+    skipFiles: skip,
+  );
+  List<String> owners(String file) {
+    final direct = [
+      for (final e in own.entries)
+        if (e.value.contains(file)) e.key,
+    ];
+    if (direct.isNotEmpty) return direct..sort();
+    return [
+      for (final e in evidence.entries)
+        if (e.value.contains(file)) e.key,
+    ]..sort();
+  }
+
+  return TokenCheckResult(
+    table: table,
+    findings: [for (final f in findings) f.withComponents(owners(f.file))],
   );
 }
 
@@ -1541,10 +1657,21 @@ CommentDetails? buildExplainDetails(ExplainResult? result) {
   final comps = result.components;
   final quiet = comps.every((c) => c.outcome == ExplainOutcomes.noVisualChange);
   final n = comps.length;
+  final toReview = comps
+      .where((c) => c.verdict == TriageVerdicts.review)
+      .length;
+  final notes = result.tokenCheck?.findings ?? const <TokenFinding>[];
+  final extra = [
+    if (toReview > 0) '$toReview to review',
+    if (notes.isNotEmpty)
+      '${notes.length} token note${notes.length == 1 ? '' : 's'}',
+  ];
+  final tail = extra.isEmpty ? '' : ', ${extra.join(', ')}';
   final summary = quiet
-      ? 'What changed in the code (no visual change)'
-      : 'What changed in the code ($n component${n == 1 ? '' : 's'})';
+      ? 'What changed in the code (no visual change$tail)'
+      : 'What changed in the code ($n component${n == 1 ? '' : 's'}$tail)';
   final entries = [for (final c in comps) _entry(c)];
+  final tokens = notes.isEmpty ? null : _tokenSection(notes);
   final partial = comps.any((c) => c.partial)
       ? '_Partial evidence: without the impact graph only the files each '
             'component imports directly were read. Enable `graph` for the '
@@ -1554,7 +1681,7 @@ CommentDetails? buildExplainDetails(ExplainResult? result) {
     block: CommentBlock.explain,
     summary: summary,
     items: n,
-    render: (budget) => _renderExplain(entries, partial, budget),
+    render: (budget) => _renderExplain(entries, partial, budget, tokens),
   );
 }
 
@@ -1607,6 +1734,8 @@ String _entry(ComponentExplanation c) {
   head.write(': ${facts.join('; ')}');
 
   final lines = <String>[head.toString()];
+  final triage = _triageLine(c);
+  if (triage != null) lines.add(triage);
   if (c.path.isNotEmpty) {
     lines.add('- Changed via ${c.path.map((v) => '`$v`').join(' → ')}');
   }
@@ -1637,6 +1766,43 @@ String _entry(ComponentExplanation c) {
   return lines.join('\n');
 }
 
+/// `- Triage: …` line of an entry, or null when it would only repeat the
+/// head line (no visual comparison, comment-only change, new component).
+String? _triageLine(ComponentExplanation c) {
+  final t = c.triage;
+  if (t == null) return null;
+  final shown = t.shown;
+  if (shown.isEmpty) return null;
+  final label = switch (t.verdict) {
+    TriageVerdicts.review => '**review**',
+    TriageVerdicts.intentional => 'likely intentional',
+    _ => 'unknown',
+  };
+  // The reasons that decided the verdict first, then context.
+  final ordered = [
+    for (final r in shown)
+      if (r.effect == t.verdict) r,
+    for (final r in shown)
+      if (r.effect != t.verdict) r,
+  ];
+  return '- Triage: $label: ${ordered.take(2).map((r) => r.text).join('; ')}';
+}
+
+/// Token notes shown in the comment; the rest is in `explain.json`.
+const _maxCommentTokenNotes = 8;
+
+String _tokenSection(List<TokenFinding> notes) {
+  final lines = [
+    '**Token check** (notes only, never blocks)',
+    for (final f in notes.take(_maxCommentTokenNotes))
+      '- `${f.file}:${f.line}` ${f.message}',
+    if (notes.length > _maxCommentTokenNotes)
+      '- +${notes.length - _maxCommentTokenNotes} more in '
+          '`$explainDirName/$explainFileName`',
+  ];
+  return lines.join('\n');
+}
+
 String _md(String s) => '`${s.replaceAll('`', "'")}`';
 
 String _mdLiteral(CodeLiteral l) {
@@ -1658,16 +1824,27 @@ String _pctText(double v) =>
 /// Keeps the longest prefix of [entries] that fits [budget] with the
 /// "…and K more" line; when none fits, returns a string longer than
 /// [budget] so the caller uses its stub.
-String _renderExplain(List<String> entries, String? partial, int budget) {
-  String compose(int n) => [
+String _renderExplain(
+  List<String> entries,
+  String? partial,
+  int budget, [
+  String? tokens,
+]) {
+  String compose(int n, String? tokens) => [
     ...entries.take(n),
     if (n < entries.length)
       '…and ${entries.length - n} more, see '
           '`$explainDirName/$explainFileName` in the preview.',
+    ?tokens,
     ?partial,
   ].join('\n\n');
+  // Components first: the token notes are dropped before any entry.
   for (var n = entries.length; n > 0; n--) {
-    final text = compose(n);
+    if (tokens != null) {
+      final text = compose(n, tokens);
+      if (text.length <= budget) return text;
+    }
+    final text = compose(n, null);
     if (text.length <= budget) return text;
   }
   return ' ' * (budget + 1);

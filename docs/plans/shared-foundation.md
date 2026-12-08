@@ -87,7 +87,7 @@ O runner continua gravando `morphix-diff/report.json` como hoje (o Studio já pu
 Regras:
 
 - `schemaVersion` fica em **1** e todo campo novo é opcional. O Studio trata ausência como "eixo desligado".
-- Cada eixo é dono só do seu sub-objeto (`impact`, `explain`, `figma`). Detalhes grandes vão no arquivo do eixo; o agregado guarda só o resumo usado no comentário, na sidebar do Studio e no re-gate.
+- Cada eixo é dono só do seu sub-objeto (`impact`, `explain`, `figma`). O `explain` de cada componente é `{verdict, confidence, headline}` e, a partir do A0.5, `reasons` (lista de códigos de sinal da triagem, opcional). Detalhes grandes vão no arquivo do eixo; o agregado guarda só o resumo usado no comentário, na sidebar do Studio e no re-gate.
 - `.morphix/report.json` (saída do job) passa a incluir `review` com o mesmo conteúdo, para o `action.yml` e para outras CIs.
 - Escrito por uma função nova `writeReview(...)` em `packages/morphix/lib/src/ci/ci_review.dart`, chamada em `_review()` antes do publish.
 - Detalhes fixados na implementação da F0: `buildReview(...)` monta o eixo visual (`axes.visual` com `enabled`, `changedComponents`, `changedStories`, `totalStories`, `maxPercent`; só `enabled` quando o diff não rodou). Os quatro eixos são sempre escritos em `axes`; eixo que não rodou é `{"enabled": false}`. `components` tem os componentes de `changes` e depois os que o diff visual relatou; `change` é omitido quando o componente só aparece no diff (`scope: all`); `visual`, `impact`, `explain` e `figma` são `null` quando o eixo não tem dado para o componente. Cada plano preenche o seu eixo com `MorphixReview.withAxis('<eixo>', ReviewAxis(...), components: {...})`.
@@ -141,7 +141,7 @@ Base → Head
 | Faixa | Eixo | Exemplos |
 | --- | --- | --- |
 | `MX-6xx` | Figma | `MX-601` token ausente ou sem permissão, `MX-602` rate limit, `MX-603` node não encontrado, `MX-604` divergência bloqueante |
-| `MX-7xx` | IA | `MX-701` chave ausente, `MX-702` provedor falhou ou estourou limite, `MX-703` saída inválida descartada, `MX-704` explicação do código (determinística) falhou |
+| `MX-7xx` | IA | `MX-701` chave ausente, `MX-702` provedor falhou ou estourou limite, `MX-703` saída inválida descartada, `MX-704` explicação do código (determinística) falhou, `MX-705` checagem de tokens falhou (a explicação segue sem ela) |
 | `MX-8xx` | Grafo | `MX-801` análise falhou, `MX-802` grafo do Base indisponível (cai para estrutural do Head) |
 
 Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/ci.md`. Só `MX-604` muda o gate; os demais viram nota.
