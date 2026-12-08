@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/studio-diff-ambar",
     "branchSlug": "claude-studio-diff-ambar",
-    "sha": "57ebdd250fb9cda2d0889a6a4bf974c2ad338b6c",
-    "shortSha": "57ebdd250fb9",
-    "builtAt": "2026-12-08T18:28:17Z"
+    "sha": "dedbb84aac643f6b26d927690b11ba1aa021f40c",
+    "shortSha": "dedbb84aac64",
+    "builtAt": "2026-12-08T18:30:19Z"
   }
 }
