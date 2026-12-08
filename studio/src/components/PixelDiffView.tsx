@@ -31,10 +31,10 @@ interface PixelDiffViewProps {
 }
 
 /** Frame that shows only the cropped part of a capture, at its display size. */
-function cropFrameStyle(d: DiffDisplay): React.CSSProperties {
+function cropFrameStyle(d: DiffDisplay, zoom = 1): React.CSSProperties {
   return {
     width: '100%',
-    maxWidth: d.cssWidth,
+    maxWidth: Math.round(d.cssWidth * zoom),
     aspectRatio: `${d.crop.width} / ${d.crop.height}`,
   };
 }
@@ -88,6 +88,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
     setSelection(index === null ? null : { key: storyKey, index });
   const [blinkHead, setBlinkHead] = useState(true);
   const [blinkPlaying, setBlinkPlaying] = useState(true);
+  const [snapshotZoom, setSnapshotZoom] = useState<1 | 1.5 | 2>(1);
 
   useEffect(() => {
     if (layout !== 'blink' || !blinkPlaying) return;
@@ -121,6 +122,8 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   const imgW = storyDiff?.width || 1;
   const imgH = storyDiff?.height || 1;
   const display = computeDiffDisplay(imgW, imgH, scale, storyDiff?.bbox);
+  const pixelated = snapshotZoom > scale;
+  const zoomClass = pixelated ? ' diff-img-pixelated' : '';
   const canCompareCurtain = Boolean(baseUrl && headUrl);
   const capturedThemesLabel = (
     availableThemes && availableThemes.length > 0 ? availableThemes : [activeTheme]
@@ -347,12 +350,24 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 />
                 <span className="pane-role-tag head">{t('Head')}</span>
                 <span className="vp-readout">{curtainPercent}%</span>
+                <div className="toolbar-group">
+                  {([1, 1.5, 2] as const).map((z) => (
+                    <button
+                      key={z}
+                      type="button"
+                      className={`story-chip-btn ${snapshotZoom === z ? 'active' : ''}`}
+                      onClick={() => setSnapshotZoom(z)}
+                    >
+                      {z}×
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div
                 ref={curtainRef}
                 className="diff-image-curtain"
-                style={cropFrameStyle(display)}
+                style={cropFrameStyle(display, snapshotZoom)}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture?.(e.pointerId);
                   setDraggingCurtain(true);
@@ -369,20 +384,22 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 <img
                   src={baseUrl}
                   alt={t('Snapshot Base')}
-                  className="diff-curtain-img base"
+                  className={`diff-curtain-img base${zoomClass}`}
                   style={cropImgStyle(display, imgW, imgH)}
                   draggable={false}
                 />
-                <img
-                  src={headUrl}
-                  alt={t('Snapshot Head')}
-                  className="diff-curtain-img head"
-                  style={{
-                    ...cropImgStyle(display, imgW, imgH),
-                    clipPath: `inset(0 0 0 ${curtainPercent}%)`,
-                  }}
-                  draggable={false}
-                />
+                <div
+                  className="diff-curtain-head-layer"
+                  style={{ clipPath: `inset(0 0 0 ${curtainPercent}%)` }}
+                >
+                  <img
+                    src={headUrl}
+                    alt={t('Snapshot Head')}
+                    className={`diff-curtain-img head${zoomClass}`}
+                    style={cropImgStyle(display, imgW, imgH)}
+                    draggable={false}
+                  />
+                </div>
                 <div
                   className="curtain-divider"
                   style={{ left: `${curtainPercent}%` }}
@@ -416,10 +433,22 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 >
                   {blinkPlaying ? <Pause size={13} /> : <Play size={13} />}
                 </button>
+                <div className="toolbar-group">
+                  {([1, 1.5, 2] as const).map((z) => (
+                    <button
+                      key={z}
+                      type="button"
+                      className={`story-chip-btn ${snapshotZoom === z ? 'active' : ''}`}
+                      onClick={() => setSnapshotZoom(z)}
+                    >
+                      {z}×
+                    </button>
+                  ))}
+                </div>
               </div>
               <div
                 className="diff-image-curtain"
-                style={{ ...cropFrameStyle(display), cursor: 'pointer' }}
+                style={{ ...cropFrameStyle(display, snapshotZoom), cursor: 'pointer' }}
                 onClick={() => {
                   setBlinkPlaying(false);
                   setBlinkHead((v) => !v);
@@ -428,14 +457,14 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 <img
                   src={baseUrl}
                   alt={t('Snapshot Base')}
-                  className="diff-curtain-img base"
+                  className={`diff-curtain-img base${zoomClass}`}
                   style={cropImgStyle(display, imgW, imgH)}
                   draggable={false}
                 />
                 <img
                   src={headUrl}
                   alt={t('Snapshot Head')}
-                  className="diff-curtain-img head"
+                  className={`diff-curtain-img head${zoomClass}`}
                   style={{ ...cropImgStyle(display, imgW, imgH), opacity: blinkHead ? 1 : 0 }}
                   draggable={false}
                 />

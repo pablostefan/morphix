@@ -19,8 +19,8 @@ export interface DiffDisplay {
 const PAD = 32;
 const MIN_CSS_W = 200;
 const MIN_CSS_H = 140;
-/** Never draw more than 2x the captured CSS size, so edges stay crisp. */
-const MAX_MAGNIFICATION = 2;
+/** Never magnify past 1x the captured CSS size by default, keeping 2x retina captures crisp and 1x captures unblurred. */
+const MAX_MAGNIFICATION = 1;
 const MAX_CSS_W = 720;
 const MAX_CSS_H = 440;
 /** Above this share of the image the crop is not worth it. */
