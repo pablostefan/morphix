@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React from 'react';
 import {
   Blend,
@@ -98,29 +99,30 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   onChangeBackground,
   onChangeZoom,
 }) => {
+  const t = useT();
   const dims = resolveViewportDimensions(urlState);
   const moreActive = MORE_MODES.find((m) => m.id === urlState.mode);
   const zoomLabel = `${Math.round(effectiveZoom * 100)}%`;
   const isFit = urlState.zoom <= 0;
 
   return (
-    <div className="compare-toolbar" role="toolbar" aria-label="Stage controls">
+    <div className="compare-toolbar" role="toolbar" aria-label={t('Stage controls')}>
       <div className="toolbar-group">
         {view === 'compare' && (
           <>
-            <div className="segmented" aria-label="Compare mode">
+            <div className="segmented" aria-label={t('Compare mode')}>
               {PRIMARY_MODES.map(({ id, label, shortcut, Icon }) => (
                 <button
                   key={id}
                   id={`mode-${id}`}
                   type="button"
                   className={`seg-btn ${urlState.mode === id ? 'active' : ''}`}
-                  title={`${label} (${shortcut})`}
+                  title={`${t(label)} (${shortcut})`}
                   aria-pressed={urlState.mode === id}
                   onClick={() => onChangeMode(id)}
                 >
                   <Icon size={13} />
-                  <span className="seg-label">{label}</span>
+                  <span className="seg-label">{t(label)}</span>
                   <kbd className="seg-kbd">{shortcut}</kbd>
                 </button>
               ))}
@@ -130,10 +132,10 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                   type="button"
                   className="seg-btn active"
                   aria-pressed
-                  title={`${moreActive.label} (${moreActive.shortcut})`}
+                  title={`${t(moreActive.label)} (${moreActive.shortcut})`}
                 >
                   <moreActive.Icon size={13} />
-                  <span className="seg-label">{moreActive.label}</span>
+                  <span className="seg-label">{t(moreActive.label)}</span>
                 </button>
               )}
             </div>
@@ -144,8 +146,8 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                   id="more-modes-btn"
                   type="button"
                   className={`icon-btn ${open ? 'active' : ''}`}
-                  title="More compare modes"
-                  aria-label="More compare modes"
+                  title={t('More compare modes')}
+                  aria-label={t('More compare modes')}
                   aria-expanded={open}
                   onClick={toggle}
                 >
@@ -168,7 +170,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                     }}
                   >
                     <Icon size={13} />
-                    <span className="menu-item-label">{label}</span>
+                    <span className="menu-item-label">{t(label)}</span>
                     <kbd className="kbd">{shortcut}</kbd>
                   </button>
                 ))
@@ -179,26 +181,26 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
       </div>
 
       <div className="toolbar-group">
-        <div className="segmented" aria-label="Component theme">
+        <div className="segmented" aria-label={t('Component theme')}>
           <button
             id="stage-theme-light"
             type="button"
             className={`seg-btn ${urlState.stageTheme === 'light' ? 'active' : ''}`}
-            title="Light theme (T)"
+            title={t('Light theme (T)')}
             onClick={() => onChangeStageTheme('light')}
           >
             <Sun size={13} />
-            <span className="seg-label">Light</span>
+            <span className="seg-label">{t('Light')}</span>
           </button>
           <button
             id="stage-theme-dark"
             type="button"
             className={`seg-btn ${urlState.stageTheme === 'dark' ? 'active' : ''}`}
-            title="Dark theme (T)"
+            title={t('Dark theme (T)')}
             onClick={() => onChangeStageTheme('dark')}
           >
             <Moon size={13} />
-            <span className="seg-label">Dark</span>
+            <span className="seg-label">{t('Dark')}</span>
           </button>
         </div>
 
@@ -210,7 +212,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
               id="zoom-menu-btn"
               type="button"
               className={`action-btn ${open ? 'active' : ''}`}
-              title="Zoom"
+              title={t('Zoom')}
               aria-expanded={open}
               onClick={toggle}
             >
@@ -234,7 +236,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                 }}
               >
                 <span className="menu-check">{isFit && <Check size={12} />}</span>
-                <span className="menu-item-label">Fit to component</span>
+                <span className="menu-item-label">{t('Fit to component')}</span>
               </button>
               <div className="menu-sep" />
               {ZOOM_OPTIONS.map((z) => (
@@ -268,30 +270,30 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
               id="view-options-btn"
               type="button"
               className={`action-btn ${open ? 'active' : ''}`}
-              title="Viewport, text scale, background and brand"
+              title={t('Viewport, text scale, background and brand')}
               aria-expanded={open}
               onClick={toggle}
             >
               <SlidersHorizontal size={13} />
-              <span className="seg-label">View</span>
+              <span className="seg-label">{t('View')}</span>
               <ChevronDown size={12} className="chevron" />
             </button>
           )}
         >
           {() => (
             <div className="view-menu">
-              <div className="menu-section-label">Viewport</div>
+              <div className="menu-section-label">{t('Viewport')}</div>
               <div className="menu-chip-row">
                 {VIEWPORTS.map((vp) => (
                   <button
                     key={vp.id}
                     id={`vp-${vp.id}`}
                     type="button"
-                    title={vp.hint}
+                    title={vp.hint ? t(vp.hint) : undefined}
                     className={`menu-chip ${urlState.viewport === vp.id ? 'active' : ''}`}
                     onClick={() => onChangeViewport(vp.id)}
                   >
-                    {vp.label}
+                    {t(vp.label)}
                   </button>
                 ))}
                 {urlState.viewport !== 'auto' && (
@@ -299,8 +301,8 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                     id="vp-rotate-btn"
                     type="button"
                     className="menu-chip"
-                    title="Rotate (portrait / landscape)"
-                    aria-label="Rotate viewport"
+                    title={t('Rotate (portrait / landscape)')}
+                    aria-label={t('Rotate viewport')}
                     onClick={onToggleRotate}
                   >
                     <RotateCw size={12} />
@@ -311,7 +313,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                 <div className="menu-hint">{dims.label}</div>
               )}
 
-              <div className="menu-section-label">Text scale</div>
+              <div className="menu-section-label">{t('Text scale')}</div>
               <div className="menu-chip-row">
                 {TEXT_SCALES.map((s) => (
                   <button
@@ -326,7 +328,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                 ))}
               </div>
 
-              <div className="menu-section-label">Background</div>
+              <div className="menu-section-label">{t('Background')}</div>
               <div className="menu-chip-row">
                 {BACKGROUNDS.map((bg) => (
                   <button
@@ -336,14 +338,14 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                     className={`menu-chip ${urlState.background === bg.id ? 'active' : ''}`}
                     onClick={() => onChangeBackground(bg.id)}
                   >
-                    {bg.label}
+                    {t(bg.label)}
                   </button>
                 ))}
               </div>
 
               {availableBrands.length > 1 && (
                 <>
-                  <div className="menu-section-label">Brand</div>
+                  <div className="menu-section-label">{t('Brand')}</div>
                   <div className="menu-chip-row">
                     {availableBrands.map((b) => (
                       <button
@@ -367,8 +369,8 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
           id="toggle-inspector-btn"
           type="button"
           className={`icon-btn ${inspectorOpen ? 'active' : ''}`}
-          title="Toggle inspector (I)"
-          aria-label="Toggle inspector"
+          title={t('Toggle inspector (I)')}
+          aria-label={t('Toggle inspector')}
           aria-pressed={inspectorOpen}
           onClick={onToggleInspector}
         >

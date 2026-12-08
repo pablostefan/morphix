@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import {
@@ -75,6 +76,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   onContentSize,
   onRetry,
 }) => {
+  const t = useT();
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const startTimeRef = useRef<number>(0);
   const timeoutRef = useRef<number | null>(null);
@@ -286,19 +288,18 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     <div className="preview-frame-root" data-frame-role={role}>
       {loadInfo.status === 'loading' && (
         <div className="frame-skeleton" role="status" aria-live="polite">
-          <span>Loading {branchSlug} build…</span>
+          <span>{t('Loading {branch} build…', { branch: branchSlug })}</span>
         </div>
       )}
 
       {loadInfo.status === 'timeout' && (
         <div className="frame-timeout-banner" role="alert">
           <span>
-            The <strong>{branchSlug}</strong> build hasn&apos;t responded yet.
-            Its deploy may still be running in Actions.
+            {t("The {branch} build hasn't responded yet. Its deploy may still be running in Actions.", { branch: branchSlug })}
           </span>
           <button type="button" className="action-btn" onClick={onRetry}>
             <RefreshCw size={13} />
-            Reload
+            {t('Reload')}
           </button>
         </div>
       )}
@@ -307,7 +308,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
         <iframe
           ref={iframeRef}
           className="preview-iframe"
-          aria-label={`Morphix ${role} preview (${branchSlug})`}
+          aria-label={t('Morphix {role} preview ({branch})', { role, branch: branchSlug })}
           src={iframeSrc}
           onLoad={() => {
             postSyncToIframe(iframeRef.current, latestSyncRef.current);

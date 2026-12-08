@@ -1,0 +1,4 @@
+name: morphix_annotations
+publish_to: none
+environment:
+  sdk: ^3.11.0

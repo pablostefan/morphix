@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React from 'react';
 import { X } from 'lucide-react';
 import { isSafeFigmaUrl } from '../lib/figma';
@@ -61,16 +62,17 @@ export const Inspector: React.FC<InspectorProps> = ({
   onKnobsReset,
   onClose,
 }) => {
+  const t = useT();
   const component = entry?.component ?? null;
   const hasFigma = isSafeFigmaUrl(component?.figmaUrl);
   const tabs: Array<{ id: InspectorTab; label: string }> = [
-    { id: 'props', label: 'Props' },
+    { id: 'props', label: t('Props') },
     ...(view === 'compare'
-      ? [{ id: 'changes' as const, label: 'Changes' }]
+      ? [{ id: 'changes' as const, label: t('Changes') }]
       : []),
-    { id: 'figma', label: 'Figma' },
+    { id: 'figma', label: t('Figma') },
   ];
-  const activeTab = tabs.some((t) => t.id === tab) ? tab : 'props';
+  const activeTab = tabs.some((x) => x.id === tab) ? tab : 'props';
 
   const componentDiff = component
     ? diffReport?.components?.[component.id]
@@ -85,20 +87,20 @@ export const Inspector: React.FC<InspectorProps> = ({
     : (componentDiff?.maxContentDiffPercent ?? componentDiff?.maxDiffPercent ?? 0);
 
   return (
-    <aside className="inspector" aria-label="Inspector">
+    <aside className="inspector" aria-label={t('Inspector')}>
       <div className="inspector-tabs" role="tablist">
-        {tabs.map((t) => (
+        {tabs.map((tab) => (
           <button
-            key={t.id}
-            id={`inspector-tab-${t.id}`}
+            key={tab.id}
+            id={`inspector-tab-${tab.id}`}
             type="button"
             role="tab"
-            aria-selected={activeTab === t.id}
-            className={`inspector-tab ${activeTab === t.id ? 'active' : ''}`}
-            onClick={() => onChangeTab(t.id)}
+            aria-selected={activeTab === tab.id}
+            className={`inspector-tab ${activeTab === tab.id ? 'active' : ''}`}
+            onClick={() => onChangeTab(tab.id)}
           >
-            {t.label}
-            {t.id === 'props' && knobs.length > 0 && (
+            {t(tab.label)}
+            {tab.id === 'props' && knobs.length > 0 && (
               <span className="tab-count">{knobs.length}</span>
             )}
           </button>
@@ -107,8 +109,8 @@ export const Inspector: React.FC<InspectorProps> = ({
           id="inspector-close-btn"
           type="button"
           className="icon-btn ghost inspector-close"
-          aria-label="Close inspector"
-          title="Close inspector (I)"
+          aria-label={t('Close inspector')}
+          title={t('Close inspector (I)')}
           onClick={onClose}
         >
           <X size={14} />
@@ -128,8 +130,8 @@ export const Inspector: React.FC<InspectorProps> = ({
           ) : (
             <div className="inspector-empty">
               {storyId === ALL_STORIES_ID
-                ? 'Pick a single story to edit its props.'
-                : 'This story has no editable props. Open the Playground story to tweak them.'}
+                ? t('Pick a single story to edit its props.')
+                : t('This story has no editable props. Open the Playground story to tweak them.')}
             </div>
           ))}
 
@@ -144,23 +146,23 @@ export const Inspector: React.FC<InspectorProps> = ({
               </span>
               <span className="changes-stat-label">
                 {themed
-                  ? `pixels changed in this story · ${stageTheme}`
+                  ? t('pixels changed in this story · {theme}', { theme: stageTheme === 'dark' ? t('Dark') : t('Light') })
                   : 'largest change across stories'}
               </span>
             </div>
 
             <dl className="changes-meta">
               <div>
-                <dt>Status</dt>
+                <dt>{t('Status')}</dt>
                 <dd>
                   <span className={`status-badge ${entry?.status ?? 'unchanged'}`}>
-                    {STATUS_LABEL[entry?.status ?? 'unchanged']}
+                    {t(STATUS_LABEL[entry?.status ?? 'unchanged'])}
                   </span>
                 </dd>
               </div>
               {componentDiff && (
                 <div>
-                  <dt>Stories changed</dt>
+                  <dt>{t('Stories changed')}</dt>
                   <dd>
                     {componentDiff.changedStories} of {componentDiff.totalStories}
                   </dd>
@@ -168,13 +170,13 @@ export const Inspector: React.FC<InspectorProps> = ({
               )}
               {themed && themed.diffPixels > 0 && (
                 <div>
-                  <dt>Pixels</dt>
+                  <dt>{t('Pixels')}</dt>
                   <dd>{themed.diffPixels.toLocaleString('en-US')}</dd>
                 </div>
               )}
               {themed?.bbox && (
                 <div>
-                  <dt>Changed area</dt>
+                  <dt>{t('Changed area')}</dt>
                   <dd>
                     {themed.bbox.width} × {themed.bbox.height}
                   </dd>
@@ -182,7 +184,7 @@ export const Inspector: React.FC<InspectorProps> = ({
               )}
               {diffReport?.viewport && (
                 <div>
-                  <dt>Captured at</dt>
+                  <dt>{t('Captured at')}</dt>
                   <dd>
                     {diffReport.viewport.width} × {diffReport.viewport.height}
                   </dd>
@@ -192,13 +194,13 @@ export const Inspector: React.FC<InspectorProps> = ({
 
             {storyDiff?.variants && (
               <div className="changes-list">
-                <div className="changes-list-label">By theme</div>
+                <div className="changes-list-label">{t('By theme')}</div>
                 {(['light', 'dark'] as const).map((theme) => {
                   const v = storyDiff.variants?.[theme];
                   if (!v) return null;
                   return (
                     <div key={theme} className="changes-row">
-                      <span>{theme === 'light' ? 'Light' : 'Dark'}</span>
+                      <span>{theme === 'light' ? t('Light') : t('Dark')}</span>
                       <span className={primaryPercent(v) > 0 ? 'pct changed' : 'pct'}>
                         {formatPercent(primaryPercent(v))}
                       </span>
@@ -210,7 +212,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
             {componentDiff && (
               <div className="changes-list">
-                <div className="changes-list-label">Stories</div>
+                <div className="changes-list-label">{t('Stories')}</div>
                 {component.stories.map((story) => {
                   const d = componentDiff.stories?.[story.id];
                   const pct = primaryPercent(d?.variants?.[stageTheme] ?? d);
@@ -231,8 +233,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
             {!componentDiff && (
               <div className="inspector-empty">
-                No pixel diff report for this pair of builds yet. CI writes one
-                when a pull request runs the visual diff job.
+                {t('No pixel diff report for this pair of builds yet. CI writes one when a pull request runs the visual diff job.')}
               </div>
             )}
           </div>
@@ -246,8 +247,7 @@ export const Inspector: React.FC<InspectorProps> = ({
             />
           ) : (
             <div className="inspector-empty">
-              No Figma link for this component. Add{' '}
-              <code>figmaUrl</code> to its <code>@Morphix</code> annotation.
+              {t('No Figma link for this component. Add figmaUrl to its @Morphix annotation.')}
             </div>
           ))}
       </div>

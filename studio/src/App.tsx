@@ -1,3 +1,4 @@
+import { useT } from './lib/i18n';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import { CatalogStage } from './components/CatalogStage';
@@ -56,6 +57,7 @@ function isInputFocused(target: EventTarget | null): boolean {
 }
 
 export const App: React.FC = () => {
+  const t = useT();
   const [urlState, setUrlState] = useState<UrlState>(() =>
     parseUrlState(window.location.search),
   );
@@ -70,6 +72,19 @@ export const App: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(
     () => window.innerWidth >= WIDE_BREAKPOINT,
   );
+  useEffect(() => {
+    // Em tela estreita os painéis laterais cobrem o conteúdo: fecha ao encolher a janela.
+    const onResize = () => {
+      if (window.innerWidth < NARROW_BREAKPOINT) {
+        setSidebarOpen(false);
+        setInspectorOpen(false);
+      } else if (window.innerWidth < WIDE_BREAKPOINT) {
+        setInspectorOpen(false);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('props');
   const [effectiveZoom, setEffectiveZoom] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
@@ -96,8 +111,8 @@ export const App: React.FC = () => {
   >({});
 
   const showToast = useCallback((message: string) => {
-    setToast(message);
-  }, []);
+    setToast(t(message));
+  }, [t]);
 
   useEffect(() => {
     if (!toast) return;

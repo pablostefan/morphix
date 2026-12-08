@@ -2177,8 +2177,8 @@ a.pr-context:hover {
 
 .story-chip-btn {
   height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-md);
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
   background: transparent;
   font-size: 12px;
   font-weight: 500;
@@ -2188,6 +2188,12 @@ a.pr-context:hover {
   border-color: var(--accent-primary);
   background: var(--accent-primary-soft);
   color: var(--text-primary);
+}
+
+/* O anel de foco do chip fica rente à borda, sem contorno duplo de cantos diferentes. */
+.story-chip-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent-primary);
 }
 
 .story-chip-btn.active .story-diff-chip-pct {

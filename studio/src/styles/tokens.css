@@ -1,6 +1,6 @@
 :root {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --accent-success: #4ADE80;
   --accent-success-soft: rgba(74, 222, 128, 0.14);
@@ -25,24 +25,24 @@
 
 [data-studio-theme='dark'] {
   color-scheme: dark;
-  --bg-app: #0B0B0D;
-  --bg-surface: #111114;
-  --bg-elevated: #17171B;
-  --bg-hover: #1E1E23;
-  --bg-stage-well: #08080A;
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.12);
-  --text-primary: #EDEDEF;
-  --text-secondary: #A1A1AA;
-  --text-muted: #6B6B74;
-  --accent-primary: #7C83FF;
-  --accent-primary-hover: #8F95FF;
-  --accent-primary-soft: rgba(124, 131, 255, 0.14);
-  --on-accent: #0B0B1A;
-  --accent-base: #2DD4BF;
-  --accent-base-soft: rgba(45, 212, 191, 0.13);
-  --accent-head: #FB923C;
-  --accent-head-soft: rgba(251, 146, 60, 0.13);
+  --bg-app: #0A0C10;
+  --bg-surface: #0E1117;
+  --bg-elevated: #141821;
+  --bg-hover: #1B2029;
+  --bg-stage-well: #07090C;
+  --border-subtle: rgba(236, 235, 230, 0.08);
+  --border-strong: #2A2F38;
+  --text-primary: #ECEBE6;
+  --text-secondary: #B4BAC4;
+  --text-muted: #8A93A1;
+  --accent-primary: #FF5A1F;
+  --accent-primary-hover: #FF7440;
+  --accent-primary-soft: rgba(255, 90, 31, 0.14);
+  --on-accent: #0A0C10;
+  --accent-base: #8FB4D9;
+  --accent-base-soft: rgba(143, 180, 217, 0.13);
+  --accent-head: #FF5A1F;
+  --accent-head-soft: rgba(255, 90, 31, 0.13);
   --stage-dots: rgba(255, 255, 255, 0.07);
   --accent-diff: #F472B6;
   --accent-diff-soft: rgba(244, 114, 182, 0.13);
@@ -52,30 +52,30 @@
   --diff-well-grid: rgba(255, 255, 255, 0.04);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.55);
-  --skeleton-from: #151921;
-  --skeleton-mid: #1E2430;
+  --skeleton-from: #121620;
+  --skeleton-mid: #1B2029;
 }
 
 [data-studio-theme='light'] {
   color-scheme: light;
-  --bg-app: #F7F7F8;
+  --bg-app: #F4F2EC;
   --bg-surface: #FFFFFF;
-  --bg-elevated: #F4F4F5;
-  --bg-hover: #EBEBEE;
-  --bg-stage-well: #F0F0F2;
+  --bg-elevated: #ECE9E1;
+  --bg-hover: #E3DFD5;
+  --bg-stage-well: #EAE7DF;
   --border-subtle: rgba(9, 9, 11, 0.08);
   --border-strong: rgba(9, 9, 11, 0.14);
-  --text-primary: #18181B;
+  --text-primary: #0A0C10;
   --text-secondary: #52525B;
   --text-muted: #8A8A93;
-  --accent-primary: #5B61F0;
-  --accent-primary-hover: #4C52E0;
-  --accent-primary-soft: rgba(91, 97, 240, 0.1);
+  --accent-primary: #E8460C;
+  --accent-primary-hover: #C93A08;
+  --accent-primary-soft: rgba(232, 70, 12, 0.1);
   --on-accent: #FFFFFF;
-  --accent-base: #0D9488;
-  --accent-base-soft: rgba(13, 148, 136, 0.1);
-  --accent-head: #EA580C;
-  --accent-head-soft: rgba(234, 88, 12, 0.1);
+  --accent-base: #3F6F9F;
+  --accent-base-soft: rgba(63, 111, 159, 0.1);
+  --accent-head: #E8460C;
+  --accent-head-soft: rgba(232, 70, 12, 0.1);
   --stage-dots: rgba(9, 9, 11, 0.08);
   --accent-diff: #BE185D;
   --accent-diff-soft: rgba(219, 39, 119, 0.10);
