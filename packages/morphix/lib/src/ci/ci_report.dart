@@ -45,34 +45,6 @@ class GateVerdict {
   bool get ok => state != GateState.blocked && state != GateState.failed;
 }
 
-/// Summary numbers of `morphix-diff/report.json`.
-class DiffSummary {
-  const DiffSummary({
-    required this.changedComponents,
-    required this.changedStories,
-    required this.totalStories,
-    required this.maxPercent,
-  });
-
-  factory DiffSummary.fromReport(Map<String, Object?> report) {
-    final s = (report['summary'] as Map?) ?? const {};
-    num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
-    return DiffSummary(
-      changedComponents: n(s['changedComponents']).toInt(),
-      changedStories: n(s['changedStories']).toInt(),
-      totalStories: n(s['totalStories']).toInt(),
-      maxPercent: n(
-        s['maxContentDiffPercent'] ?? s['maxDiffPercent'],
-      ).toDouble(),
-    );
-  }
-
-  final int changedComponents;
-  final int changedStories;
-  final int totalStories;
-  final double maxPercent;
-}
-
 Map<String, Object?>? readDiffReport(String path) {
   final file = File(path);
   if (!file.existsSync()) return null;
@@ -525,15 +497,18 @@ String buildPrComment({
         ? 'comment `/morphix approve` or add the `${config.diff.approvalLabel}` label'
         : 'add the `${config.diff.approvalLabel}` label';
     final figma = axes?.figma;
-    final alsoFigma =
+    final figmaBlocks =
         figma != null &&
-            figma.enabled &&
-            figma.count(FigmaAxisKeys.blocking) > 0
-        ? ' Approving also accepts the Figma divergences.'
-        : '';
+        figma.enabled &&
+        figma.count(FigmaAxisKeys.blocking) > 0;
     tail
       ..writeln()
-      ..writeln('To approve these visual changes, $how.$alsoFigma');
+      ..writeln(
+        figmaBlocks
+            ? 'To approve these changes, $how. '
+                  'Approving also accepts the Figma divergences.'
+            : 'To approve these visual changes, $how.',
+      );
   }
   if (verdict.state == GateState.failed) {
     tail
@@ -589,7 +564,7 @@ String _foldedRows(List<_Row> rest, String tableHeader, int budget) {
   if (rest.isEmpty) return '';
   String block(List<_Row> rows, int hidden) =>
       '\n<details>\n<summary>+${rest.length} more components</summary>\n\n'
-      '$tableHeader\n${rows.map((r) => r.line).join('\n')}\n'
+      '${rows.isEmpty ? '' : '$tableHeader\n${rows.map((r) => r.line).join('\n')}\n'}'
       '${hidden == 0 ? '' : '\n+$hidden more components, see them in Morphix Studio.\n'}'
       '\n</details>\n';
   final full = block(rest, 0);
@@ -637,8 +612,8 @@ class CommentState {
         },
       if (axes != null && axes!.hasExtraAxes) 'axes': axes!.toJson(),
     });
-    // `>` never ends the HTML comment early (JSON reads `>` back).
-    return '$_prefix${json.replaceAll('>', r'>')} -->';
+    // `\u003e` never ends the HTML comment early (JSON reads it back as `>`).
+    return '$_prefix${json.replaceAll('>', r'\u003e')} -->';
   }
 
   static CommentState? parse(String body) {

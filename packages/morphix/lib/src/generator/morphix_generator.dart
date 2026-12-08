@@ -1073,7 +1073,7 @@ List<GeneratedStory> _autoStories(
     final values = {...base, ...overrides};
     final args = <String, Object?>{};
     for (final p in c.params) {
-      final expr = values[p.name];
+      final expr = values[p.name] ?? p.defaultValue;
       if (expr == null) continue;
       final value = _scalarArg(p, expr);
       if (!identical(value, _omitArg)) args[p.name] = value;

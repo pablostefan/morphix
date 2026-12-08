@@ -908,6 +908,62 @@ previews:
       expect(withImpact.components['card']!.impact, {'role': 'dependent'});
       expect(withImpact.components['card']!.visual, {'status': 'unchanged'});
     });
+
+    test('writeReview then readReview round-trips the whole review', () {
+      final dir = Directory.systemTemp.createTempSync('morphix_review_rt_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final review =
+          buildReview(
+            sha: 'headsha',
+            baseSha: 'basesha',
+            visualEnabled: true,
+            changes: {'button': ComponentChange.modified},
+            report: buttonReport,
+          ).withAxis(
+            'impact',
+            const ReviewAxis(enabled: true, data: {'dependents': 1}),
+            components: {
+              'button': {'role': 'changed'},
+            },
+          );
+      final file = writeReview(dir.path, review);
+      expect(readReview(file.path)!.toJson(), review.toJson());
+    });
+
+    test('withAxis fills figma with per-component data', () {
+      final review = MorphixReview(
+        sha: 's',
+        baseSha: 'b',
+        components: const {'button': ComponentReview(change: 'modified')},
+      );
+      final filled = review.withAxis(
+        'figma',
+        const ReviewAxis(enabled: true, data: {'blocking': 1, 'warnings': 0}),
+        components: {
+          'button': {'status': 'divergent'},
+          'card': {'status': 'ok'},
+        },
+      );
+      final json = filled.toJson();
+      expect((json['axes']! as Map)['figma'], {
+        'enabled': true,
+        'blocking': 1,
+        'warnings': 0,
+      });
+      final comps = json['components']! as Map;
+      expect(comps['button'], containsPair('figma', {'status': 'divergent'}));
+      expect(comps['button'], containsPair('change', 'modified'));
+      expect(comps['card'], containsPair('figma', {'status': 'ok'}));
+      expect(review.axes.figma, isNull);
+    });
+
+    test('withAxis rejects an unknown axis', () {
+      const review = MorphixReview(sha: 's', baseSha: 'b');
+      expect(
+        () => review.withAxis('graph', const ReviewAxis(enabled: true)),
+        throwsArgumentError,
+      );
+    });
   });
 }
 

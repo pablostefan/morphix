@@ -100,9 +100,7 @@ dev_dependencies:
 
     test('is ok when no axis block is present', () {
       final report = doctorFor('title: X\n');
-      final axes = report.checks.firstWhere((c) => c.id == 'axes');
-      expect(axes.severity, MorphixCheckSeverity.ok);
-      expect(axes.detail, 'graph: desligado, ai: desligado, figma: desligado');
+      expect(report.checks.map((c) => c.id), isNot(contains('axes')));
     });
 
     test('warns when an axis is enabled', () {

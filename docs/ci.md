@@ -196,7 +196,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-401 | Sem permissão para comentar ou marcar status | Permissões de PR da sua CI (veja acima) |
 | MX-402 | CI sem integração de PR | O resultado está no log e em `.morphix/` |
 | MX-501 | Mudanças visuais aguardando revisão | Revise no Studio e aplique a label |
-| MX-601 | Token do Figma ausente ou sem permissão | Defina a variável citada em `figma.token_env` com um token que leia o arquivo |
+| MX-601 | Token do Figma ausente ou sem permissão | Defina a variável citada em `figma.token_env` com um token que leia o arquivo (escopo `file_content:read`) |
 | MX-602 | Limite de requisições do Figma | Rode de novo mais tarde; a referência fica em cache por versão do arquivo |
 | MX-603 | Node do Figma não encontrado | Confira o `figmaUrl` (node-id) do componente citado |
 | MX-604 | Divergências do Figma aguardando revisão | Revise no Studio e aplique a label (aprova também o visual) |

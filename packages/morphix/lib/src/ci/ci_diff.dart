@@ -157,3 +157,31 @@ Future<void> runVisualDiff({
     failCode: MorphixCiCode.diffFailed,
   );
 }
+
+/// Summary numbers of `morphix-diff/report.json`.
+class DiffSummary {
+  const DiffSummary({
+    required this.changedComponents,
+    required this.changedStories,
+    required this.totalStories,
+    required this.maxPercent,
+  });
+
+  factory DiffSummary.fromReport(Map<String, Object?> report) {
+    final s = (report['summary'] as Map?) ?? const {};
+    num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
+    return DiffSummary(
+      changedComponents: n(s['changedComponents']).toInt(),
+      changedStories: n(s['changedStories']).toInt(),
+      totalStories: n(s['totalStories']).toInt(),
+      maxPercent: n(
+        s['maxContentDiffPercent'] ?? s['maxDiffPercent'],
+      ).toDouble(),
+    );
+  }
+
+  final int changedComponents;
+  final int changedStories;
+  final int totalStories;
+  final double maxPercent;
+}

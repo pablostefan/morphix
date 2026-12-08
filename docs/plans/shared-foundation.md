@@ -1,6 +1,6 @@
 # Base comum dos planos (fase F0)
 
-**Estado:** proposto, não implementado. Pré-requisito de [impact-graph.md](impact-graph.md), [ai-pr-context.md](ai-pr-context.md) e [figma-comparison.md](figma-comparison.md).
+**Estado:** implementado (F0), pendente de validação em PR. Pré-requisito de [impact-graph.md](impact-graph.md), [ai-pr-context.md](ai-pr-context.md) e [figma-comparison.md](figma-comparison.md).
 **Esforço:** 2 a 3 dias.
 
 ## Objetivo
@@ -194,6 +194,7 @@ Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/
 | Quebrar Studios já publicados | `schemaVersion` fica 1, arquivo novo em vez de mudar o antigo |
 | Comentário cresce demais | Orçamento por bloco e total; detalhe no Studio |
 | Um eixo derruba a PR | `try` isolado por etapa; só `MX-604` (Figma em `block`) bloqueia |
+| Comentário passa de 60.000 caracteres com centenas de componentes alterados (nota de follow-up da F0) | A parte fixa do comentário inclui os links do Studio, que levam `changed=<ids>`. Follow-up: o Studio lê a lista de alterados de `morphix-review.json` e o comentário limita ou omite `changed=` |
 | Parser de YAML limitado | Schemas pensados para o subconjunto; se for estender, testes de regressão para todos os exemplos de `docs/ci.md` |
 
 ## Referências

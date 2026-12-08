@@ -228,7 +228,7 @@ export interface ReviewAxes {
 }
 
 export interface ComponentVisualReview {
-  status: VisualDiffStatus | string;
+  status: VisualDiffStatus;
   maxContentDiffPercent?: number;
 }
 
