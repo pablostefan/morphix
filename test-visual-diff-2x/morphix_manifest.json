@@ -183,8 +183,8 @@
   "build": {
     "branch": "test/visual-diff-2x",
     "branchSlug": "test-visual-diff-2x",
-    "sha": "e25a4e6f3656c21a53e972d7289f6e5e8d7eb0f3",
-    "shortSha": "e25a4e6f3656",
-    "builtAt": "2026-12-08T19:20:59Z"
+    "sha": "2c2131bb0f32ab35ea1fc70ddc463fdaa460268a",
+    "shortSha": "2c2131bb0f32",
+    "builtAt": "2026-12-08T19:27:50Z"
   }
 }
