@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Sun,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import type {
   BranchEntry,
   StudioTheme,
@@ -132,42 +133,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </button>
 
         <div className="brand">
-          <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
-            <clipPath id="morphix-logo-tile">
-              <rect width="32" height="32" rx="8" />
-            </clipPath>
-            <g clipPath="url(#morphix-logo-tile)">
-              <rect width="32" height="32" fill="#7C83FF" />
-              <rect width="16" height="32" fill="#5B61F0" />
-            </g>
-            <line
-              x1="16"
-              y1="4"
-              x2="16"
-              y2="28"
-              stroke="#fff"
-              strokeOpacity="0.55"
-              strokeWidth="1.4"
-            />
-            <path
-              d="M9 22.5V10l7 8"
-              fill="none"
-              stroke="#fff"
-              strokeOpacity="0.72"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M16 18l7-8v12.5"
-              fill="none"
-              stroke="#fff"
-              strokeWidth="2.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="16" cy="18" r="2.7" fill="#fff" />
-          </svg>
+          <BrandLogo size={22} />
           <h1 className="brand-title">Morphix</h1>
         </div>
 

@@ -14,7 +14,7 @@
 
 <p>
   <a href="https://pablostefan.github.io/morphix/">
-    <img src="https://img.shields.io/badge/Morphix_Studio-main-5B61F0?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Abrir Morphix Studio ao vivo (main)" />
+    <img src="https://img.shields.io/badge/Morphix_Studio-main-FF5A1F?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Abrir Morphix Studio ao vivo (main)" />
   </a>
   <a href="https://pablostefan.github.io/morphix/?compare=1&component=ds_button&story=primary&base=main&head=feat-demo-ds-button-refresh&pr=5&repo=pablostefan/morphix">
     <img src="https://img.shields.io/badge/Demo_Interativa-PR_%235-0D9488?style=for-the-badge&logo=github&logoColor=white" alt="Abrir demo interativa de PR (Base main vs Head PR #5)" />
