@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React from 'react';
 import { BookOpen, Copy, ExternalLink, X } from 'lucide-react';
 
@@ -49,6 +50,7 @@ export const ProductGuideModal: React.FC<ProductGuideModalProps> = ({
   onClose,
   onCopyText,
 }) => {
+  const t = useT();
   if (!open) return null;
 
   return (
@@ -68,7 +70,7 @@ export const ProductGuideModal: React.FC<ProductGuideModalProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <BookOpen size={16} color="var(--accent-primary)" />
             <h2 id="guide-modal-title" className="modal-title">
-              Getting started with Morphix (v0.4)
+              {t('Getting started with Morphix (v0.4)')}
             </h2>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -79,13 +81,13 @@ export const ProductGuideModal: React.FC<ProductGuideModalProps> = ({
               className="action-btn"
             >
               <ExternalLink size={12} />
-              Docs
+              {t('Docs')}
             </a>
             <button
               id="close-guide-modal-btn"
               type="button"
               className="icon-btn ghost"
-              aria-label="Close guide"
+              aria-label={t('Close guide')}
               onClick={onClose}
             >
               <X size={15} />
@@ -99,14 +101,14 @@ export const ProductGuideModal: React.FC<ProductGuideModalProps> = ({
               <div className="guide-step-header">
                 <span className="guide-step-badge">{item.step}</span>
                 <div className="guide-step-text">
-                  <div className="guide-step-title">{item.title}</div>
-                  <div className="guide-step-desc">{item.desc}</div>
+                  <div className="guide-step-title">{t(item.title)}</div>
+                  <div className="guide-step-desc">{t(item.desc)}</div>
                 </div>
                 <button
                   type="button"
                   className="icon-btn ghost"
-                  title="Copy code"
-                  aria-label={`Copy code for step ${item.step}`}
+                  title={t('Copy code')}
+                  aria-label={t('Copy code for step {n}', { n: item.step })}
                   onClick={() => onCopyText(item.code, item.copyLabel)}
                 >
                   <Copy size={13} />

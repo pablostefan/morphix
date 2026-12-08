@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React from 'react';
 import { X } from 'lucide-react';
 
@@ -25,6 +26,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
   open,
   onClose,
 }) => {
+  const t = useT();
   if (!open) return null;
 
   return (
@@ -38,12 +40,12 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2 id="shortcuts-modal-title" className="modal-title">
-            Keyboard shortcuts
+            {t('Keyboard shortcuts')}
           </h2>
           <button
             type="button"
             className="icon-btn ghost"
-            aria-label="Close shortcuts"
+            aria-label={t('Close shortcuts')}
             onClick={onClose}
           >
             <X size={15} />
@@ -52,7 +54,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         <div className="modal-body">
           {SHORTCUTS.map((item) => (
             <div key={item.label} className="shortcut-row">
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
               <span style={{ display: 'inline-flex', gap: 4 }}>
                 {item.keys.map((k, idx) =>
                   (k === '/' && item.keys.length > 1) ? (
