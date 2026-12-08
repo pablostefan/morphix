@@ -101,8 +101,8 @@
   "build": {
     "branch": "claude/studio-tests2",
     "branchSlug": "claude-studio-tests2",
-    "sha": "ac6e69ed20b38f851f363dd043fc8c7e877db87a",
-    "shortSha": "ac6e69ed20b3",
-    "builtAt": "2026-12-08T01:25:50Z"
+    "sha": "82e7dc1b1d24ef4e73e8f3d843c4370b9e77d982",
+    "shortSha": "82e7dc1b1d24",
+    "builtAt": "2026-12-08T01:27:32Z"
   }
 }
