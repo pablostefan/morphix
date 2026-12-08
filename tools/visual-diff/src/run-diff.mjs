@@ -536,6 +536,7 @@ async function main() {
               contentDiffPercent: result.contentDiffPercent,
               contentAreaPixels: result.contentAreaPixels,
               bbox: result.bbox,
+              regions: result.regions,
               width: result.width,
               height: result.height,
             };

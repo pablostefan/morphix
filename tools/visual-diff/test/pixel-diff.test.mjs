@@ -203,3 +203,12 @@ test('resolveTargetComponentIds honors auto, changed, and all scopes', () => {
     [],
   );
 });
+
+test('comparePngBuffers groups changed pixels into regions', () => {
+  const white = [255, 255, 255, 255];
+  const base = makeSolidPng(80, 40, white, { x: 4, y: 4, w: 6, h: 6, rgba: [0, 0, 0, 255] });
+  const head = makeSolidPng(80, 40, white, { x: 60, y: 28, w: 6, h: 6, rgba: [0, 0, 0, 255] });
+  const r = comparePngBuffers(base, head);
+  assert.equal(r.regions.length, 2);
+  assert.ok(r.regions.every((g) => g.width >= 6 && g.height >= 6));
+});
