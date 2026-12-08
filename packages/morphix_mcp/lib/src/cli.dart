@@ -42,6 +42,14 @@ String redactUrl(String url) {
   ).toString();
 }
 
+/// An empty `GITHUB_TOKEN` (unset secret) must not hide `GH_TOKEN`.
+String? _firstNonEmpty(List<String?> values) {
+  for (final v in values) {
+    if (v != null && v.trim().isNotEmpty) return v;
+  }
+  return null;
+}
+
 ArgParser _parser() => ArgParser()
   ..addOption('root')
   ..addOption('repo')
@@ -93,7 +101,7 @@ Future<int> runCli(
     github: GitHubApi(
       httpClient,
       apiUrl: project.apiUrl,
-      token: e['GITHUB_TOKEN'] ?? e['GH_TOKEN'],
+      token: _firstNonEmpty([e['GITHUB_TOKEN'], e['GH_TOKEN']]),
     ),
     store: PreviewStore(httpClient, baseUrl: project.previewsUrl),
   );
@@ -121,6 +129,17 @@ Future<int> runCli(
       return 0;
     } on MorphixMcpException catch (err) {
       stderr.writeln(err.message);
+      return 1;
+    } on FileSystemException {
+      stderr.writeln(
+        'Não foi possível gravar o relatório em ${a.option('out')}.',
+      );
+      return 1;
+    } on Object {
+      stderr.writeln(
+        'Erro inesperado ao gerar o relatório. Confira os arquivos '
+        'publicados do preview.',
+      );
       return 1;
     } finally {
       if (client == null) httpClient.close();

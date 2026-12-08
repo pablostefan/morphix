@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:dart_mcp/server.dart';
 
+import 'project.dart';
 import 'service.dart';
+import 'snapshot.dart';
 
 const serverInstructions =
     'Morphix MCP (somente leitura). Responde sobre pull requests de um '
@@ -15,6 +17,9 @@ const serverInstructions =
 
 /// URI template of the impact report resource.
 const impactReportTemplate = 'morphix://pr/{number}/impact-report';
+
+/// Shown in the prompt when the `pr` argument is not a valid PR reference.
+const promptPlaceholder = '<número da PR>';
 
 final _impactReportUri = RegExp(r'^morphix://pr/(\d+)/impact-report$');
 
@@ -55,7 +60,10 @@ base class MorphixMcpServer extends MCPServer
         service.dependents(
           _s(r, 'symbol'),
           pr: r.arguments?['pr'] == null ? null : _s(r, 'pr'),
-          maxDepth: (r.arguments?['max_depth'] as num?)?.toInt() ?? 3,
+          maxDepth: switch (r.arguments?['max_depth']) {
+            final num n => n.toInt(),
+            _ => 3,
+          },
         ),
       ),
     );
@@ -197,8 +205,10 @@ base class MorphixMcpServer extends MCPServer
       isError: o.isError ? true : null,
       content: [
         TextContent(text: o.text),
-        for (final i in o.images)
+        for (final i in o.images) ...[
+          TextContent(text: i.label),
           ImageContent(data: base64Encode(i.bytes), mimeType: i.mimeType),
+        ],
       ],
     );
   }
@@ -220,12 +230,18 @@ base class MorphixMcpServer extends MCPServer
     );
   }
 
+  String _promptPr(String raw) {
+    try {
+      return '${parsePrNumber(raw, service.project.repo)}';
+    } on MorphixMcpException {
+      return promptPlaceholder;
+    }
+  }
+
   GetPromptResult _reviewPrompt(GetPromptRequest request) {
-    // The argument ends up in the prompt text: keep only what a PR number or
-    // URL can contain.
-    final pr = '${request.arguments?['pr'] ?? ''}'
-        .replaceAll(RegExp(r'[^\w:/.#-]'), '')
-        .trim();
+    // The argument ends up in the prompt text: only a valid PR number or
+    // link of this project gets through, as a bare number.
+    final pr = _promptPr('${request.arguments?['pr'] ?? ''}');
     return GetPromptResult(
       description: 'Revisão da PR $pr com o Morphix',
       messages: [

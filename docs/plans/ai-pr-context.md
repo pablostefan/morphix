@@ -1,6 +1,6 @@
 # Contexto de IA nas PRs
 
-**Estado:** planejado, não implementado. Auditado contra o código em 08/12/2026.
+**Estado:** M1 (MCP somente leitura, `packages/morphix_mcp`) implementado, pendente de validação em PR; próximo: A0 / A1. O restante está planejado. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Fica bem melhor com o G1 de [impact-graph.md](impact-graph.md), mas a fase A0 funciona sem ele.
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo).
 

@@ -15,7 +15,6 @@ class PullRequest {
     required this.headRef,
     required this.headSha,
     required this.baseRef,
-    this.baseSha = '',
     this.author = '',
     this.draft = false,
     this.isFork = false,
@@ -27,7 +26,7 @@ class PullRequest {
     final base = _map(json['base']);
     final headRepo = _map(head['repo']);
     return PullRequest(
-      number: (json['number'] as num?)?.toInt() ?? 0,
+      number: _int(json['number']),
       title: '${json['title'] ?? ''}',
       body: '${json['body'] ?? ''}',
       url: '${json['html_url'] ?? ''}',
@@ -35,14 +34,13 @@ class PullRequest {
       headRef: '${head['ref'] ?? ''}',
       headSha: '${head['sha'] ?? ''}',
       baseRef: '${base['ref'] ?? ''}',
-      baseSha: '${base['sha'] ?? ''}',
       author: '${_map(json['user'])['login'] ?? ''}',
       draft: json['draft'] == true,
       // A deleted fork has `head.repo: null`: treat it as a fork too.
       isFork:
           headRepo.isEmpty ||
           '${headRepo['full_name']}'.toLowerCase() != repo.toLowerCase(),
-      changedFiles: (json['changed_files'] as num?)?.toInt() ?? 0,
+      changedFiles: _int(json['changed_files']),
     );
   }
 
@@ -58,7 +56,6 @@ class PullRequest {
   final String headRef;
   final String headSha;
   final String baseRef;
-  final String baseSha;
   final String author;
   final bool draft;
   final bool isFork;
@@ -82,9 +79,12 @@ class PullFile {
   factory PullFile.fromJson(Map<String, Object?> json) => PullFile(
     path: '${json['filename'] ?? ''}',
     status: '${json['status'] ?? ''}',
-    additions: (json['additions'] as num?)?.toInt() ?? 0,
-    deletions: (json['deletions'] as num?)?.toInt() ?? 0,
-    patch: json['patch'] as String?,
+    additions: _int(json['additions']),
+    deletions: _int(json['deletions']),
+    patch: switch (json['patch']) {
+      final String p => p,
+      _ => null,
+    },
   );
 
   final String path;
@@ -185,8 +185,9 @@ class GitHubApi {
         '?check_name=${Uri.encodeQueryComponent(name)}&per_page=1',
       );
       final runs = json is Map ? json['check_runs'] : null;
-      if (runs is! List || runs.isEmpty || runs.first is! Map) return null;
-      final run = runs.first as Map;
+      if (runs is! List || runs.isEmpty) return null;
+      final run = _map(runs.first);
+      if (run.isEmpty) return null;
       return ReviewCheck(
         conclusion: '${run['conclusion'] ?? run['status'] ?? ''}',
         title: '${_map(run['output'])['title'] ?? ''}',
@@ -254,6 +255,8 @@ class PreviewStore {
     return r.bodyBytes;
   }
 }
+
+int _int(Object? v) => v is num ? v.toInt() : 0;
 
 Map<String, Object?> _map(Object? v) =>
     v is Map<String, Object?> ? v : const <String, Object?>{};

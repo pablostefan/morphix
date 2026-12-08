@@ -41,6 +41,13 @@ class MorphixService {
       return await run();
     } on MorphixMcpException catch (e) {
       return ToolOutput.error(e.message);
+    } on Object {
+      // Never echo the exception or its stack: they may carry published
+      // data or credentials.
+      return ToolOutput.error(
+        'Erro inesperado ao processar os dados da PR. Tente de novo; se '
+        'persistir, confira os arquivos publicados do preview.',
+      );
     }
   }
 
@@ -78,9 +85,11 @@ class MorphixService {
     final depth = maxDepth.clamp(1, 10);
     Map<String, Object?>? json;
     String source;
+    final problems = <String, String>{};
     if (pr != null && pr.trim().isNotEmpty) {
       final s = await loader.load(pr);
       json = await s.graph();
+      problems.addAll(s.problems);
       source = 'Head da PR #${s.pr.number} (${mdCode(s.slug)})';
     } else {
       if (!store.available) {
@@ -90,10 +99,16 @@ class MorphixService {
         );
       }
       final slug = slugify(project.defaultBranch);
-      json = await store.json(slug, PublishedFiles.graph);
+      json = await readPublished(store, slug, PublishedFiles.graph, problems);
       source = 'branch ${mdCode(project.defaultBranch)}';
     }
     if (json == null) {
+      final why = problems[PublishedFiles.graph];
+      if (why != null) {
+        return ToolOutput.error(
+          'Não foi possível ler o grafo de $source: ${mdInline(why, max: 100)}.',
+        );
+      }
       return ToolOutput.error(
         'Grafo não publicado para $source. Ligue `graph.enabled` no '
         '`morphix.yaml` e rode o job do Morphix.',

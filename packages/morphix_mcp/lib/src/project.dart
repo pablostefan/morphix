@@ -24,7 +24,7 @@ class MorphixProject {
     required this.previewsUrl,
     this.target = PreviewKind.ghPages,
     this.defaultBranch = 'main',
-    this.apiUrl = 'https://api.github.com',
+    this.apiUrl = apiUrlDefault,
   });
 
   /// `owner/name`.
@@ -37,6 +37,8 @@ class MorphixProject {
   final PreviewKind target;
   final String defaultBranch;
   final String apiUrl;
+
+  static const apiUrlDefault = 'https://api.github.com';
 
   /// Reads `morphix.yaml` in [root] (optional) and resolves the repository.
   ///
@@ -90,22 +92,30 @@ class MorphixProject {
         publicUrl.isEmpty || prefix.isEmpty ? publicUrl : '$publicUrl/$prefix',
       PreviewKind.artifact => publicUrl,
     };
+    final previewsUrl = _trimSlash(
+      _firstNonEmpty([
+        previewsUrlOverride,
+        e['MORPHIX_PREVIEWS_URL'],
+        configured,
+      ]),
+    );
+    final parsed = Uri.tryParse(previewsUrl);
+    if (previewsUrl.isNotEmpty &&
+        (parsed == null || parsed.userInfo.isNotEmpty || parsed.hasQuery)) {
+      // The URL is not echoed: it may carry a credential.
+      throw MorphixMcpException(
+        'A URL dos previews não pode ter usuário, senha nem query '
+        '(`?...`): use só a URL pública base.',
+      );
+    }
     return MorphixProject(
       repo: repo,
-      previewsUrl: _trimSlash(
-        _firstNonEmpty([
-          previewsUrlOverride,
-          e['MORPHIX_PREVIEWS_URL'],
-          configured,
-        ]),
-      ),
+      previewsUrl: previewsUrl,
       target: target,
       defaultBranch: _str(yaml['default_branch'], 'main'),
       apiUrl: _trimSlash(_firstNonEmpty([e['GITHUB_API_URL'], apiUrlDefault])),
     );
   }
-
-  static const apiUrlDefault = 'https://api.github.com';
 }
 
 /// `owner/name` from a GitHub remote URL (https or ssh), or empty.

@@ -17,7 +17,9 @@ void main() {
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'));
     expect(files, isNotEmpty);
-    final writes = RegExp(r'''\.(post|put|patch|delete)\(|'POST'|"POST"''');
+    final writes = RegExp(
+      r'''\.(post|put|patch|delete|send)\(|['"](POST|PUT|PATCH|DELETE)['"]''',
+    );
     for (final f in files) {
       expect(writes.hasMatch(f.readAsStringSync()), isFalse, reason: f.path);
     }

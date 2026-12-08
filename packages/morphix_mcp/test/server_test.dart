@@ -9,8 +9,10 @@ import 'support/fake_http.dart';
 
 const token = 'secret-token';
 
-String textOf(CallToolResult r) =>
-    r.content.whereType<TextContent>().map((c) => c.text).join('\n');
+String textOf(CallToolResult r) => r.content
+    .where((c) => c.isText)
+    .map((c) => (c as TextContent).text)
+    .join('\n');
 
 MorphixService serviceOver(http_pkg.Client client) => MorphixService(
   PrLoader(
@@ -99,7 +101,11 @@ void main() {
         },
       ),
     );
-    expect(r.content.whereType<ImageContent>(), hasLength(3));
+    expect(r.content.where((c) => c.isImage), hasLength(3));
+    expect(
+      r.content.where((c) => c.isText).map((c) => (c as TextContent).text),
+      containsAll(['Base', 'Head', 'Diff']),
+    );
   });
 
   test('impact report resource and review prompt', () async {
@@ -114,7 +120,19 @@ void main() {
     );
     final msg = (prompt.messages.first.content as TextContent).text;
     expect(msg, contains('morphix_pr_summary'));
-    expect(msg, isNot(contains(';')));
+    expect(msg, isNot(contains('rm -rf')));
+    expect(msg, contains('pr="<número da PR>"'));
+
+    final ok = await server.getPrompt(
+      GetPromptRequest(
+        name: 'review_pr',
+        arguments: {'pr': 'https://github.com/acme/ds/pull/12'},
+      ),
+    );
+    expect(
+      (ok.messages.first.content as TextContent).text,
+      contains('pr="12"'),
+    );
   });
 
   test('unknown PR is a tool error, not a protocol error', () async {

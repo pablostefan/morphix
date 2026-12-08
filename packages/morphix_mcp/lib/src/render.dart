@@ -37,6 +37,11 @@ Map<String, Object?> _map(Object? v) =>
 
 List<Object?> _list(Object? v) => v is List ? v : const [];
 
+/// A count from published JSON, `?` when it is not a number.
+String _n(Object? v) => v is num ? '${v.toInt()}' : '?';
+
+num _num(Object? v) => v is num ? v : 0;
+
 List<String> _strings(Object? v) => [for (final s in _list(v)) '$s'];
 
 /// Header shared by every PR answer: title, branches, links, notices.
@@ -78,6 +83,10 @@ String renderNotices(PrSnapshot s) {
       '> Nenhum preview publicado para a branch ${mdCode(s.slug)}: o job do '
           'Morphix ainda não rodou, falhou ou não publica esta branch.',
     if (gaps.contains(Gap.noVisual)) '> $noVisualNotice',
+    if (gaps.contains(Gap.previewError))
+      '> Arquivos publicados deixados de fora: '
+          '${[for (final e in s.problems.entries) '${mdCode(e.key)} (${mdInline(e.value, max: 100)})'].join(', ')}. '
+          'Mostrando só o que foi lido.',
     if (gaps.contains(Gap.stale))
       '> Os arquivos publicados são do commit ${mdCode(s.publishedSha)}, '
           'mas a PR está em ${mdCode(s.pr.shortSha)}: o job pode estar '
@@ -110,7 +119,7 @@ String visualCell(PrSnapshot s, String id) {
   return switch (status) {
     'changed' =>
       '🔴 ${pct is num ? _pct(pct) : '?'}'
-          '${v['changedStories'] != null ? ' (${v['changedStories']}/${v['totalStories']})' : ''}',
+          '${v['changedStories'] is num ? ' (${_n(v['changedStories'])}/${_n(v['totalStories'])})' : ''}',
     'added' => '🆕 nova',
     'removed' => '🗑️ removida',
     _ => '🟢 igual',
@@ -145,16 +154,19 @@ String renderSummary(PrSnapshot s) {
   );
   if (visual['enabled'] == true) {
     out.writeln(
-      '- Visual: ${visual['changedComponents'] ?? 0} componente(s) e '
-      '${visual['changedStories'] ?? 0}/${visual['totalStories'] ?? 0} '
+      '- Visual: ${_n(visual['changedComponents'])} componente(s) e '
+      '${_n(visual['changedStories'])}/${_n(visual['totalStories'])} '
       'story(ies) com mudança; maior diff '
-      '${visual['maxPercent'] is num ? _pct(visual['maxPercent'] as num) : '?'}',
+      '${switch (visual['maxPercent']) {
+        final num p => _pct(p),
+        _ => '?',
+      }}',
     );
   }
   if (impact['enabled'] == true) {
     out.writeln(
-      '- Impacto: ${impact['changed'] ?? 0} símbolo(s) alterado(s), '
-      '${impact['dependents'] ?? 0} componente(s) dependente(s)'
+      '- Impacto: ${_n(impact['changed'])} símbolo(s) alterado(s), '
+      '${_n(impact['dependents'])} componente(s) dependente(s)'
       '${impact['global'] == true ? ', **com mudança global** (tema)' : ''}'
       '${impact['baseAvailable'] == false ? ' (sem grafo da Base: MX-802)' : ''}',
     );
@@ -393,8 +405,8 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
       ..writeln('| --- | --- | --- | :---: |');
     final sorted = roles.entries.toList()
       ..sort((a, b) {
-        final da = (a.value['depth'] as num?) ?? 0;
-        final db = (b.value['depth'] as num?) ?? 0;
+        final da = _num(a.value['depth']);
+        final db = _num(b.value['depth']);
         return da != db ? da.compareTo(db) : a.key.compareTo(b.key);
       });
     for (final e in sorted.take(maxRows)) {

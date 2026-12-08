@@ -31,6 +31,29 @@ void main() {
   }
 
   group('previews URL', () {
+    test('user info or query is refused without echoing the URL', () {
+      for (final url in [
+        'https://user:pw-secret@acme.github.io/ds',
+        'https://acme.github.io/ds?token=pw-secret',
+      ]) {
+        expect(
+          () => load(previewsUrl: url),
+          throwsA(
+            isA<MorphixMcpException>().having(
+              (e) => e.message,
+              'message',
+              isNot(contains('pw-secret')),
+            ),
+          ),
+          reason: url,
+        );
+      }
+      expect(
+        () => load(env: {'MORPHIX_PREVIEWS_URL': 'https://h/ds?x=1'}),
+        throwsA(isA<MorphixMcpException>()),
+      );
+    });
+
     test('gh-pages without public_url is derived from the repo', () {
       final p = load(yaml: 'previews:\n  target: gh-pages\n');
       expect(p.previewsUrl, 'https://acme.github.io/Ds');

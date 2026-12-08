@@ -14,20 +14,23 @@ const fixtureSlug = 'feat-button-radius';
 /// `check_runs.json`) and the published preview files of [fixtureSlug] and
 /// `main` (by file name). Files listed in [missing] answer 404. A file in
 /// [overlay] (a second fixture folder) wins over [dir], and an entry of
-/// [overrides] (file name to content) wins over both. Every request is
-/// recorded in [requests].
+/// [overrides] (file name to content) wins over both. A file in [failing]
+/// answers its status code (e.g. 503). Every request is recorded in
+/// [requests].
 class FixtureHttp {
   FixtureHttp({
     this.dir = 'test/fixtures/pr12',
     this.overlay,
     this.overrides = const {},
     this.missing = const {},
+    this.failing = const {},
   });
 
   final String dir;
   final String? overlay;
   final Map<String, String> overrides;
   final Set<String> missing;
+  final Map<String, int> failing;
   final requests = <http.BaseRequest>[];
 
   late final http.Client client = MockClient((r) async {
@@ -50,6 +53,8 @@ class FixtureHttp {
         file = m[1]!.split('/').last;
       }
     }
+    final status = failing[file];
+    if (status != null) return http.Response('server error', status);
     if (file == null || missing.contains(file)) {
       return http.Response('not found', 404);
     }

@@ -247,12 +247,5 @@ graph:
         '/w/head/morphix-graph/impact.json',
       );
     });
-
-    test('matches the path morphix_mcp reads', () {
-      expect(
-        publishedImpactPath('/w/head'),
-        '/w/head/${'morphix-graph/impact.json'}',
-      );
-    });
   });
 }

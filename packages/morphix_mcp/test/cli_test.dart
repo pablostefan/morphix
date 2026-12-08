@@ -42,6 +42,30 @@ void main() {
       expect(text, isNot(contains('secret-cli-token')));
     });
 
+    test('an empty GITHUB_TOKEN does not hide GH_TOKEN', () async {
+      final http = FixtureHttp();
+      final code = await runCli(
+        reportArgs(out: '${root.path}/report.md'),
+        env: {'GITHUB_TOKEN': '', 'GH_TOKEN': 'gh-token'},
+        client: http.client,
+      );
+      expect(code, 0);
+      final github = http.requests.where((r) => r.url.host == 'api.github.com');
+      expect(github, isNotEmpty);
+      for (final r in github) {
+        expect(r.headers['Authorization'], 'Bearer gh-token');
+      }
+    });
+
+    test('an unwritable --out returns 1', () async {
+      final code = await runCli(
+        reportArgs(out: '${root.path}/missing/report.md'),
+        env: const {},
+        client: FixtureHttp().client,
+      );
+      expect(code, 1);
+    });
+
     test('a PR that does not exist returns 1 and writes nothing', () async {
       final out = '${root.path}/report.md';
       final code = await runCli(

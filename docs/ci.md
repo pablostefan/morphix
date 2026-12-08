@@ -292,9 +292,7 @@ Com o grafo ligado, o preview do Head também publica `morphix-graph/graph.json`
 }
 ```
 
-No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em `components.<id>.impact`, com `role` (`changed`, `dependent` ou `global`), `via`, `path` e `depth`.
-
-Com o grafo ligado, o preview do Head também publica `morphix-graph/impact.json`: a saída de `morphix_graph impact` sem filtro, lida pelo `morphix_mcp` (ver `docs/mcp.md`).
+No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em `components.<id>.impact`, com `role` (`changed`, `dependent` ou `global`), `via`, `path` e `depth`. O preview do Head também publica `morphix-graph/impact.json`: a saída de `morphix_graph impact` sem filtro, lida pelo `morphix_mcp` (ver `docs/mcp.md`).
 
 ## Segurança
 

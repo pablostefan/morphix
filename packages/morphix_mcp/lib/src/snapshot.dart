@@ -35,6 +35,10 @@ enum Gap {
 
   /// The published files are from another commit than the PR head.
   stale,
+
+  /// Some published file could not be read (preview error) or has an
+  /// unsupported `schemaVersion`; see [PrSnapshot.problems].
+  previewError,
 }
 
 /// Everything the tools know about one pull request. Missing files are
@@ -50,6 +54,7 @@ class PrSnapshot {
     required this.impact,
     required this.check,
     required this.store,
+    required this.problems,
   });
 
   final MorphixProject project;
@@ -61,6 +66,11 @@ class PrSnapshot {
   final Map<String, Object?>? impact;
   final ReviewCheck? check;
   final PreviewStore store;
+
+  /// Published file (path) to why it was left out: the preview answered an
+  /// error, or the file has an unsupported `schemaVersion`. Filled while
+  /// loading, and by [graph].
+  final Map<String, String> problems;
 
   Map<String, Object?>? _graph;
   bool _graphLoaded = false;
@@ -75,23 +85,27 @@ class PrSnapshot {
   Set<Gap> get gaps => {
     if (pr.isFork) Gap.fork,
     if (!store.available) Gap.noPreviewsUrl,
-    if (store.available && manifest == null && review == null) Gap.noPreview,
+    if (store.available &&
+        manifest == null &&
+        review == null &&
+        !problems.containsKey(PublishedFiles.manifest) &&
+        !problems.containsKey(PublishedFiles.review))
+      Gap.noPreview,
     if (review == null && report == null) Gap.noVisual,
-    if (impact == null && _axis('impact')['enabled'] != true) Gap.noImpact,
+    if (impact == null && axis('impact')['enabled'] != true) Gap.noImpact,
     if (publishedSha.isNotEmpty &&
         !pr.headSha.startsWith(publishedSha) &&
         !publishedSha.startsWith(pr.headSha))
       Gap.stale,
+    if (problems.isNotEmpty) Gap.previewError,
   };
 
   /// Whether the diff runner compared pixels for this PR.
   bool get hasVisual =>
-      report != null || _axis('visual')['enabled'] == true && review != null;
-
-  Map<String, Object?> _axis(String name) => _map(_map(review?['axes'])[name]);
+      report != null || axis('visual')['enabled'] == true && review != null;
 
   /// `axes.<name>` of the review, empty when absent.
-  Map<String, Object?> axis(String name) => _axis(name);
+  Map<String, Object?> axis(String name) => _map(_map(review?['axes'])[name]);
 
   /// Component ids of the Head manifest, in manifest order.
   List<String> get manifestIds => [
@@ -159,7 +173,13 @@ class PrSnapshot {
   /// The Head `graph.json`, fetched on first use.
   Future<Map<String, Object?>?> graph() async {
     if (!_graphLoaded) {
-      _graph = await store.json(slug, PublishedFiles.graph, version: version);
+      _graph = await readPublished(
+        store,
+        slug,
+        PublishedFiles.graph,
+        problems,
+        version: version,
+      );
       _graphLoaded = true;
     }
     return _graph;
@@ -178,12 +198,15 @@ class PrSnapshot {
     ];
     final ids = changed.isNotEmpty ? changed : componentIds;
     final id = component ?? (ids.isEmpty ? '' : ids.first);
-    return '${store.baseUrl}/?compare=1&component=$id'
-        '${story == null ? '' : '&story=$story'}'
-        '&base=${slugify(pr.baseRef)}&head=$slug'
-        '&vbase=$baseShort&vhead=$version'
-        '&changed=${changed.join(',')}'
-        '&pr=${pr.number}&repo=${Uri.encodeQueryComponent(project.repo)}'
+    // Values come from published files: encode them so they cannot break the
+    // URL or the Markdown link around it.
+    String q(String v) => Uri.encodeQueryComponent(v);
+    return '${store.baseUrl}/?compare=1&component=${q(id)}'
+        '${story == null ? '' : '&story=${q(story)}'}'
+        '&base=${q(slugify(pr.baseRef))}&head=${q(slug)}'
+        '&vbase=${q(baseShort)}&vhead=${q(version)}'
+        '&changed=${changed.map(q).join(',')}'
+        '&pr=${pr.number}&repo=${q(project.repo)}'
         '${hasVisual ? '&mode=diff' : ''}';
   }
 
@@ -218,11 +241,23 @@ class PrLoader {
     final info = await github.pullRequest(project.repo, number);
     final v = info.shortSha;
     final slug = slugify(info.headRef);
-    Future<Map<String, Object?>?> json(String path) =>
-        info.isFork ? Future.value() : store.json(slug, path, version: v);
+    final problems = <String, String>{};
+    Future<Map<String, Object?>?> json(
+      String path, {
+      bool checkSchema = true,
+    }) => info.isFork
+        ? Future.value()
+        : readPublished(
+            store,
+            slug,
+            path,
+            problems,
+            version: v,
+            checkSchema: checkSchema,
+          );
     final results = await Future.wait<Object?>([
       github.pullFiles(project.repo, number),
-      json(PublishedFiles.manifest),
+      json(PublishedFiles.manifest, checkSchema: false),
       json(PublishedFiles.review),
       json(PublishedFiles.report),
       json(PublishedFiles.impact),
@@ -238,9 +273,37 @@ class PrLoader {
       impact: results[4] as Map<String, Object?>?,
       check: results[5] as ReviewCheck?,
       store: store,
+      problems: problems,
     );
     _cache[number] = (_now(), snap);
     return snap;
+  }
+}
+
+/// Reads one published JSON file without failing the whole answer: an
+/// unreadable file (preview error) or one whose `schemaVersion` is not 1 is
+/// recorded in [problems] and treated as absent. Only the `manifest` skips
+/// the schema check ([checkSchema] false).
+Future<Map<String, Object?>?> readPublished(
+  PreviewStore store,
+  String slug,
+  String path,
+  Map<String, String> problems, {
+  String version = '',
+  bool checkSchema = true,
+}) async {
+  try {
+    final json = await store.json(slug, path, version: version);
+    if (json != null && checkSchema && json['schemaVersion'] != 1) {
+      problems[path] =
+          'schemaVersion ${json['schemaVersion'] ?? 'ausente'} não suportado '
+          '(esperado 1)';
+      return null;
+    }
+    return json;
+  } on MorphixMcpException catch (e) {
+    problems[path] = e.message;
+    return null;
   }
 }
 

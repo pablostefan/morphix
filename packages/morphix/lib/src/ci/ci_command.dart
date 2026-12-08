@@ -288,6 +288,8 @@ class CiRunner {
       );
       logWarn(err.toString());
       notes.add('${err.message} ${err.code.fix}');
+      final partial = File(publishedImpactPath(headDir.path));
+      if (partial.existsSync()) partial.deleteSync();
       return null;
     }
   }

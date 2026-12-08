@@ -59,7 +59,7 @@ Para a equipe, use `--scope project`, que grava `.mcp.json` na raiz do projeto:
       "command": "dart",
       "args": ["pub", "global", "run", "morphix_mcp"],
       "env": {
-        "GITHUB_TOKEN": "${GITHUB_TOKEN}"
+        "GITHUB_TOKEN": "${GITHUB_TOKEN:-}"
       }
     }
   }
@@ -144,11 +144,13 @@ Sem `--out`, o Markdown vai para a saída padrão. Em GitHub Actions, por exempl
 
 Limites do M1:
 
-- `previews.target: artifact` não funciona: não há URL de leitura.
+- `previews.target: artifact` não funciona sem `previews.public_url`: sem ela não há URL de leitura.
 - Bucket privado sem `previews.public_url` não funciona. Com `public_url`, o bucket precisa ser legível por HTTPS.
 - PR de fork não tem preview: o Morphix não publica para fork (`MX-304`). Só os dados da PR aparecem.
 - Sem `morphix-review.json` e sem `report.json`, a resposta traz só o que existe, com o aviso "Sem comparação visual".
 - Preview de outro commit que o da PR gera aviso de dados desatualizados.
+- Arquivo publicado que o preview não entrega (erro 5xx) ou com `schemaVersion` diferente de 1 é ignorado, com aviso; só a falha da API da PR derruba a resposta.
+- A URL dos previews não pode ter usuário, senha nem query.
 - Sem preview publicado para a branch, o aviso indica que o job do Morphix ainda não rodou, falhou ou não publica essa branch.
 
 ## Solução de problemas
@@ -163,6 +165,6 @@ Limites do M1:
 Consultadas em 08/12/2026:
 
 - Claude Code, MCP: https://code.claude.com/docs/en/mcp. Confirmou o comando `claude mcp add`, o escopo `local` padrão (`~/.claude.json`), `.mcp.json` para o escopo de projeto e a expansão `${VAR}` e `${VAR:-padrão}` em `command`, `args`, `env`. Não confirmou se um servidor stdio recebe credenciais do ambiente sem entrada em `env`.
-- Cursor, MCP: https://cursor.com/docs/context/mcp. A consulta foi redirecionada para a página abaixo. Não foi possível ler o conteúdo original.
-- Grok Build (conteúdo derivado do Cursor), para onde o cursor.com redirecionou em 08/12/2026: https://docs.grok.com/build/agents-window/mcp. Confirmou `.cursor/mcp.json` e `~/.cursor/mcp.json`, o formato `mcpServers` com `command`, `args`, `env`, a interpolação `${env:NOME}`, `${workspaceFolder}` e `${userHome}`, e que `envFile` é só para stdio. A página usa a marca Grok Build; o autor não foi confirmado.
+- Cursor, MCP: https://cursor.com/docs/context/mcp. Redirecionada em 08/12/2026 para a página abaixo (Grok Build), que foi o que se leu.
+- Grok Build: https://docs.grok.com/build/agents-window/mcp. Confirmou `.cursor/mcp.json` e `~/.cursor/mcp.json`, o formato `mcpServers` com `command`, `args`, `env`, a interpolação `${env:NOME}`, `${workspaceFolder}` e `${userHome}`, e que `envFile` é só para stdio.
 - Antigravity, MCP: https://antigravity.google/docs/mcp. Confirmou os caminhos de `mcp_config.json`, o formato `mcpServers` com `command`, `args`, `env`, `cwd`, os caminhos de menu, `/mcp` e `agy mcp add`. Não confirmou a expansão de variáveis em `env`.

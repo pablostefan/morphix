@@ -76,14 +76,16 @@ class GraphIndex {
 
   factory GraphIndex.fromJson(Map<String, Object?> json) {
     final nodes = <String, GraphNode>{};
-    for (final n in (json['nodes'] as List?) ?? const []) {
+    final rawNodes = json['nodes'];
+    for (final n in rawNodes is List ? rawNodes : const []) {
       if (n is Map<String, Object?>) {
         final node = GraphNode.fromJson(n);
         if (node.id.isNotEmpty) nodes[node.id] = node;
       }
     }
     final reverse = <String, List<(String, bool)>>{};
-    for (final e in (json['edges'] as List?) ?? const []) {
+    final rawEdges = json['edges'];
+    for (final e in rawEdges is List ? rawEdges : const []) {
       if (e is! Map) continue;
       final from = '${e['from']}';
       final to = '${e['to']}';
