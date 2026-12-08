@@ -111,6 +111,7 @@ class GlobalChange {
     required this.reason,
     required this.path,
     required this.components,
+    this.feeders = const [],
   });
 
   final String id;
@@ -126,12 +127,18 @@ class GlobalChange {
   /// Every component that reads it, at any depth, sorted.
   final List<String> components;
 
+  /// Names of the changed non-global symbols that reach it within
+  /// `max_depth`, also when the global itself changed (the tokens a changed
+  /// theme reads), sorted.
+  final List<String> feeders;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
     'reason': reason,
     'path': path,
     'components': components,
+    if (feeders.isNotEmpty) 'feeders': feeders,
   };
 }
 
@@ -274,6 +281,7 @@ ImpactResult computeImpact({
   };
   final reached = <String, _Reach>{};
   final globalHits = <String, GlobalChange>{};
+  final feeders = <String, Set<String>>{};
   String nameOf(String id) => headById[id]?.name ?? id;
 
   for (final seed in seeds) {
@@ -301,12 +309,11 @@ ImpactResult computeImpact({
       continue;
     }
     for (final hop in _bfs(seed, dependentsOf, maxDepth, stops)) {
-      if (seeds.contains(hop.id)) continue;
       final target = headById[hop.id];
       if (target == null) continue;
       if (isGlobal(target)) {
-        if (!globalHits.containsKey(hop.id) ||
-            globalHits[hop.id]!.reason != 'changed') {
+        (feeders[hop.id] ??= {}).add(node.name);
+        if (!seeds.contains(hop.id)) {
           globalHits[hop.id] = GlobalChange(
             id: hop.id,
             name: target.name,
@@ -317,6 +324,7 @@ ImpactResult computeImpact({
         }
         continue;
       }
+      if (seeds.contains(hop.id)) continue;
       final prev = reached[hop.id];
       if (prev == null) {
         reached[hop.id] = _Reach(hop, {seed});
@@ -344,8 +352,17 @@ ImpactResult computeImpact({
         final c = a.depth.compareTo(b.depth);
         return c != 0 ? c : a.id.compareTo(b.id);
       });
-  final globalList = globalHits.values.toList()
-    ..sort((a, b) => a.id.compareTo(b.id));
+  final globalList = [
+    for (final g in globalHits.values)
+      GlobalChange(
+        id: g.id,
+        name: g.name,
+        reason: g.reason,
+        path: g.path,
+        components: g.components,
+        feeders: (feeders[g.id] ?? const <String>{}).toList()..sort(),
+      ),
+  ]..sort((a, b) => a.id.compareTo(b.id));
 
   // 3. Per-component roll-up: changed > dependent > global.
   String label(String id) {
