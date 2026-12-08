@@ -250,10 +250,10 @@ export const App: React.FC = () => {
 
   // Ids of knobs the Base frame exposes; null until Base reports (or if it can't).
   const baseKnobIds = useMemo(() => {
-    if (!isCompare) return null;
+    if (urlState.view !== 'compare') return null;
     const base = baseKnobsByKey[stageKey];
     return base ? base.map((k) => k.id) : null;
-  }, [isCompare, baseKnobsByKey, stageKey]);
+  }, [urlState.view, baseKnobsByKey, stageKey]);
 
   const activeKnobValues = useMemo(
     () => knobValuesByKey[stageKey] ?? {},
