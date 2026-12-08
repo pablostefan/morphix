@@ -10,6 +10,7 @@ import 'ci_errors.dart';
 import 'ci_feedback.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
+import 'ci_review.dart';
 import 'ci_targets.dart';
 
 const _usage =
@@ -395,6 +396,22 @@ class CiRunner {
       }
     }
 
+    // Aggregate review, published next to the manifest. Each axis step
+    // (graph, Figma, explanation) adds its part before this point, in its
+    // own try, and never stops the visual diff or the publish.
+    final review = buildReview(
+      sha: ctx.sha,
+      baseSha: ctx.baseSha,
+      visualEnabled: config.diff.enabled,
+      changes: changes,
+      report: report,
+    );
+    try {
+      writeReview(headDir.path, review);
+    } on FileSystemException catch (e) {
+      logWarn('Could not write $reviewFileName: ${e.message}');
+    }
+
     // Publish.
     final studio = await _studio();
     logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
@@ -411,6 +428,7 @@ class CiRunner {
       diff: config.diff,
       summary: summary,
       approved: labels.contains(config.diff.approvalLabel),
+      axes: review.axes,
     );
     final links = StudioLinks(
       siteUrl: target.baseUrl,
@@ -427,8 +445,9 @@ class CiRunner {
       verdict: verdict,
       links: links,
       notes: notes,
+      axes: review.axes,
     );
-    _writeOutputs(comment, verdict, report);
+    _writeOutputs(comment, verdict, report, review);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
 
     if (fb == null) {
@@ -557,6 +576,7 @@ class CiRunner {
       diff: config.diff,
       summary: state.summary,
       approved: labels.contains(config.diff.approvalLabel),
+      axes: state.axes,
     );
     final resolved =
         verdict.state == GateState.passed ||
@@ -610,6 +630,7 @@ class CiRunner {
     String comment,
     GateVerdict verdict,
     Map<String, Object?>? report,
+    MorphixReview review,
   ) {
     Directory(_outDir).createSync(recursive: true);
     File('$_outDir/comment.md').writeAsStringSync(comment);
@@ -622,6 +643,7 @@ class CiRunner {
         'branch': ctx.branchSlug,
         'sha': ctx.sha,
         'diff': report,
+        'review': review.toJson(),
       }),
     );
   }

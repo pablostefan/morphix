@@ -146,6 +146,23 @@ O Morphix usa a CLI do provedor que já estiver logada no job: `aws` (S3 e R2), 
 
 O bucket precisa servir arquivos estáticos em `public_url`. O Studio fica na raiz e cada branch em `<prefix>/<branch>/`.
 
+## Eixos opcionais
+
+Os eixos de grafo de impacto, IA e Figma vêm desligados por padrão:
+
+```yaml
+graph:
+  enabled: false
+ai:
+  enabled: false
+figma:
+  enabled: false
+```
+
+Nesta versão eles só são lidos e validados; `dart run morphix doctor` avisa quando um está ligado. Valor inválido dá `MX-102`. Segredos nunca ficam no arquivo: só o nome da variável de ambiente.
+
+Detalhes de cada eixo: [Grafo de impacto](plans/impact-graph.md), [Contexto de IA na PR](plans/ai-pr-context.md) e [Comparação com o Figma](plans/figma-comparison.md).
+
 ## Aprovação
 
 A aprovação é a label `diff.approval_label` (padrão `morphix-approved`) na PR. Ela funciona igual nas três plataformas:
@@ -155,6 +172,8 @@ A aprovação é a label `diff.approval_label` (padrão `morphix-approved`) na P
 - **Azure DevOps:** a tag na PR. O status é atualizado na próxima execução da build validation.
 
 Com `diff.fail_on_changes: true`, o status falha até a aprovação. Com `false`, ele só informa.
+
+A aprovação é única. Quando o Figma está em `block`, a mesma label (ou `/morphix approve`) aceita também as divergências do Figma, e o comentário diz isso.
 
 ## Códigos de erro
 
@@ -177,6 +196,57 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-401 | Sem permissão para comentar ou marcar status | Permissões de PR da sua CI (veja acima) |
 | MX-402 | CI sem integração de PR | O resultado está no log e em `.morphix/` |
 | MX-501 | Mudanças visuais aguardando revisão | Revise no Studio e aplique a label |
+| MX-601 | Token do Figma ausente ou sem permissão | Defina a variável citada em `figma.token_env` com um token que leia o arquivo (escopo `file_content:read`) |
+| MX-602 | Limite de requisições do Figma | Rode de novo mais tarde; a referência fica em cache por versão do arquivo |
+| MX-603 | Node do Figma não encontrado | Confira o `figmaUrl` (node-id) do componente citado |
+| MX-604 | Divergências do Figma aguardando revisão | Revise no Studio e aplique a label (aprova também o visual) |
+| MX-701 | Chave do provedor de IA ausente | Defina a variável citada em `ai.api_key_env`, ou `ai.enabled: false` |
+| MX-702 | O provedor de IA falhou ou estourou o limite | A explicação determinística é usada; rode de novo ou confira a cota |
+| MX-703 | Saída da IA inválida, descartada | Nada a fazer; a explicação determinística aparece |
+| MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
+| MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal; até lá vale o grafo estrutural do Head |
+
+Os códigos `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` muda o status da PR.
+
+## Saídas do job
+
+Além do comentário, o `morphix ci` grava em `.morphix/`:
+
+- `.morphix/comment.md`: o comentário publicado na PR.
+- `.morphix/report.json`: `verdict`, `title`, `summary`, `previewUrl`, `branch`, `sha`, `diff` e o novo `review`.
+
+No preview do Head é publicado o `morphix-review.json`, ao lado do `morphix_manifest.json`. Exemplo:
+
+```json
+{
+  "schemaVersion": 1,
+  "sha": "abc123",
+  "baseSha": "def456",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 1,
+      "changedStories": 2,
+      "totalStories": 40,
+      "maxPercent": 3.2
+    },
+    "impact": { "enabled": false },
+    "figma": { "enabled": false },
+    "explain": { "enabled": false }
+  },
+  "components": {
+    "button": {
+      "change": "modified",
+      "visual": { "status": "changed", "maxContentDiffPercent": 3.2 },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    }
+  }
+}
+```
+
+Todo campo novo é opcional. O Studio trata ausência como eixo desligado.
 
 ## Segurança
 

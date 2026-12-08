@@ -44,6 +44,7 @@ export interface ManifestStory {
   id: string;
   name: string;
   defaultDark?: boolean;
+  args?: Record<string, string | number | boolean | null>;
 }
 
 export interface ManifestComponent {
@@ -200,4 +201,49 @@ export interface VisualDiffReport {
     maxContentDiffPercent?: number;
   };
   components: Record<string, VisualDiffComponentReport>;
+}
+
+export interface ReviewAxisSummary {
+  enabled: boolean;
+  [key: string]: unknown;
+}
+
+export interface VisualAxisSummary extends ReviewAxisSummary {
+  changedComponents?: number;
+  changedStories?: number;
+  totalStories?: number;
+  maxPercent?: number;
+}
+
+export interface FigmaAxisSummary extends ReviewAxisSummary {
+  blocking?: number;
+  warnings?: number;
+}
+
+export interface ReviewAxes {
+  visual?: VisualAxisSummary;
+  impact?: ReviewAxisSummary;
+  explain?: ReviewAxisSummary;
+  figma?: FigmaAxisSummary;
+}
+
+export interface ComponentVisualReview {
+  status: VisualDiffStatus;
+  maxContentDiffPercent?: number;
+}
+
+export interface ComponentReview {
+  change?: 'added' | 'modified' | 'removed';
+  visual?: ComponentVisualReview | null;
+  impact?: Record<string, unknown> | null;
+  explain?: Record<string, unknown> | null;
+  figma?: Record<string, unknown> | null;
+}
+
+export interface MorphixReview {
+  schemaVersion: number;
+  sha: string;
+  baseSha: string;
+  axes: ReviewAxes;
+  components: Record<string, ComponentReview>;
 }
