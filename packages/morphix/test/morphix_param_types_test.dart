@@ -93,7 +93,7 @@ class InfoBanner extends StatelessWidget {
 
     test('explicit args still win over the placeholder', () {
       File('${tempDir.path}/lib/src/widgets/dot.dart').writeAsStringSync('''
-@Morphix(args: {'color': 'Colors.red'})
+@Morphix(args: {'color': Colors.red})
 class Dot extends StatelessWidget {
   const Dot({required this.color, super.key});
   final Color color;
