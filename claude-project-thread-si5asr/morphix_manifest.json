@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/project-thread-si5asr",
     "branchSlug": "claude-project-thread-si5asr",
-    "sha": "88515c3b814593a4446f5c032b2a80607a12de21",
-    "shortSha": "88515c3b8145",
-    "builtAt": "2026-12-08T18:34:36Z"
+    "sha": "95910e0250023683be016b18c6d20c8faee74051",
+    "shortSha": "95910e025002",
+    "builtAt": "2026-12-08T18:36:51Z"
   }
 }
