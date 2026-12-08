@@ -29,7 +29,9 @@ flowchart LR
   G1 --> G2[G2 scope: affected<br/>+ cruzamento visual]
   A0 --> A1[A1 IA BYOK<br/>on_demand]
   G2 --> A1
-  A1 --> A15[A1.5 MCP leitura]
+  G1 --> M1[M1 MCP simples<br/>leitura]
+  M1 --> A15[A1.5 MCP + explain]
+  A1 --> A15
   A15 --> A2[A2 MCP pedido de mudança]
   F0 -.estacionado.-> FG0[FG0 Validação Figma]
   FG0 -.-> FG1[FG1 MVP Figma]
@@ -39,7 +41,7 @@ flowchart LR
 2. **G0 e G1, grafo estrutural** (cerca de 1 semana). Vem antes da IA porque dá a ela a causa ("mudou porque o `DsSpacing.md` mudou") e o conjunto certo de arquivos para o diff de código. Também corrige um problema real de hoje (o corte alfabético acima de 40 stories, ver o plano do grafo).
 3. **A0, explicação determinística** (2 a 3 dias). Já entrega valor sem chave de API e vira o esqueleto da IA.
 4. **G1.5, página Graph no Studio** (3 a 5 dias) e **G2, scope `affected` e cruzamento visual** (cerca de 1 semana).
-5. **A1, IA BYOK sob demanda** (cerca de 1 semana), depois **A1.5, MCP em leitura** (3 a 4 dias) e **A2, MCP com pedido de mudança** (cerca de 1 semana).
+5. **M1, MCP simples de leitura** (3 a 4 dias, sem IA nem chave; pedido do Pablo em 08/12). Pode rodar em paralelo com o A0. Depois **A1, IA BYOK sob demanda** (cerca de 1 semana), depois **A1.5, MCP com explicações** (2 dias) e **A2, MCP com pedido de mudança** (cerca de 1 semana).
 6. **Figma**: só quando o Pablo decidir retomar. Ele depende apenas da F0, então pode entrar em paralelo a qualquer momento.
 7. Depois: G3 (apps consumidores), camada de tokens do Figma, Cloud.
 

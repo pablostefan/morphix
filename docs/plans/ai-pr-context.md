@@ -208,6 +208,31 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 - **Aceite:** no `morphix-ds-playground`, cinco PRs de teste (cor, padding, raio, prop removida, mudança só de comentário) geram texto correto, e a de comentário diz "sem mudança visual".
 - **Testes:** `morphix_ci_test.dart` com diffs unificados de fixture para a extração de literais e o bloco do comentário dentro do orçamento.
 
+### M1. MCP simples de leitura (primeira entrega do MCP, 3 a 4 dias)
+
+Pedido do Pablo (08/12/2026): um MCP para tirar dúvidas sobre uma PR, gerar relatório de impacto e puxar informações da PR. **Não precisa de IA nem de chave no Morphix**: quem responde é o modelo do próprio cliente (Claude Code, Cursor, Antigravity); o MCP só entrega fatos que o Morphix já calculou. Por isso entra **antes do A1** e depende só de F0 e G1 (já na main). O A0 e o A1 enriquecem as respostas depois, sem mudar as ferramentas.
+
+**Como roda.** Pacote novo `packages/morphix_mcp` (isolado como o `morphix_graph`, para `dart_mcp` não entrar no `pubspec` de `packages/morphix`), servidor MCP local por stdio, iniciado pelo cliente. Lê os arquivos já publicados com o preview (`morphix-review.json`, `report.json`, `morphix-graph/graph.json`) por HTTPS e a PR pela API do GitHub com o `GITHUB_TOKEN` do ambiente do cliente. Nenhum servidor hospedado. Repositório e destino dos previews vêm do `morphix.yaml` da pasta aberta. Limite: preview privado (bucket ou artifact) precisa de URL ou credencial de leitura; fica para depois.
+
+| Ferramenta | Retorna | Exemplo de pergunta |
+| --- | --- | --- |
+| `morphix_pr_summary(pr)` | Veredito do gate, componentes alterados com % de diff, impacto (dependentes e mudança global), links do Studio | "Resuma a PR 12 do Morphix" |
+| `morphix_component(pr, component)` | Stories e temas alterados, % por story, papel no impacto (alterado, dependente, global), arquivos do componente e diff do código | "Por que o DsCard mudou nessa PR?" |
+| `morphix_impact_report(pr)` | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais com os símbolos que as alimentam, o que mudou de pixel e o que não mudou | "Gere o relatório de impacto da PR 12" |
+| `morphix_dependents(symbol, pr?)` | Quem depende de um símbolo ou componente, pelo `graph.json` (Head da PR ou da main) | "O que quebra se eu mudar o DsSpacing.lg?" |
+| `morphix_get_images(pr, component, story, theme)` | URLs de Base, Head e Diff (e os bytes se o cliente aceitar imagem) | "Mostre o antes e depois do Primary" |
+
+Também publica o relatório como **resource** (`morphix://pr/<n>/impact-report`) e um **prompt** "revisar PR" que encadeia `morphix_pr_summary` e `morphix_component`. O mesmo relatório sai do CLI sem MCP: `dart run morphix report --pr <n>` grava `impact-report.md`, que o `morphix ci` também pode publicar no resumo do job.
+
+**Uso nos clientes** (registrar o servidor uma vez; os comandos exatos dos arquivos de configuração entram no `docs/mcp.md`, conferindo a documentação de cada cliente):
+- Claude Code: `claude mcp add morphix -- dart run morphix_mcp` na pasta do projeto.
+- Cursor: entrada `morphix` em `.cursor/mcp.json` com o mesmo comando.
+- Antigravity: entrada no arquivo de servidores MCP do editor com o mesmo comando (verificar o caminho na documentação atual antes de escrever o `docs/mcp.md`).
+
+**Aceite:** num cliente MCP, perguntar "resuma a PR N" e "gere o relatório de impacto" para uma PR com o grafo ligado devolve os componentes e dependentes certos (conferidos contra o comentário da PR); PR sem `morphix-review.json` devolve só o que existe, com o aviso "sem comparação visual"; nenhuma ferramenta escreve no GitHub.
+**Testes:** servidor com um cliente MCP falso em teste; fixtures de `morphix-review.json` e `graph.json`; teste de que o pacote não adiciona dependência a `packages/morphix`.
+**Modelos (execution.md):** Opus desenha o contrato das ferramentas; Sonnet implementa; Haiku escreve `docs/mcp.md`.
+
 ### A1. IA BYOK (cerca de 1 semana)
 
 - `AiConfig`, provedor Anthropic, prompt com evidências como dado, saída em JSON, validação de citações, cache por hash (evidências + modelo), limites, `--dry-run`, resumo de uma linha no topo, coluna "Reading".
@@ -215,7 +240,9 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 - **Aceite:** os cinco cenários do A0 com `ai.enabled: true` produzem veredito coerente; uma citação inventada (teste com provedor falso) é descartada; PR sem chave fica idêntica ao A0; custo registrado no rodapé do bloco.
 - **Testes:** provedor falso (`FakeAiProvider`) em teste, sem rede; teste de redação; teste de que `issue_comment` não chama `flutter build`.
 
-### A1.5. MCP em leitura (3 a 4 dias)
+### A1.5. MCP: explicações no M1 (2 dias)
+
+O M1 já entrega a leitura. Aqui as ferramentas passam a devolver também `explain.json` (A0 e A1) e `morphix_explain(pr, component)`. As linhas abaixo descrevem o escopo original.
 
 - `dart run morphix mcp` com `morphix_pr_summary`, `morphix_explain`, `morphix_get_images`, `morphix_get_dependents`.
 - Lê `morphix-review.json`, `explain.json`, `report.json` e `graph.json` publicados; diff pela API com o token do revisor (`GITHUB_TOKEN` do ambiente do cliente MCP).
