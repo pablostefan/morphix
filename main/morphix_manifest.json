@@ -138,13 +138,53 @@
           "defaultDark": false
         }
       ]
+    },
+    {
+      "id": "ds_card",
+      "title": "Ds Card",
+      "description": "Card com título e uma ação principal.",
+      "category": "Surfaces",
+      "tags": [
+        "card",
+        "surface"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/surfaces/ds_card.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "args": {
+            "title": "Resumo do pedido",
+            "actionLabel": "Continuar"
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "args": {
+            "title": "Resumo do pedido",
+            "actionLabel": "Continuar",
+            "onAction": null
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
     }
   ],
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "84c3dc9b3087c94ded4719de7be5799723f9e0a3",
-    "shortSha": "84c3dc9b3087",
-    "builtAt": "2026-12-08T14:21:14Z"
+    "sha": "c07e1dcde0a9ccf8e99d8449f0072c9db5964dfa",
+    "shortSha": "c07e1dcde0a9",
+    "builtAt": "2026-12-08T14:42:59Z"
   }
 }
