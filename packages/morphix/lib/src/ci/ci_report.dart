@@ -201,6 +201,10 @@ class StudioLinks {
       '$siteUrl/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}';
 }
 
+/// Components and stories listed before the rest is folded or left to Studio.
+const _maxVisibleRows = 5;
+const _maxVisibleThumbs = 5;
+
 String _pct(double v) =>
     v >= 10 ? '${v.toStringAsFixed(1)}%' : '${v.toStringAsFixed(2)}%';
 
@@ -234,14 +238,13 @@ String buildPrComment({
     ..writeln(verdictLine(verdict))
     ..writeln()
     ..writeln(
-      '**Base** `${ctx.baseBranch}` (`${ctx.baseShortSha}`) → '
-      '**Head** `${ctx.branch}` (`${ctx.shortSha}`)',
+      '**Base** ${ctx.baseBranch} → **Head** ${ctx.branch}',
     )
     ..writeln();
 
   if (links.hasSite && changes.isNotEmpty) {
     out
-      ..writeln('👉 [**Open in Morphix Studio**](${links.compare(diff: true)})')
+      ..writeln('[**Open in Morphix Studio**](${links.compare(diff: true)})')
       ..writeln();
   } else if (!links.hasSite) {
     out
@@ -255,11 +258,12 @@ String buildPrComment({
   if (changes.isEmpty) {
     out.writeln('No component changed in this pull request.');
   } else {
-    out
-      ..writeln('| Component | Change | Stories | Visual diff | Links |')
-      ..writeln('| --- | :---: | :---: | :---: | --- |');
+    const tableHeader =
+        '| Component | Change | Stories | Visual diff | Links |\n'
+        '| --- | :---: | :---: | :---: | --- |';
+    final rows = <_Row>[];
     final thumbs = <_Thumb>[];
-    for (final id in changes.keys.toList()..sort()) {
+    for (final id in changes.keys) {
       final change = changes[id]!;
       final comp = headById[id] ?? baseById[id] ?? const {};
       final title = '${comp['title'] ?? id}';
@@ -272,13 +276,15 @@ String buildPrComment({
           : '${headById[id] != null ? h : b}';
       final cd = diffComps[id];
       var cell = '—';
+      var maxPct = -1.0;
       if (cd is Map) {
         final status = cd['status'];
         if (status == 'changed') {
           final p =
               (cd['maxContentDiffPercent'] ?? cd['maxDiffPercent'] ?? 0) as num;
+          maxPct = p.toDouble();
           cell =
-              '🔴 ${_pct(p.toDouble())} (${cd['changedStories'] ?? 0}/${cd['totalStories'] ?? 0})';
+              '🔴 ${_pct(maxPct)} (${cd['changedStories'] ?? 0}/${cd['totalStories'] ?? 0})';
           final storyNames = {
             for (final s in (comp['stories'] as List?) ?? const [])
               if (s is Map) '${s['id']}': '${s['name'] ?? s['id']}',
@@ -291,9 +297,13 @@ String buildPrComment({
                 s['diffImage'] != null) {
               final c =
                   (s['contentDiffPercent'] ?? s['diffPercent'] ?? 0) as num;
+              final screen = s['contentDiffPercent'] != null
+                  ? s['diffPercent'] as num?
+                  : null;
               thumbs.add(
                 _Thumb(
                   pct: c.toDouble(),
+                  screenPct: screen?.toDouble(),
                   title: title,
                   id: id,
                   story: '${e.key}',
@@ -322,27 +332,65 @@ String buildPrComment({
                 '[Head](${links.direct(ctx.branchSlug, id, ctx.shortSha)})',
             ].join(' · ')
           : '—';
-      out.writeln(
-        '| **$title** (`$id`) | ${change.name} | $stories | $cell | $linkCell |',
+      rows.add(
+        _Row(
+          pct: maxPct,
+          title: title,
+          line: '| **$title** | ${change.name} | $stories | $cell | $linkCell |',
+        ),
       );
+    }
+
+    // Biggest visual diff first, then by name; only the first
+    // [_maxVisibleRows] stay visible, so the comment does not grow with the
+    // size of the pull request.
+    rows.sort((a, b) {
+      final byPct = b.pct.compareTo(a.pct);
+      return byPct != 0 ? byPct : a.title.compareTo(b.title);
+    });
+    out
+      ..writeln(tableHeader)
+      ..writeln(rows.take(_maxVisibleRows).map((r) => r.line).join('\n'));
+    if (rows.length > _maxVisibleRows) {
+      final rest = rows.skip(_maxVisibleRows).toList();
+      out
+        ..writeln()
+        ..writeln('<details>')
+        ..writeln('<summary>+${rest.length} more components</summary>')
+        ..writeln()
+        ..writeln(tableHeader)
+        ..writeln(rest.map((r) => r.line).join('\n'))
+        ..writeln()
+        ..writeln('</details>');
     }
 
     if (thumbs.isNotEmpty && links.hasSite) {
       thumbs.sort((a, b) => b.pct.compareTo(a.pct));
       out
         ..writeln()
-        ..writeln('### Biggest changes (Base · Diff · Head)')
+        ..writeln('### Visual diff (Base · Diff · Head)')
         ..writeln()
         ..writeln('| Story | Diff | Base | Diff | Head |')
         ..writeln('| --- | :---: | :---: | :---: | :---: |');
-      for (final t in thumbs.take(3)) {
+      for (final t in thumbs.take(_maxVisibleThumbs)) {
         final url = links.compare(component: t.id, story: t.story, diff: true);
         String img(String p, String alt) =>
             '<img src="${links.asset(p)}" width="200" alt="$alt ${t.id} ${t.story}" />';
+        final screen = t.screenPct == null
+            ? ''
+            : '<br/><sub>(${_pct(t.screenPct!)} of screen)</sub>';
         out.writeln(
-          '| [**${t.title}** · `${t.storyName}`]($url) | **${_pct(t.pct)}** | '
+          '| [**${t.title}** · ${t.storyName}]($url) | **${_pct(t.pct)}**$screen | '
           '${img(t.base, 'Base')} | ${img(t.diff, 'Diff')} | ${img(t.head, 'Head')} |',
         );
+      }
+      if (thumbs.length > _maxVisibleThumbs) {
+        out
+          ..writeln()
+          ..writeln(
+            '+${thumbs.length - _maxVisibleThumbs} more changed stories, '
+            'see them in Morphix Studio.',
+          );
       }
     }
   }
@@ -413,9 +461,18 @@ class CommentState {
   }
 }
 
+class _Row {
+  _Row({required this.pct, required this.title, required this.line});
+
+  final double pct;
+  final String title;
+  final String line;
+}
+
 class _Thumb {
   _Thumb({
     required this.pct,
+    this.screenPct,
     required this.title,
     required this.id,
     required this.story,
@@ -426,6 +483,7 @@ class _Thumb {
   });
 
   final double pct;
+  final double? screenPct;
   final String title;
   final String id;
   final String story;

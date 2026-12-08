@@ -326,6 +326,69 @@ previews:
     );
   });
 
+  test('PR comment folds components past the fifth and drops code noise', () {
+    const ctx = CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.pullRequest,
+      branch: 'feat/a',
+      sha: 'headsha1234567',
+      baseBranch: 'main',
+      baseSha: 'basesha1234567',
+      prNumber: '5',
+      repoSlug: 'o/r',
+    );
+    final config = MorphixCiConfig.fromYaml(
+      'catalog_dir: app\n',
+      rootDir: '/r',
+    );
+    final ids = [for (var i = 0; i < 7; i++) 'c$i'];
+    final comps = [
+      for (final id in ids) {'id': id, 'title': 'Comp $id', 'stories': []},
+    ];
+    final report = {
+      'summary': {
+        'changedComponents': 7,
+        'changedStories': 7,
+        'totalStories': 7,
+        'maxContentDiffPercent': 7.0,
+      },
+      'components': {
+        for (var i = 0; i < ids.length; i++)
+          ids[i]: {
+            'status': 'changed',
+            'maxContentDiffPercent': i + 1.0,
+            'changedStories': 1,
+            'totalStories': 1,
+          },
+      },
+    };
+    final md = buildPrComment(
+      ctx: ctx,
+      config: config,
+      head: comps,
+      base: comps,
+      changes: {for (final id in ids) id: ComponentChange.modified},
+      report: report,
+      verdict: evaluateGate(
+        diff: config.diff,
+        summary: DiffSummary.fromReport(report),
+        approved: false,
+      ),
+      links: StudioLinks(
+        siteUrl: 'https://cdn.example.com/ds',
+        ctx: ctx,
+        changedIds: ids,
+      ),
+    );
+    expect(md, contains('**Base** main → **Head** feat/a'));
+    expect(md, isNot(contains('`feat/a`')));
+    expect(md, isNot(contains('(`c0`)')));
+    expect(md, contains('<summary>+2 more components</summary>'));
+    // Biggest diff first; the two smallest are folded.
+    expect(md.indexOf('Comp c6'), lessThan(md.indexOf('<details>')));
+    expect(md.indexOf('Comp c0'), greaterThan(md.indexOf('<details>')));
+  });
+
   test('writeBranchesIndex lists branch folders, default branch first', () {
     final dir = Directory.systemTemp.createTempSync('morphix_site_');
     addTearDown(() => dir.deleteSync(recursive: true));
