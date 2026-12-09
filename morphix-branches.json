@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T10:50:33Z",
+  "generatedAt": "2026-12-09T11:49:47Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -70,6 +70,13 @@
       "branch": "claude/g15-graph-page",
       "shortSha": "79f567058ec1",
       "builtAt": "2026-12-09T10:47:58Z",
+      "componentCount": 3
+    },
+    {
+      "slug": "claude-g2-affected",
+      "branch": "claude/g2-affected",
+      "shortSha": "e51dcc757b67",
+      "builtAt": "2026-12-09T11:49:22Z",
       "componentCount": 3
     },
     {
