@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T12:03:20Z",
+  "generatedAt": "2026-12-09T12:16:59Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,6 +14,13 @@
       "branch": "claude/a0-explain-det",
       "shortSha": "3caf41540b93",
       "builtAt": "2026-12-08T23:38:17Z",
+      "componentCount": 3
+    },
+    {
+      "slug": "claude-a1-byok",
+      "branch": "claude/a1-byok",
+      "shortSha": "3b5791cca3e5",
+      "builtAt": "2026-12-09T12:16:33Z",
       "componentCount": 3
     },
     {
