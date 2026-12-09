@@ -54,8 +54,10 @@ class DsButton extends StatelessWidget {
         foreground = Colors.white;
     }
 
-    return ElevatedButton(
+    final button = ElevatedButton(
       style: ElevatedButton.styleFrom(
+        minimumSize: const Size(0, 30),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         backgroundColor: background,
         foregroundColor: foreground,
         disabledBackgroundColor:
@@ -95,6 +97,14 @@ class DsButton extends StatelessWidget {
           Text(label),
         ],
       ),
+    );
+
+    // TEST ONLY (VO-2 validation): a label that repeats the role.
+    return Semantics(
+      button: true,
+      label: 'Botão $label',
+      excludeSemantics: true,
+      child: button,
     );
   }
 }
