@@ -14,6 +14,31 @@ class MorphixGeneratorException implements Exception {
 /// How a hand-written `@Story` function is called by the generated catalog.
 enum MorphixStoryCallKind { noArgs, withContext, withKnobs }
 
+/// Values of `kind` in the manifest.
+const String morphixKindComponent = 'component';
+const String morphixKindPage = 'page';
+
+/// Device sizes the `viewport` of a page can name.
+const Map<String, (double, double)> morphixViewportPresets = {
+  'phone': (390, 844),
+  'tablet': (820, 1180),
+  'desktop': (1280, 800),
+};
+
+/// Resolves a `viewport` value (`phone`, `tablet`, `desktop` or `390x844`).
+/// Null when it is neither.
+(double, double)? parseMorphixViewport(String? value) {
+  if (value == null) return null;
+  final v = value.trim().toLowerCase();
+  final preset = morphixViewportPresets[v];
+  if (preset != null) return preset;
+  final m = RegExp(r'^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)$').firstMatch(v);
+  if (m == null) return null;
+  final w = double.parse(m.group(1)!);
+  final h = double.parse(m.group(2)!);
+  return w > 0 && h > 0 ? (w, h) : null;
+}
+
 /// Values read from a `@Morphix(...)` annotation.
 class ParsedMorphixAnnotation {
   const ParsedMorphixAnnotation({
@@ -29,6 +54,9 @@ class ParsedMorphixAnnotation {
     this.maxBoolStories = 3,
     this.skipStories = const <String>[],
     this.defaultDark = false,
+    this.kind = morphixKindComponent,
+    this.viewport,
+    this.harness,
   });
 
   final String? id;
@@ -37,6 +65,16 @@ class ParsedMorphixAnnotation {
   final String? category;
   final List<String> tags;
   final String? figmaUrl;
+
+  /// `component` (default) or `page`. `@MorphixPage` implies `page`.
+  final String kind;
+
+  /// Preset (`phone`, `tablet`, `desktop`) or `WxH` the stories are rendered
+  /// at. Pages default to `phone`.
+  final String? viewport;
+
+  /// Name of the `@MorphixHarness` that wraps the stories.
+  final String? harness;
 
   /// Parameter name to the Dart expression written in `args`.
   final Map<String, String> args;
@@ -173,6 +211,9 @@ class GeneratedComponent {
     required this.previewFiles,
     required this.stories,
     this.figmaUrl,
+    this.kind = morphixKindComponent,
+    this.viewport,
+    this.harnessCall,
   });
 
   final String id;
@@ -184,6 +225,28 @@ class GeneratedComponent {
   final List<String> previewFiles;
   final List<GeneratedStory> stories;
   final String? figmaUrl;
+  final String kind;
+
+  /// Width and height of the device the stories are rendered at (pages).
+  final (double, double)? viewport;
+
+  /// `alias.function` of the `@MorphixHarness` that wraps each story.
+  final String? harnessCall;
+}
+
+/// A top-level function annotated with `@MorphixHarness`.
+class DiscoveredHarnessFunction {
+  const DiscoveredHarnessFunction({
+    required this.functionName,
+    required this.file,
+    this.name,
+  });
+
+  final String functionName;
+  final MorphixSourceFile file;
+
+  /// Harness name, or null for the one that wraps every page.
+  final String? name;
 }
 
 /// A top-level function annotated with `@MorphixTheme`.
@@ -220,7 +283,11 @@ class MorphixGenerationResult {
     required this.manifestJsonContent,
     this.themes = const <DiscoveredThemeFunction>[],
     this.packages = const <MorphixSourcePackage>[],
+    this.harnesses = const <DiscoveredHarnessFunction>[],
   });
+
+  /// `@MorphixHarness` functions found while scanning.
+  final List<DiscoveredHarnessFunction> harnesses;
 
   /// `@MorphixTheme` functions found while scanning.
   final List<DiscoveredThemeFunction> themes;
@@ -446,6 +513,7 @@ MorphixGenerationResult runMorphixGenerator({
   final classes = <DiscoveredMorphixClass>[];
   final stories = <DiscoveredStoryFunction>[];
   final themes = <DiscoveredThemeFunction>[];
+  final harnesses = <DiscoveredHarnessFunction>[];
   final previewTargets = <DiscoveredPreviewTarget>[];
   final enums = <String, _EnumInfo>{};
   final parsedFiles = <_ParsedFile>[];
@@ -456,6 +524,7 @@ MorphixGenerationResult runMorphixGenerator({
         content.contains('@Morphix') ||
         content.contains('@Story') ||
         content.contains('@MorphixTheme') ||
+        content.contains('@MorphixHarness') ||
         content.contains('Preview(');
     final parsed = parseMorphixSource(content);
     for (final e in parsed.enums.entries) {
@@ -465,6 +534,7 @@ MorphixGenerationResult runMorphixGenerator({
         (parsed.classes.isEmpty &&
             parsed.stories.isEmpty &&
             parsed.previews.isEmpty &&
+            parsed.harnesses.isEmpty &&
             parsed.themes.isEmpty)) {
       if (parsed.enums.isNotEmpty) {
         parsedFiles.add(_ParsedFile(path, parsed));
@@ -496,6 +566,7 @@ MorphixGenerationResult runMorphixGenerator({
     if (pf.parsed.classes.isEmpty &&
         pf.parsed.stories.isEmpty &&
         pf.parsed.previews.isEmpty &&
+        pf.parsed.harnesses.isEmpty &&
         pf.parsed.themes.isEmpty) {
       continue;
     }
@@ -510,6 +581,15 @@ MorphixGenerationResult runMorphixGenerator({
           file: file,
           name: t.name,
           dark: t.dark,
+        ),
+      );
+    }
+    for (final h in pf.parsed.harnesses) {
+      harnesses.add(
+        DiscoveredHarnessFunction(
+          functionName: h.functionName,
+          file: file,
+          name: h.name,
         ),
       );
     }
@@ -551,6 +631,7 @@ MorphixGenerationResult runMorphixGenerator({
     classes: classes,
     stories: stories,
     previews: previewTargets,
+    harnesses: harnesses,
     enums: enums,
     enumFile: enumFile,
   );
@@ -571,6 +652,7 @@ MorphixGenerationResult runMorphixGenerator({
     catalogDartContent: catalogDart,
     manifestJsonContent: manifestJson,
     themes: themes,
+    harnesses: harnesses,
     packages: usedPackages.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name)),
   );
@@ -675,6 +757,7 @@ _BuildOutput _buildComponents({
   required List<DiscoveredMorphixClass> classes,
   required List<DiscoveredStoryFunction> stories,
   List<DiscoveredPreviewTarget> previews = const [],
+  List<DiscoveredHarnessFunction> harnesses = const [],
   required Map<String, _EnumInfo> enums,
   required MorphixSourceFile Function(String enumName) enumFile,
 }) {
@@ -716,15 +799,64 @@ _BuildOutput _buildComponents({
   for (final p in previews) {
     uris.add(p.file.importUri);
   }
+  for (final h in harnesses) {
+    uris.add(h.file.importUri);
+  }
   final sortedUris = uris.toList()..sort();
   final aliases = <String, String>{
     for (var i = 0; i < sortedUris.length; i++) sortedUris[i]: '_m$i',
   };
 
+  final harnessByName = <String?, DiscoveredHarnessFunction>{};
+  for (final h in harnesses) {
+    final existing = harnessByName[h.name];
+    if (existing != null) {
+      throw MorphixGeneratorException(
+        h.name == null
+            ? 'Ha mais de um @MorphixHarness sem name '
+                  '(${existing.file.repoPath} e ${h.file.repoPath}). Dê um name '
+                  'a um deles e use harness: na pagina.'
+            : 'O harness "${h.name}" esta declarado duas vezes '
+                  '(${existing.file.repoPath} e ${h.file.repoPath}).',
+      );
+    }
+    harnessByName[h.name] = h;
+  }
+
   final components = <GeneratedComponent>[];
   final seenIds = <String, String>{};
   for (final c in classes) {
     final ann = c.annotation;
+    final isPage = ann.kind == morphixKindPage;
+    if (ann.kind != morphixKindPage && ann.kind != morphixKindComponent) {
+      throw MorphixGeneratorException(
+        'kind invalido em ${c.className}: "${ann.kind}". Use component ou page.',
+      );
+    }
+    (double, double)? viewport;
+    if (ann.viewport != null) {
+      viewport = parseMorphixViewport(ann.viewport);
+      if (viewport == null) {
+        throw MorphixGeneratorException(
+          'viewport invalido em ${c.className}: "${ann.viewport}". Use phone, '
+          'tablet, desktop ou LARGURAxALTURA (ex.: 390x844).',
+        );
+      }
+    } else if (isPage) {
+      viewport = morphixViewportPresets['phone'];
+    }
+    DiscoveredHarnessFunction? harness;
+    if (ann.harness != null) {
+      harness = harnessByName[ann.harness];
+      if (harness == null) {
+        throw MorphixGeneratorException(
+          'A classe ${c.className} pede harness "${ann.harness}", mas nenhuma '
+          'funcao tem @MorphixHarness(name: \'${ann.harness}\').',
+        );
+      }
+    } else if (isPage) {
+      harness = harnessByName[null];
+    }
     final id = (ann.id != null && ann.id!.trim().isNotEmpty)
         ? slugifyIdentifier(ann.id!)
         : componentIdFromClassName(c.className);
@@ -828,6 +960,11 @@ _BuildOutput _buildComponents({
         sourcePaths: <String>[c.file.repoPath],
         previewFiles: previewFiles,
         stories: generated,
+        kind: ann.kind,
+        viewport: viewport,
+        harnessCall: harness == null
+            ? null
+            : '${aliases[harness.file.importUri]}.${harness.functionName}',
         figmaUrl: ann.figmaUrl,
       ),
     );
@@ -1357,6 +1494,17 @@ String _renderCatalogDart(_BuildOutput build) {
         "    figmaUrl: '${_escapeDartSingleQuoted(component.figmaUrl!)}',",
       );
     }
+    if (component.kind != morphixKindComponent) {
+      buffer.writeln("    kind: '${_escapeDartSingleQuoted(component.kind)}',");
+    }
+    if (component.viewport != null) {
+      buffer
+        ..writeln('    viewportWidth: ${component.viewport!.$1},')
+        ..writeln('    viewportHeight: ${component.viewport!.$2},');
+    }
+    final harnessCall = component.harnessCall;
+    String wrap(String expr) =>
+        harnessCall == null ? expr : '$harnessCall(context, $expr)';
     buffer.writeln('    stories: <MorphixStory>[');
     for (final story in component.stories) {
       buffer
@@ -1366,11 +1514,11 @@ String _renderCatalogDart(_BuildOutput build) {
         ..writeln('        defaultDark: ${story.defaultDark},');
       if (story.knobsBuilderExpression != null) {
         buffer.writeln(
-          '        knobsBuilder: (context, knobs) => ${story.knobsBuilderExpression},',
+          '        knobsBuilder: (context, knobs) => ${wrap(story.knobsBuilderExpression!)},',
         );
       } else {
         buffer.writeln(
-          '        builder: (context) => ${story.builderExpression},',
+          '        builder: (context) => ${wrap(story.builderExpression!)},',
         );
       }
       buffer.writeln('      ),');
@@ -1399,6 +1547,12 @@ String _renderManifestJson(List<GeneratedComponent> components) {
           'previewFiles': component.previewFiles,
           if (component.figmaUrl != null && component.figmaUrl!.isNotEmpty)
             'figmaUrl': component.figmaUrl,
+          if (component.kind != morphixKindComponent) 'kind': component.kind,
+          if (component.viewport != null)
+            'viewport': <String, dynamic>{
+              'width': component.viewport!.$1,
+              'height': component.viewport!.$2,
+            },
           'stories': [
             for (final story in component.stories)
               <String, dynamic>{
@@ -1476,6 +1630,14 @@ class RawStoryFunction {
 
 /// Everything the generator needs from one Dart file.
 /// A function found under `@MorphixTheme`.
+/// A function found under `@MorphixHarness`.
+class RawHarnessFunction {
+  const RawHarnessFunction({required this.functionName, this.name});
+
+  final String functionName;
+  final String? name;
+}
+
 class RawThemeFunction {
   const RawThemeFunction({
     required this.functionName,
@@ -1548,9 +1710,11 @@ class ParsedMorphixSource {
     required this.enums,
     this.themes = const <RawThemeFunction>[],
     this.previews = const <RawPreviewTarget>[],
+    this.harnesses = const <RawHarnessFunction>[],
   });
 
   final List<RawPreviewTarget> previews;
+  final List<RawHarnessFunction> harnesses;
 
   final List<RawMorphixClass> classes;
   final List<RawStoryFunction> stories;
@@ -1567,6 +1731,7 @@ ParsedMorphixSource parseMorphixSource(String source) {
   final classes = <RawMorphixClass>[];
   final stories = <RawStoryFunction>[];
   final themes = <RawThemeFunction>[];
+  final harnesses = <RawHarnessFunction>[];
   final previews = <RawPreviewTarget>[];
   final enums = <String, List<String>>{};
   var braceDepth = 0;
@@ -1617,6 +1782,23 @@ ParsedMorphixSource parseMorphixSource(String source) {
       continue;
     }
 
+    if (braceDepth == 0 && cursor.startsWithAnnotation('MorphixPage')) {
+      final annotationStart = cursor.pos;
+      final annotation = _parseMorphixAnnotation(
+        cursor,
+        annotationName: 'MorphixPage',
+      );
+      classes.add(
+        _parseMorphixClass(cursor, source, annotationStart, annotation),
+      );
+      continue;
+    }
+
+    if (braceDepth == 0 && cursor.startsWithAnnotation('MorphixHarness')) {
+      harnesses.add(_parseHarnessFunction(cursor));
+      continue;
+    }
+
     if (braceDepth == 0 && cursor.startsWithAnnotation('Story')) {
       stories.add(_parseStoryFunction(cursor));
       continue;
@@ -1659,6 +1841,7 @@ ParsedMorphixSource parseMorphixSource(String source) {
     enums: enums,
     themes: themes,
     previews: previews,
+    harnesses: harnesses,
   );
 }
 
@@ -1864,6 +2047,61 @@ RawThemeFunction _parseThemeFunction(_DartSourceScanner cursor) {
   );
 }
 
+RawHarnessFunction _parseHarnessFunction(_DartSourceScanner cursor) {
+  cursor.expect('@MorphixHarness');
+  cursor.skipWhitespaceAndComments();
+  String? name;
+  if (cursor.peek() == '(') {
+    for (final arg in _splitTopLevel(cursor.readBalancedGroup('(', ')'))) {
+      final colon = _findTopLevelColon(arg);
+      if (colon <= 0) continue;
+      if (arg.substring(0, colon).trim() == 'name') {
+        name = _parseSingleStringExpression(arg.substring(colon + 1).trim());
+      }
+    }
+  }
+  final tokens = <String>[];
+  while (!cursor.isAtEnd) {
+    cursor.skipWhitespaceAndComments();
+    final ch = cursor.peek();
+    if (ch == '@') {
+      _skipOtherAnnotation(cursor);
+      continue;
+    }
+    if (ch == '<') {
+      cursor.readBalancedGroup('<', '>');
+      continue;
+    }
+    if (ch == '(') {
+      if (tokens.isEmpty) break;
+      final fnName = tokens.last;
+      if (fnName.startsWith('_')) {
+        throw MorphixGeneratorException(
+          'A funcao "$fnName" com @MorphixHarness e privada. Remova o "_" '
+          'inicial.',
+        );
+      }
+      return RawHarnessFunction(functionName: fnName, name: name);
+    }
+    if (_isIdentStart(ch)) {
+      final word = cursor.readIdentifier();
+      if (word == 'class') {
+        throw MorphixGeneratorException(
+          '@MorphixHarness vai em funcoes top-level: '
+          'Widget f(BuildContext context, Widget child).',
+        );
+      }
+      tokens.add(word);
+      continue;
+    }
+    if (ch == '{' || ch == ';') break;
+    cursor.advance();
+  }
+  throw MorphixGeneratorException(
+    'Nenhuma funcao encontrada apos @MorphixHarness.',
+  );
+}
+
 List<String> _parseEnumValues(String body) {
   final scanner = _DartSourceScanner(body);
   var depth = 0;
@@ -1907,11 +2145,17 @@ List<String> _parseEnumValues(String body) {
   return values;
 }
 
-ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
-  cursor.expect('@Morphix');
+ParsedMorphixAnnotation _parseMorphixAnnotation(
+  _DartSourceScanner cursor, {
+  String annotationName = 'Morphix',
+}) {
+  cursor.expect('@$annotationName');
   cursor.skipWhitespaceAndComments();
+  final isPage = annotationName == 'MorphixPage';
   if (cursor.peek() != '(') {
-    return const ParsedMorphixAnnotation();
+    return ParsedMorphixAnnotation(
+      kind: isPage ? morphixKindPage : morphixKindComponent,
+    );
   }
   final rawArgs = cursor.readBalancedGroup('(', ')');
 
@@ -1927,6 +2171,9 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
   var maxBoolStories = 3;
   var skipStories = const <String>[];
   var defaultDark = false;
+  var kind = isPage ? morphixKindPage : morphixKindComponent;
+  String? viewport;
+  String? harness;
 
   for (final arg in _splitTopLevel(rawArgs)) {
     final colon = _findTopLevelColon(arg);
@@ -1934,6 +2181,12 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
     final key = arg.substring(0, colon).trim();
     final value = arg.substring(colon + 1).trim();
     switch (key) {
+      case 'kind':
+        if (!isPage) kind = _parseSingleStringExpression(value) ?? kind;
+      case 'viewport':
+        viewport = _parseSingleStringExpression(value);
+      case 'harness':
+        harness = _parseSingleStringExpression(value);
       case 'id':
         id = _parseSingleStringExpression(value);
       case 'title':
@@ -1974,6 +2227,9 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(_DartSourceScanner cursor) {
     maxBoolStories: maxBoolStories,
     skipStories: skipStories,
     defaultDark: defaultDark,
+    kind: kind,
+    viewport: viewport,
+    harness: harness,
   );
 }
 

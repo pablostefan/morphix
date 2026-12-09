@@ -64,6 +64,10 @@ export interface ManifestComponent {
   sourcePaths: string[];
   previewFiles: string[];
   figmaUrl?: string;
+  /** 'page' for screens; absent for plain components. */
+  kind?: 'component' | 'page' | string;
+  /** Device size a page is rendered at. */
+  viewport?: { width: number; height: number };
   stories: ManifestStory[];
 }
 

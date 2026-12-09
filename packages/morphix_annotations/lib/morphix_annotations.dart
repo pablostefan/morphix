@@ -36,7 +36,21 @@ class Morphix {
     this.maxBoolStories = 3,
     this.skipStories = const <String>[],
     this.defaultDark = false,
+    this.kind = 'component',
+    this.viewport,
+    this.harness,
   });
+
+  /// `'component'` (default) or `'page'`. Prefer [MorphixPage] for pages.
+  final String kind;
+
+  /// Device size the stories are rendered at: `'phone'` (390x844),
+  /// `'tablet'` (820x1180), `'desktop'` (1280x800) or `'WIDTHxHEIGHT'`.
+  /// Pages default to `'phone'`; components keep the size of their content.
+  final String? viewport;
+
+  /// Name of the [MorphixHarness] that wraps every story of this widget.
+  final String? harness;
 
   /// Overrides the component id derived from the class name.
   final String? id;
@@ -140,4 +154,73 @@ class MorphixTheme {
 
   /// Whether this is the dark variant. Defaults to the light variant.
   final bool dark;
+}
+
+/// Registers a screen (a full page) as a Morphix component.
+///
+/// Same as [Morphix] with `kind: 'page'`: the stories are the **states** of the
+/// page (loading, empty, error, filled), rendered at a device [viewport]
+/// (`'phone'` by default) and wrapped by the unnamed [MorphixHarness], if
+/// there is one.
+///
+/// ```dart
+/// @MorphixPage(viewport: 'phone', harness: 'checkout')
+/// class CheckoutPage extends StatelessWidget { ... }
+/// ```
+class MorphixPage {
+  const MorphixPage({
+    this.id,
+    this.title,
+    this.description,
+    this.category,
+    this.tags = const <String>[],
+    this.figmaUrl,
+    this.args = const <String, Object?>{},
+    this.auto = true,
+    this.playground = true,
+    this.maxBoolStories = 3,
+    this.skipStories = const <String>[],
+    this.defaultDark = false,
+    this.viewport = 'phone',
+    this.harness,
+  });
+
+  final String? id;
+  final String? title;
+  final String? description;
+  final String? category;
+  final List<String> tags;
+  final String? figmaUrl;
+  final Map<String, Object?> args;
+  final bool auto;
+  final bool playground;
+  final int maxBoolStories;
+  final List<String> skipStories;
+  final bool defaultDark;
+
+  /// `'phone'`, `'tablet'`, `'desktop'` or `'WIDTHxHEIGHT'`.
+  final String viewport;
+
+  /// Name of the [MorphixHarness] that wraps this page.
+  final String? harness;
+}
+
+/// Wraps the stories of pages with what the app provides around them
+/// (providers, localization, a fake router, a theme).
+///
+/// Annotate a public top-level function
+/// `Widget f(BuildContext context, Widget child)`. Without [name] it wraps
+/// every [MorphixPage]; with a name, only the widgets that ask for it with
+/// `harness: 'name'`.
+///
+/// ```dart
+/// @MorphixHarness()
+/// Widget appHarness(BuildContext context, Widget child) =>
+///     BlocProvider.value(value: FakeCartCubit(), child: child);
+/// ```
+class MorphixHarness {
+  const MorphixHarness({this.name});
+
+  /// Harness name. Leave it out for the one that wraps every page.
+  final String? name;
 }

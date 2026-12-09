@@ -1,0 +1,222 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/generator/morphix_generator.dart';
+
+const _pageSource = '''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+/// Tela de login.
+@MorphixPage(viewport: 'tablet')
+class LoginPage extends StatelessWidget {
+  const LoginPage({this.busy = false, super.key});
+
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+@Story(LoginPage, name: 'Vazio')
+Widget loginEmpty(BuildContext context) => const LoginPage();
+
+@MorphixHarness()
+Widget appHarness(BuildContext context, Widget child) => child;
+
+@MorphixHarness(name: 'checkout')
+Widget checkoutHarness(BuildContext context, Widget child) => child;
+''';
+
+const _otherSource = '''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+@MorphixPage(harness: 'checkout', viewport: '320x640')
+class CartPage extends StatelessWidget {
+  const CartPage({super.key});
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+@Morphix(harness: 'checkout')
+class CartBadge extends StatelessWidget {
+  const CartBadge({this.count = 0, super.key});
+  final int count;
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+@Morphix()
+class PlainChip extends StatelessWidget {
+  const PlainChip({this.dense = false, super.key});
+  final bool dense;
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''';
+
+void main() {
+  group('parseMorphixViewport', () {
+    test('resolves presets and WxH', () {
+      expect(parseMorphixViewport('phone'), (390.0, 844.0));
+      expect(parseMorphixViewport('Tablet'), (820.0, 1180.0));
+      expect(parseMorphixViewport('desktop'), (1280.0, 800.0));
+      expect(parseMorphixViewport('320x640'), (320.0, 640.0));
+      expect(parseMorphixViewport('320 X 640.5'), (320.0, 640.5));
+    });
+
+    test('rejects anything else', () {
+      expect(parseMorphixViewport(null), isNull);
+      expect(parseMorphixViewport('watch'), isNull);
+      expect(parseMorphixViewport('0x10'), isNull);
+    });
+  });
+
+  group('parseMorphixSource', () {
+    test('reads @MorphixPage and @MorphixHarness', () {
+      final parsed = parseMorphixSource(_pageSource);
+      final page = parsed.classes.single;
+      expect(page.className, 'LoginPage');
+      expect(page.annotation.kind, 'page');
+      expect(page.annotation.viewport, 'tablet');
+      expect(parsed.stories.single.componentClass, 'LoginPage');
+      expect(parsed.harnesses.map((h) => (h.functionName, h.name)), [
+        ('appHarness', null),
+        ('checkoutHarness', 'checkout'),
+      ]);
+    });
+
+    test('@Morphix stays a component unless it says otherwise', () {
+      final parsed = parseMorphixSource(_otherSource);
+      final byName = {for (final c in parsed.classes) c.className: c};
+      expect(byName['CartBadge']!.annotation.kind, 'component');
+      expect(byName['CartBadge']!.annotation.harness, 'checkout');
+      expect(byName['CartPage']!.annotation.viewport, '320x640');
+    });
+
+    test('a harness on a class is an error', () {
+      expect(
+        () => parseMorphixSource('@MorphixHarness()\nclass X {}'),
+        throwsA(isA<MorphixGeneratorException>()),
+      );
+    });
+  });
+
+  group('runMorphixGenerator with pages', () {
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('morphix_page_test_');
+      File('${tempDir.path}/pubspec.yaml').writeAsStringSync('name: app\n');
+      Directory('${tempDir.path}/lib/src').createSync(recursive: true);
+    });
+
+    tearDown(() => tempDir.deleteSync(recursive: true));
+
+    MorphixGenerationResult run() =>
+        runMorphixGenerator(repoRoot: tempDir.path, widgetsDirs: const ['lib']);
+
+    test(
+      'pages get a viewport, the unnamed harness and the manifest fields',
+      () {
+        File('${tempDir.path}/lib/src/login.dart')
+            .writeAsStringSync(_pageSource);
+        final result = run();
+        final page = result.components.single;
+        expect(page.kind, 'page');
+        expect(page.viewport, (820.0, 1180.0));
+        expect(page.harnessCall, isNotNull);
+        expect(page.harnessCall, endsWith('.appHarness'));
+
+        final dart = result.catalogDartContent;
+        expect(dart, contains("kind: 'page',"));
+        expect(dart, contains('viewportWidth: 820.0,'));
+        expect(dart, contains('viewportHeight: 1180.0,'));
+        expect(dart, contains('.appHarness(context, _m0.LoginPage('));
+
+        final manifest = jsonDecode(result.manifestJsonContent) as Map;
+        final entry = (manifest['components'] as List).single as Map;
+        expect(entry['kind'], 'page');
+        expect(entry['viewport'], {'width': 820.0, 'height': 1180.0});
+        expect(result.harnesses, hasLength(2));
+      },
+    );
+
+    test('a page can set WxH and named harnesses win', () {
+      File('${tempDir.path}/lib/src/login.dart').writeAsStringSync(_pageSource);
+      File('${tempDir.path}/lib/src/cart.dart').writeAsStringSync(_otherSource);
+      final byId = {for (final c in run().components) c.id: c};
+
+      expect(byId['cart_page']!.viewport, (320.0, 640.0));
+      expect(byId['cart_page']!.harnessCall, endsWith('.checkoutHarness'));
+      // A component only gets a harness it names.
+      expect(byId['cart_badge']!.kind, 'component');
+      expect(byId['cart_badge']!.viewport, isNull);
+      expect(byId['cart_badge']!.harnessCall, endsWith('.checkoutHarness'));
+      expect(byId['plain_chip']!.harnessCall, isNull);
+    });
+
+    test('components keep the manifest free of page fields', () {
+      File('${tempDir.path}/lib/src/login.dart').writeAsStringSync(_pageSource);
+      File('${tempDir.path}/lib/src/cart.dart').writeAsStringSync(_otherSource);
+      final manifest = jsonDecode(run().manifestJsonContent) as Map;
+      final chip = (manifest['components'] as List).cast<Map>().firstWhere(
+        (c) => c['id'] == 'plain_chip',
+      );
+      expect(chip.containsKey('kind'), isFalse);
+      expect(chip.containsKey('viewport'), isFalse);
+    });
+
+    test('an unknown harness name fails with the page name', () {
+      File('${tempDir.path}/lib/src/cart.dart').writeAsStringSync(_otherSource);
+      expect(
+        run,
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('CartPage'), contains('checkout')),
+          ),
+        ),
+      );
+    });
+
+    test('an invalid viewport fails', () {
+      File('${tempDir.path}/lib/src/bad.dart').writeAsStringSync('''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+@MorphixPage(viewport: 'watch')
+class BadPage extends StatelessWidget {
+  const BadPage({super.key});
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+      expect(
+        run,
+        throwsA(
+          isA<MorphixGeneratorException>().having(
+            (e) => e.message,
+            'message',
+            contains('viewport invalido'),
+          ),
+        ),
+      );
+    });
+
+    test('two unnamed harnesses are ambiguous', () {
+      File('${tempDir.path}/lib/src/a.dart').writeAsStringSync(_pageSource);
+      File('${tempDir.path}/lib/src/b.dart').writeAsStringSync('''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+@MorphixHarness()
+Widget otherHarness(BuildContext context, Widget child) => child;
+''');
+      expect(run, throwsA(isA<MorphixGeneratorException>()));
+    });
+  });
+}

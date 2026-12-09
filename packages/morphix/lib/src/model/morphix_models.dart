@@ -93,6 +93,9 @@ class MorphixComponent {
     this.tags = const <String>[],
     this.sourcePaths = const <String>[],
     this.figmaUrl,
+    this.kind = 'component',
+    this.viewportWidth,
+    this.viewportHeight,
   }) : assert(
          stories.length > 0,
          'MorphixComponent requires at least one story.',
@@ -106,6 +109,19 @@ class MorphixComponent {
   final List<String> sourcePaths;
   final String? figmaUrl;
   final List<MorphixStory> stories;
+
+  /// `component` or `page`.
+  final String kind;
+
+  /// Size of the device a page is rendered at; null for plain components.
+  final double? viewportWidth;
+  final double? viewportHeight;
+
+  bool get isPage => kind == 'page';
+
+  Size? get viewport => viewportWidth != null && viewportHeight != null
+      ? Size(viewportWidth!, viewportHeight!)
+      : null;
 
   MorphixStory storyById(String? storyId) {
     if (storyId == null || storyId.isEmpty) {

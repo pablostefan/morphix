@@ -1,3 +1,4 @@
+import { viewportFor } from './viewport.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -466,6 +467,13 @@ async function main() {
       const orderedStoryIds = Array.from(
         new Set([...headStories.keys(), ...baseStories.keys()]),
       );
+
+      // Pages declare a device viewport; everything else uses the run default.
+      const compViewport = viewportFor(headComp ?? baseComp, { width, height });
+      await Promise.all([
+        basePage?.setViewportSize(compViewport),
+        headPage?.setViewportSize(compViewport),
+      ]);
 
       const storyReports = {};
       let compMaxDiff = 0;
