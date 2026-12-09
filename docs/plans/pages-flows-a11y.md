@@ -1,6 +1,6 @@
 # Páginas, fluxos, componentes novos e acessibilidade
 
-**Estado:** planejado (nada implementado). Pedido do Pablo em 09/12/2026. Escrito contra o código de `main` em 09/12/2026.
+**Estado:** planejado; **VO-1 implementado** (comando `dart run morphix a11y`, 09/12/2026, ver [ci.md](../ci.md#acessibilidade-leitura-de-voiceover-morphix-a11y)), pendente de validação no CI e no DS de exemplo. O resto não. Pedido do Pablo em 09/12/2026. Escrito contra o código de `main` em 09/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0, já em `main`). Aproveita o G1 ([impact-graph.md](impact-graph.md)) e o A0/M1 ([ai-pr-context.md](ai-pr-context.md)), mas as fases P0 a P2 funcionam sem eles.
 **Esforço total:** cerca de 8 a 10 semanas até P4; P5 é opcional.
 
