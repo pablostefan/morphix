@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T04:09:25Z",
+  "generatedAt": "2026-12-09T10:07:39Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -77,6 +77,13 @@
       "branch": "claude/m1-mcp",
       "shortSha": "62f9053b7dda",
       "builtAt": "2026-12-08T23:16:20Z",
+      "componentCount": 3
+    },
+    {
+      "slug": "claude-mcp-explain",
+      "branch": "claude/mcp-explain",
+      "shortSha": "671dd07be222",
+      "builtAt": "2026-12-09T10:07:19Z",
       "componentCount": 3
     },
     {
