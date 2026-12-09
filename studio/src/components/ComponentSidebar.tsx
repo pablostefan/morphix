@@ -2,7 +2,8 @@ import { useT } from '../lib/i18n';
 import React, { useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
-import type { ComponentDiffStatus, StudioView } from '../types/morphix';
+import { impactBadge } from '../lib/impactView';
+import type { ComponentDiffStatus, MorphixReview, StudioView } from '../types/morphix';
 
 interface ComponentSidebarProps {
   open: boolean;
@@ -11,6 +12,8 @@ interface ComponentSidebarProps {
   selectedComponentId: string;
   selectedStoryId: string;
   reviewedIds: Set<string>;
+  review?: MorphixReview | null;
+  titles?: Record<string, string>;
   onSelectComponent: (componentId: string, storyId?: string) => void;
   onToggleReviewed: (componentId: string) => void;
 }
@@ -42,6 +45,8 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   selectedComponentId,
   selectedStoryId,
   reviewedIds,
+  review,
+  titles,
   onSelectComponent,
   onToggleReviewed,
 }) => {
@@ -170,6 +175,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               {groupItems.map(({ component, status, visualDiff }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
+                const impact = impactBadge(review?.components?.[component.id]?.impact, titles);
                 const badgeText = view === 'compare' ? statusLabel(status) : null;
                 const primaryCompDiffPct =
                   visualDiff?.maxContentDiffPercent ?? visualDiff?.maxDiffPercent ?? 0;
@@ -255,6 +261,14 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                               {badgeText}
                             </span>
                           )
+                        )}
+                        {impact && (
+                          <span
+                            className={`impact-badge tone-${impact.tone}`}
+                            title={impact.hint}
+                          >
+                            {t(impact.label, impact.params)}
+                          </span>
                         )}
                       </button>
                     </div>
