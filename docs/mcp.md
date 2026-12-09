@@ -1,6 +1,6 @@
 # Servidor MCP do Morphix
 
-O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Claude Code, Cursor, Antigravity) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, impacto pelo grafo, explicação do código (triagem e checagem de tokens) e imagens Base, Head e Diff.
+O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Claude Code, Cursor, Antigravity, GitHub Copilot) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, impacto pelo grafo, explicação do código (triagem e checagem de tokens) e imagens Base, Head e Diff.
 
 Pontos importantes:
 
@@ -107,6 +107,79 @@ Arquivo `mcp_config.json`: global em `~/.gemini/config/mcp_config.json`, ou do w
 Não encontramos confirmação de que o Antigravity expanda variáveis de ambiente dentro de `env`. Por isso o exemplo não tem `env`: o processo herda o ambiente de quem abriu o editor. Abra o editor depois de exportar `GITHUB_TOKEN` no shell, ou defina a variável no sistema. Não coloque o token no arquivo.
 
 Para abrir o arquivo: no IDE, clique em "…" no topo do painel do agente, depois em MCP Servers → Manage MCP Servers → View raw config. No app, vá em Customizations → Installed → MCP Servers → Copy Config File Path. Na CLI, use `/mcp` ou `agy mcp add`.
+
+### GitHub Copilot (VS Code)
+
+Arquivo `.vscode/mcp.json` no projeto, no formato `servers` do VS Code. O token vem de um `input` do tipo senha: o VS Code pergunta na primeira vez e guarda de forma segura, então nada vai para o arquivo versionado.
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "github-token", "description": "GitHub token (leitura de PRs e checks)", "password": true }
+  ],
+  "servers": {
+    "morphix": {
+      "type": "stdio",
+      "command": "dart",
+      "args": ["pub", "global", "run", "morphix_mcp", "--root", "${workspaceFolder}"],
+      "env": { "GITHUB_TOKEN": "${input:github-token}" }
+    }
+  }
+}
+```
+
+Use o servidor no modo agente do Copilot Chat. A documentação do VS Code também descreve um `.mcp.json` na raiz com `mcpServers`, o mesmo formato do Claude Code acima.
+
+### GitHub Copilot coding agent (no GitHub)
+
+O agente roda num runner do GitHub Actions, então ele precisa do Dart e do pacote instalados antes de subir o servidor. São três partes.
+
+1. **Workflow de preparo.** Crie `.github/workflows/copilot-setup-steps.yml` com um job chamado `copilot-setup-steps`:
+
+```yaml
+name: Copilot Setup Steps
+on: workflow_dispatch
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub global activate --source git https://github.com/pablostefan/morphix --git-path packages/morphix_mcp --git-ref main
+```
+
+2. **Secret.** Em Settings → Environments → `copilot`, crie o secret `COPILOT_MCP_GITHUB_TOKEN` com um token de leitura de PRs e checks. Só variáveis com o prefixo `COPILOT_MCP_` chegam à configuração do MCP.
+
+3. **Configuração do servidor.** Em Settings → Copilot → Coding agent → MCP configuration, cole:
+
+```json
+{
+  "mcpServers": {
+    "morphix": {
+      "type": "local",
+      "command": "dart",
+      "args": ["pub", "global", "run", "morphix_mcp"],
+      "tools": [
+        "morphix_pr_summary",
+        "morphix_component",
+        "morphix_explain",
+        "morphix_impact_report",
+        "morphix_dependents",
+        "morphix_get_images"
+      ],
+      "env": { "GITHUB_TOKEN": "$COPILOT_MCP_GITHUB_TOKEN" }
+    }
+  }
+}
+```
+
+Observações:
+
+- O agente usa as ferramentas sem pedir aprovação, e por isso a lista `tools` é explícita. As seis são somente leitura.
+- O Copilot coding agent aceita só ferramentas MCP, não resources nem o prompt `review_pr`. O `morphix_pr_summary` é o ponto de partida.
+- Este passo a passo segue a documentação do GitHub e do VS Code, mas ainda não foi testado num Copilot real.
 
 ## Ferramentas
 
