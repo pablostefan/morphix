@@ -1,21 +1,25 @@
 {
   "schemaVersion": 1,
-  "sha": "2bb408332dacf7a83986dccb590d372c7d451218",
-  "baseSha": "7190c4864d2b4d01e24940934badb80176b745a0",
+  "sha": "911d8baa3b15ef86c4a8a0704f970cf439738e8c",
+  "baseSha": "a9af8be8d161495e99aee761dbe7c4ace836f9cd",
   "axes": {
     "visual": {
       "enabled": true,
       "changedComponents": 0,
       "changedStories": 0,
       "totalStories": 15,
-      "maxPercent": 0.39
+      "maxPercent": 0.13
     },
     "impact": {
       "enabled": true,
       "changed": 0,
       "dependents": 0,
       "global": false,
-      "baseAvailable": true
+      "baseAvailable": true,
+      "visuallyConfirmed": 0,
+      "visuallySame": 0,
+      "unverified": 0,
+      "unexpected": 0
     },
     "figma": {
       "enabled": false
@@ -39,7 +43,7 @@
     "ds_button": {
       "visual": {
         "status": "unchanged",
-        "maxContentDiffPercent": 0.39
+        "maxContentDiffPercent": 0.13
       },
       "impact": null,
       "explain": null,
