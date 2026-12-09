@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/vo1-a11y",
     "branchSlug": "claude-vo1-a11y",
-    "sha": "4e57498be73c9f7604a4f99f479355f0dc2232d0",
-    "shortSha": "4e57498be73c",
-    "builtAt": "2026-12-09T19:16:03Z"
+    "sha": "365950b9be21b12ff77eb65f229199991fedfc42",
+    "shortSha": "365950b9be21",
+    "builtAt": "2026-12-09T19:21:09Z"
   }
 }
