@@ -158,6 +158,12 @@ void main() {
       expect(readingLine(node), 'Ok, selecionado, esmaecido, botão');
     });
 
+    test('an element with nothing to say is shown, not left empty', () {
+      const silent = A11yNode(label: '', actions: {'tap'});
+      expect(readingLine(silent), '(sem rótulo)');
+      expect(readingLine(silent, lang: 'en'), '(no label)');
+    });
+
     test('the script is numbered in traversal order', () {
       expect(readingScript([button('A'), button('B')]), [
         '1. A, botão',
