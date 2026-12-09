@@ -191,6 +191,16 @@ O grafo e o bloco "Impact" do comentário nunca bloqueiam a PR. O gate continua 
 
 A primeira análise resolve o SDK do Flutter, o que leva cerca de 20 s. O grafo fica em cache em `.dart_tool/morphix/graph/cache/` (chave: fontes do pacote, locks, fontes do `morphix_graph` quando local e versão do Dart). O cache só persiste onde o `.dart_tool` sobrevive, ou seja, em execuções locais; os caches de CI não o incluem, então lá cada execução refaz a análise.
 
+#### Página Graph no Studio
+
+O grafo também aparece no Studio, na aba **Grafo** (atalho `G`), em `?view=graph`. Com `&component=<id>` a página abre focada num componente; com `&symbol=<Nome>`, focada num símbolo.
+
+Os dados vêm de `morphix-graph/graph.json` do preview escolhido. Esse arquivo também é publicado no push da branch padrão. Nas cores de uma PR, a página usa `morphix-graph/impact.json` e `components.<id>.impact` do `morphix-review.json`.
+
+A página mostra quatro colunas, da esquerda para a direita: tokens → tema → widgets → stories. Clicar num nó destaca quem o usa e o que ele usa, com profundidade (o raio de explosão). A propagação para no tema global, a não ser que o botão **Através do tema** (*Through theme*) esteja ligado. Arestas tracejadas são dependências incertas. As cores são **Alterado** (*Changed*), **Dependente** (*Dependent*), **Mudança global** (*Global change*) e **Incerto** (*Uncertain*). O painel de detalhes mostra os ciclos, os tokens mais usados e os tokens sem uso. Esc limpa a seleção.
+
+Se o preview não tem grafo (`graph.enabled: false` ou um preview anterior à função), a página mostra "Sem grafo neste preview", com a indicação de ligar `graph.enabled` no `morphix.yaml` e fazer push de novo.
+
 ### Explicação do código (determinística)
 
 ```yaml

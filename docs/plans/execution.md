@@ -62,7 +62,7 @@ Legenda: **O** Opus 5.5, **S** Sonnet 5.5, **H** Haiku 5.5. "‖" = pode rodar e
 | G1 fixtures e testes do extrator | **S** ‖ | Depois que o Opus define os casos |
 | G1 `ci_graph.dart` (ferramenta isolada em `.dart_tool`, cache) | **S** ‖ | Segue o padrão do catálogo escondido |
 | G1 bloco "Impacto" no comentário | **S** | Dentro do orçamento definido na F0 |
-| G1.5 página Graph no Studio (React Flow + elkjs) | **S** | UI bem especificada |
+| G1.5 página Graph no Studio (SVG próprio, layout em `graphLayout.ts`) | **O** (núcleo: tipos, `fetchGraph`, layout) + **S** (UI) | UI bem especificada; o layout é a parte que pode dar bug silencioso |
 | G2 `scope: affected` e `--direct-components` no runner | **S** | Mudança localizada |
 | G2 cruzamento estrutural × visual | **S** (effort high) | Regras simples, mas muitos casos |
 | G2 Mermaid no comentário | **H** | Formatação |
