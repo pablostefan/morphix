@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T19:56:00Z",
+  "generatedAt": "2026-12-09T19:57:36Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -21,13 +21,6 @@
       "branch": "claude/project-thread-i5z0bi",
       "shortSha": "838a6120de48",
       "builtAt": "2026-12-09T01:18:28Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-vo2-validation-test",
-      "branch": "claude/vo2-validation-test",
-      "shortSha": "732bf52e4ffa",
-      "builtAt": "2026-12-09T19:50:45Z",
       "componentCount": 3
     },
     {
