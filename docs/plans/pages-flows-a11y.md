@@ -2,7 +2,7 @@
 
 **Estado:** planejado (nada implementado). Pedido do Pablo em 09/12/2026. Escrito contra o código de `main` em 09/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0, já em `main`). Aproveita o G1 ([impact-graph.md](impact-graph.md)) e o A0/M1 ([ai-pr-context.md](ai-pr-context.md)), mas as fases P0 a P2 funcionam sem eles.
-**Esforço total:** cerca de 6 a 8 semanas até P4; P5 é opcional.
+**Esforço total:** cerca de 8 a 10 semanas até P4; P5 é opcional.
 
 ## Objetivo
 
@@ -86,6 +86,43 @@ Tudo **determinístico, sem IA e sem navegador**: roda no teste de debug que o `
 - `morphix doctor --mocks`: usa a ferramenta do grafo (`package:analyzer`, já isolada em `.dart_tool/morphix/graph/`) para listar **dependências difíceis de mockar** no fecho da página: `getIt<X>()`, `Image.network`, `http`, `Platform`, `DateTime.now()`, plugins sem suporte web. Saída: "LoginPage lê `getIt<AuthRepo>()`: registre um fake no harness".
 - Aceite: 3 páginas do playground (login, lista, checkout) com 3 estados cada, buildando no CI e com diff por estado. **O** contrato de `kind`/`viewport`/harness, **S** captura, receitas e doctor, **H** docs.
 
+### P2b. Mocks gerados a partir da declaração (1,5 a 2 semanas)
+
+Pedido do Pablo em 09/12: se o time declara que a página tem uma API ou uma dependência, o Morphix **gera os mocks** em vez de exigir que o time escreva cada fake. Vale para o que o time declara; o que ele não declara continua pedindo harness (P2).
+
+**Declaração (strings, porque o scanner não avalia expressões):**
+
+```dart
+@MorphixPage(provides: ['AuthRepository', 'CartApi'])
+class CheckoutPage extends StatelessWidget { ... }
+```
+
+Também vale um bloco `mocks:` no `morphix.yaml` para o que é global (`http: { base_url: https://api.exemplo.com, fixtures: morphix_mocks/ }`). O `doctor --mocks` (P2) **sugere** a declaração ("CheckoutPage usa `AuthRepository`: adicione em `provides`") e pode escrevê-la com `--fix`.
+
+**O que é gerado**, na ferramenta isolada com `package:analyzer` (a do grafo), dentro do catálogo escondido, nunca no repositório do time:
+
+| Dependência declarada | Mock gerado | Como as respostas são escolhidas |
+| --- | --- | --- |
+| Classe abstrata ou interface (`AuthRepository`) | `FakeAuthRepository implements AuthRepository` | Cada método devolve um valor pelo **tipo de retorno**, com o mesmo `placeholderForType` que o gerador já usa nos construtores: `String` vira texto de exemplo, `List<T>` vira 3 itens, modelo vira o construtor com placeholders, `Future<T>` completa com `T`, `Stream<T>` emite um evento, `void` não faz nada. Determinístico (semente fixa). |
+| Cliente HTTP (`http`, `dio`) | `MockClient` (`package:http/testing`, funciona na web) ou adaptador do `dio` | Fixtures JSON em `morphix_mocks/` por `METHOD /caminho`; sem fixture, o JSON é inferido do `fromJson` do modelo que o código espera. Fase seguinte: ler OpenAPI (`mocks.openapi: openapi.yaml`). |
+| Bloc/Cubit (`CheckoutBloc`) | Cubit falso com estado fixo | Um estado por story. |
+
+**Estados de graça:** cada fake nasce com quatro **cenários**, `ok`, `empty`, `error` e `loading` (a chamada nunca completa, a captura congela). A página ganha as stories `loading`, `empty` e `error` sem o time escrever nada; é a melhor parte do plano, porque é exatamente o que mais quebra em produção.
+
+**Como o fake chega na página** (o Morphix só gera a injeção para o jeito que o código usa, detectado pelo grafo):
+
+1. Parâmetro de construtor: automático, sem harness.
+2. `Provider`/`BlocProvider`: o harness gerado envolve a página com `Provider<AuthRepository>.value(...)`.
+3. `GetIt`: o harness gerado registra o fake (`getIt.registerSingleton<AuthRepository>(...)`) e reseta entre stories.
+4. Riverpod: precisa do símbolo do provider, então o time o nomeia (`provides: ['authRepositoryProvider']`) e o harness usa `overrideWithValue`.
+
+**Limites, ditos de frente:**
+
+- Mocks servem para **aparência**, não para comportamento: não testam a lógica de negócio e o dado de exemplo pode esconder um caso real. O time pode trocar qualquer fake gerado por um seu (`@MorphixMock` numa classe própria tem prioridade).
+- Não dá para mockar **chamadas estáticas** (`Firebase.instance`, `Platform`), singletons sem interface nem plugin sem suporte web; esses caem no P4 (stubs por `dependency_overrides`) ou pedem uma costura no código. O `doctor --mocks` diz qual é qual.
+- Interfaces com genéricos complexos, tipos privados e `sealed` podem falhar na geração: nesse caso o Morphix avisa com código `MX-8xx` e a página fica sem preview, **sem derrubar as outras**.
+- Aceite: no playground, `CheckoutPage` com `provides: ['CartApi']` gera 4 stories (`ok`, `empty`, `error`, `loading`) sem nenhum fake escrito à mão, e um endpoint HTTP responde pela fixture.
+
 ### P3. Fluxos estáticos (cerca de 1 semana)
 
 - `@MorphixFlow('Checkout', steps: [...])`, manifest `flows[]`, validação no `doctor`.
@@ -136,11 +173,12 @@ Enquanto não houver resposta, vale o padrão recomendado.
 | 2 | Fluxo v1 é um **storyboard de estados** (sem navegação real), deixando o interativo para o P5? | Sim. |
 | 3 | O gate de acessibilidade começa em `warn` e só `block` **em regressão vs Base**? | Sim. |
 | 4 | Componente **novo** (sem Base) bloqueia a PR ou só avisa? | Só avisa; o label de aprovação continua valendo. |
-| 5 | Mocks: **harness + costuras no código** (P2) primeiro, e stubs automáticos (P4) só se um time pedir? | Sim. |
+| 5 | Mocks: **harness + costuras** (P2), depois **mocks gerados a partir de `provides`** (P2b); stubs de plugin (P4) só se um time pedir? | Sim. |
+| 5b | O fake gerado devolve dados de exemplo pelo tipo, com cenários `ok/empty/error/loading` automáticos; aceitar que isso mostra aparência e não comportamento? | Sim. |
 | 6 | Qual gerenciador de estado/DI os apps de vocês usam (Bloc, Riverpod, Provider, GetIt)? Define quais receitas de harness escrever primeiro. | Bloc e Provider primeiro; Riverpod e GetIt em seguida. |
 | 7 | Por "annotations" você quis dizer **anotações Dart** (`@MorphixPage`, `@MorphixFlow`, `@MorphixHarness`, `a11y:` na `@Morphix`), como está aqui, ou também **anotações de revisão** dos revisores sobre o preview no Studio? | Anotações Dart; comentários de revisão ficam fora deste plano. |
 | 8 | Aceitar a promessa limitada de acessibilidade (árvore semântica e guidelines, sem leitor de tela real)? | Sim. |
 
 ## Ordem sugerida
 
-P0 → P1 em paralelo com P2 → P3 → P4 sob demanda → P5 só com demanda. A11y de componente (P1) entrega valor mesmo se páginas e fluxos demorarem, e o harness (P2) é pré-requisito de qualquer página real.
+P0 → P1 em paralelo com P2 → P2b → P3 → P4 sob demanda → P5 só com demanda. A11y de componente (P1) entrega valor mesmo se páginas e fluxos demorarem, e o harness (P2) é pré-requisito de qualquer página real.
