@@ -453,13 +453,63 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
   };
 }
 
+/** Scopes accepted by `--scope`; anything else falls back to `auto`. */
+export const DIFF_SCOPES = ['auto', 'changed', 'all', 'affected'];
+
+/** Normalizes a `--scope` value: unknown or empty values become `auto`. */
+export function normalizeScope(raw) {
+  const clean = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return DIFF_SCOPES.includes(clean) ? clean : 'auto';
+}
+
+/** Parses a comma-separated id list (`--components`, `--direct-components`), deduplicated, in order. */
+export function parseIdList(raw) {
+  if (typeof raw !== 'string') return [];
+  const out = [];
+  for (const part of raw.split(',')) {
+    const id = part.trim();
+    if (id && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
 /**
- * Resolves which component IDs should be visually diffed based on scope (`auto`, `changed`, `all`).
+ * Change threshold (in %) for a component: components changed in git and the
+ * structural dependents from the impact graph (`--direct-components`) use
+ * `minDiffPercent`; every other component uses the higher indirect threshold.
+ */
+export function diffThresholdFor(
+  componentId,
+  { gitChangedIds = [], directIds = [], minDiffPercent = 0.01, indirectMinDiffPercent = 0.15 } = {},
+) {
+  const direct = toSet(gitChangedIds).has(componentId) || toSet(directIds).has(componentId);
+  return direct ? minDiffPercent : indirectMinDiffPercent;
+}
+
+function toSet(ids) {
+  return ids instanceof Set
+    ? ids
+    : new Set((ids ?? []).map((id) => String(id).trim()).filter(Boolean));
+}
+
+/**
+ * Resolves which component IDs should be visually diffed based on scope
+ * (`auto`, `changed`, `all`, `affected`).
+ *
+ * - `all`: every component.
+ * - `auto`: every component up to `maxStories`; above it, the components
+ *   changed in git, the structural dependents (`directIds`) and the added or
+ *   removed ones; with none of those, an alphabetical cut at `maxStories`.
+ * - `changed`: only git-changed plus added or removed components.
+ * - `affected` (impact graph): exactly git-changed + `directIds` + added or
+ *   removed components, with no story cap and no alphabetical cut. An empty
+ *   result is valid (nothing to compare).
  */
 export function resolveTargetComponentIds({
   baseManifest,
   headManifest,
   gitChangedIds = [],
+  directIds = [],
   scope = 'auto',
   maxStories = 40,
 }) {
@@ -499,17 +549,18 @@ export function resolveTargetComponentIds({
     return allIds;
   }
 
-  const gitSet = new Set(
-    (gitChangedIds ?? []).map((id) => String(id).trim()).filter(Boolean),
-  );
+  const gitSet = toSet(gitChangedIds);
+  // `changed` keeps its meaning (only what git touched); the graph only
+  // widens `auto` (above the cap) and `affected`.
+  const directSet = scope === 'changed' ? new Set() : toSet(directIds);
   const targeted = allIds.filter((cid) => {
-    if (gitSet.has(cid)) return true;
+    if (gitSet.has(cid) || directSet.has(cid)) return true;
     const inBase = baseById.has(cid);
     const inHead = headById.has(cid);
     return !inBase || !inHead;
   });
 
-  if (targeted.length > 0) {
+  if (scope === 'affected' || targeted.length > 0) {
     return targeted;
   }
 

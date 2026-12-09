@@ -4,7 +4,10 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 import {
   comparePngBuffers,
+  diffThresholdFor,
   extractBaseHref,
+  normalizeScope,
+  parseIdList,
   parseThemesList,
   resolveTargetComponentIds,
 } from './pixel-diff.mjs';
@@ -332,9 +335,7 @@ async function main() {
     process.exit(64);
   }
 
-  const scope = ['auto', 'changed', 'all'].includes(args.scope)
-    ? args.scope
-    : 'auto';
+  const scope = normalizeScope(args.scope);
   const maxStories = toNumber(args['max-stories'], 40);
   const width = toNumber(args.width, 600);
   const height = toNumber(args.height, 380);
@@ -352,11 +353,11 @@ async function main() {
   );
   const settleMs = toNumber(args['settle-ms'], 300);
 
-  const gitChangedIds = (args.components || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const gitChangedIds = parseIdList(args.components);
   const gitChangedSet = new Set(gitChangedIds);
+  // Structural dependents from the impact graph: same threshold as the
+  // git-changed components, and the target list of `--scope affected`.
+  const directIds = parseIdList(args['direct-components']);
 
   const baseManifestPath = path.join(baseDir, 'morphix_manifest.json');
   const headManifestPath = path.join(headDir, 'morphix_manifest.json');
@@ -380,6 +381,7 @@ async function main() {
     baseManifest,
     headManifest,
     gitChangedIds,
+    directIds,
     scope,
     maxStories,
   });
@@ -492,9 +494,12 @@ async function main() {
       let compMaxContentDiff = 0;
       let compChangedStories = 0;
       const isGitChanged = gitChangedSet.has(cid);
-      const effThreshold = isGitChanged
-        ? minDiffPercent
-        : indirectMinDiffPercent;
+      const effThreshold = diffThresholdFor(cid, {
+        gitChangedIds: gitChangedSet,
+        directIds,
+        minDiffPercent,
+        indirectMinDiffPercent,
+      });
 
       for (const sid of orderedStoryIds) {
         totalStoriesCount += 1;
@@ -756,6 +761,7 @@ async function main() {
         args['head-branch'] || headManifest.build?.branch || 'head',
       headSlug: args['head-slug'] || headManifest.build?.branchSlug || 'head',
       headSha: args['head-sha'] || headManifest.build?.shortSha || '',
+      scope,
       viewport: { width, height },
       scale,
       theme: primaryTheme,

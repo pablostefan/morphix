@@ -1,6 +1,6 @@
 # Planos do Morphix
 
-Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **F0, G1, G1.5 e o M1 do contexto de IA estão implementados, pendentes de validação em PR; o resto não.**
+Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **F0, G1, G1.5, o núcleo do G2 e o M1 do contexto de IA estão implementados, pendentes de validação em PR; o resto não.**
 
 Quem implementa e com qual modelo está em [execution.md](execution.md) (Opus decide e revisa, Sonnet implementa, Haiku procura e documenta; subagentes em `.claude/agents/`).
 
@@ -11,7 +11,7 @@ Leia primeiro [shared-foundation.md](shared-foundation.md): os três planos escr
 | Plano | Arquivo | Estado | Próximo passo | Doc original |
 | --- | --- | --- | --- | --- |
 | Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Implementado (F0), pendente de validação em PR | Fase G0 / A0 | (novo, nasceu da auditoria) |
-| Grafo de impacto | [impact-graph.md](impact-graph.md) | G1 e G1.5 implementados, pendentes de validação em PR (próximo: G2; para a IA, o próximo é A0); G0 concluído (no-go para dartograph como motor, ver "Resultado do G0") | Fase G1 (`package:analyzer` direto) | [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw) |
+| Grafo de impacto | [impact-graph.md](impact-graph.md) | G1 e G1.5 implementados, pendentes de validação em PR; G2 com núcleo implementado (runner `scope: affected`, cruzamento, Mermaid, lógica do Studio), faltam as tarefas S-A, S-B, S-C e H (ver "Detalhes fixados na implementação do G2"); para a IA, o próximo é A0; G0 concluído (no-go para dartograph como motor, ver "Resultado do G0") | Fase G1 (`package:analyzer` direto) | [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw) |
 | Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | M1 (MCP somente leitura) e A0 (explicação determinística, `ai.enabled: true`) implementados, pendentes de validação em PR (aceite do A0: cinco PRs de teste no playground ainda por fazer); A0.5 (triagem intencional/revisar) e A0.6 (checagem de tokens) com núcleo implementado, faltando ligação na CI, config e docs; resto planejado | A0.5/A0.6 (briefings S-A, S-B, H), depois A1 | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
 | Comparação com Figma | [figma-comparison.md](figma-comparison.md) | **Estacionado pelo Pablo** (lembrete para decidir) | Não iniciar sem ok do Pablo | [Claude Doc](https://claude.ai/artifact/4iJSnhjPG8zkevey611bYd) |
 

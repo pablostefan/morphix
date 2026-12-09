@@ -233,9 +233,21 @@ export interface FigmaAxisSummary extends ReviewAxisSummary {
   warnings?: number;
 }
 
+/** `axes.impact` of morphix-review.json; the G2 counters exist only when the visual diff ran. */
+export interface ImpactAxisSummary extends ReviewAxisSummary {
+  changed?: number;
+  dependents?: number;
+  global?: boolean;
+  baseAvailable?: boolean;
+  visuallyConfirmed?: number;
+  visuallySame?: number;
+  unverified?: number;
+  unexpected?: number;
+}
+
 export interface ReviewAxes {
   visual?: VisualAxisSummary;
-  impact?: ReviewAxisSummary;
+  impact?: ImpactAxisSummary;
   explain?: ReviewAxisSummary;
   figma?: FigmaAxisSummary;
 }
@@ -318,7 +330,8 @@ export interface MorphixGraph {
 
 export type ImpactChange = 'added' | 'modified' | 'removed' | 'file';
 
-export type ImpactRole = 'changed' | 'dependent' | 'global';
+/** `none` (G2): outside the impact set, written only with `visual: 'unexpected'`. */
+export type ImpactRole = 'changed' | 'dependent' | 'global' | 'none';
 
 /** G2 cross-check between the structural impact and the pixel diff. */
 export type ImpactVisual = 'changed' | 'same' | 'unverified' | 'unexpected';
@@ -360,6 +373,8 @@ export interface ComponentImpact {
   depth?: number;
   uncertain?: boolean;
   visual?: ImpactVisual;
+  /** Only on `changed` components of morphix-review.json: the components that depend on it. */
+  dependents?: string[];
 }
 
 export interface MorphixImpact {

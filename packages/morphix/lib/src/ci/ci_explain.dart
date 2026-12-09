@@ -16,6 +16,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'ci_diff.dart';
+import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_report.dart';
 import 'ci_review.dart';
@@ -1443,11 +1444,8 @@ ExplainResult explainChanges({
         ? ic.path
         : const <String>[];
     final stories = _storyFacts(visual, comp);
-    final role =
-        ic?.role ??
-        (impact != null && impact.globals.any((g) => g.components.contains(id))
-            ? ImpactRoles.global
-            : null);
+    // Same membership rule as the G2 cross-check (`visual: unexpected`).
+    final role = impact == null ? null : impactRoleOf(impact, id);
     final triage = triageComponent(
       outcome: outcome,
       visualStatus: status,

@@ -152,6 +152,13 @@ enum MorphixCiCode {
     'The Base graph is not available; the structural graph of the Head is '
         'used.',
     'Run Morphix on the default branch so its graph is published.',
+  ),
+  affectedScopeFallback(
+    'MX-803',
+    '`diff.scope: affected` needs the impact graph; the visual diff ran with '
+        '`auto` instead.',
+    'Enable `graph` in morphix.yaml, or check the MX-801 note of the graph '
+        'step.',
   );
 
   const MorphixCiCode(this.code, this.title, this.fix);

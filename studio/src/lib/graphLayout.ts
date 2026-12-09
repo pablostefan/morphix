@@ -626,10 +626,11 @@ export function prOverlay(
   const primaryNodes = componentNodes(index);
   const fromSymbols = new Set(status.keys());
   for (const [componentId, value] of componentEntries) {
-    const s = componentStatus(value);
+    // `none`: outside the impact set, only carries `visual: unexpected` (G2).
+    const s = value.role === 'none' ? null : componentStatus(value);
     for (const nodeId of primaryNodes.get(componentId) ?? []) {
       // Symbol-level data from impact.json is more precise than the component summary.
-      if (!fromSymbols.has(nodeId)) set(status, nodeId, s);
+      if (s && !fromSymbols.has(nodeId)) set(status, nodeId, s);
       if (value.visual) visual.set(nodeId, value.visual);
     }
   }
@@ -643,13 +644,13 @@ function isImpact(value: unknown): value is ComponentImpact {
   return (
     typeof value === 'object' &&
     value !== null &&
-    ['changed', 'dependent', 'global'].includes((value as ComponentImpact).role)
+    ['changed', 'dependent', 'global', 'none'].includes((value as ComponentImpact).role)
   );
 }
 
 function componentStatus(value: ComponentImpact): PrStatus {
   if (value.role === 'dependent' && value.uncertain) return 'uncertain';
-  return value.role;
+  return value.role === 'none' ? 'dependent' : value.role;
 }
 
 /** Nodes that stand for a manifest component: its widgets, else its other non-story nodes. */

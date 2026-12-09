@@ -69,6 +69,7 @@ class DiffConfig {
     this.approvalLabel = 'morphix-approved',
     this.scope = 'auto',
     this.baseBuild = 'auto',
+    this.affectedOnGlobal = 'all',
   });
 
   final bool enabled;
@@ -85,13 +86,20 @@ class DiffConfig {
   final bool failOnChanges;
   final String approvalLabel;
 
-  /// `auto`, `changed` or `all`.
+  /// `auto`, `changed`, `all` or `affected` (needs `graph.enabled`; without
+  /// the impact graph the CI falls back to `auto` with MX-803).
   final String scope;
 
   /// How the Base build is obtained: `published` (from the preview target),
   /// `local` (build the base commit in a git worktree) or `auto` (published,
   /// falling back to local).
   final String baseBuild;
+
+  /// What `scope: affected` compares when a global node (theme,
+  /// `graph.globals`) changed or is reached: `all` (every component, the
+  /// default: the theme reaches widgets that never call `Theme.of`) or
+  /// `readers` (only the components the graph links to the global).
+  final String affectedOnGlobal;
 }
 
 /// Impact graph axis (docs/plans/impact-graph.md).
@@ -111,7 +119,8 @@ class GraphConfig {
   /// Extra declaration names (or ids) treated as global nodes.
   final List<String> globals;
 
-  /// `auto`, `always` or `never`. Read and validated only; used in G2.
+  /// `auto` (GitHub and GitLab), `always` or `never`: whether the Impact
+  /// block of the PR comment carries a Mermaid diagram.
   final String commentMermaid;
 }
 
@@ -292,8 +301,10 @@ class MorphixCiConfig {
         scope: switch (_str(diff['scope'], 'auto')) {
           'changed' => 'changed',
           'all' => 'all',
+          'affected' => 'affected',
           _ => 'auto',
         },
+        affectedOnGlobal: _affectedOnGlobal(diff['affected_on_global']),
         baseBuild: switch (_str(diff['base_build'], 'auto')) {
           'published' => 'published',
           'local' => 'local',
@@ -357,6 +368,17 @@ bool _axisEnabled(Object? block, String key) {
       detail: '$key.enabled "$raw" must be true or false.',
     ),
   };
+}
+
+String _affectedOnGlobal(Object? value) {
+  final raw = _str(value, 'all').toLowerCase();
+  if (raw != 'all' && raw != 'readers') {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'diff.affected_on_global "$raw" must be all or readers.',
+    );
+  }
+  return raw;
 }
 
 GraphConfig _graphConfig(Object? block) {
