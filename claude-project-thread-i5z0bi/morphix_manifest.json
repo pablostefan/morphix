@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/project-thread-i5z0bi",
     "branchSlug": "claude-project-thread-i5z0bi",
-    "sha": "23ec74e02bb38a267d6f6f43bbf0af229147f23c",
-    "shortSha": "23ec74e02bb3",
-    "builtAt": "2026-12-08T18:35:27Z"
+    "sha": "838a6120de48e2f32e8a4b83314ed3b2ffc5a656",
+    "shortSha": "838a6120de48",
+    "builtAt": "2026-12-09T01:18:28Z"
   }
 }

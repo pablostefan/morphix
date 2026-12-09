@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "sha": "23ec74e02bb38a267d6f6f43bbf0af229147f23c",
-  "baseSha": "3aa6a339a6a58af8a40d985dfcbebf7a09f3d2a7",
+  "sha": "838a6120de48e2f32e8a4b83314ed3b2ffc5a656",
+  "baseSha": "7190c4864d2b4d01e24940934badb80176b745a0",
   "axes": {
     "visual": {
       "enabled": true,
       "changedComponents": 2,
-      "changedStories": 7,
+      "changedStories": 8,
       "totalStories": 15,
-      "maxPercent": 77.12
+      "maxPercent": 85.28
     },
     "impact": {
       "enabled": true,
@@ -21,7 +21,9 @@
       "enabled": false
     },
     "explain": {
-      "enabled": false
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 2
     }
   },
   "components": {
@@ -29,7 +31,7 @@
       "change": "modified",
       "visual": {
         "status": "changed",
-        "maxContentDiffPercent": 77.12
+        "maxContentDiffPercent": 85.28
       },
       "impact": {
         "role": "changed",
@@ -42,14 +44,18 @@
           "ds_card"
         ]
       },
-      "explain": null,
+      "explain": {
+        "verdict": "unknown",
+        "confidence": "high",
+        "headline": "shape added: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(DsRadius.… in ds_theme.dart:12 (+4 more)"
+      },
       "figma": null
     },
     "ds_card": {
       "change": "modified",
       "visual": {
         "status": "changed",
-        "maxContentDiffPercent": 14.21
+        "maxContentDiffPercent": 15.29
       },
       "impact": {
         "role": "dependent",
@@ -63,7 +69,11 @@
         ],
         "depth": 1
       },
-      "explain": null,
+      "explain": {
+        "verdict": "unknown",
+        "confidence": "high",
+        "headline": "shape added: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(DsRadius.… in ds_theme.dart:12 (+1 more)"
+      },
       "figma": null
     },
     "ds_badge": {
