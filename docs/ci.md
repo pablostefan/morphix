@@ -723,10 +723,11 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 | MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
+| MX-901 | A leitura de VoiceOver (`morphix a11y`) falhou | Veja o log do teste; rode `flutter test test/morphix_a11y_test.dart` em `.dart_tool/morphix/catalog` |
 
 `MX-305` e `MX-306` são avisos da publicação: viram nota no comentário (ou no resumo do job) e nunca mudam o status da PR nem derrubam o diff visual.
 
-Os códigos `MX-25x` (fuzz de knobs), `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (fuzz, Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` e o `MX-252` (este com `fuzz.gate: block`) mudam o status da PR.
+Os códigos `MX-25x` (fuzz de knobs), `MX-6xx`, `MX-7xx`, `MX-8xx` e `MX-9xx` são dos eixos opcionais (fuzz, Figma, IA, grafo, acessibilidade). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` e o `MX-252` (este com `fuzz.gate: block`) mudam o status da PR.
 
 ## Saídas do job
 
@@ -818,3 +819,27 @@ Com `fuzz.enabled: true`, o preview do Head também publica `morphix-fuzz/fuzz.j
 - A IA (A1) só reescreve o texto determinístico, sem imagens (`ai.images` ainda não é usado). O `/morphix explain` é só GitHub; no Azure e no GitLab a IA roda só com `mode: auto`.
 - O modelo padrão não está fixado: o custo real por PR ainda não foi medido. O aceite do A1 com chave real ainda não foi feito.
 - O `morphix_mcp` já lê o `explain.json` (A1.5).
+
+
+## Acessibilidade: leitura de VoiceOver (`morphix a11y`)
+
+Fatia VO-1 do plano [pages-flows-a11y.md](plans/pages-flows-a11y.md). Roda localmente, sem PR e sem gate:
+
+```bash
+dart run morphix a11y [--component ds_button] [--text-scale 2] [--lang pt|en] [--fail-on-findings]
+```
+
+Cada story é renderizada com semântica ligada, em Light, com texto 1x e 2x ("Larger Text" do iOS), e o Morphix lê a **travessia de acessibilidade** do Flutter, a mesma ordem de paradas do VoiceOver. A saída tem, por story, o **roteiro de leitura** numerado ("1. Pagar, botão") e os achados:
+
+| Achado | Quando |
+| --- | --- |
+| `missing_label` | elemento tocável ou campo sem rótulo nem valor |
+| `image_unlabeled` | imagem sem rótulo (rotule ou use `ExcludeSemantics`) |
+| `redundant_role` | o rótulo repete o papel ("Botão Pagar") |
+| `duplicate_label` | vários elementos tocáveis lidos com o mesmo rótulo |
+| `reading_order` | a leitura volta para cima ou para trás na linha (considera RTL) |
+| `touch_target` | área de toque menor que 44x44 pt |
+| `offscreen` | com texto grande, o elemento sai da tela |
+| `nothing_read` | a story não expõe nenhum elemento acessível |
+
+O relatório completo vai para `.morphix/a11y.json`. **É uma simulação** a partir da árvore semântica do Flutter: não cobre gestos, rotor, verbosidade de dicas nem anúncios, e não substitui testar com o VoiceOver em um aparelho.

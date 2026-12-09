@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:morphix/src/a11y/a11y_runner.dart';
 import 'package:morphix/src/ci/ci_command.dart';
 import 'package:morphix/src/ci/ci_config.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
+import 'package:morphix/src/ci/ci_process.dart';
 import 'package:morphix/src/generator/morphix_doctor.dart';
 import 'package:morphix/src/generator/morphix_generator.dart';
 import 'package:morphix/src/generator/morphix_hidden_catalog.dart';
@@ -27,6 +29,8 @@ Future<void> main(List<String> args) async {
       _handleDoctor(rest);
     case 'serve':
       _handleServe(rest);
+    case 'a11y':
+      await _handleA11y(rest);
     case 'ci':
       exit(await runCiCommand(rest));
     default:
@@ -107,6 +111,64 @@ Future<void> _handleServe(List<String> args) async {
     runInShell: Platform.isWindows,
   );
   exit(await process.exitCode);
+}
+
+/// `dart run morphix a11y`: reads every story the way VoiceOver would
+/// (docs/plans/pages-flows-a11y.md, P1-VO) and prints the reading script and
+/// the findings. Writes `.morphix/a11y.json`. Never fails because of
+/// findings; `--fail-on-findings` makes it exit 1.
+Future<void> _handleA11y(List<String> args) async {
+  var lang = 'pt';
+  final components = <String>[];
+  final scales = <double>[];
+  final failOnFindings = args.contains('--fail-on-findings');
+  final dirPath = _parseDir(
+    'a11y',
+    args.where((a) => a != '--fail-on-findings').toList(),
+    {
+      '--lang': (v) => lang = v == 'en' ? 'en' : 'pt',
+      '--component': components.add,
+      '--text-scale': (v) {
+        final n = double.tryParse(v);
+        if (n == null || n < 0.5 || n > 3) {
+          stderr.writeln('--text-scale deve ser um numero entre 0.5 e 3.');
+          exit(64);
+        }
+        scales.add(n);
+      },
+    },
+  );
+
+  final config = _configFor(dirPath);
+  final catalog = _materialize(config);
+  stdout.writeln(
+    'Catalogo gerado (${catalog.result.components.length} componente(s)). '
+    'Lendo as stories como o VoiceOver...',
+  );
+  try {
+    await runStreaming(
+      'flutter',
+      ['pub', 'get'],
+      workingDirectory: catalog.dir.path,
+      failCode: MorphixCiCode.a11yFailed,
+    );
+    final result = await runA11y(
+      catalogPath: catalog.dir.path,
+      components: components.isEmpty ? null : components,
+      textScales: scales.isEmpty ? a11yDefaultTextScales : scales,
+    );
+    stdout.write(formatA11yReport(result, lang: lang));
+    final out = File('${config.rootDir}/.morphix/a11y.json');
+    out.parent.createSync(recursive: true);
+    out.writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert(result.toJson(lang: lang)),
+    );
+    stdout.writeln('Relatorio completo em ${out.path}');
+    if (failOnFindings && result.findingCount > 0) exit(1);
+  } on MorphixCiError catch (e) {
+    stderr.writeln('Erro: ${e.message}');
+    exit(1);
+  }
 }
 
 void _handleInit(List<String> args) {
@@ -259,6 +321,13 @@ Uso:
         --ci <github|azure|gitlab|none>  CI do time (padrao: detectada pelo repo)
         --with-example            Cria lib/main.dart e um widget SampleButton com @Morphix
         --force                   Sobrescreve arquivos existentes
+
+  dart run morphix a11y [--dir <caminho>] [--component <id>] [--text-scale <n>]
+                        [--lang pt|en] [--fail-on-findings]
+      Le cada story como o VoiceOver leria (arvore semantica do Flutter, na
+      ordem de leitura), imprime o roteiro e os achados (rotulo ausente, ordem,
+      area de toque, texto grande...) e grava .morphix/a11y.json. E uma
+      simulacao: nao substitui testar com o VoiceOver em um aparelho.
 
   dart run morphix doctor [--dir <caminho>] [--config <arquivo>] [--json]
       Diagnostica morphix.yaml, o pacote com o Morphix, as anotacoes e a CI.

@@ -46,6 +46,13 @@ jobs:
             echo "::endgroup::"
           done
           (cd morphix_design_system && dart run morphix generate)
+      - name: VoiceOver reading (morphix a11y)
+        shell: bash
+        working-directory: morphix_design_system
+        run: |
+          set -euo pipefail
+          dart run morphix a11y
+          test -s ../.morphix/a11y.json || test -s .morphix/a11y.json
       - name: Analyze and test (morphix_graph)
         shell: bash
         working-directory: packages/morphix_graph
