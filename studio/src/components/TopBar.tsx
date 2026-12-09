@@ -7,6 +7,7 @@ import {
   HelpCircle,
   Link2,
   Moon,
+  Network,
   PanelLeft,
   RefreshCw,
   Sun,
@@ -160,6 +161,16 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             {t('Catalog')}
           </button>
+          <button
+            id="view-tab-graph"
+            type="button"
+            className={`view-tab ${view === 'graph' ? 'active' : ''}`}
+            title={t('Dependency graph (G)')}
+            onClick={() => onChangeView('graph')}
+          >
+            <Network size={14} />
+            {t('Graph')}
+          </button>
         </nav>
 
         {view === 'compare' && prNumber && (
@@ -230,7 +241,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <BranchPicker
               id="select-catalog-branch"
               role="head"
-              label={t('Catalog')}
+              label={view === 'graph' ? t('Graph') : t('Catalog')}
               value={headBranch}
               version={headVersion}
               branches={branches}

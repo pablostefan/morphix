@@ -1,6 +1,6 @@
 # Grafo de impacto
 
-**Estado:** G0 feito (dartograph no-go). G1 implementado, pendente de validação em PR (próximo: G1.5/G2; para a IA, o próximo é A0). Auditado contra o código em 08/12/2026.
+**Estado:** G0 feito (dartograph no-go). G1 implementado, pendente de validação em PR. G1.5 implementado, pendente de validação em PR (próximo: G2; para a IA, o próximo é A0). Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0).
 **Alimenta:** [ai-pr-context.md](ai-pr-context.md) (causa da mudança e arquivos do diff).
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw).
@@ -113,7 +113,7 @@ Uma página própria no Studio para ver a estrutura do design system, não só o
   - filtro por tipo de nó e por profundidade.
 - **Sobreposição de PR:** abrindo a página a partir de uma comparação (`?view=graph&compare=1&head=<slug>`), os nós alterados ficam em destaque e os dependentes ganham cor por status visual (mudou, igual, sem story). É a mesma informação do bloco do comentário, em forma de grafo.
 - **Painel de saúde:** componentes sem story (cobertura), componentes sem uso, ciclos, e os tokens mais usados. Tudo sai do mesmo `graph.json`.
-- **Implementação:** [React Flow (`@xyflow/react`)](https://reactflow.dev/) para desenhar e [elkjs](https://github.com/kieler/elkjs) para o layout em camadas, carregados sob demanda (lazy import) para não pesar o Studio de quem não abre a página. Arquivos: `studio/src/components/GraphView.tsx`, `studio/src/lib/graphLayout.ts`, `studio/src/lib/manifestLoader.ts` (`fetchGraph`), `studio/src/types/morphix.ts`.
+- **Implementação:** SVG próprio com layout em camadas em `studio/src/lib/graphLayout.ts` (bandas por tipo de nó, profundidade por caminho mais longo dentro da banda com ciclos colapsados, ordenação por baricentro, colunas altas quebradas em subcolunas), sem dependência nova; `GraphView` carregado sob demanda (`React.lazy`), para não pesar o Studio de quem não abre a página. O grafo já tem direção natural por tipo, então um layout em camadas simples basta; React Flow + elkjs somariam centenas de kB (o elkjs é o maior) para o mesmo resultado, e 200+ nós são desenhados em SVG sem problema. Arquivos: `studio/src/components/GraphView.tsx`, `studio/src/lib/graphLayout.ts`, `studio/src/lib/manifestLoader.ts` (`fetchGraph`), `studio/src/types/morphix.ts`.
 - **Fase:** G1.5, logo depois do G1 (só precisa do `graph.json`). **Aceite:** no playground, a página mostra os 10 componentes e os tokens em camadas, clicar em `DsSpacing` destaca quem consome o token, e um DS de 200 nós abre em menos de 2 s.
 
 ## Mudanças de schema
@@ -287,6 +287,17 @@ Onde acertou e onde errou:
 ### G1.5. Página Graph no Studio (3 a 5 dias)
 
 Ver "Página Graph no Studio" acima. **Testes:** vitest para `graphLayout.ts` (camadas e destaque do raio de explosão) e para `fetchGraph` devolvendo `null` em preview sem grafo.
+
+Detalhes fixados na implementação do G1.5:
+
+- A aresta é desenhada do lado da dependência (esquerda) para o dependente (direita).
+- O raio de explosão não atravessa nós `global` por padrão (mesma regra do `morphix_graph impact`); o botão "Através do tema" liga a travessia.
+- Caminho incerto só aparece quando não há caminho certo.
+- No overlay da PR, `global` vence `changed`, que vence `dependent`, que vence `uncertain`.
+- O dado por símbolo do `impact.json` vence o resumo por componente do `morphix-review.json`.
+- O `impact.json` é normalizado ao carregar (listas ausentes viram vazias, itens sem `id` são descartados), então um arquivo malformado nunca derruba a página.
+- O painel de saúde também lista componentes sem stories e componentes que só stories usam.
+- O "Ajustar" nunca reduz abaixo de 0,7 de zoom (grafo largo fica alinhado à esquerda); focar um nó leva o zoom a pelo menos 1.
 
 ### G2. Cruzamento visual e `scope: affected` (cerca de 1 semana)
 

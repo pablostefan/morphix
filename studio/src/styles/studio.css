@@ -2854,3 +2854,12 @@ select:focus:not(:focus-visible) {
 .diff-region-crop { margin: 0; }
 .diff-region-crop figcaption { font-size: 11px; opacity: 0.7; margin-bottom: 4px; }
 .diff-region-crop > div { border: 1px solid var(--border-strong); border-radius: 4px; background-repeat: no-repeat; }
+
+.graph-loading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
