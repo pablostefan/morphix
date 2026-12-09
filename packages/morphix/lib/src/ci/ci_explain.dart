@@ -15,7 +15,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'ai/narrate.dart';
 import 'ci_diff.dart';
+import 'ci_errors.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_report.dart';
@@ -409,6 +411,27 @@ String redactSecrets(String value, {String? name}) {
     return redactedValue;
   }
   return value;
+}
+
+/// String literal assigned to a secret-looking name on one line:
+/// `apiKey = 'x'`, `password: "x"`, `"clientSecret": "x"`.
+final _secretAssignment = RegExp(
+  r'''([A-Za-z_][A-Za-z0-9_]*)(["']?\s*[:=]\s*r?)(['"])((?:\\.|(?!\3).)*)\3''',
+);
+
+/// [text] (a source line, a log message) with every secret-shaped value of
+/// [redactSecrets] replaced by [redactedValue]: credential patterns anywhere
+/// in the text, and string literals assigned to secret-looking names. Used
+/// on every diff line before it is sent to an AI provider.
+String redactSecretsInText(String text) {
+  if (text.isEmpty) return text;
+  var out = text.replaceAll(_secretPattern, redactedValue);
+  out = out.replaceAllMapped(_secretAssignment, (m) {
+    final name = m.group(1)!;
+    if (!_secretName.hasMatch(name)) return m.group(0)!;
+    return '$name${m.group(2)}${m.group(3)}$redactedValue${m.group(3)}';
+  });
+  return out;
 }
 
 /// Reads the literal Base → Head values from the diff of one file.
@@ -1285,6 +1308,7 @@ class ExplainResult {
     required this.evidence,
     required this.components,
     this.tokenCheck,
+    this.ai,
   });
 
   final String sha;
@@ -1298,26 +1322,90 @@ class ExplainResult {
   /// Null when the token check did not run.
   final TokenCheckResult? tokenCheck;
 
+  /// AI narration (A1). Null when no provider ran: then every output is
+  /// exactly the deterministic one.
+  final AiExplainResult? ai;
+
+  /// Same result with the AI narration merged in.
+  ExplainResult withAi(AiExplainResult? ai) => ExplainResult(
+    sha: sha,
+    baseSha: baseSha,
+    evidence: evidence,
+    components: components,
+    tokenCheck: tokenCheck,
+    ai: ai,
+  );
+
+  bool get narrated => ai?.hasNarrations ?? false;
+
+  /// Validated narration of [id], or null (deterministic text).
+  AiNarration? narrationOf(String id) => ai?.narrations[id];
+
+  String get _mode => narrated ? 'ai' : 'deterministic';
+
   /// `axes.explain` of `morphix-review.json`.
   ReviewAxis reviewAxis() => ReviewAxis(
     enabled: true,
-    data: {'mode': 'deterministic', 'components': components.length},
+    data: {'mode': _mode, 'components': components.length},
   );
 
-  /// `components.<id>.explain` of `morphix-review.json`.
+  /// `components.<id>.explain` of `morphix-review.json`. The verdict and the
+  /// confidence stay deterministic; a narration only replaces the headline.
   Map<String, Map<String, Object?>> reviewComponents() => {
-    for (final c in components) c.id: c.toReviewJson(),
+    for (final c in components)
+      c.id: {
+        ...c.toReviewJson(),
+        if (narrationOf(c.id) case final n?) 'headline': n.headline,
+      },
   };
 
   /// Contents of `morphix-explain/explain.json`.
-  Map<String, Object?> toJson() => {
-    'schemaVersion': explainSchemaVersion,
-    'sha': sha,
-    'baseSha': baseSha,
-    'mode': 'deterministic',
-    'evidence': evidence,
-    'components': {for (final c in components) c.id: c.toJson()},
-    if (tokenCheck != null) 'tokenCheck': tokenCheck!.toJson(),
+  Map<String, Object?> toJson() {
+    final a = ai;
+    return {
+      'schemaVersion': explainSchemaVersion,
+      'sha': sha,
+      'baseSha': baseSha,
+      'mode': _mode,
+      if (a != null) ...{
+        'provider': a.provider,
+        'model': a.model,
+        'usage': {
+          'inputTokens': a.inputTokens,
+          'outputTokens': a.outputTokens,
+        },
+        'ai': {
+          'narrated': a.narrations.length,
+          if (a.discarded.isNotEmpty) 'discarded': a.discarded,
+          if (a.cut.isNotEmpty) 'cut': a.cut,
+        },
+      },
+      'evidence': evidence,
+      'components': {
+        for (final c in components) c.id: _componentJson(c, narrationOf(c.id)),
+      },
+      if (tokenCheck != null) 'tokenCheck': tokenCheck!.toJson(),
+    };
+  }
+}
+
+/// The component entry of `explain.json`; a narration replaces `headline`,
+/// `causes`, `affects` and `note`, and the deterministic headline moves to
+/// `deterministic.headline`.
+Map<String, Object?> _componentJson(ComponentExplanation c, AiNarration? n) {
+  final json = c.toJson();
+  if (n == null) return json;
+  return {
+    ...json,
+    'headline': n.headline,
+    'causes': [for (final cause in n.causes) cause.toJson()],
+    'affects': n.affects,
+    'note': n.note,
+    'narration': 'ai',
+    'deterministic': {
+      ...(json['deterministic'] as Map<String, Object?>),
+      'headline': c.headline,
+    },
   };
 }
 
@@ -1710,13 +1798,17 @@ CommentDetails? buildExplainDetails(ExplainResult? result) {
   final summary = quiet
       ? 'What changed in the code (no visual change$tail)'
       : 'What changed in the code ($n component${n == 1 ? '' : 's'}$tail)';
-  final entries = [for (final c in comps) _entry(c)];
+  final entries = [for (final c in comps) _entry(c, result.narrationOf(c.id))];
   final tokens = notes.isEmpty ? null : _tokenSection(notes);
-  final partial = comps.any((c) => c.partial)
+  final partialNote = comps.any((c) => c.partial)
       ? '_Partial evidence: without the impact graph only the files each '
             'component imports directly were read. Enable `graph` for the '
             'full path._'
       : null;
+  final aiNote = _aiFooter(result.ai);
+  final partial = partialNote == null && aiNote == null
+      ? null
+      : [?partialNote, ?aiNote].join('\n\n');
   return CommentDetails(
     block: CommentBlock.explain,
     summary: summary,
@@ -1725,7 +1817,55 @@ CommentDetails? buildExplainDetails(ExplainResult? result) {
   );
 }
 
-String _entry(ComponentExplanation c) {
+/// Footer of the block when a provider ran: model, usage, discarded.
+String? _aiFooter(AiExplainResult? ai) {
+  if (ai == null) return null;
+  final parts = [
+    '_AI reading by ${ai.provider} `${ai.model.replaceAll('`', "'")}`: '
+        'a suggestion written from the facts above; it never approves or '
+        'blocks. ${ai.inputTokens} input / ${ai.outputTokens} output '
+        'tokens._',
+    if (ai.discarded.isNotEmpty)
+      '_${ai.discarded.length} AI reading'
+          '${ai.discarded.length == 1 ? ' was' : 's were'} discarded '
+          '(${MorphixCiCode.aiOutputInvalid.code}): the deterministic text is '
+          'shown._',
+  ];
+  return parts.join(' ');
+}
+
+/// One line above the table when a provider narrated (slot `aiSummary` of
+/// `buildPrComment`); empty otherwise, which leaves the comment unchanged.
+String buildAiSummary(ExplainResult? result) {
+  if (result == null || !result.narrated) return '';
+  final narrated = [
+    for (final c in result.components)
+      if (result.narrationOf(c.id) case final n?) (c, n),
+  ];
+  final (c, n) = narrated.first;
+  final more = narrated.length > 1
+      ? ' (+${narrated.length - 1} more under "What changed in the code")'
+      : '';
+  return '**AI reading** (suggestion, never approves or blocks): '
+      '**${mdAiText(c.title)}**: ${mdAiText(n.headline)}$more';
+}
+
+/// The `Reading` column (slot `readingColumn` of `buildPrComment`): the
+/// narrated headline per component. Null (no column) without narrations.
+Map<String, String>? buildReadingColumn(ExplainResult? result) {
+  if (result == null || !result.narrated) return null;
+  return {
+    for (final c in result.components)
+      if (result.narrationOf(c.id) case final n?)
+        c.id: mdAiText(
+          n.headline.length > 60
+              ? '${n.headline.substring(0, 59)}…'
+              : n.headline,
+        ),
+  };
+}
+
+String _entry(ComponentExplanation c, [AiNarration? narration]) {
   final head = StringBuffer('**${c.title}** (`${c.id}`)');
   final facts = <String>[];
   if (c.visualStatus == null &&
@@ -1776,6 +1916,12 @@ String _entry(ComponentExplanation c) {
   final lines = <String>[head.toString()];
   final triage = _triageLine(c);
   if (triage != null) lines.add(triage);
+  if (narration != null) {
+    lines.add(
+      '- AI reading: ${mdAiText(narration.headline)}'
+      '${narration.note.isEmpty ? '' : '. ${mdAiText(narration.note)}'}',
+    );
+  }
   if (c.path.isNotEmpty) {
     lines.add('- Changed via ${c.path.map((v) => '`$v`').join(' → ')}');
   }

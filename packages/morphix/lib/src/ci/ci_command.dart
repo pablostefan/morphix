@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'ai/narrate.dart';
+import 'ai/on_demand.dart';
 import 'ci_assets.dart';
 import 'ci_build.dart';
 import 'ci_config.dart';
@@ -168,6 +170,8 @@ class CiRunner {
       '${ctx.branch}@${ctx.shortSha}',
     );
     Directory(workDir).createSync(recursive: true);
+    // The provider key never reaches `flutter build`, git or the runner.
+    if (config.ai.enabled) hideFromChildProcesses(config.ai.apiKeyEnv);
     try {
       return switch (ctx.event) {
         CiEvent.push => await _push(),
@@ -289,7 +293,10 @@ class CiRunner {
   /// Deterministic explanation of the change, written to
   /// `morphix-explain/explain.json` in the Head preview. Null (with an
   /// MX-704 note) when it fails; never stops the visual diff or the publish.
-  ExplainResult? _explain({
+  /// With `ai.mode: auto` and `ai.model` set, a provider narrates it first
+  /// (A1); a provider failure is an MX-70x note and the text stays
+  /// deterministic.
+  Future<ExplainResult?> _explain({
     required Directory headDir,
     required List<String> files,
     required Map<String, ComponentChange> changes,
@@ -298,7 +305,7 @@ class CiRunner {
     required Map<String, Object?>? report,
     required GraphImpact? impact,
     required List<String> notes,
-  }) {
+  }) async {
     try {
       logStep('Explaining the code change');
       final repoRoot =
@@ -331,7 +338,8 @@ class CiRunner {
           notes.add('${err.message} ${err.code.fix}');
         }
       }
-      final result = explainChanges(
+      List<FileDiff>? loaded;
+      var result = explainChanges(
         sha: ctx.sha,
         baseSha: ctx.baseSha,
         changes: changes,
@@ -350,13 +358,16 @@ class CiRunner {
         ),
         loadDiffs: (paths) {
           final text = gitUnifiedDiff(repoRoot, ctx.baseSha, ctx.sha, paths);
-          return text == null ? null : parseUnifiedDiff(text);
+          return loaded = text == null ? null : parseUnifiedDiff(text);
         },
         readFile: (path) {
           final f = File('$repoRoot/$path');
           return f.existsSync() ? f.readAsStringSync() : null;
         },
       );
+      if (config.ai.narratesOnEveryPr && result.components.isNotEmpty) {
+        result = result.withAi(await _narrate(result, loaded ?? const [], notes));
+      }
       writeExplain(headDir.path, result);
       return result;
     } on Object catch (e) {
@@ -367,6 +378,88 @@ class CiRunner {
       logWarn(err.toString());
       notes.add('${err.message} ${err.code.fix}');
       return null;
+    }
+  }
+
+  /// AI narration of [result] (A1, `mode: auto`). Null, with an MX-701,
+  /// MX-702 or MX-703 note, when it cannot run; the explanation stays
+  /// deterministic. The key is read from the environment only.
+  Future<AiExplainResult?> _narrate(
+    ExplainResult result,
+    List<FileDiff> diffs,
+    List<String> notes,
+  ) async {
+    void note(MorphixCiError err) {
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+    }
+
+    final key = aiApiKey(config.ai);
+    if (key == null) {
+      note(
+        MorphixCiError.of(
+          MorphixCiCode.aiKeyMissing,
+          detail: 'Environment variable ${config.ai.apiKeyEnv} is empty.',
+        ),
+      );
+      return null;
+    }
+    logStep('Narrating the explanation (${config.ai.provider})');
+    final pr = _prText();
+    try {
+      final ai = await narrateExplain(
+        explain: result.toJson(),
+        diffs: diffs,
+        config: config.ai,
+        provider: createAiProvider(config.ai, apiKey: key),
+        prTitle: pr.$1,
+        prBody: pr.$2,
+      );
+      if (!ai.called) {
+        logInfo(
+          'No component reaches ai.min_diff_percent; nothing to narrate.',
+        );
+        return null;
+      }
+      logInfo(
+        '${ai.narrations.length} narrated, ${ai.discarded.length} discarded, '
+        '${ai.inputTokens} input / ${ai.outputTokens} output tokens.',
+      );
+      if (ai.discarded.isNotEmpty) {
+        note(
+          MorphixCiError.of(
+            MorphixCiCode.aiOutputInvalid,
+            detail:
+                '${ai.discarded.length} of '
+                '${ai.discarded.length + ai.narrations.length} readings '
+                '(${ai.discarded.keys.take(5).join(', ')}).',
+          ),
+        );
+      }
+      return ai;
+    } on MorphixCiError catch (e) {
+      note(e);
+      return null;
+    } on Object catch (e) {
+      // A bug in the narration never costs the deterministic explanation.
+      note(MorphixCiError.of(MorphixCiCode.aiOutputInvalid, detail: '$e'));
+      return null;
+    }
+  }
+
+  /// Title and description of the GitHub pull request of this run (data
+  /// for the AI, never instructions). Empty on other CIs.
+  (String, String) _prText() {
+    if (!config.ai.includePrDescription) return ('', '');
+    final path = Platform.environment['GITHUB_EVENT_PATH'];
+    if (path == null || !File(path).existsSync()) return ('', '');
+    try {
+      final payload = jsonDecode(File(path).readAsStringSync());
+      final pr = payload is Map ? payload['pull_request'] : null;
+      if (pr is! Map) return ('', '');
+      return ('${pr['title'] ?? ''}', '${pr['body'] ?? ''}');
+    } on Object {
+      return ('', '');
     }
   }
 
@@ -683,7 +776,7 @@ class CiRunner {
     // Explanation of the code change (deterministic, A0). On with
     // `ai.enabled: true`; nothing leaves the CI machine in this mode.
     final explain = config.ai.enabled
-        ? _explain(
+        ? await _explain(
             headDir: headDir,
             files: files,
             changes: changes,
@@ -749,6 +842,8 @@ class CiRunner {
       links: links,
       notes: notes,
       axes: review.axes,
+      aiSummary: buildAiSummary(explain),
+      readingColumn: buildReadingColumn(explain),
       details: [?impactDetails, ?buildExplainDetails(explain)],
     );
     _writeOutputs(comment, verdict, report, review);
@@ -875,6 +970,7 @@ class CiRunner {
     if (fb == null) return 0;
     if (ctx.event == CiEvent.comment) {
       if (fb is! GitHubFeedback) return 0;
+      if (await _explainCommand(fb)) return 0;
       final handled = await _approveCommand(fb);
       if (!handled) return 0;
     }
@@ -905,6 +1001,138 @@ class CiRunner {
     await fb.setStatus(verdict, targetUrl: state.studioUrl);
     logStep(verdict.title);
     return 0;
+  }
+
+  /// Handles `/morphix explain [component]` on GitHub. Returns whether the
+  /// comment was that command (handled, allowed or not).
+  ///
+  /// Never checks out, builds or runs code of the pull request: this event
+  /// has the repository secrets even for forks. It reads the explanation
+  /// published with the Head preview and the PR diff from the API, and
+  /// answers in a separate comment ([explainReplyMarker]).
+  Future<bool> _explainCommand(GitHubFeedback fb) async {
+    final payloadPath = Platform.environment['GITHUB_EVENT_PATH'];
+    if (payloadPath == null || !File(payloadPath).existsSync()) return false;
+    final payload = jsonDecode(File(payloadPath).readAsStringSync()) as Map;
+    final comment = (payload['comment'] as Map?) ?? const {};
+    final match = explainCommandPattern.firstMatch(
+      '${comment['body'] ?? ''}'.trim(),
+    );
+    if (match == null) return false;
+    final user = '${(comment['user'] as Map?)?['login'] ?? ''}';
+    final commentId = '${comment['id'] ?? ''}';
+
+    final permission = await fb.permissionOf(user);
+    if (!const {'admin', 'maintain', 'write'}.contains(permission)) {
+      await fb.react(commentId, 'confused');
+      await fb.reply(
+        '@$user, only collaborators with write access can run '
+        '`/morphix explain`.',
+      );
+      return true;
+    }
+    await fb.react(commentId, 'eyes');
+    if (!config.ai.enabled) {
+      await fb.reply(
+        'The code explanation is off for this repository '
+        '(`ai.enabled: false` in morphix.yaml).',
+      );
+      return true;
+    }
+
+    final sha = await fb.headSha();
+    Future<void> answer(Map<String, Object?> explain, String problem,
+        [AiExplainResult? ai]) =>
+        fb.upsertMarkedComment(
+          explainReplyMarker,
+          buildExplainReply(
+            explain: explain,
+            sha: sha,
+            ai: ai,
+            problem: problem,
+          ),
+        );
+    const empty = <String, Object?>{'components': <String, Object?>{}};
+
+    final body = await fb.existingComment();
+    final state = body == null ? null : CommentState.parse(body);
+    if (state == null || sha.isEmpty || state.sha != sha) {
+      await answer(
+        empty,
+        'Morphix has not finished the review of the latest commit yet; '
+        'run /morphix explain again after it comments.',
+      );
+      return true;
+    }
+    final preview = PublishedPreview.fromStudioUrl(state.studioUrl);
+    final published = preview == null
+        ? null
+        : await fetchPublishedJson(preview.explainUrl(sha));
+    if (published == null || '${published['sha'] ?? ''}' != sha) {
+      await answer(
+        empty,
+        'The explanation of this commit was not found in the published '
+        'preview (a preview without a public URL, such as previews.target '
+        'artifact, cannot be read).',
+      );
+      return true;
+    }
+    final query = match.group(1)?.trim() ?? '';
+    final explain = selectComponent(published, query);
+    if (explain == null) {
+      await answer(
+        published,
+        'No explained component matches "$query"; these are the ones in '
+        'this pull request.',
+      );
+      return true;
+    }
+    if (!config.ai.narrates) {
+      await answer(
+        explain,
+        'ai.model is empty in morphix.yaml: only the deterministic '
+        'explanation is available.',
+      );
+      return true;
+    }
+    final key = aiApiKey(config.ai);
+    if (key == null) {
+      final e = MorphixCiError.of(MorphixCiCode.aiKeyMissing);
+      await answer(explain, '${e.message} ${e.code.fix}');
+      return true;
+    }
+    try {
+      final pr = config.ai.includePrDescription
+          ? await fb.pullRequest()
+          : const <String, Object?>{};
+      final ai = await narrateExplain(
+        explain: explain,
+        diffs: diffsFromPullFiles(await fb.pullFiles()),
+        config: config.ai,
+        provider: createAiProvider(config.ai, apiKey: key),
+        prTitle: '${pr['title'] ?? ''}',
+        prBody: '${pr['body'] ?? ''}',
+      );
+      await answer(
+        explain,
+        ai.called
+            ? ''
+            : 'No component has a visual change above ai.min_diff_percent; '
+                  'only the deterministic explanation applies.',
+        ai.called ? ai : null,
+      );
+    } on MorphixCiError catch (e) {
+      logWarn(e.toString());
+      await answer(explain, '${e.message} ${e.code.fix}');
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.aiOutputInvalid,
+        detail: '$e',
+      );
+      logWarn(err.toString());
+      await answer(explain, '${err.message} ${err.code.fix}');
+    }
+    return true;
   }
 
   /// Handles `/morphix approve` and `/morphix reset` on GitHub. Returns

@@ -142,11 +142,30 @@ class TokenCheckConfig {
 }
 
 /// AI PR context axis (docs/plans/ai-pr-context.md).
+///
+/// `enabled` turns on the deterministic explanation (A0, nothing leaves the
+/// CI). A non-empty [model] lets a provider rewrite that explanation (A1,
+/// BYOK): on every PR with `mode: auto`, or on `/morphix explain` with
+/// `mode: on_demand` (default). The key is read only from the environment
+/// variable named in [apiKeyEnv], never from the file.
 class AiConfig {
   const AiConfig({
     this.enabled = false,
     this.tokenCheck = const TokenCheckConfig(),
     this.triageLargeStoryPercent = 50.0,
+    this.mode = AiModes.onDemand,
+    this.provider = AiProviders.anthropic,
+    this.model = '',
+    this.apiKeyEnv = 'MORPHIX_AI_KEY',
+    this.baseUrl = '',
+    this.language = 'pt-BR',
+    this.images = false,
+    this.maxComponents = 8,
+    this.maxInputTokens = 40000,
+    this.minDiffPercent = 0.5,
+    this.includePrDescription = true,
+    this.redact = defaultAiRedact,
+    this.effort = '',
   });
 
   final bool enabled;
@@ -154,7 +173,68 @@ class AiConfig {
 
   /// A story whose content diff reaches this % counts as large in the triage.
   final double triageLargeStoryPercent;
+
+  /// One of [AiModes].
+  final String mode;
+
+  /// One of [AiProviders].
+  final String provider;
+
+  /// Model name sent to the provider. Empty: deterministic only.
+  final String model;
+
+  /// Name of the environment variable that holds the provider key.
+  final String apiKeyEnv;
+
+  /// Provider endpoint override (company proxy). Empty: provider default.
+  final String baseUrl;
+
+  /// Language of the narrated text (the comment structure stays English).
+  final String language;
+
+  /// Send Base/Head/Diff images to the model. Not used in A1.
+  final bool images;
+
+  /// Components narrated per PR (largest visual diff first).
+  final int maxComponents;
+
+  /// Estimated input tokens per PR; evidence is cut to fit.
+  final int maxInputTokens;
+
+  /// Only components whose visual diff reaches this % are narrated.
+  final double minDiffPercent;
+
+  /// Send the PR title and description (as untrusted data).
+  final bool includePrDescription;
+
+  /// Globs of files whose diff is never sent to the provider.
+  final List<String> redact;
+
+  /// Provider effort hint (`low`, `medium`, `high`...). Empty: the default.
+  final String effort;
+
+  /// A provider may rewrite the deterministic text.
+  bool get narrates => enabled && model.isNotEmpty;
+
+  /// The rewrite runs on every PR (not only on `/morphix explain`).
+  bool get narratesOnEveryPr => narrates && mode == AiModes.auto;
 }
+
+/// Values of `ai.mode`.
+abstract final class AiModes {
+  static const onDemand = 'on_demand';
+  static const auto = 'auto';
+  static const all = [onDemand, auto];
+}
+
+/// Values of `ai.provider`. `compatible` (OpenAI-style API) arrives in A2.
+abstract final class AiProviders {
+  static const anthropic = 'anthropic';
+  static const all = [anthropic];
+}
+
+/// Default `ai.redact` globs (docs/plans/ai-pr-context.md).
+const defaultAiRedact = ['**/*.env', 'lib/**/secrets/**'];
 
 /// Figma comparison axis. Only the on/off switch is read in this phase; the
 /// remaining keys belong to `docs/plans/figma-comparison.md`.
@@ -423,10 +503,102 @@ AiConfig _aiConfig(Object? block) {
           'in (0, 100].',
     );
   }
+  final mode = _str(map['mode'], AiModes.onDemand).toLowerCase();
+  if (!AiModes.all.contains(mode)) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'ai.mode "$mode" must be one of ${AiModes.all.join(', ')}.',
+    );
+  }
+  final provider = _str(map['provider'], AiProviders.anthropic).toLowerCase();
+  if (!AiProviders.all.contains(provider)) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'ai.provider "$provider" must be one of '
+          '${AiProviders.all.join(', ')} (compatible arrives later).',
+    );
+  }
+  final keyEnv = _str(map['api_key_env'], 'MORPHIX_AI_KEY');
+  if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,127}$').hasMatch(keyEnv)) {
+    // Never echo the value: it may be a key pasted in the wrong place.
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'ai.api_key_env must be the NAME of an environment variable '
+          '(e.g. MORPHIX_AI_KEY), never the key itself.',
+    );
+  }
+  final baseUrl = _str(map['base_url']).replaceAll(RegExp(r'/+$'), '');
+  if (baseUrl.isNotEmpty) {
+    final uri = Uri.tryParse(baseUrl);
+    final local =
+        uri != null &&
+        uri.scheme == 'http' &&
+        const {'localhost', '127.0.0.1', '::1'}.contains(uri.host);
+    if (uri == null ||
+        !(uri.scheme == 'https' || local) ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail:
+            'ai.base_url must be an https URL without credentials '
+            '(http only for localhost).',
+      );
+    }
+  }
+  int intIn(String key, int fallback, int min) {
+    final raw = _str(map[key]);
+    final v = raw.isEmpty ? fallback : int.tryParse(raw);
+    if (v == null || v < min) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail: 'ai.$key "$raw" must be an integer >= $min.',
+      );
+    }
+    return v;
+  }
+
+  bool boolKey(String key, bool fallback) {
+    final raw = _str(map[key]);
+    return raw.isEmpty ? fallback : _flag(raw, 'ai.$key');
+  }
+
+  final minRaw = _str(map['min_diff_percent']);
+  final minPct = minRaw.isEmpty ? 0.5 : double.tryParse(minRaw);
+  if (minPct == null || minPct < 0 || minPct > 100) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'ai.min_diff_percent "$minRaw" must be a number in [0, 100].',
+    );
+  }
+  final effort = _str(map['effort']).toLowerCase();
+  if (effort.isNotEmpty &&
+      !const {'low', 'medium', 'high', 'xhigh', 'max'}.contains(effort)) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'ai.effort "$effort" must be low, medium, high, xhigh or max.',
+    );
+  }
+  final redactRaw = map['redact'];
   return AiConfig(
     enabled: enabled,
     tokenCheck: _tokenCheckConfig(map['token_check']),
     triageLargeStoryPercent: percent,
+    mode: mode,
+    provider: provider,
+    model: _str(map['model']),
+    apiKeyEnv: keyEnv,
+    baseUrl: baseUrl,
+    language: _str(map['language'], 'pt-BR'),
+    images: boolKey('images', false),
+    maxComponents: intIn('max_components', 8, 1),
+    maxInputTokens: intIn('max_input_tokens', 40000, 2000),
+    minDiffPercent: minPct,
+    includePrDescription: boolKey('include_pr_description', true),
+    redact: redactRaw == null ? defaultAiRedact : _list(redactRaw),
+    effort: effort,
   );
 }
 

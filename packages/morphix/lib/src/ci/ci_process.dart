@@ -11,6 +11,20 @@ void logInfo(String message) => stdout.writeln('    $message');
 
 void logWarn(String message) => stderr.writeln('warning: $message');
 
+final _hiddenFromChildren = <String>{};
+
+/// Environment variables (like the AI provider key) that child processes
+/// (`flutter build`, `git`, the diff runner) must not see: they run code of
+/// the pull request. They are passed to children as empty strings.
+void hideFromChildProcesses(String name) {
+  if (name.isNotEmpty) _hiddenFromChildren.add(name);
+}
+
+Map<String, String>? _childEnvironment(Map<String, String>? environment) {
+  if (_hiddenFromChildren.isEmpty) return environment;
+  return {...?environment, for (final n in _hiddenFromChildren) n: ''};
+}
+
 /// Runs [executable] streaming its output. Throws [MorphixCiError] with
 /// [failCode] when it exits with a non-zero code.
 Future<void> runStreaming(
@@ -31,7 +45,7 @@ Future<void> runStreaming(
       executable,
       args,
       workingDirectory: workingDirectory,
-      environment: environment,
+      environment: _childEnvironment(environment),
       mode: ProcessStartMode.inheritStdio,
       runInShell: Platform.isWindows,
     );
@@ -63,7 +77,7 @@ String? runCapture(
       executable,
       args,
       workingDirectory: workingDirectory,
-      environment: environment,
+      environment: _childEnvironment(environment),
       runInShell: Platform.isWindows,
     );
     if (r.exitCode != 0) return null;
