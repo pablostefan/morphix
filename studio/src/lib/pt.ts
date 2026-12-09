@@ -32,6 +32,23 @@ export const PT: Record<string, string> = {
   'Open setup guide': 'Abrir guia de configuração',
   'Keyboard shortcuts (?)': 'Atalhos de teclado (?)',
   'Open keyboard shortcuts': 'Abrir atalhos de teclado',
+  // Aba VoiceOver
+  VoiceOver: 'VoiceOver',
+  'Simulated from the Flutter semantics tree. It does not run the real VoiceOver.':
+    'Simulado a partir da árvore semântica do Flutter. Não roda o VoiceOver de verdade.',
+  'Text size': 'Tamanho do texto',
+  'This story could not be rendered, so it was not read: {error}':
+    'Esta story não pôde ser renderizada e não foi lida: {error}',
+  'No Base reading to compare with yet. The Base needs a run with a11y enabled.':
+    'Ainda não há leitura da Base para comparar. A Base precisa rodar com a11y ligado.',
+  Findings: 'Achados',
+  New: 'Novo',
+  'Reading order': 'Ordem de leitura',
+  'VoiceOver would read nothing here.': 'O VoiceOver não leria nada aqui.',
+  'No longer read': 'Não é mais lido',
+  'Reading map': 'Mapa de leitura',
+  'Numbered elements in the order VoiceOver reads them':
+    'Elementos numerados na ordem em que o VoiceOver os lê',
   // Barra lateral
   Components: 'Componentes',
   'Search components': 'Buscar componentes',

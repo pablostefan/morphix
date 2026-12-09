@@ -408,3 +408,42 @@ export interface MorphixImpact {
   globals: ImpactGlobal[];
   components?: Record<string, ComponentImpact>;
 }
+
+// ---------------------------------------------------------------------------
+// VoiceOver reading (docs/plans/pages-flows-a11y.md, P1-VO). Published next to
+// the preview as morphix-a11y/a11y.json (schemaVersion 1). It is a simulation
+// from the Flutter semantics tree, not a real VoiceOver run.
+// ---------------------------------------------------------------------------
+
+export interface A11yNodeJson {
+  label: string;
+  value?: string;
+  hint?: string;
+  flags?: string[];
+  actions?: string[];
+  /** [left, top, width, height] in the test surface, in logical pixels. */
+  rect: [number, number, number, number];
+}
+
+export interface A11yFindingJson {
+  kind: string;
+  message: string;
+  /** 1-based reading positions the finding names. */
+  positions?: number[];
+}
+
+export interface A11yStoryJson {
+  component: string;
+  story: string;
+  textScale: number;
+  error?: string;
+  reading: string[];
+  nodes: A11yNodeJson[];
+  findings: A11yFindingJson[];
+}
+
+export interface A11yReport {
+  schemaVersion: number;
+  stories: A11yStoryJson[];
+  summary?: { stories: number; findings: number; byKind?: Record<string, number> };
+}
