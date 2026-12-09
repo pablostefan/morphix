@@ -95,7 +95,14 @@ O GitLab também não avisa quando o MR fecha. Crie um **Pipeline schedule** di�
 
 ### Limpeza de previews de PRs fechadas
 
-No GitHub o evento de PR fechada remove o preview na hora. Onde esse evento não existe, o pipeline agendado roda `dart run morphix ci prune`: lista as PRs abertas pela API da plataforma e remove do destino todo preview cuja branch não tem PR aberta (a branch principal nunca é removida). O `run` já faz isso sozinho quando detecta uma execução agendada (`BUILD_REASON=Schedule`, `CI_PIPELINE_SOURCE=schedule` ou `GITHUB_EVENT_NAME=schedule`). Use `--dry-run` para só listar o que seria removido. No destino `artifact` não há nada para limpar.
+No GitHub o evento de PR fechada remove o preview na hora, e todo `ci run` que publica (push, PR aberta ou atualizada, PR fechada) também remove, ao final, os previews de branches sem PR aberta (`previews.prune_on_run`, ligado por padrão). Isso cobre PRs fechadas enquanto o job estava fora do ar, branches apagadas e previews de `workflow_dispatch`. A poda usa o mesmo token do job (`pull-requests: write` já dá a leitura das PRs) e nunca remove a branch principal, a branch da execução nem a Base dela. Se a poda falhar (token sem acesso, API fora do ar, push recusado), o preview da execução já foi publicado e o diff visual segue normal: a falha vira a nota `MX-305` no comentário. Se qualquer página da lista de PRs falhar, nada é removido. Desligue com:
+
+```yaml
+previews:
+  prune_on_run: false
+```
+
+Onde esse evento não existe, o pipeline agendado roda `dart run morphix ci prune`: lista as PRs abertas pela API da plataforma e remove do destino todo preview cuja branch não tem PR aberta (a branch principal nunca é removida). O `run` já faz isso sozinho quando detecta uma execução agendada (`BUILD_REASON=Schedule`, `CI_PIPELINE_SOURCE=schedule` ou `GITHUB_EVENT_NAME=schedule`). Use `--dry-run` para só listar o que seria removido. No destino `artifact` não há nada para limpar.
 
 ### Outra CI
 
@@ -121,6 +128,38 @@ previews:
 | `gh-pages` | Repo público no GitHub, ou GitHub Enterprise com Pages privado | Sim |
 | `bucket` | Repos privados, Azure DevOps e GitLab. Fica atrás do CDN ou da rede da empresa | Sim |
 | `artifact` | Nada pode ser publicado. Os previews ficam no artifact `morphix-site` da execução | Não |
+
+### gh-pages: tamanho do site
+
+O GitHub Pages recusa sites com mais de 1 GB: o deploy estoura o tempo e os previews dão 404. Cada preview tem o `main.dart.js` do catálogo (uns 3 MB) e o runtime do Flutter web (`canvaskit/`, uns 37 MB), que é igual em todas as branches compiladas com a mesma versão do Flutter. Por isso, no `gh-pages`, o Morphix guarda uma cópia só do runtime por revisão do engine:
+
+```text
+gh-pages/
+├── index.html, assets/        Studio
+├── _morphix/canvaskit/<rev>/   runtime do Flutter, uma cópia por revisão do engine
+├── main/                       preview da branch principal (sem canvaskit/)
+└── feat-x/                     preview de uma branch (sem canvaskit/)
+```
+
+Ao publicar, o `canvaskit/` de cada preview vai para `_morphix/canvaskit/<rev>/` (a revisão vem do `engineRevision` do `flutter_bootstrap.js`), e o `flutter_bootstrap.js` do preview ganha um trecho marcado com `morphix:shared-runtime` que passa `config.canvasKitBaseUrl: "../_morphix/canvaskit/<rev>/"` ao `_flutter.loader.load()` (a opção documentada do Flutter web para carregar o CanvasKit de outro lugar). O caminho é relativo ao `<base href>` do preview, então vale para o Studio, para o iframe "Ao vivo" e para o link direto de componente. Previews publicados antes da opção são migrados no próximo commit do Morphix no `gh-pages`, e revisões que nenhum preview usa mais são apagadas. Um preview cujo bootstrap não tem `engineRevision` ou a chamada `_flutter.loader.load(` no início de uma linha (template próprio ou Flutter antigo) fica como está, com o próprio `canvaskit/`.
+
+O build não muda: o Head e a Base são comparados com o build original, e a Base baixada do `gh-pages` volta a ter o `canvaskit/` e o bootstrap sem o trecho antes de ir para o runner de diff. Para voltar a uma cópia por preview:
+
+```yaml
+previews:
+  share_runtime: false
+```
+
+Com a opção desligada, as previews já compartilhadas mantêm a cópia compartilhada (e o trecho no bootstrap) até serem publicadas de novo; só então voltam a ter o próprio `canvaskit/`. As revisões de `_morphix/canvaskit/` que nenhuma preview usa são apagadas nos dois casos. Se a pasta compartilhada de uma revisão sumir, o Morphix tira o trecho do bootstrap e o loader volta ao `canvaskit` padrão.
+
+Nomes de branch que colidem com pastas do site (começam com `_` ou `.`, ou são `assets`) são publicados como `b-<nome>`, por exemplo `_morphix` vira `b-_morphix`.
+
+Depois de cada publicação no `gh-pages`, o Morphix mede o site (sem o `.git`) e escreve o tamanho no log. Passando de `previews.size_warn_mb` (padrão `800`; `0` desliga), a execução adiciona a nota `MX-306` no comentário da PR (ou no resumo do job, em push e PR fechada). A nota não muda o status da PR.
+
+```yaml
+previews:
+  size_warn_mb: 800
+```
 
 ### Bucket
 
@@ -667,6 +706,8 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-302 | Push no gh-pages recusado | `contents: write`, ou outro `previews.target` |
 | MX-303 | Credenciais do bucket ausentes ou recusadas | Configure OIDC ou as chaves do provedor |
 | MX-304 | PR de fork: compilado mas não publicado | Um mantenedor roda de uma branch do repo |
+| MX-305 | A poda de previews sem PR aberta falhou; o preview da execução foi publicado | Token com leitura de PRs e escrita no destino; `ci prune --dry-run` lista o que seria removido; `previews.prune_on_run: false` desliga |
+| MX-306 | O site do `gh-pages` passou de `previews.size_warn_mb` (o limite do GitHub Pages é 1 GB) | Feche ou faça merge de PRs antigas, mantenha `previews.share_runtime` ligado ou use `previews.target: bucket` |
 | MX-401 | Sem permissão para comentar ou marcar status | Permissões de PR da sua CI (veja acima) |
 | MX-402 | CI sem integração de PR | O resultado está no log e em `.morphix/` |
 | MX-501 | Mudanças visuais aguardando revisão | Revise no Studio e aplique a label |
@@ -682,6 +723,8 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 | MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
+
+`MX-305` e `MX-306` são avisos da publicação: viram nota no comentário (ou no resumo do job) e nunca mudam o status da PR nem derrubam o diff visual.
 
 Os códigos `MX-25x` (fuzz de knobs), `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (fuzz, Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` e o `MX-252` (este com `fuzz.gate: block`) mudam o status da PR.
 
@@ -765,6 +808,8 @@ Com `fuzz.enabled: true`, o preview do Head também publica `morphix-fuzz/fuzz.j
 ## Limites desta versão
 
 - No Azure DevOps e no GitLab, o preview de uma PR fechada é removido pela execução agendada (`morphix ci prune`), não na hora. Sem o schedule ele só é sobrescrito no próximo push da branch.
+- O runtime compartilhado (`previews.share_runtime`) vale só para o `gh-pages`. No `bucket` cada preview mantém o próprio `canvaskit/`; o `main.dart.js` (uns 3 MB) continua sendo um por preview em todos os destinos.
+- A poda a cada execução (`previews.prune_on_run`) é só do GitHub. O histórico da branch `gh-pages` continua crescendo a cada deploy; o limite de 1 GB do Pages é sobre o site publicado, não sobre o histórico.
 - O grafo de impacto não enxerga chamada dinâmica, reflexão nem código gerado fora de `lib/`. Apps consumidores (quem usa o DS, como o checkout de um app) ficam para uma fase futura.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.
 - O fuzz de knobs roda só no tema claro padrão. Ele conta todos os achados dos componentes alterados, não só os novos em relação à Base; contar só os novos fica para a fase K2.

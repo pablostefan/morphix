@@ -5,6 +5,7 @@ import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_errors.dart';
 import 'ci_process.dart';
+import 'ci_runtime.dart';
 
 /// Where previews are published: the Studio at the root, one folder per
 /// branch slug and `morphix-branches.json` listing them.
@@ -35,6 +36,11 @@ abstract class PreviewTarget {
 
   /// Removes several previews, ideally in one publish.
   Future<void> removeAll(Iterable<String> slugs);
+
+  /// Size in bytes of the whole published site after the last publish or
+  /// removal of this run, or null when the target does not measure it
+  /// (only gh-pages does: GitHub Pages refuses sites over 1 GB).
+  int? get publishedBytes;
 
   static PreviewTarget create(
     MorphixCiConfig config,
@@ -207,8 +213,13 @@ class GhPagesTarget implements PreviewTarget {
     if (!File('${src.path}/index.html').existsSync()) return false;
     deleteIfExists(dest.path);
     copyDirectory(src, dest);
+    // The runner serves only this folder: bring the shared runtime back.
+    restoreRuntime(dest, clone);
     return true;
   }
+
+  @override
+  int? publishedBytes;
 
   @override
   Future<void> publish({
@@ -266,7 +277,19 @@ class GhPagesTarget implements PreviewTarget {
         ], workingDirectory: dest);
       }
       change(root);
+      if (config.previews.shareRuntime) {
+        // Every preview (also the ones published before this option) keeps
+        // its build but loads canvaskit from _morphix/canvaskit/<rev>/.
+        final shared = shareRuntimes(root);
+        if (shared.isNotEmpty) {
+          logInfo('Shared Flutter runtime: ${shared.length} preview(s).');
+        }
+      }
+      // Also with share_runtime off: previews published while it was on keep
+      // pointing at their copy, and revisions nobody uses must not pile up.
+      pruneSharedRuntimes(root);
       writeBranchesIndex(root, config.defaultBranch);
+      publishedBytes = siteSizeBytes(root);
       final git = [
         '-c',
         'user.name=morphix[bot]',
@@ -290,11 +313,12 @@ class GhPagesTarget implements PreviewTarget {
         '-m',
         'chore(morphix): $message',
       ], workingDirectory: dest);
-      final pushed = Process.runSync('git', [
-        'push',
-        _remote,
-        'HEAD:$_branch',
-      ], workingDirectory: dest, environment: childProcessEnvironment(null));
+      final pushed = Process.runSync(
+        'git',
+        ['push', _remote, 'HEAD:$_branch'],
+        workingDirectory: dest,
+        environment: childProcessEnvironment(null),
+      );
       if (pushed.exitCode == 0) {
         logInfo('Published to $_branch (attempt $attempt).');
         return;
@@ -337,6 +361,9 @@ class BucketTarget implements PreviewTarget {
 
   @override
   String baseHref(String slug) => '${_pathOf(baseUrl)}/$slug/';
+
+  @override
+  int? get publishedBytes => null;
 
   String _uri(String key) => switch (_b.provider) {
     BucketProvider.s3 || BucketProvider.r2 => 's3://${_b.name}/$_prefix$key',
@@ -634,6 +661,9 @@ class ArtifactTarget implements PreviewTarget {
 
   @override
   String baseHref(String slug) => '/$slug/';
+
+  @override
+  int? get publishedBytes => null;
 
   @override
   Future<bool> fetchBranch(String slug, Directory dest) async {

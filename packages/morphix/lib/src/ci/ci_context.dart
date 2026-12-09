@@ -315,8 +315,15 @@ class CiContext {
 }
 
 /// Folder-safe branch name, shared by every destination and the Studio.
-String slugify(String name) =>
-    name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '-');
+/// A name that would collide with the site's own folders (starting with `_`
+/// or `.`, or `assets`) gets the `b-` prefix.
+String slugify(String name) {
+  final slug = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '-');
+  if (slug.startsWith('_') || slug.startsWith('.') || slug == 'assets') {
+    return 'b-$slug';
+  }
+  return slug;
+}
 
 String _stripRefs(String ref) => ref.replaceFirst(RegExp(r'^refs/heads/'), '');
 

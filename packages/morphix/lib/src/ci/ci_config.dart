@@ -43,6 +43,9 @@ class PreviewsConfig {
     this.publicUrl = '',
     this.ghPagesBranch = 'gh-pages',
     this.bucket,
+    this.shareRuntime = true,
+    this.pruneOnRun = true,
+    this.sizeWarnMb = 800,
   });
 
   final PreviewTargetKind target;
@@ -52,6 +55,21 @@ class PreviewsConfig {
   final String publicUrl;
   final String ghPagesBranch;
   final BucketConfig? bucket;
+
+  /// gh-pages only: keeps one copy of the Flutter web runtime (`canvaskit/`)
+  /// per engine revision in `_morphix/canvaskit/<rev>/`, shared by every
+  /// branch preview, instead of one copy per branch.
+  final bool shareRuntime;
+
+  /// GitHub only: every `ci run` also removes the previews whose branch has
+  /// no open pull request. A failure there is a note (MX-305), never an
+  /// error of the run.
+  final bool pruneOnRun;
+
+  /// gh-pages only: size of the published site, in MB, above which the run
+  /// adds the MX-306 note (GitHub Pages refuses sites over 1 GB). 0 turns
+  /// the warning off.
+  final int sizeWarnMb;
 }
 
 class DiffConfig {
@@ -474,6 +492,9 @@ class MorphixCiConfig {
         publicUrl: _str(previews['public_url']).replaceAll(RegExp(r'/+$'), ''),
         ghPagesBranch: _str(previews['branch'], 'gh-pages'),
         bucket: bucket,
+        shareRuntime: _bool(previews['share_runtime'], true),
+        pruneOnRun: _bool(previews['prune_on_run'], true),
+        sizeWarnMb: _sizeWarnMb(previews['size_warn_mb']),
       ),
       graph: _graphConfig(map['graph']),
       ai: _aiConfig(map['ai']),
@@ -481,6 +502,19 @@ class MorphixCiConfig {
       fuzz: _fuzzConfig(map['fuzz']),
     );
   }
+}
+
+int _sizeWarnMb(Object? value) {
+  final raw = _str(value);
+  if (raw.isEmpty) return 800;
+  final v = int.tryParse(raw);
+  if (v == null || v < 0) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'previews.size_warn_mb "$raw" must be an integer >= 0.',
+    );
+  }
+  return v;
 }
 
 Map<String, Object?> _map(Object? value) =>

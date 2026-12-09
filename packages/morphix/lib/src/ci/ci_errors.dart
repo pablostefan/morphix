@@ -92,6 +92,23 @@ enum MorphixCiCode {
     'Forks get a read-only token. A maintainer can re-run the job from a '
         'branch of this repository.',
   ),
+  pruneFailed(
+    'MX-305',
+    'Removing the previews of closed pull requests failed; this preview '
+        'was published normally.',
+    'Check that the token can read pull requests ("pull-requests: read") '
+        'and push to the destination. "dart run morphix ci prune --dry-run" '
+        'lists what would be removed; previews.prune_on_run: false turns '
+        'the automatic prune off.',
+  ),
+  siteSizeWarning(
+    'MX-306',
+    'The published preview site is close to the GitHub Pages limit (1 GB).',
+    'Close or merge old pull requests (their previews are pruned on the '
+        'next run), keep previews.share_runtime on, or switch '
+        'previews.target to bucket. previews.size_warn_mb sets the '
+        'threshold.',
+  ),
   feedbackPermission(
     'MX-401',
     'Could not write the PR comment or status.',

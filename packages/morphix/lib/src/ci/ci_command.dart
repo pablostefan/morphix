@@ -664,6 +664,8 @@ class CiRunner {
       slug: ctx.branchSlug,
       studio: await _studio(),
     );
+    await _autoPrune(null);
+    _checkSiteSize(null);
     final url = target.baseUrl;
     writeJobSummary(
       '## Morphix preview published\n\n'
@@ -677,20 +679,7 @@ class CiRunner {
     logStep('Pruning previews of closed pull requests');
     Directory(workDir).createSync(recursive: true);
     try {
-      final open = await openPullRequestBranches(ctx);
-      if (open == null) {
-        throw MorphixCiError.of(
-          MorphixCiCode.feedbackPermission,
-          detail:
-              'prune needs the CI token to list open pull requests '
-              '(MORPHIX_TOKEN, SYSTEM_ACCESSTOKEN or MORPHIX_GITLAB_TOKEN).',
-        );
-      }
-      final keep = {...open.map(slugify), slugify(config.defaultBranch)};
-      final stale = [
-        for (final slug in await target.listSlugs())
-          if (!keep.contains(slug)) slug,
-      ];
+      final stale = await _stalePreviews();
       if (stale.isEmpty) {
         logInfo('Nothing to prune.');
         return 0;
@@ -707,6 +696,7 @@ class CiRunner {
         '## Morphix\n\nRemoved ${stale.length} preview(s) of closed pull '
         'requests: ${stale.map((s) => '`$s`').join(', ')}.',
       );
+      _checkSiteSize(null);
       return 0;
     } on MorphixCiError catch (e) {
       stderr.writeln('\n$e');
@@ -714,10 +704,91 @@ class CiRunner {
     }
   }
 
+  /// Slugs of published previews whose branch has no open PR. Never the
+  /// default branch, nor the branch and base of this run (a branch pushed
+  /// before its PR is opened keeps its preview while it runs).
+  Future<List<String>> _stalePreviews() async {
+    // Slugs first: a preview published by a PR run in the meantime has its
+    // PR open before it is published, so the PR list below still has it.
+    final published = await target.listSlugs();
+    final open = await openPullRequestBranches(ctx);
+    if (open == null) {
+      throw MorphixCiError.of(
+        MorphixCiCode.feedbackPermission,
+        detail:
+            'prune needs the CI token to list open pull requests '
+            '(MORPHIX_TOKEN, SYSTEM_ACCESSTOKEN or MORPHIX_GITLAB_TOKEN).',
+      );
+    }
+    final keep = {
+      ...open.map(slugify),
+      slugify(config.defaultBranch),
+      if (ctx.branch.isNotEmpty) ctx.branchSlug,
+      if (ctx.baseBranch.isNotEmpty) ctx.baseSlug,
+    };
+    return [
+      for (final slug in published)
+        if (!keep.contains(slug)) slug,
+    ];
+  }
+
+  /// `previews.prune_on_run` on GitHub: removes the previews of branches
+  /// without an open PR after this run published. Never fails the run: a
+  /// problem becomes the MX-305 note in [notes] (when given) and the log.
+  Future<void> _autoPrune(List<String>? notes) async {
+    if (!config.previews.pruneOnRun ||
+        ctx.provider != CiProvider.github ||
+        ctx.isFork ||
+        config.previews.target == PreviewTargetKind.artifact) {
+      return;
+    }
+    logStep('Pruning previews of branches without an open pull request');
+    try {
+      final stale = await _stalePreviews();
+      if (stale.isEmpty) {
+        logInfo('Nothing to prune.');
+        return;
+      }
+      logInfo('Removing ${stale.length} preview(s): ${stale.join(', ')}');
+      await target.removeAll(stale);
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.pruneFailed,
+        detail: e is MorphixCiError ? e.message : '$e',
+      );
+      logWarn(err.toString());
+      notes?.add('${err.message} ${err.code.fix}');
+    }
+  }
+
+  /// MX-306 when the published site passed `previews.size_warn_mb`.
+  void _checkSiteSize(List<String>? notes) {
+    final bytes = target.publishedBytes;
+    final limit = config.previews.sizeWarnMb;
+    if (bytes == null || limit <= 0) return;
+    final mb = (bytes / (1024 * 1024)).round();
+    logInfo('Published site: $mb MB.');
+    if (mb < limit) return;
+    final err = MorphixCiError.of(
+      MorphixCiCode.siteSizeWarning,
+      detail:
+          '${config.previews.ghPagesBranch} has $mb MB '
+          '(warning at $limit MB).',
+    );
+    logWarn(err.toString());
+    if (notes == null) {
+      writeJobSummary('## Morphix\n\n⚠️ ${err.message}\n\n${err.code.fix}');
+    } else {
+      notes.add('${err.message} ${err.code.fix}');
+    }
+  }
+
   Future<int> _closed() async {
     logStep('Removing preview ${ctx.branchSlug}');
     if (ctx.branchSlug == slugify(config.defaultBranch)) return 0;
     await target.remove(ctx.branchSlug);
+    await _autoPrune(null);
+    _checkSiteSize(null);
     return 0;
   }
 
@@ -933,6 +1004,8 @@ class CiRunner {
       await target.publish(site: baseDir, slug: ctx.baseSlug, studio: null);
     }
     await target.publish(site: headDir, slug: ctx.branchSlug, studio: studio);
+    await _autoPrune(notes);
+    _checkSiteSize(notes);
 
     // Feedback.
     final fb = feedback;
