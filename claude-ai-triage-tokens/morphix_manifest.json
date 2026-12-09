@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/ai-triage-tokens",
     "branchSlug": "claude-ai-triage-tokens",
-    "sha": "81b42c431e9e5cc8297a56a47c316b6a9f50f370",
-    "shortSha": "81b42c431e9e",
-    "builtAt": "2026-12-09T03:55:34Z"
+    "sha": "cf6cf58f58b73021e155a8340f8d20f7fdec96fa",
+    "shortSha": "cf6cf58f58b7",
+    "builtAt": "2026-12-09T04:06:29Z"
   }
 }
