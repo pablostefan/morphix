@@ -319,6 +319,69 @@ void main() {
       expect(body, contains('+ botão'));
     });
 
+    test('the same problem in many stories and scales is listed once', () {
+      Map<String, List<Map<String, Object?>>> stories(String label) => {
+        'ds_button/primary': [_node(label)],
+        'ds_button/secondary': [_node(label)],
+        'ds_button/danger': [_node(label)],
+        'ds_button/loading': [_node(label)],
+        'ds_button/disabled': [_node(label)],
+      };
+      final head = A11yResult.fromTestJson({
+        'stories': [
+          for (final scale in [1.0, 2.0])
+            for (final e in stories('Botão Pagar').entries)
+              {
+                'component': 'ds_button',
+                'story': e.key.split('/').last,
+                'textScale': scale,
+                'nodes': e.value,
+              },
+        ],
+      });
+      final base = A11yResult.fromTestJson({
+        'stories': [
+          for (final scale in [1.0, 2.0])
+            for (final e in stories('Pagar').entries)
+              {
+                'component': 'ds_button',
+                'story': e.key.split('/').last,
+                'textScale': scale,
+                'nodes': e.value,
+              },
+        ],
+      });
+      final cmp = compareA11y(head, base);
+      // 10 story readings, one problem and one reading change.
+      expect(cmp.newFindings, 10);
+      expect(groupA11yProblems(cmp), hasLength(1));
+      expect(groupA11yProblems(cmp).single.stories, hasLength(5));
+      expect(groupA11yReadingChanges(cmp), hasLength(1));
+      final details = buildA11yDetails(cmp)!;
+      expect(details.summary, 'VoiceOver (1 new, 1 reading change)');
+      final body = details.render(5000);
+      expect(body, contains('primary, secondary, danger +2'));
+      expect('redundant_role'.allMatches(body), hasLength(1));
+      expect(
+        buildA11yNote(cmp, const A11yConfig(enabled: true)),
+        startsWith('⚠️ VoiceOver: 1 new problem(s) in 1 component(s)'),
+      );
+    });
+
+    test('numbers in messages are rounded', () {
+      final node = {
+        'label': 'Fechar',
+        'flags': ['button'],
+        'actions': ['tap'],
+        'rect': [0, 0, 162.9000015258789, 38.0],
+      };
+      final head = _result({
+        'c/s': [node],
+      });
+      final msg = head.stories.single.findings.single.message;
+      expect(msg, contains('162.9x38'));
+    });
+
     test('labels from the code cannot break the table or the fence', () {
       final cmp = compareA11y(
         _result({

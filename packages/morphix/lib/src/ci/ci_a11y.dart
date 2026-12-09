@@ -236,6 +236,91 @@ String _headline(List<A11yStoryDiff> stories, bool baseAvailable) {
   return _clip('Reading changed: $line', 160);
 }
 
+/// One problem, the same in several stories and text scales: what the
+/// comment lists, once.
+class A11yProblem {
+  const A11yProblem({
+    required this.component,
+    required this.kind,
+    required this.message,
+    required this.stories,
+  });
+
+  final String component;
+  final String kind;
+  final String message;
+
+  /// Story names, in order, without repeats (the text scale is not part of
+  /// the name).
+  final List<String> stories;
+}
+
+/// What the comment lists as problems: the findings the pull request
+/// introduces, or every finding of the Head when there is no Base. The same
+/// kind and message in a component is one problem, with its stories.
+List<A11yProblem> groupA11yProblems(A11yComparison comparison) {
+  final groups = <String, (String, String, String, List<String>)>{};
+  for (final e in comparison.byComponent.entries) {
+    for (final s in e.value) {
+      final list = comparison.baseAvailable ? s.newFindings : s.head.findings;
+      for (final f in list) {
+        final g = groups.putIfAbsent(
+          '${e.key}|${f.kind}|${f.message}',
+          () => (e.key, f.kind, f.message, <String>[]),
+        );
+        if (!g.$4.contains(s.head.story)) g.$4.add(s.head.story);
+      }
+    }
+  }
+  return [
+    for (final g in groups.values)
+      A11yProblem(component: g.$1, kind: g.$2, message: g.$3, stories: g.$4),
+  ];
+}
+
+/// A changed reading, the same in several stories and text scales.
+class A11yReadingChange {
+  const A11yReadingChange({
+    required this.component,
+    required this.removed,
+    required this.added,
+    required this.stories,
+  });
+
+  final String component;
+  final List<String> removed;
+  final List<String> added;
+  final List<String> stories;
+}
+
+List<A11yReadingChange> groupA11yReadingChanges(A11yComparison comparison) {
+  final groups = <String, (String, List<String>, List<String>, List<String>)>{};
+  for (final e in comparison.byComponent.entries) {
+    for (final s in e.value.where((s) => s.readingChanged)) {
+      final g = groups.putIfAbsent(
+        '${e.key}|${s.removedLines.join('\n')}|${s.addedLines.join('\n')}',
+        () => (e.key, s.removedLines, s.addedLines, <String>[]),
+      );
+      if (!g.$4.contains(s.head.story)) g.$4.add(s.head.story);
+    }
+  }
+  return [
+    for (final g in groups.values)
+      A11yReadingChange(
+        component: g.$1,
+        removed: g.$2,
+        added: g.$3,
+        stories: g.$4,
+      ),
+  ];
+}
+
+/// `primary, secondary, danger +4`.
+String _storyList(List<String> stories) {
+  final shown = stories.take(3).map(_md).join(', ');
+  return stories.length > 3 ? '$shown +${stories.length - 3}' : shown;
+}
+
 /// One-line note for the PR comment; null when nothing needs saying.
 String? buildA11yNote(
   A11yComparison? comparison,
@@ -250,15 +335,15 @@ String? buildA11yNote(
       parts.add('${e.message} ${e.code.fix}');
     }
   } else if (comparison.newFindings > 0) {
-    final by = comparison.byComponent.entries
-        .where((e) => e.value.any((s) => s.newFindings.isNotEmpty))
-        .map((e) => '**${_md(titles[e.key] ?? e.key)}**')
+    final problems = groupA11yProblems(comparison);
+    final by = {for (final p in problems) p.component}
+        .map((id) => '**${_md(titles[id] ?? id)}**')
         .toList();
     final shown = by.take(3).join(', ');
     final more = by.length > 3 ? ' +${by.length - 3}' : '';
     parts.add(
       '${a11y.blocks ? '⛔' : '⚠️'} VoiceOver: '
-      '${comparison.newFindings} new problem(s) in ${by.length} '
+      '${problems.length} new problem(s) in ${by.length} '
       'component(s) ($shown$more). See "VoiceOver" below.',
     );
   }
@@ -266,50 +351,37 @@ String? buildA11yNote(
 }
 
 /// The "VoiceOver" `<details>` block of the PR comment; null when there is
-/// nothing new and no reading changed.
+/// nothing new and no reading changed. Problems and reading changes that
+/// repeat across stories and text scales are listed once.
 CommentDetails? buildA11yDetails(
   A11yComparison? comparison, {
   Map<String, String> titles = const {},
 }) {
   if (comparison == null) return null;
-  final by = comparison.byComponent;
-  if (by.isEmpty) return null;
+  if (comparison.byComponent.isEmpty) return null;
 
-  // One entry per problem and one per changed reading, in story order.
-  final entries = <String>[];
-  for (final e in by.entries) {
-    final title = _md(titles[e.key] ?? e.key);
-    for (final s in e.value) {
-      final scale = s.head.textScale == 1
-          ? ''
-          : ' · ${s.head.textScale == s.head.textScale.roundToDouble() ? s.head.textScale.round() : s.head.textScale}x';
-      final list = comparison.baseAvailable ? s.newFindings : s.head.findings;
-      for (final f in list) {
-        entries.add(
-          '| **$title** | ${_md(s.head.story)}$scale | '
-          '${f.kind}: ${_md(f.message)} |\n',
-        );
-      }
-    }
-  }
-  final readings = <String>[];
-  for (final e in by.entries) {
-    final title = _md(titles[e.key] ?? e.key);
-    for (final s in e.value.where((s) => s.readingChanged)) {
-      readings.add(
-        '**$title** / ${_md(s.head.story)}\n```diff\n'
-        '${[for (final l in s.removedLines.take(6)) '- ${_fence(l)}', for (final l in s.addedLines.take(6)) '+ ${_fence(l)}'].join('\n')}'
-        '\n```',
-      );
-    }
-  }
+  final problems = groupA11yProblems(comparison);
+  final changes = groupA11yReadingChanges(comparison);
+  String title(String id) => _md(titles[id] ?? id);
+
+  final entries = [
+    for (final p in problems)
+      '| **${title(p.component)}** | ${_storyList(p.stories)} | '
+          '${p.kind}: ${_md(p.message)} |\n',
+  ];
+  final readings = [
+    for (final c in changes)
+      '**${title(c.component)}** / ${_storyList(c.stories)}\n```diff\n'
+          '${[for (final l in c.removed.take(6)) '- ${_fence(l)}', for (final l in c.added.take(6)) '+ ${_fence(l)}'].join('\n')}'
+          '\n```',
+  ];
   final total = entries.length + readings.length;
   final summary = comparison.baseAvailable
-      ? 'VoiceOver (${comparison.newFindings} new, '
-            '${comparison.readingChanges} reading change'
-            '${comparison.readingChanges == 1 ? '' : 's'})'
-      : 'VoiceOver (${comparison.findings} problem'
-            '${comparison.findings == 1 ? '' : 's'})';
+      ? 'VoiceOver (${problems.length} new, '
+            '${changes.length} reading change'
+            '${changes.length == 1 ? '' : 's'})'
+      : 'VoiceOver (${problems.length} problem'
+            '${problems.length == 1 ? '' : 's'})';
   return CommentDetails(
     block: CommentBlock.a11y,
     summary: summary,
@@ -322,7 +394,7 @@ CommentDetails? buildA11yDetails(
       );
       if (entries.isNotEmpty) {
         out
-          ..writeln('| Component | Story | Problem |')
+          ..writeln('| Component | Stories | Problem |')
           ..writeln('| --- | --- | --- |');
         for (final line in entries) {
           if (out.length + line.length + 60 > budget) {

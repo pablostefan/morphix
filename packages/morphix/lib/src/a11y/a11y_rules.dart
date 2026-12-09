@@ -322,7 +322,7 @@ List<A11yFinding> checkA11y(
 String _name(A11yNode n) =>
     n.label.isNotEmpty ? n.label : (n.value.isNotEmpty ? n.value : 'no label');
 
-String _n(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+String _n(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
 
 /// Text a VoiceOver user hears for [node], in the order iOS speaks it:
 /// label, value, traits, then the hint after a pause.
