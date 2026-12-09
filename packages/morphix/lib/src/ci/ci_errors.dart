@@ -197,6 +197,13 @@ enum MorphixCiCode {
         '`auto` instead.',
     'Enable `graph` in morphix.yaml, or check the MX-801 note of the graph '
         'step.',
+  ),
+  a11yFailed(
+    'MX-901',
+    'The VoiceOver reading failed or did not finish.',
+    'Check the log of the test step. The same test runs locally with '
+        '"flutter test test/morphix_a11y_test.dart" in '
+        '.dart_tool/morphix/catalog.',
   );
 
   const MorphixCiCode(this.code, this.title, this.fix);

@@ -29,6 +29,7 @@ void main() {
       expect(MorphixCiCode.fuzzFailed.code, 'MX-251');
       expect(MorphixCiCode.fuzzFindings.code, 'MX-252');
       expect(MorphixCiCode.fuzzTruncated.code, 'MX-253');
+      expect(MorphixCiCode.a11yFailed.code, 'MX-901');
     });
 
     test('error message starts with the code', () {
