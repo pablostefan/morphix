@@ -66,9 +66,35 @@ abstract final class FigmaAxisKeys {
   static const warnings = 'warnings';
 }
 
+/// Keys of `axes.fuzz` (docs/plans/knob-fuzz.md). [evaluateGate] reads only
+/// [blocking].
+abstract final class FuzzAxisKeys {
+  /// Findings that block the gate (`fuzz.gate: block`); 0 with `warn`.
+  static const blocking = 'blocking';
+
+  /// Total findings, every kind counted in `fuzz.kinds`.
+  static const findings = 'findings';
+
+  /// Components with at least one finding.
+  static const components = 'components';
+
+  /// Whether a limit (stories, cases, time) cut the run short.
+  static const truncated = 'truncated';
+}
+
 /// The `axes` object of `morphix-review.json` (and of the PR comment state).
+///
+/// [fuzz] came after F0: unlike the other four it is written only when it
+/// ran, so reviews and comment states without it stay byte for byte the
+/// same.
 class ReviewAxes {
-  const ReviewAxes({this.visual, this.impact, this.explain, this.figma});
+  const ReviewAxes({
+    this.visual,
+    this.impact,
+    this.explain,
+    this.figma,
+    this.fuzz,
+  });
 
   factory ReviewAxes.fromJson(Object? json) {
     if (json is! Map) return const ReviewAxes();
@@ -79,6 +105,7 @@ class ReviewAxes {
       impact: axis('impact'),
       explain: axis('explain'),
       figma: axis('figma'),
+      fuzz: axis('fuzz'),
     );
   }
 
@@ -86,32 +113,38 @@ class ReviewAxes {
   final ReviewAxis? impact;
   final ReviewAxis? explain;
   final ReviewAxis? figma;
+  final ReviewAxis? fuzz;
 
   /// Whether an axis other than `visual` ran. Only then the PR comment state
   /// carries `axes`, so comments without new axes stay as they are today.
   bool get hasExtraAxes =>
       (impact?.enabled ?? false) ||
       (explain?.enabled ?? false) ||
-      (figma?.enabled ?? false);
+      (figma?.enabled ?? false) ||
+      (fuzz?.enabled ?? false);
 
   ReviewAxes copyWith({
     ReviewAxis? visual,
     ReviewAxis? impact,
     ReviewAxis? explain,
     ReviewAxis? figma,
+    ReviewAxis? fuzz,
   }) => ReviewAxes(
     visual: visual ?? this.visual,
     impact: impact ?? this.impact,
     explain: explain ?? this.explain,
     figma: figma ?? this.figma,
+    fuzz: fuzz ?? this.fuzz,
   );
 
-  /// Every axis is written; an absent one is `{"enabled": false}`.
+  /// Every F0 axis is written; an absent one is `{"enabled": false}`.
+  /// `fuzz` only when it ran.
   Map<String, Object?> toJson() => {
     'visual': (visual ?? const ReviewAxis()).toJson(),
     'impact': (impact ?? const ReviewAxis()).toJson(),
     'figma': (figma ?? const ReviewAxis()).toJson(),
     'explain': (explain ?? const ReviewAxis()).toJson(),
+    if (fuzz != null) 'fuzz': fuzz!.toJson(),
   };
 }
 
@@ -124,6 +157,7 @@ class ComponentReview {
     this.impact,
     this.explain,
     this.figma,
+    this.fuzz,
   });
 
   factory ComponentReview.fromJson(Object? json) {
@@ -140,6 +174,7 @@ class ComponentReview {
       impact: sub('impact'),
       explain: sub('explain'),
       figma: sub('figma'),
+      fuzz: sub('fuzz'),
     );
   }
 
@@ -151,6 +186,10 @@ class ComponentReview {
   final Map<String, Object?>? explain;
   final Map<String, Object?>? figma;
 
+  /// Knob fuzz findings (`{findings, kinds, headline}`); omitted from the
+  /// JSON when null (the axis came after F0).
+  final Map<String, Object?>? fuzz;
+
   ComponentReview withAxis(String axis, Map<String, Object?>? value) =>
       ComponentReview(
         change: change,
@@ -158,6 +197,7 @@ class ComponentReview {
         impact: axis == 'impact' ? value : impact,
         explain: axis == 'explain' ? value : explain,
         figma: axis == 'figma' ? value : figma,
+        fuzz: axis == 'fuzz' ? value : fuzz,
       );
 
   Map<String, Object?> toJson() => {
@@ -166,6 +206,7 @@ class ComponentReview {
     'impact': impact,
     'explain': explain,
     'figma': figma,
+    if (fuzz != null) 'fuzz': fuzz,
   };
 }
 
@@ -220,6 +261,7 @@ class MorphixReview {
         'impact' => axes.copyWith(impact: summary),
         'explain' => axes.copyWith(explain: summary),
         'figma' => axes.copyWith(figma: summary),
+        'fuzz' => axes.copyWith(fuzz: summary),
         _ => throw ArgumentError.value(axis, 'axis', 'unknown review axis'),
       },
       components: next,

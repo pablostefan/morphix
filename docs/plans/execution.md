@@ -89,6 +89,16 @@ Legenda: **O** Opus 5.5, **S** Sonnet 5.5, **H** Haiku 5.5. "‖" = pode rodar e
 | A4 MCP para o autor (`fix_context`, `verify`) | **O** desenha, **S** implementa | |
 | Conjunto de avaliação (cenários do playground) | **H** monta os casos, **O** define os critérios | |
 
+### Fuzz de knobs ([knob-fuzz.md](knob-fuzz.md))
+
+| Fase / tarefa | Modelo | Por quê |
+| --- | --- | --- |
+| K1 contratos, teste gerado, parser, eixo, gate, `doctor` | **O** | Contrato novo no relatório e no gate; teste gerado que não roda localmente |
+| K1 testes de unidade | **S** | Depois que o Opus fixou o formato |
+| K1 `docs/ci.md` | **H** ‖ | Texto |
+| K1 tipos do Studio | **S** ‖ | Mecânico |
+| K2 achados novos contra a Base, selo e aba no Studio | **S**, revisado por **O** | |
+
 ### Figma ([figma-comparison.md](figma-comparison.md)), só quando o Pablo retomar
 
 | Fase / tarefa | Modelo | Por quê |

@@ -4,7 +4,7 @@
 
 Quem implementa e com qual modelo está em [execution.md](execution.md) (Opus decide e revisa, Sonnet implementa, Haiku procura e documenta; subagentes em `.claude/agents/`).
 
-Leia primeiro [shared-foundation.md](shared-foundation.md): os três planos escrevem no mesmo `morphix.yaml`, no mesmo `report.json`, no mesmo comentário de PR e no mesmo Studio. Essa base comum define os contratos uma vez, para os planos não se atropelarem.
+Leia primeiro [shared-foundation.md](shared-foundation.md): os planos escrevem no mesmo `morphix.yaml`, no mesmo `report.json`, no mesmo comentário de PR e no mesmo Studio. Essa base comum define os contratos uma vez, para os planos não se atropelarem.
 
 ## Estado
 
@@ -13,6 +13,7 @@ Leia primeiro [shared-foundation.md](shared-foundation.md): os três planos escr
 | Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Implementado (F0), pendente de validação em PR | Fase G0 / A0 | (novo, nasceu da auditoria) |
 | Grafo de impacto | [impact-graph.md](impact-graph.md) | G1 e G1.5 implementados, pendentes de validação em PR; G2 implementado (runner `scope: affected`, cruzamento, Mermaid, aba Impact do Studio), pendente de validação em PR (aceite no playground com mais de 40 stories); para a IA, o próximo é A0; G0 concluído (no-go para dartograph como motor, ver "Resultado do G0") | Validar G1, G1.5 e G2 em PR; depois G3 | [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw) |
 | Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | M1 (MCP somente leitura) e A0 (explicação determinística, `ai.enabled: true`) implementados, pendentes de validação em PR (aceite do A0: cinco PRs de teste no playground ainda por fazer); A0.5 (triagem intencional/revisar) e A0.6 (checagem de tokens) com núcleo implementado, faltando ligação na CI, config e docs; A1 (IA BYOK, `mode: auto`, `/morphix explain`, `ci explain --dry-run` e cache por hash) implementado (Opus, 09/12/2026), pendente de validação em PR; resto planejado | Validar M1, A0 e A1 em PR; aceite do A1 com chave real no playground; A0.5/A0.6 (briefings S-A, S-B); depois A2 | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
+| Fuzz de knobs (overflow e layout) | [knob-fuzz.md](knob-fuzz.md) | K1 (núcleo: config, teste gerado, parser, eixo `fuzz`, comentário, gate, `doctor`) implementado (Opus, 09/12/2026), com testes, `docs/ci.md` e tipos do Studio; pendente de validação em PR | Validar K1 em PR (aceite no playground); depois K2 (só achados novos contra a Base, Studio) | (ideia 3 de IA/qualidade do Pablo, sem doc) |
 | Comparação com Figma | [figma-comparison.md](figma-comparison.md) | **Estacionado pelo Pablo** (lembrete para decidir) | Não iniciar sem ok do Pablo | [Claude Doc](https://claude.ai/artifact/4iJSnhjPG8zkevey611bYd) |
 
 Os arquivos deste diretório são a fonte de verdade para execução. Os Claude Docs ficam como histórico da discussão.

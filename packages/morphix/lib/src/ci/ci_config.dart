@@ -244,6 +244,82 @@ class FigmaConfig {
   final bool enabled;
 }
 
+/// Knob fuzz axis (docs/plans/knob-fuzz.md): renders every story with
+/// boundary knob values, narrow widths and large text in a debug test and
+/// reports overflows and layout errors.
+class FuzzConfig {
+  const FuzzConfig({
+    this.enabled = false,
+    this.gate = FuzzGates.warn,
+    this.scope = FuzzScopes.changed,
+    this.maxStories = 30,
+    this.maxCases = 12,
+    this.timeoutSeconds = 300,
+    this.textScale = 2.0,
+    this.narrowWidth = 320,
+    this.longTextLength = 160,
+    this.kinds = FuzzKinds.all,
+  });
+
+  final bool enabled;
+
+  /// `warn` (default: comment only, status unchanged) or `block`.
+  final String gate;
+
+  /// `changed` (components changed in the pull request) or `all`.
+  final String scope;
+
+  /// Stories fuzzed per run (>= 1).
+  final int maxStories;
+
+  /// Cases per story (>= 1).
+  final int maxCases;
+
+  /// Time budget of the test; the process is killed 60 s later.
+  final int timeoutSeconds;
+
+  /// Text scale of the large-text cases (> 1).
+  final double textScale;
+
+  /// Width of the narrow cases, in logical pixels. The normal width is the
+  /// one of `diff.viewport`.
+  final int narrowWidth;
+
+  /// Length of the long text used for text knobs.
+  final int longTextLength;
+
+  /// Kinds of problem that count as findings (see [FuzzKinds]).
+  final List<String> kinds;
+
+  bool get blocks => gate == FuzzGates.block;
+}
+
+abstract final class FuzzGates {
+  static const warn = 'warn';
+  static const block = 'block';
+  static const all = [warn, block];
+}
+
+abstract final class FuzzScopes {
+  static const changed = 'changed';
+  static const all = 'all';
+  static const values = [changed, all];
+}
+
+/// Kinds of problem the knob fuzz reports.
+abstract final class FuzzKinds {
+  /// `A RenderFlex overflowed by ...` and other overflow reports.
+  static const overflow = 'overflow';
+
+  /// Other errors of the rendering library (unbounded constraints, ...).
+  static const layout = 'layout';
+
+  /// Any other error thrown while building, laying out or painting.
+  static const exception = 'exception';
+
+  static const all = [overflow, layout, exception];
+}
+
 class MorphixCiConfig {
   const MorphixCiConfig({
     required this.rootDir,
@@ -256,6 +332,7 @@ class MorphixCiConfig {
     this.graph = const GraphConfig(),
     this.ai = const AiConfig(),
     this.figma = const FigmaConfig(),
+    this.fuzz = const FuzzConfig(),
   });
 
   /// Repository root (where `morphix.yaml` lives).
@@ -275,6 +352,7 @@ class MorphixCiConfig {
   final GraphConfig graph;
   final AiConfig ai;
   final FigmaConfig figma;
+  final FuzzConfig fuzz;
 
   /// Folder where the CI runs `flutter pub get` and `dart run morphix`.
   String get commandDir =>
@@ -400,6 +478,7 @@ class MorphixCiConfig {
       graph: _graphConfig(map['graph']),
       ai: _aiConfig(map['ai']),
       figma: FigmaConfig(enabled: _axisEnabled(map['figma'], 'figma')),
+      fuzz: _fuzzConfig(map['fuzz']),
     );
   }
 }
@@ -599,6 +678,65 @@ AiConfig _aiConfig(Object? block) {
     includePrDescription: boolKey('include_pr_description', true),
     redact: redactRaw == null ? defaultAiRedact : _list(redactRaw),
     effort: effort,
+  );
+}
+
+FuzzConfig _fuzzConfig(Object? block) {
+  final enabled = _axisEnabled(block, 'fuzz');
+  final map = _map(block);
+  String oneOf(String key, String fallback, List<String> values) {
+    final v = _str(map[key], fallback).toLowerCase();
+    if (!values.contains(v)) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail: 'fuzz.$key "$v" must be ${values.join(' or ')}.',
+      );
+    }
+    return v;
+  }
+
+  int intIn(String key, int fallback, int min, int max) {
+    final raw = _str(map[key]);
+    final v = raw.isEmpty ? fallback : int.tryParse(raw);
+    if (v == null || v < min || v > max) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail: 'fuzz.$key "$raw" must be an integer in [$min, $max].',
+      );
+    }
+    return v;
+  }
+
+  final scaleRaw = _str(map['text_scale']);
+  final scale = scaleRaw.isEmpty ? 2.0 : double.tryParse(scaleRaw);
+  if (scale == null || scale <= 1 || scale > 5) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'fuzz.text_scale "$scaleRaw" must be a number in (1, 5].',
+    );
+  }
+  final kinds = map['kinds'] == null
+      ? FuzzKinds.all
+      : _list(map['kinds']).map((k) => k.toLowerCase()).toList();
+  for (final k in kinds) {
+    if (!FuzzKinds.all.contains(k)) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail: 'fuzz.kinds "$k" must be one of ${FuzzKinds.all.join(', ')}.',
+      );
+    }
+  }
+  return FuzzConfig(
+    enabled: enabled,
+    gate: oneOf('gate', FuzzGates.warn, FuzzGates.all),
+    scope: oneOf('scope', FuzzScopes.changed, FuzzScopes.values),
+    maxStories: intIn('max_stories', 30, 1, 1000),
+    maxCases: intIn('max_cases', 12, 1, 100),
+    timeoutSeconds: intIn('timeout_seconds', 300, 10, 3600),
+    textScale: scale,
+    narrowWidth: intIn('narrow_width', 320, 80, 4000),
+    longTextLength: intIn('long_text_length', 160, 10, 5000),
+    kinds: kinds.toSet().toList(),
   );
 }
 

@@ -48,6 +48,27 @@ enum MorphixCiCode {
     'Install the command named above on the runner, or use the Morphix '
         'template for your CI, which installs it.',
   ),
+  fuzzFailed(
+    'MX-251',
+    'The knob fuzz failed or did not finish.',
+    'Check the log of the knob fuzz step; the visual diff still ran. The '
+        'same test runs locally with "flutter test '
+        'test/morphix_knob_fuzz_test.dart" in .dart_tool/morphix/catalog.',
+  ),
+  fuzzFindings(
+    'MX-252',
+    'The knob fuzz found layout problems.',
+    'Fix the overflow or layout error named above, or approve with the '
+        'label named in diff.approval_label (GitHub also accepts "/morphix '
+        'approve"). The approval also accepts the visual changes of the pull '
+        'request. Set fuzz.gate: warn to only report them.',
+  ),
+  fuzzTruncated(
+    'MX-253',
+    'The knob fuzz hit its limit; the result is partial.',
+    'Raise fuzz.max_stories, fuzz.max_cases or fuzz.timeout_seconds, or '
+        'keep fuzz.scope: changed.',
+  ),
   publishFailed(
     'MX-301',
     'Publishing the previews failed.',

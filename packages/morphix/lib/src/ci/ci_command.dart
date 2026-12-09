@@ -12,6 +12,7 @@ import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_explain.dart';
 import 'ci_feedback.dart';
+import 'ci_fuzz.dart';
 import 'ci_graph.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
@@ -21,6 +22,7 @@ import 'ci_review.dart';
 import 'ci_targets.dart';
 import 'ci_tokens.dart';
 import 'ci_triage.dart';
+import '../generator/morphix_hidden_catalog.dart' show hiddenCatalogPath;
 
 const _usage =
     '''
@@ -178,11 +180,7 @@ Map<String, Object?> aiDryRunPayload({
 /// `ci explain --dry-run`: prints [aiDryRunPayload] of the `explain.json`
 /// at [explainPath] with the diff of its evidence files from git. Never
 /// reads `ai.api_key_env` and never touches the network.
-int explainDryRun(
-  MorphixCiConfig config, {
-  String? explainPath,
-  String? base,
-}) {
+int explainDryRun(MorphixCiConfig config, {String? explainPath, String? base}) {
   final path = explainPath ?? '${config.rootDir}/.morphix/$explainFileName';
   final Map<String, Object?> explain;
   try {
@@ -469,7 +467,9 @@ class CiRunner {
         },
       );
       if (config.ai.narratesOnEveryPr && result.components.isNotEmpty) {
-        result = result.withAi(await _narrate(result, loaded ?? const [], notes));
+        result = result.withAi(
+          await _narrate(result, loaded ?? const [], notes),
+        );
       }
       writeExplain(headDir.path, result);
       return result;
@@ -861,6 +861,17 @@ class CiRunner {
       }
     }
 
+    // Knob fuzz (docs/plans/knob-fuzz.md): debug test of the Head catalog
+    // with boundary knob values. Its own try; never stops the diff.
+    final fuzz = config.fuzz.enabled
+        ? await _fuzz(
+            changes: changes,
+            headComps: headComps,
+            headDir: headDir,
+            notes: notes,
+          )
+        : null;
+
     // Aggregate review, published next to the manifest. Each axis step
     // (graph, Figma, explanation) adds its part before this point, in its
     // own try, and never stops the visual diff or the publish.
@@ -901,6 +912,14 @@ class CiRunner {
         components: explain.reviewComponents(),
       );
     }
+    if (fuzz != null) {
+      final result = fuzz.result;
+      review = review.withAxis(
+        'fuzz',
+        fuzzReviewAxis(result, config.fuzz),
+        components: result == null ? const {} : fuzzReviewComponents(result),
+      );
+    }
     try {
       writeReview(headDir.path, review);
     } on FileSystemException catch (e) {
@@ -930,11 +949,16 @@ class CiRunner {
       ctx: ctx,
       changedIds: changes.keys.toList()..sort(),
     );
+    final titles = {
+      for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',
+    };
+    final fuzzNote = fuzz == null
+        ? null
+        : buildFuzzNote(fuzz.result, config.fuzz, titles: titles);
+    if (fuzzNote != null) notes.add(fuzzNote);
     final impactDetails = buildImpactDetails(
       impact,
-      titles: {
-        for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',
-      },
+      titles: titles,
       cross: cross,
       mermaid: impactMermaidEnabled(config.graph.commentMermaid, ctx.provider),
     );
@@ -951,7 +975,11 @@ class CiRunner {
       axes: review.axes,
       aiSummary: buildAiSummary(explain),
       readingColumn: buildReadingColumn(explain),
-      details: [?impactDetails, ?buildExplainDetails(explain)],
+      details: [
+        ?impactDetails,
+        ?buildExplainDetails(explain),
+        ?buildFuzzDetails(fuzz?.result, titles: titles),
+      ],
     );
     _writeOutputs(comment, verdict, report, review, explain);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
@@ -977,6 +1005,63 @@ class CiRunner {
     logStep(verdict.title);
     logInfo(verdict.summary);
     return verdict.state == GateState.blocked ? 1 : 0;
+  }
+
+  /// Runs the knob fuzz on the Head catalog (still resolved from the Head
+  /// build) and writes `morphix-fuzz/fuzz.json` into [headDir]. A failure
+  /// becomes an MX-251 note and a `failed` axis.
+  Future<_FuzzRun> _fuzz({
+    required Map<String, ComponentChange> changes,
+    required List<Map<String, Object?>> headComps,
+    required Directory headDir,
+    required List<String> notes,
+  }) async {
+    final targets = fuzzTargets(
+      fuzz: config.fuzz,
+      changed: [
+        for (final e in changes.entries)
+          if (e.value != ComponentChange.removed) e.key,
+      ],
+      headIds: {for (final c in headComps) '${c['id']}'},
+    );
+    if (targets != null && targets.isEmpty) {
+      logInfo('Knob fuzz: no changed component to fuzz.');
+      return const _FuzzRun(FuzzResult(stories: []));
+    }
+    logStep(
+      'Knob fuzz (${targets == null ? 'all components' : '${targets.length} component(s)'})',
+    );
+    try {
+      final result = await runKnobFuzz(
+        catalogPath: hiddenCatalogPath(config.rootDir),
+        fuzz: config.fuzz,
+        diff: config.diff,
+        components: targets,
+        rootDir: config.rootDir,
+      );
+      logInfo(
+        '${result.findings} problem(s) in ${result.storiesRun} stories, '
+        '${result.casesRun} cases.',
+      );
+      try {
+        writeFuzzReport(headDir.path, result);
+      } on FileSystemException catch (e) {
+        logWarn('Could not write $fuzzDirName/$fuzzFileName: ${e.message}');
+      }
+      return _FuzzRun(result);
+    } on MorphixCiError catch (e) {
+      final err = e.code == MorphixCiCode.fuzzFailed
+          ? e
+          : MorphixCiError.of(MorphixCiCode.fuzzFailed, detail: e.message);
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return const _FuzzRun(null);
+    } on Object catch (e) {
+      final err = MorphixCiError.of(MorphixCiCode.fuzzFailed, detail: '$e');
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return const _FuzzRun(null);
+    }
   }
 
   Future<bool> _buildBaseLocally(Directory dest, List<String> notes) async {
@@ -1148,17 +1233,14 @@ class CiRunner {
     }
 
     final sha = await fb.headSha();
-    Future<void> answer(Map<String, Object?> explain, String problem,
-        [AiExplainResult? ai]) =>
-        fb.upsertMarkedComment(
-          explainReplyMarker,
-          buildExplainReply(
-            explain: explain,
-            sha: sha,
-            ai: ai,
-            problem: problem,
-          ),
-        );
+    Future<void> answer(
+      Map<String, Object?> explain,
+      String problem, [
+      AiExplainResult? ai,
+    ]) => fb.upsertMarkedComment(
+      explainReplyMarker,
+      buildExplainReply(explain: explain, sha: sha, ai: ai, problem: problem),
+    );
     const empty = <String, Object?>{'components': <String, Object?>{}};
 
     final body = await fb.existingComment();
@@ -1350,3 +1432,10 @@ Map<String, Object?> _emptyReport() => {
   },
   'components': <String, Object?>{},
 };
+
+/// Outcome of the knob fuzz step; [result] is null when it failed.
+class _FuzzRun {
+  const _FuzzRun(this.result);
+
+  final FuzzResult? result;
+}

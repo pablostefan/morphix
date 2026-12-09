@@ -21,15 +21,14 @@ void hideFromChildProcesses(String name) {
 }
 
 /// [environment] with the variables of [hideFromChildProcesses] blanked.
-Map<String, String>? childProcessEnvironment(
-  Map<String, String>? environment,
-) {
+Map<String, String>? childProcessEnvironment(Map<String, String>? environment) {
   if (_hiddenFromChildren.isEmpty) return environment;
   return {...?environment, for (final n in _hiddenFromChildren) n: ''};
 }
 
 /// Runs [executable] streaming its output. Throws [MorphixCiError] with
-/// [failCode] when it exits with a non-zero code.
+/// [failCode] when it exits with a non-zero code, or when it runs longer
+/// than [timeout] (the process is killed).
 Future<void> runStreaming(
   String executable,
   List<String> args, {
@@ -37,6 +36,7 @@ Future<void> runStreaming(
   Map<String, String>? environment,
   MorphixCiCode failCode = MorphixCiCode.buildFailed,
   String? redact,
+  Duration? timeout,
 }) async {
   final shown = [executable, ...args].join(' ');
   logInfo(
@@ -58,7 +58,24 @@ Future<void> runStreaming(
       detail: '"$executable" is not installed or not on PATH.',
     );
   }
-  final code = await process.exitCode;
+  final int code;
+  if (timeout == null) {
+    code = await process.exitCode;
+  } else {
+    final exited = await process.exitCode
+        .then<int?>((c) => c)
+        .timeout(timeout, onTimeout: () => null);
+    if (exited == null) {
+      process.kill(ProcessSignal.sigkill);
+      throw MorphixCiError.of(
+        failCode,
+        detail:
+            '"$executable ${args.isEmpty ? '' : args.first}" timed out after '
+            '${timeout.inSeconds} s.',
+      );
+    }
+    code = exited;
+  }
   if (code != 0) {
     throw MorphixCiError.of(
       failCode,

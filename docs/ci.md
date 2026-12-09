@@ -148,7 +148,7 @@ O bucket precisa servir arquivos estáticos em `public_url`. O Studio fica na ra
 
 ## Eixos opcionais
 
-Os eixos de grafo de impacto, IA e Figma vêm desligados por padrão:
+Os eixos de grafo de impacto, IA, Figma e fuzz de knobs vêm desligados por padrão:
 
 ```yaml
 graph:
@@ -157,7 +157,11 @@ ai:
   enabled: false
 figma:
   enabled: false
+fuzz:
+  enabled: false
 ```
+
+O `fuzz` renderiza cada story com valores-limite dos knobs num teste de widget gerado; veja [Fuzz de knobs](#fuzz-de-knobs) e o [plano](plans/knob-fuzz.md).
 
 O grafo de impacto já roda na PR, como descrito abaixo. `ai.enabled: true` liga a explicação determinística do código: sem modelo, sem chave, e nada sai da máquina da CI. O Figma ainda só é lido. `dart run morphix doctor` avisa quando algum eixo está ligado. Valor inválido dá `MX-102`. Segredos nunca ficam no arquivo: só o nome da variável de ambiente.
 
@@ -553,6 +557,83 @@ O input `ai-api-key` vira `MORPHIX_AI_KEY` depois do `flutter pub get`. Se vier 
 
 **Pendências desta versão.** Aceite com os cinco cenários do A0 no `morphix-ds-playground` com uma chave real; custo real por PR, a medir antes de recomendar um modelo padrão.
 
+### Fuzz de knobs
+
+Com `fuzz.enabled: true`, o `morphix ci` roda cada story dos componentes alterados da PR num teste de widget gerado em modo debug, que é onde o Flutter reporta `RenderFlex overflowed`. O teste é `test/morphix_knob_fuzz_test.dart`, no catálogo escondido. Cada story é montada no tema claro do DS, com `MediaQuery` de fonte ampliada e largura estreita, em combinações de valores-limite dos knobs: texto longo e texto vazio, número no mínimo e no máximo, bool trocado, primeira e última opção, fonte em 2x e largura estreita. Story sem knob (as fixas) roda só as variações de largura e fonte. Não usa rede nem IA: é determinístico.
+
+Chaves do bloco:
+
+```yaml
+fuzz:
+  enabled: false                         # padrão false
+  gate: warn                             # warn | block
+  scope: changed                         # changed | all
+  max_stories: 30                        # stories por PR
+  max_cases: 12                          # casos por story
+  timeout_seconds: 300                   # o teste para sozinho; o processo morre 60 s depois
+  text_scale: 2.0                        # escala de texto dos casos ampliados
+  narrow_width: 320                      # largura dos casos estreitos, em px
+  long_text_length: 160                  # tamanho do texto longo
+  kinds: [overflow, layout, exception]   # o que conta como achado
+```
+
+| Chave | Padrão | Valores válidos |
+| --- | --- | --- |
+| `enabled` | `false` | `true` ou `false` |
+| `gate` | `warn` | `warn` ou `block` |
+| `scope` | `changed` | `changed` ou `all` |
+| `max_stories` | `30` | inteiro de 1 a 1000 |
+| `max_cases` | `12` | inteiro de 1 a 100 |
+| `timeout_seconds` | `300` | inteiro de 10 a 3600 |
+| `text_scale` | `2.0` | número maior que 1 e até 5 |
+| `narrow_width` | `320` | inteiro de 80 a 4000; o `doctor` avisa se não for menor que a largura de `diff.viewport` |
+| `long_text_length` | `160` | inteiro de 10 a 5000 |
+| `kinds` | `overflow`, `layout`, `exception` | lista com essas três palavras |
+
+Valor fora da faixa dá `MX-102`.
+
+**O que conta como achado:**
+
+- `overflow`: a mensagem `overflowed by` do Flutter.
+- `layout`: outros erros da biblioteca de rendering, como constraints sem limite.
+- `exception`: qualquer outro erro lançado ao montar, medir ou pintar.
+
+Achados com o mesmo tipo e mensagem (números ignorados) na mesma story viram um só, com a contagem de casos. **O `assert` do construtor não conta:** quando ele recusa uma combinação de knobs, o caso vai para `invalid`, como no Studio, e não para os achados.
+
+**Gate:**
+
+- `gate: warn` (padrão): o comentário ganha a nota "Knob fuzz" e o bloco `<details>` "Knob fuzz". O status da PR não muda.
+- `gate: block`: cada achado bloqueia a PR com `MX-252` até a aprovação. A aprovação é única: a mesma label `diff.approval_label` (ou `/morphix approve`) aceita os achados do fuzz.
+
+**Custo e limites:**
+
+- `scope: changed` (padrão) testa só os componentes alterados da PR que existem no Head; `scope: all` testa todo o catálogo.
+- `max_stories` e `max_cases` limitam o trabalho, e `timeout_seconds` limita o tempo do teste.
+- Ao atingir um desses limites, o resultado é parcial e o comentário traz a nota `MX-253`.
+- Se o próprio fuzz falhar ou não gravar resultado, vira a nota `MX-251`, e o diff visual roda normalmente.
+
+**Reproduzir localmente.** Na raiz do design system:
+
+1. `dart run morphix generate`: gera o catálogo escondido em `.dart_tool/morphix/catalog`, com o teste.
+2. Escreva `build/morphix_fuzz_input.json` dentro do catálogo (`.dart_tool/morphix/catalog/build/`). As chaves são as de `fuzzInput`; `components` é a lista de ids, ou `null` para todos os componentes:
+
+```json
+{
+  "schemaVersion": 1,
+  "components": ["ds_button"],
+  "maxStories": 30,
+  "maxCases": 12,
+  "deadlineMs": 300000,
+  "width": 600,
+  "height": 1200,
+  "narrowWidth": 320,
+  "textScale": 2.0,
+  "longTextLength": 160
+}
+```
+
+3. Em `.dart_tool/morphix/catalog`, rode `flutter test test/morphix_knob_fuzz_test.dart`. O resultado é gravado em `build/morphix_fuzz_result.json`.
+
 ## Aprovação
 
 A aprovação é a label `diff.approval_label` (padrão `morphix-approved`) na PR. Ela funciona igual nas três plataformas:
@@ -563,7 +644,7 @@ A aprovação é a label `diff.approval_label` (padrão `morphix-approved`) na P
 
 Com `diff.fail_on_changes: true`, o status falha até a aprovação. Com `false`, ele só informa.
 
-A aprovação é única. Quando o Figma está em `block`, a mesma label (ou `/morphix approve`) aceita também as divergências do Figma, e o comentário diz isso.
+A aprovação é única. Quando o Figma está em `block`, a mesma label (ou `/morphix approve`) aceita também as divergências do Figma, e o comentário diz isso. Com `fuzz.gate: block`, a mesma aprovação aceita também os achados do fuzz de knobs.
 
 ## Códigos de erro
 
@@ -579,6 +660,9 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-203 | O build da Base falhou | A branch principal precisa compilar sozinha |
 | MX-204 | O runner de diff falhou | Node.js 20+ e download do Chromium |
 | MX-205 | Comando obrigatório não instalado | Instale o comando citado ou use o template da sua CI |
+| MX-251 | O fuzz de knobs falhou ou não terminou | Veja o log da etapa do fuzz; o diff visual rodou normalmente. Para repetir, `flutter test test/morphix_knob_fuzz_test.dart` em `.dart_tool/morphix/catalog` |
+| MX-252 | O fuzz de knobs achou problemas de layout com `fuzz.gate: block` | Corrija o overflow ou erro citado, ou aprove com a label `diff.approval_label`; com `fuzz.gate: warn` o achado só é reportado |
+| MX-253 | O fuzz de knobs atingiu o limite; o resultado é parcial | Aumente `fuzz.max_stories`, `fuzz.max_cases` ou `fuzz.timeout_seconds`, ou mantenha `fuzz.scope: changed` |
 | MX-301 | A publicação falhou | Credenciais e permissões do destino |
 | MX-302 | Push no gh-pages recusado | `contents: write`, ou outro `previews.target` |
 | MX-303 | Credenciais do bucket ausentes ou recusadas | Configure OIDC ou as chaves do provedor |
@@ -599,7 +683,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 | MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
 
-Os códigos `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` muda o status da PR.
+Os códigos `MX-25x` (fuzz de knobs), `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (fuzz, Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` e o `MX-252` (este com `fuzz.gate: block`) mudam o status da PR.
 
 ## Saídas do job
 
@@ -661,6 +745,8 @@ Com o grafo ligado, o preview do Head também publica `morphix-graph/graph.json`
 
 No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em `components.<id>.impact`, com `role` (`changed`, `dependent` ou `global`), `via`, `path` e `depth`. O preview do Head também publica `morphix-graph/impact.json`: a saída de `morphix_graph impact` sem filtro, lida pelo `morphix_mcp` (ver `docs/mcp.md`).
 
+Com `fuzz.enabled: true`, o preview do Head também publica `morphix-fuzz/fuzz.json` (`schemaVersion: 1`), com `components.<id>.stories.<story>` (`cases`, `invalid` e `findings`, cada achado com um exemplo de largura, escala e knobs). Em `morphix-review.json`, o eixo `fuzz` e `components.<id>.fuzz` aparecem só quando o fuzz está ligado.
+
 ## Segurança
 
 - O token da CI só é usado para publicar o preview e escrever na PR. Ele nunca aparece no log.
@@ -681,6 +767,7 @@ No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em
 - No Azure DevOps e no GitLab, o preview de uma PR fechada é removido pela execução agendada (`morphix ci prune`), não na hora. Sem o schedule ele só é sobrescrito no próximo push da branch.
 - O grafo de impacto não enxerga chamada dinâmica, reflexão nem código gerado fora de `lib/`. Apps consumidores (quem usa o DS, como o checkout de um app) ficam para uma fase futura.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.
+- O fuzz de knobs roda só no tema claro padrão. Ele conta todos os achados dos componentes alterados, não só os novos em relação à Base; contar só os novos fica para a fase K2.
 - A explicação do código é determinística e cobre só o que está no diff. Mudanças de fonte, asset ou pacote externo aparecem como "no cause found". Sem grafo, a evidência é parcial.
 - O leitor de literais lê o diff linha a linha, então três casos dão resultado impreciso: string `'''` de várias linhas (o corpo vira falsos literais numéricos), hunk que começa dentro de um `/* */` aberto antes dele (o texto do comentário é lido como código) e valor reescrito em várias linhas (`line` aponta a linha da chamada inteira, não a do argumento alterado).
 - A IA (A1) só reescreve o texto determinístico, sem imagens (`ai.images` ainda não é usado). O `/morphix explain` é só GitHub; no Azure e no GitLab a IA roda só com `mode: auto`.

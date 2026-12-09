@@ -179,6 +179,10 @@ MorphixDoctorReport runMorphixDoctor({
     checks.add(_aiCheck(config.ai, environment ?? Platform.environment));
   }
 
+  if (config.fuzz.enabled) {
+    checks.add(_fuzzCheck(config.fuzz, diff));
+  }
+
   if (diff.scope == 'affected' && !config.graph.enabled) {
     checks.add(
       const MorphixDoctorCheck(
@@ -420,6 +424,42 @@ MorphixDoctorCheck _checkCiPipeline(Directory rootDir, String previewsTarget) {
     hint:
         'Execute "dart run morphix init --ci github|azure|gitlab" ou rode '
         '"dart run morphix ci" na sua CI.',
+  );
+}
+
+/// The knob fuzz (docs/plans/knob-fuzz.md): limits, gate and cost warnings.
+MorphixDoctorCheck _fuzzCheck(FuzzConfig fuzz, DiffConfig diff) {
+  final warnings = [
+    if (fuzz.scope == FuzzScopes.all)
+      'scope all testa todos os componentes em toda PR; o custo cresce com o '
+          'DS (prefira changed)',
+    if (fuzz.narrowWidth >= diff.width)
+      'narrow_width (${fuzz.narrowWidth}) nao e menor que a largura do '
+          'diff.viewport (${diff.width}): os casos estreitos nao estreitam',
+    if (fuzz.maxStories * fuzz.maxCases > 2000)
+      'max_stories x max_cases passa de 2000 casos; o limite de '
+          '${fuzz.timeoutSeconds} s deve cortar o resultado (MX-253)',
+  ];
+  return MorphixDoctorCheck(
+    id: 'fuzz',
+    title: 'Fuzz de knobs (fuzz)',
+    severity: warnings.isEmpty
+        ? MorphixCheckSeverity.ok
+        : MorphixCheckSeverity.warning,
+    detail:
+        'gate ${fuzz.gate}, scope ${fuzz.scope}, ate ${fuzz.maxStories} '
+        'stories e ${fuzz.maxCases} casos por story em '
+        '${fuzz.timeoutSeconds} s; larguras ${diff.width} e '
+        '${fuzz.narrowWidth} px, fonte ${fuzz.textScale}x, texto longo de '
+        '${fuzz.longTextLength} caracteres; tipos ${fuzz.kinds.join(', ')}.',
+    hint: [
+      ...warnings,
+      fuzz.blocks
+          ? 'gate block: achados bloqueiam a PR (MX-252) ate a aprovacao.'
+          : 'gate warn: achados so viram nota e bloco no comentario, o status '
+                'nao muda.',
+      'Roda um flutter test em debug no catalogo escondido, sem rede e sem IA.',
+    ].join('; '),
   );
 }
 
