@@ -1,0 +1,11 @@
+diff --git a/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart b/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
++++ b/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
+@@ -26,7 +26,7 @@ class DsCard extends StatelessWidget {
+     return Card(
+       child: Padding(
+-        padding: const EdgeInsets.all(DsSpacing.lg),
++        padding: const EdgeInsets.all(17),
+         child: Column(
+           mainAxisSize: MainAxisSize.min,

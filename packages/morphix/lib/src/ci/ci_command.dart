@@ -15,6 +15,8 @@ import 'ci_process.dart';
 import 'ci_report.dart';
 import 'ci_review.dart';
 import 'ci_targets.dart';
+import 'ci_tokens.dart';
+import 'ci_triage.dart';
 
 const _usage =
     '''
@@ -320,6 +322,26 @@ class CiRunner {
       final graphPrefix = impact == null
           ? ''
           : _repoRelative(repoRoot, config.commandDir);
+      TokenTable? tokens;
+      if (config.ai.tokenCheck.enabled) {
+        try {
+          tokens = loadTokenTableFrom(
+            repoRoot: repoRoot,
+            packageDir: _repoRelative(repoRoot, config.commandDir),
+            graphFile: impact == null
+                ? null
+                : '${headDir.path}/$graphDirName/$graphFileName',
+            classCategories: config.ai.tokenCheck.classes,
+          );
+        } on Object catch (e) {
+          final err = MorphixCiError.of(
+            MorphixCiCode.tokenCheckFailed,
+            detail: e is MorphixCiError ? e.message : '$e',
+          );
+          logWarn(err.toString());
+          notes.add('${err.message} ${err.code.fix}');
+        }
+      }
       final result = explainChanges(
         sha: ctx.sha,
         baseSha: ctx.baseSha,
@@ -330,6 +352,13 @@ class CiRunner {
         changedFiles: files,
         impact: impact,
         graphPrefix: graphPrefix,
+        triageOptions: TriageOptions(
+          largeStoryPercent: config.ai.triageLargeStoryPercent,
+        ),
+        tokens: tokens,
+        tokenOptions: TokenCheckOptions(
+          colorDistance: config.ai.tokenCheck.colorDistance,
+        ),
         loadDiffs: (paths) {
           final text = gitUnifiedDiff(repoRoot, ctx.baseSha, ctx.sha, paths);
           return text == null ? null : parseUnifiedDiff(text);

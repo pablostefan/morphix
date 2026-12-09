@@ -1,6 +1,6 @@
 # Contexto de IA nas PRs
 
-**Estado:** M1 (MCP somente leitura, `packages/morphix_mcp`) implementado, pendente de validação em PR; A0 com núcleo implementado e revisado (explicação determinística); o aceite do A0 (cinco PRs de teste no `morphix-ds-playground`) ainda não foi feito; A1 em diante planejado. Auditado contra o código em 08/12/2026.
+**Estado:** M1 (MCP somente leitura, `packages/morphix_mcp`) implementado, pendente de validação em PR; A0 com núcleo implementado e revisado (explicação determinística); o aceite do A0 (cinco PRs de teste no `morphix-ds-playground`) ainda não foi feito; A0.5 (triagem "intencional ou regressão?") e A0.6 (checagem de tokens) com núcleo implementado (Opus, 08/12/2026), faltando ligação na CI, config, docs e cenários (briefings S-A, S-B, H); A1 em diante planejado. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Fica bem melhor com o G1 de [impact-graph.md](impact-graph.md), mas a fase A0 funciona sem ele.
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo).
 
@@ -213,7 +213,7 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
   - Componentes explicados: os de `changes`, os com `status` diferente de `unchanged` no `report.json` e, com grafo, os `changed`/`dependent` do impacto. Ordem: maior % visual, depois título.
   - Evidências: arquivos do componente (`sourcePaths`, `previewFiles`) mais, com grafo, os arquivos dos símbolos alterados do próprio componente, de `via` e dos globais que ele lê (com seus `feeders`); sem grafo, os imports diretos dos arquivos do componente, seguindo cadeias de `export` (barrels), com `partial: true`. Só entram arquivos que mudaram na PR.
   - Literais: blocos de linhas `-`/`+` viram tokens (comentários e espaços ignorados), alinhados por LCS; chamadas de tipos de valor (`Color`, `EdgeInsets`, `Duration`, `BorderRadius`...) aparecem inteiras; referência de token (`DsRadius.md`) aparece sozinha; props adicionadas/removidas viram `prop_added`/`prop_removed`; `const`, pontuação e diretivas `import` são ignorados. Bloco só de comentário/formatação é cosmético.
-  - Resultado por componente (`outcome`): `explained`, `no_visual_change` (só cosmético e sem pixel alterado), `code_only` (código mudou, pixels não), `no_cause` (pixels mudaram, nada no código explica), `no_diff` (diff indisponível), `added`, `removed`. `verdict` é sempre `unknown` no modo determinístico; `confidence` é `high` com literais e evidência completa (grafo), `medium` com evidência parcial, `low` sem causa.
+  - Resultado por componente (`outcome`): `explained`, `no_visual_change` (só cosmético e sem pixel alterado), `code_only` (código mudou, pixels não), `no_cause` (pixels mudaram, nada no código explica), `no_diff` (diff indisponível), `added`, `removed`. `verdict` era sempre `unknown` no modo determinístico (o A0.5 passou a preencher com a triagem, ver abaixo); `confidence` é `high` com literais e evidência completa (grafo), `medium` com evidência parcial, `low` sem causa.
   - `explain.json` segue o esquema acima com `mode: deterministic`, `causes` = literais e o detalhe em `deterministic` (`outcome`, `evidence`, `partial`, `visual`, `stories` com temas, `path`, `files`, `literals` com `kind`, `name`, `line`, `baseLine`). `deterministic.path` guarda os nomes do caminho do grafo (o `via` do `impact.json` guarda ids); campo sem valor é omitido, nunca `null` (`change`, `visual`, `line`, `baseLine`).
   - Bloco do comentário em inglês, como os outros: "What changed in the code (N components)" ou "(no visual change)"; até 6 valores por componente; corte por orçamento com "…and K more, see `morphix-explain/explain.json` in the preview".
   - Revisão do núcleo (Opus, 08/12/2026): número negativo é um valor só (`-0.5 → 0.5`, o `-` binário continua operador); valor quebrado em várias linhas pelo `dart format` sai numa linha, sem vírgula final; bloco que só muda `const`/`new` ou vírgula final é cosmético; em `causes`, valor só removido cita `baseLine` (lado Base), nunca `line`, para o A2 comentar no lado certo do diff; valores com cara de segredo (prefixos de chave de provedor, chave privada, JWT, URL com usuário e senha) e strings de nomes como `apiKey`/`password` viram `[redacted]` (`redactSecrets`, reaproveitável pelo `redact.dart` do A1); o `doctor` deixou de dizer que o bloco `ai` só é lido. O `morphix.yaml` deste repositório liga `ai.enabled: true` para validar o A0 nas PRs (dogfooding, como o grafo).
@@ -221,6 +221,79 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
   - Consumo pelo MCP (A1.5): o `morphix_mcp` ainda não lê `explain.json`; quando ler, usa `PublishedFiles` com `morphix-explain/explain.json` (mesmo `?v=<sha curto>`), `schemaVersion: 1`, e trata ausência como aviso. Campos estáveis: `components.<id>.{verdict, confidence, headline, causes[{file, line|baseLine, before, after}], affects, note, deterministic}`; em `deterministic`, `path` (nomes do grafo) e `visual` ausente quando não houve comparação visual.
   - Redação de segredos (revisão, 08/12/2026): o valor é redigido inteiro e só depois cortado em 80 caracteres (antes o corte vinha primeiro e deixava o prefixo de um JWT ou token longo passar). Além dos prefixos anteriores, cobre `sk_live_`/`rk_live_`, `glpat-`, `ASIA…`, `npm_`, `ya29.` e JWT a partir de `eyJ…`.`eyJ…`; os nomes (`apiKey`, `clientSecret`, `password`, `accessToken`, `refreshToken`, `idToken`, `sessionToken`, `apiToken`) valem só quando terminam na palavra, então `passwordLabel`, `colorToken` e `token` aparecem normalmente.
   - **Pendências** (follow-ups da revisão do A0, fora desta entrega): unificar o helper de caminhos relativos do `ci_command.dart` com `packageRelativePaths` e `_normalize` do `ci_graph.dart` (hoje duplicados, e `git rev-parse --show-toplevel` roda duas vezes); unificar `_norm` e `_componentFiles` do `ci_explain.dart` com `ci_diff.dart`; `gitUnifiedDiff` limita o pathspec aos caminhos do Head, então renomeações aparecem como arquivo novo; `_resolveUri` não compara o nome do pacote de um `package:` (usa o pacote do arquivo de origem como candidato, o que exigiria ler o `pubspec.yaml`); `render` do bloco devolve um texto maior que o orçamento para sinalizar "não coube" (contrato do `CommentDetails` em `ci_report.dart`, trocar por um retorno nulo mexeria no F0); os três limites do leitor de literais listados em `docs/ci.md` (valor reescrito em várias linhas, string `'''`, hunk dentro de `/* */`) seguem com teste `skip`; aceite das cinco PRs no `morphix-ds-playground`.
+
+### A0.5. Triagem "intencional ou regressão?" (determinística)
+
+Pedido do Pablo (ideia 1 de valor com IA, 08/12/2026): para cada componente explicado, dizer se a mudança visual parece **intencional**, pede **revisão** ou é **desconhecida**, cruzando três fatos que o CI já tem, sem modelo: os literais do diff de código (A0), o papel no grafo (G1: `changed`, `dependent`, `global`) e o diff de pixels (`report.json`). O modelo (A1) só vai narrar estes sinais; nunca decide. **Nunca bloqueia nem aprova**: o gate não lê a triagem.
+
+**Implementado (núcleo, Opus):** `packages/morphix/lib/src/ci/ci_triage.dart` (`triageComponent`, `TriageSignals`, `TriageOptions`), chamado por `explainChanges` para cada componente; testes em `packages/morphix/test/morphix_ci_triage_test.dart`.
+
+Regras (sinal → efeito; o veredito é `review` se algum sinal pede revisão, senão `intentional` se algum sinal é intencional, senão `unknown`):
+
+| Sinal (`reasons[].code`) | Quando | Efeito |
+| --- | --- | --- |
+| `unexpected_pixels` | Pixels mudaram e nem o código do componente nem nada de que ele depende mudou (com grafo: sem papel no impacto; sem grafo: nada nos imports diretos) | `review` |
+| `cause_outside_evidence` | Pixels mudaram, o grafo liga o componente à mudança, mas os arquivos lidos só mudaram comentário (ou a causa está fora do pacote) | `review` |
+| `diff_exceeds_literals` | Só mudanças numéricas pequenas (≤ 2 ou ≤ 10% do valor do Base) e uma story mudou ≥ `large_story_percent` (padrão 50%) | `review` |
+| `component_removed` | Componente removido (apps consumidores podem quebrar) | `review` |
+| `literal_explains` | Pixels mudaram e todos os arquivos com mudança real do próprio componente têm literais de valor, sem outra mudança de código | `intentional` |
+| `dependency_explains` | O mesmo, mas os literais estão numa dependência (token, tema, widget interno no caminho do grafo) | `intentional` |
+| `component_added` | Componente novo | `intentional` |
+| `structural_change` | Código mudou de um jeito que nenhum valor descreve (arquivo novo, binário, mudança grande) | `info` |
+| `code_no_pixels` | Código do próprio componente mudou, nenhuma story capturada mudou ("falta story para o comportamento novo?") | `info` |
+| `dependent_no_pixels` | Uma dependência mudou, nenhuma story mudou ("as stories podem não exercitar o caminho") | `info` |
+| `uncertain_path` | O caminho do grafo passa por widget escolhido em tempo de execução | `info` (não muda o veredito) |
+| `cosmetic_only`, `no_visual_comparison`, `no_code_diff` | O que o nome diz; a linha de cabeçalho do bloco já mostra | `info` |
+
+Detalhes fixados:
+
+- "Literal de valor" é `number`, `color`, `duration`, `token`, `string`, `prop_added`, `prop_removed`, ou `code` quando o valor é uma chamada de tipo de valor inteira (`EdgeInsets.all(DsSpacing.sm) → EdgeInsets.all(17)`).
+- `confidence` continua sendo a qualidade da evidência do A0 (não muda de significado). O veredito é uma dica.
+- Sem grafo, o papel vem dos arquivos: mudança real em `sourcePaths`/`previewFiles` é `changed`; em arquivo importado, `dependent`. O texto de `unexpected_pixels` sem grafo sugere ligar `graph`.
+- Saída aditiva (`schemaVersion` 1): `explain.json` ganha `components.<id>.reasons[]` com `{code, effect, text, story?, file?, line?}`; `morphix-review.json` ganha `components.<id>.explain.reasons` só com os códigos. `verdict` já existia no esquema e agora vale `intentional | review | unknown` também no modo determinístico.
+- Comentário: uma linha `- Triage: **review**: …`, `- Triage: likely intentional: …` ou `- Triage: unknown: …` logo abaixo do cabeçalho de cada componente (no máximo dois motivos; os motivos que só repetem o cabeçalho não geram linha). O título do bloco ganha ", K to review" quando há algum `review`.
+- Chave: nenhuma nova. A triagem faz parte do eixo `explain` e liga com `ai.enabled: true`; com o bloco ausente ou `false`, o comentário segue byte a byte igual. Os limiares ficam em `TriageOptions` e, opcionalmente, em `ai.triage.large_story_percent` (S-B).
+- Fora de escopo: decidir intenção pela descrição da PR (A2) e usar a imagem (bbox do heatmap) para medir "quanto" um literal deveria mudar.
+
+### A0.6. Checagem de tokens: valores fora do design system (determinística)
+
+Pedido do Pablo (ideia 2, 08/12/2026): quando a PR introduz um literal (padding 17, `Color(0xFF…)`, raio, duração) onde o DS tem token, avisar: "`padding: 17` is not in DsSpacing; nearest token: `DsSpacing.lg` (18)". Só notas, nunca bloqueia.
+
+**Implementado (núcleo, Opus):** `packages/morphix/lib/src/ci/ci_tokens.dart` (`loadTokenTable`, `parseTokenSources`, `hardcodedValues`, `checkTokens`, `colorDistance`) e o parâmetro `tokens:` de `explainChanges`; testes em `packages/morphix/test/morphix_ci_tokens_test.dart`. A ligação na CI (ler a tabela em `_explain`), a config e o `doctor` ficam no briefing S-B.
+
+Detalhes fixados:
+
+- **Tabela de tokens lida do código-fonte do Head, como texto** (sem `package:analyzer` em `packages/morphix`). O `graph.json` (G1) **não** guarda valores e não foi estendido: ele já marca as classes de token (`kind: token`) e os temas (`kind: theme`), e isso basta para saber **onde** ler. Com grafo: só as declarações `token` e os arquivos `theme` do grafo. Sem grafo: os `.dart` de `<package_dir>/lib` (sem `.g.dart`, `.freezed.dart`, `.mocks.dart`), classes que parecem de token (só membros `static`, ao menos um `static const`) e `const` de topo com nome de espaçamento, raio ou cor.
+- **Categoria por valor e por nome.** `Color(0x…)`, `Color.fromARGB`, `Color.fromRGBO` → cor; `Radius.circular`, `BorderRadius.circular`, `BorderRadius.all(Radius.circular(n))` → raio; `Duration(...)` só com literais → duração em ms; número puro → pelo nome da classe (`radius|radii|corner` → raio; `spacing|space|gap|gutter|inset|padding|margin` → espaçamento; senão ignorado). `ai.token_check.classes` mapeia classe → categoria quando o nome não diz (`DsGap: spacing`). Apelidos (`static const xl = lg;`) são resolvidos. Expressões (`sm * 2`) não.
+- **Cores do tema:** argumentos `nome: Color(…)` nos arquivos de tema; dentro de `ColorScheme(...)` a referência é `colorScheme.<nome>`.
+- **Valores verificados:** só o lado Head dos literais do A0 nos arquivos de evidência. `EdgeInsets.*` (cada argumento numérico), `SizedBox(height|width: n)` sozinho e `Gap(n)` → espaçamento; número puro em argumento `padding`, `margin`, `spacing`, `gap`, `horizontal`, `top` etc. → espaçamento; em `radius`/`borderRadius` → raio. Zero e cor totalmente transparente são ignorados. Não verifica: os próprios arquivos de token e de tema, arquivos de story (`previewFiles`), testes, e categorias sem nenhum token no DS (sem tabela, sem ruído).
+- **Mais próximo, determinístico.** Números e durações: menor diferença absoluta; empate vai para o menor valor e depois para o nome. Cores: distância CIE76 (ΔE em Lab, sRGB D65) mais a diferença de alfa em 0..100; até 1 é "o próprio token", até `color_distance` (padrão 10) sugere o mais próximo, acima disso diz "no close token".
+- **Status:** `off_scale` (sugere o mais próximo), `matches_token` (valor igual a um token: "hardcodes `DsSpacing.lg` (18); use the token"; desliga com `report_exact: false` no código, sem chave por enquanto) e `no_close_token` (cor longe de todas).
+- **Saída:** seção "**Token check** (notes only, never blocks)" no fim do bloco "What changed in the code", até 8 linhas, cortada antes de qualquer componente quando o orçamento aperta; título ganha ", N token notes". `explain.json` ganha `tokenCheck: { tokens, owners: {categoria: [classes]}, findings: [{file, line, category, value, label, status, nearest: {ref, value, distance}, components, message}] }`. Nada em `morphix-review.json` (o resumo por componente não muda).
+- **Chave (decisão):** sub-chave de `ai`, ligada por padrão quando `ai.enabled: true`; sem efeito com `ai.enabled: false` (comentário byte a byte igual). Formato no subconjunto do `ci_yaml.dart` (só mapas e escalares):
+
+```yaml
+ai:
+  enabled: true
+  token_check:            # ou "token_check: false"
+    enabled: true         # padrão true (só vale com ai.enabled)
+    color_distance: 10    # ΔE máximo para sugerir a cor mais próxima
+    classes:              # opcional: classe de token → spacing | radius | color | duration
+      DsGap: spacing
+  triage:
+    large_story_percent: 50   # A0.5, diff_exceeds_literals
+```
+
+- **Erro:** falha ao ler a tabela vira nota `MX-705` (nova, ver [shared-foundation.md](shared-foundation.md), item 6) e a explicação segue sem a seção de tokens.
+- **Limites conhecidos:** tokens calculados (`sm * 2`), `ThemeExtension` com cores em construtor não-`const`, `Colors.*` do Material (sem tabela de valores) e tipografia (tamanho de fonte) ficam de fora; o DS de exemplo hoje só tem `DsSpacing`, então os cenários de raio, cor e duração usam fixtures (S-A).
+- **Revisão da fase (Opus, 09/12/2026, depois da CI dos cenários S-A):**
+  - Triagem: `diff_exceeds_literals` passa a valer também para chamada de tipo de valor em que só os números decimais mudaram (`EdgeInsets.symmetric(horizontal: 12 → 13, …)`); antes só número puro contava e o sinal quase nunca disparava. Hexadecimal não é número (cor nunca é "pequena"). Token trocado por número (`DsSpacing.md → 12`, literal `code`) conta como literal de valor.
+  - Mudança global: componente alcançado só por um `global` e sem pixel alterado continua fora do bloco (uma linha, regra do G1); o cenário S-A esperava uma entrada e foi corrigido.
+  - Tokens: só valores que a PR escreveu (o que o lado Base do mesmo literal já tinha não gera nota); `SizedBox(height: n)`/`Gap(n)` são reconhecidos também quando só o argumento mudou (`CodeLiteral.call`, interno, fora do `explain.json`); `start`/`end` soltos saem dos nomes de espaçamento (`Tween(end: 1.2)`); número solto < 1 e espaçamento/raio negativos são ignorados; arquivo não UTF-8 é pulado em vez de derrubar a tabela; caminhos do grafo fora do repositório e links simbólicos não são lidos.
+  - `doctor`: "checagem de tokens ligada/desligada (so notas, nunca bloqueia)".
+  - Fica em aberto: um arquivo com literal de valor e também literal `code` que não é valor (`label → padding`) ainda dá `literal_explains`; `Duration` longa (timeout, debounce) num widget é comparada com os tokens de movimento.
+
+**Tarefas restantes (briefings):** S-A cenários e fixtures (os cinco do A0 mais triagem e tokens), S-B ligação na CI, config, `doctor` e `MX-705`, H `docs/ci.md`. Podem rodar em paralelo (arquivos disjuntos).
 
 ### M1. MCP simples de leitura (primeira entrega do MCP, 3 a 4 dias)
 

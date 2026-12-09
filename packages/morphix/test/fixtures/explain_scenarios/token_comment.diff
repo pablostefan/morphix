@@ -1,0 +1,8 @@
+diff --git a/morphix_design_system/lib/src/tokens/ds_spacing.dart b/morphix_design_system/lib/src/tokens/ds_spacing.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/tokens/ds_spacing.dart
++++ b/morphix_design_system/lib/src/tokens/ds_spacing.dart
+@@ -1,2 +1,2 @@
+-/// Escala de espaçamento do design system.
++/// Escala de espaçamento do design system (em pixels lógicos).
+ abstract final class DsSpacing {

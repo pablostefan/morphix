@@ -1,0 +1,46 @@
+{
+  "summary": { "changedComponents": 3, "maxContentDiffPercent": 8.4 },
+  "components": {
+    "ds_button": {
+      "status": "changed",
+      "maxContentDiffPercent": 8.4,
+      "stories": {
+        "primary": {
+          "status": "changed",
+          "contentDiffPercent": 8.4,
+          "variants": {
+            "light": { "status": "changed" },
+            "dark": { "status": "changed" }
+          }
+        }
+      }
+    },
+    "ds_card": {
+      "status": "changed",
+      "maxContentDiffPercent": 3.2,
+      "stories": {
+        "primary": {
+          "status": "changed",
+          "contentDiffPercent": 3.2,
+          "variants": {
+            "light": { "status": "changed" },
+            "dark": { "status": "changed" }
+          }
+        }
+      }
+    },
+    "ds_badge": {
+      "status": "changed",
+      "maxContentDiffPercent": 1.5,
+      "stories": {
+        "primary": {
+          "status": "changed",
+          "contentDiffPercent": 1.5,
+          "variants": {
+            "light": { "status": "changed" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -217,7 +217,7 @@ Cada componente recebe um resultado:
 | `added` | Componente novo |
 | `removed` | Componente removido |
 
-No modo determinístico, `verdict` é sempre `unknown`. `confidence` é `high` em `no_visual_change`, `added` e `removed`; em `explained` e `code_only` é `high` com literais e evidência completa (grafo) e `medium` com evidência parcial ou sem literais; nos demais resultados (`no_cause`, `no_diff`) é `low`.
+No modo determinístico, `verdict` vem da triagem (`intentional`, `review` ou `unknown`, veja [Triagem: intencional ou revisar](#triagem-intencional-ou-revisar)). É só uma dica: nunca muda o gate. `confidence` continua sendo a qualidade da evidência: é `high` em `no_visual_change`, `added` e `removed`; em `explained` e `code_only` é `high` com literais e evidência completa (grafo) e `medium` com evidência parcial ou sem literais; nos demais resultados (`no_cause`, `no_diff`) é `low`.
 
 Exemplo do bloco no comentário (saída real do código para o diff de fixture de `morphix_ci_explain_test.dart`):
 
@@ -226,6 +226,7 @@ Exemplo do bloco no comentário (saída real do código para o diff de fixture d
 <summary>What changed in the code (2 components)</summary>
 
 **Button** (`ds_button`): 6.80% in Primary (light, dark)
+- Triage: likely intentional: color `Color(0xFF2196F3)` → `Color(0xFF4CAF50)` in `ds_button.dart:40` explains the change
 - `lib/src/ds_button.dart:39` padding: `EdgeInsets.all(8)` → `EdgeInsets.symmetric(horizontal: 12)`
 - `lib/src/ds_button.dart:40` color: `Color(0xFF2196F3)` → `Color(0xFF4CAF50)`
 - `lib/src/ds_button.dart:41` borderRadius: `DsRadius.md` → `DsRadius.pill`
@@ -316,7 +317,95 @@ O `explain.json` é publicado no preview do Head, em `morphix-explain/explain.js
 
 `evidence` é `graph` ou `imports`. `deterministic.path` traz os nomes do caminho do grafo (`DsButton`, `DsRadius`) quando o componente é dependente; o `via` do `impact.json` traz ids. Campos sem valor são omitidos, nunca escritos como `null`: `change` (componente só no diff visual), `visual` (sem comparação visual), `maxContentDiffPercent`, `line` e `baseLine`.
 
-Em `causes`, um valor só removido traz `baseLine` (lado da Base) no lugar de `line`. `morphix-review.json` guarda só `axes.explain` (`enabled`, `mode`, `components`) e, em cada `components.<id>.explain`, `verdict`, `confidence` e `headline`. O estado do comentário (`morphix-state`) guarda só `axes`, nunca a explicação. O detalhe fica em `explain.json`.
+Em `causes`, um valor só removido traz `baseLine` (lado da Base) no lugar de `line`. `morphix-review.json` guarda só `axes.explain` (`enabled`, `mode`, `components`) e, em cada `components.<id>.explain`, `verdict`, `confidence`, `headline` e `reasons` (só os códigos da triagem). O estado do comentário (`morphix-state`) guarda só `axes`, nunca a explicação. O detalhe fica em `explain.json`, que também ganha `tokenCheck` (veja [Checagem de tokens](#checagem-de-tokens)) e, em cada componente, `reasons` com `code`, `effect`, `text` e a localização.
+
+### Triagem: intencional ou revisar
+
+Cada componente explicado recebe um veredito de triagem: a mudança visual parece **intencional**, pede **revisão** ou é **desconhecida**. A triagem cruza três fatos que o CI já tem, sem modelo: os literais do diff de código, o papel do componente no grafo (`changed`, `dependent` ou `global`) e o diff de pixels.
+
+Regra do veredito: `review` se algum sinal pede revisão, senão `intentional` se algum sinal é intencional, senão `unknown`. Sinais com efeito `info` só informam e não mudam o veredito.
+
+| Código | Quando | Efeito |
+| --- | --- | --- |
+| `unexpected_pixels` | Pixels mudaram e nem o código do componente nem nada de que ele depende mudou (com grafo: sem papel no impacto; sem grafo: nada nos imports diretos) | `review` |
+| `cause_outside_evidence` | Pixels mudaram, o grafo liga o componente à mudança, mas os arquivos lidos só mudaram comentário (ou a causa está fora do pacote) | `review` |
+| `diff_exceeds_literals` | Só mudanças numéricas pequenas (≤ 2 ou ≤ 10% do valor da Base), num número puro ou numa chamada de tipo de valor em que só os números mudaram (`EdgeInsets.all(12) → EdgeInsets.all(13)`), e uma story mudou ≥ `large_story_percent` (padrão 50%) | `review` |
+| `component_removed` | Componente removido (apps consumidores podem quebrar) | `review` |
+| `literal_explains` | Pixels mudaram e todos os arquivos com mudança real do próprio componente têm literais de valor, sem outra mudança de código | `intentional` |
+| `dependency_explains` | O mesmo, mas os literais estão numa dependência (token, tema, widget interno no caminho do grafo) | `intentional` |
+| `component_added` | Componente novo | `intentional` |
+| `structural_change` | Código mudou de um jeito que nenhum valor descreve (arquivo novo, binário, mudança grande) | `info` |
+| `code_no_pixels` | Código do próprio componente mudou, nenhuma story capturada mudou ("falta story para o comportamento novo?") | `info` |
+| `dependent_no_pixels` | Uma dependência mudou, nenhuma story mudou ("as stories podem não exercitar o caminho") | `info` |
+| `uncertain_path` | O caminho do grafo passa por widget escolhido em tempo de execução | `info` |
+| `cosmetic_only`, `no_visual_comparison`, `no_code_diff` | O que o nome diz; a linha de cabeçalho do bloco já mostra | `info` |
+
+"Literal de valor" aqui é `number`, `color`, `duration`, `token`, `string`, `prop_added`, `prop_removed`, ou `code` quando o valor é uma chamada de tipo de valor inteira (`EdgeInsets.all(DsSpacing.sm) → EdgeInsets.all(17)`) ou um token trocado por número (`DsSpacing.md → 12`). Hexadecimal não conta como número pequeno: mudar uma cor nunca dispara `diff_exceeds_literals`.
+
+Uma mudança global (tema) aparece como uma linha só, como no grafo: componentes que ela alcança sem pixel alterado não ganham entrada no bloco.
+
+Onde o veredito aparece:
+
+- **Comentário:** uma linha `- Triage: **review**: …`, `- Triage: likely intentional: …` ou `- Triage: unknown: …` logo abaixo do cabeçalho de cada componente, com no máximo dois motivos. O título do bloco ganha ", K to review" quando há algum `review`, por exemplo "What changed in the code (2 components, 1 to review)". O texto do comentário fica em inglês, como o resto do bloco.
+- **`explain.json`:** `reasons` de cada componente, com `code`, `effect`, `text` e, quando houver, `story`, `file` e `line`.
+- **`morphix-review.json`:** só os códigos, em `components.<id>.explain.reasons`.
+
+A triagem é só uma dica. **Nunca bloqueia nem aprova**: o gate não lê a triagem. A triagem também não lê a descrição da PR.
+
+Os limiares ficam em `ai.triage.large_story_percent` (veja [Checagem de tokens](#checagem-de-tokens) para o bloco de configuração).
+
+### Checagem de tokens
+
+Quando a PR introduz um valor literal onde o design system tem token, o comentário avisa, por exemplo:
+
+```
+`padding: 17` is not in DsSpacing; nearest token: `DsSpacing.lg` (18)
+```
+
+Isso é só uma nota. **Nunca bloqueia nem aprova.**
+
+**De onde vem a tabela de tokens.** Ela é lida do código-fonte do Head, como texto (sem `package:analyzer` no `morphix`):
+
+- Com grafo: só as declarações `token` e os arquivos `theme` do `graph.json`. O `graph.json` não guarda valores; ele só indica onde ler.
+- Sem grafo: os `.dart` de `<package_dir>/lib` (sem `.g.dart`, `.freezed.dart` e `.mocks.dart`), classes que parecem de token (só membros `static`, com ao menos um `static const`) e `const` de topo com nome de espaçamento, raio ou cor.
+
+**O que é verificado.** Só o lado Head dos literais nos arquivos de evidência do componente, e só os valores que a PR escreveu: um valor que o lado Base do mesmo literal já tinha não gera nota (em `EdgeInsets.symmetric(horizontal: 12, vertical: 5) → (horizontal: 13, vertical: 5)` só `horizontal: 13` é verificado).
+
+- `EdgeInsets.*` (cada argumento numérico), `SizedBox(height|width: n)` sozinho e `Gap(n)` → espaçamento, também quando só o argumento mudou (`SizedBox(height: DsSpacing.md → 12)`).
+- Número em argumento `padding`, `margin`, `spacing`, `runSpacing`, `mainAxisSpacing`, `crossAxisSpacing`, `gap`, `indent`, `endIndent`, `horizontal`, `vertical`, `left`, `top`, `right` ou `bottom` → espaçamento; em `radius`, `borderRadius` ou `cornerRadius` → raio. `start` e `end` soltos ficam de fora (quase sempre são `Tween(end: …)` ou `Interval`); dentro de `EdgeInsetsDirectional` eles contam.
+- `Color(0x…)`, `Color.fromARGB` e `Color.fromRGBO` → cor; `Radius.circular` e `BorderRadius.circular` → raio; `Duration(...)` com literais → duração em ms.
+- Número puro fora desses casos entra pelo nome da classe (`radius`, `radii` ou `corner` → raio; `spacing`, `space`, `gap`, `gutter`, `inset`, `padding`, `margin` → espaçamento); se o nome não diz, é ignorado.
+
+**O que é pulado.** Os próprios arquivos de token e de tema, os arquivos de story, os testes, zero, espaçamento e raio negativos (deslocamento proposital), número solto menor que 1 (fator, como o `radius` de um `RadialGradient`), cor totalmente transparente, expressões (`sm * 2`), tamanhos (`width`, `height` fora de um `SizedBox` sozinho), tamanho de fonte, opacidade, `flex`, `elevation` e categorias sem nenhum token no DS (assim não há ruído).
+
+**Status de cada achado:**
+
+- `off_scale`: o valor não está na escala; a nota sugere o token mais próximo.
+- `matches_token`: o valor é igual a um token, e a nota pede para usar o token (por exemplo, "hardcodes `DsSpacing.lg` (18); use the token"). Pode ser desligado no código com `report_exact: false`; por enquanto não há chave de configuração para isso.
+- `no_close_token`: a cor está longe de todas as cores do DS.
+
+**Como escolher o mais próximo.** Números e durações: menor diferença absoluta; em empate, o menor valor e depois o nome. Cores: distância CIE76 (ΔE em Lab, sRGB D65) somada à diferença de alfa em 0 a 100. Até 1 a nota trata como "o próprio token"; até `color_distance` (padrão 10) sugere o mais próximo; acima disso diz "no close token".
+
+**Saída.** Uma seção "**Token check** (notes only, never blocks)" no fim do bloco "What changed in the code", com até 8 linhas; quando o orçamento aperta, ela é cortada antes de qualquer componente. O título ganha ", N token notes". O `explain.json` ganha `tokenCheck`, com `tokens`, `owners` (categoria → classes) e `findings` (`file`, `line`, `category`, `value`, `label`, `status`, `nearest`, `components` e `message`). Nada muda no `morphix-review.json`.
+
+**Configuração.** É uma sub-chave de `ai`. Ela vale só com `ai.enabled: true`, e fica ligada por padrão nesse caso. Com `ai.enabled: false` (ou ausente), o comentário sai byte a byte igual ao de antes.
+
+```yaml
+ai:
+  enabled: true
+  token_check:            # ou "token_check: false"
+    enabled: true         # padrão true (só vale com ai.enabled)
+    color_distance: 10    # ΔE máximo para sugerir a cor mais próxima
+    classes:              # opcional: classe de token → spacing | radius | color | duration
+      DsGap: spacing
+  triage:
+    large_story_percent: 50   # triagem, diff_exceeds_literals
+```
+
+**Erro.** Se a tabela não puder ser lida, o CLI registra `MX-705` como nota e a explicação segue sem a seção de tokens.
+
+**Limites conhecidos.** Tokens calculados (`sm * 2`), `ThemeExtension` com cores em construtor não-`const`, `Colors.*` do Material (sem tabela de valores) e tipografia (tamanho de fonte) ficam de fora. O DS de exemplo hoje só tem `DsSpacing`, então os casos de raio, cor e duração são cobertos por fixtures.
+
 
 ## Aprovação
 
@@ -359,6 +448,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-702 | O provedor de IA falhou ou estourou o limite | A explicação determinística é usada; rode de novo ou confira a cota |
 | MX-703 | Saída da IA inválida, descartada | Nada a fazer; a explicação determinística aparece |
 | MX-704 | A explicação do código falhou | Veja o log da etapa de explicação; o diff visual rodou normalmente |
+| MX-705 | A checagem de tokens falhou | Veja o log da etapa de explicação; a explicação e o diff visual rodaram normalmente |
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 
@@ -429,6 +519,7 @@ No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em
 - O `/morphix approve` confere a permissão de quem comentou.
 - Cada job recebe só as permissões listadas acima.
 - No modo determinístico da explicação, nada é enviado para fora da CI.
+- A tabela da checagem de tokens é lida como texto do código do Head: nenhum código da PR é executado. Caminhos do `graph.json` fora do repositório e links simbólicos são ignorados. As notas mostram só valores dos literais, já com a redação abaixo aplicada.
 - Valores com cara de segredo (prefixos de chave de provedor, chave privada, JWT, URL com usuário e senha) e strings de nomes como `apiKey`, `password`, `clientSecret` ou `refreshToken` (nomes que só começam com a palavra, como `passwordLabel` ou `colorToken`, não contam) aparecem como `[redacted]` no comentário e no `explain.json`. O `explain.json` é público quando o preview é público.
 
 ## Limites desta versão
