@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T16:10:57Z",
+  "generatedAt": "2026-12-09T16:13:06Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -96,8 +96,8 @@
     {
       "slug": "claude-knob-fuzz",
       "branch": "claude/knob-fuzz",
-      "shortSha": "f46f2cfac1e2",
-      "builtAt": "2026-12-09T16:10:36Z",
+      "shortSha": "f74b2c84f3b1",
+      "builtAt": "2026-12-09T16:12:40Z",
       "componentCount": 3
     },
     {
