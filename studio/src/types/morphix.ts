@@ -1,4 +1,4 @@
-export type StudioView = 'compare' | 'catalog';
+export type StudioView = 'compare' | 'catalog' | 'graph';
 
 export type CompareMode =
   | 'side-by-side'
@@ -123,6 +123,8 @@ export interface UrlState {
   repoSlug?: string;
   /** PR / MR link from any CI (Azure DevOps, GitLab); wins over pr+repo. */
   prUrl?: string;
+  /** Graph view focus: node id or symbol name (`?symbol=`). `component` also focuses. */
+  symbol?: string;
   baseUrlOverride?: string;
   headUrlOverride?: string;
   localUrlOverride?: string;
@@ -231,11 +233,38 @@ export interface FigmaAxisSummary extends ReviewAxisSummary {
   warnings?: number;
 }
 
+/** `axes.fuzz` of morphix-review.json (docs/plans/knob-fuzz.md); every counter is optional. */
+export interface FuzzAxisSummary extends ReviewAxisSummary {
+  components?: number;
+  findings?: number;
+  overflow?: number;
+  layout?: number;
+  exception?: number;
+  storiesRun?: number;
+  casesRun?: number;
+  truncated?: boolean;
+  failed?: boolean;
+  blocking?: number;
+}
+
+/** `axes.impact` of morphix-review.json; the G2 counters exist only when the visual diff ran. */
+export interface ImpactAxisSummary extends ReviewAxisSummary {
+  changed?: number;
+  dependents?: number;
+  global?: boolean;
+  baseAvailable?: boolean;
+  visuallyConfirmed?: number;
+  visuallySame?: number;
+  unverified?: number;
+  unexpected?: number;
+}
+
 export interface ReviewAxes {
   visual?: VisualAxisSummary;
-  impact?: ReviewAxisSummary;
+  impact?: ImpactAxisSummary;
   explain?: ReviewAxisSummary;
   figma?: FigmaAxisSummary;
+  fuzz?: FuzzAxisSummary;
 }
 
 export interface ComponentVisualReview {
@@ -243,12 +272,19 @@ export interface ComponentVisualReview {
   maxContentDiffPercent?: number;
 }
 
+export interface ComponentFuzzReview {
+  findings: number;
+  kinds: string[];
+  headline: string;
+}
+
 export interface ComponentReview {
   change?: 'added' | 'modified' | 'removed';
   visual?: ComponentVisualReview | null;
-  impact?: Record<string, unknown> | null;
+  impact?: ComponentImpact | null;
   explain?: Record<string, unknown> | null;
   figma?: Record<string, unknown> | null;
+  fuzz?: ComponentFuzzReview | null;
 }
 
 export interface MorphixReview {
@@ -257,4 +293,118 @@ export interface MorphixReview {
   baseSha: string;
   axes: ReviewAxes;
   components: Record<string, ComponentReview>;
+}
+
+// ---------------------------------------------------------------------------
+// Impact graph (docs/plans/impact-graph.md). All files are schemaVersion 1 and
+// published next to the preview: morphix-graph/graph.json and impact.json.
+// Unknown kinds are kept as strings so additive changes do not break the Studio.
+// ---------------------------------------------------------------------------
+
+export type KnownGraphNodeKind =
+  | 'widget'
+  | 'token'
+  | 'theme'
+  | 'story'
+  | 'symbol'
+  | 'file'
+  | 'consumer';
+
+export type GraphNodeKind = KnownGraphNodeKind | (string & {});
+
+export interface GraphNode {
+  /** `package:<pkg>/<path>#<Name>`, a library URI for files, `morphix:theme` for the ambient theme. */
+  id: string;
+  kind: GraphNodeKind;
+  name: string;
+  /** Relative to the analysed package root. */
+  file?: string;
+  /** Manifest component id (widgets, their State and their stories). */
+  component?: string;
+  hash?: string;
+  /** Theme or brand: a change reaches everything, reported as one line. */
+  global?: boolean;
+}
+
+export type KnownGraphEdgeKind = 'uses' | 'extends' | 'token' | 'theme' | 'story';
+
+export type GraphEdgeKind = KnownGraphEdgeKind | (string & {});
+
+/** `from` depends on `to`; impact flows against the edge. */
+export interface GraphEdge {
+  from: string;
+  to: string;
+  kind: GraphEdgeKind;
+  /** A `Type` used as a value or a widget picked at runtime. */
+  uncertain?: boolean;
+}
+
+export interface MorphixGraph {
+  schemaVersion: number;
+  sha?: string;
+  analyzer?: string;
+  package?: string;
+  /** Files that failed to resolve: the graph still works but may miss edges. */
+  errors?: number;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
+export type ImpactChange = 'added' | 'modified' | 'removed' | 'file';
+
+/** `none` (G2): outside the impact set, written only with `visual: 'unexpected'`. */
+export type ImpactRole = 'changed' | 'dependent' | 'global' | 'none';
+
+/** G2 cross-check between the structural impact and the pixel diff. */
+export type ImpactVisual = 'changed' | 'same' | 'unverified' | 'unexpected';
+
+export interface ImpactChangedSymbol {
+  id: string;
+  name: string;
+  kind: GraphNodeKind;
+  change: ImpactChange;
+  file?: string;
+  component?: string;
+}
+
+export interface ImpactDependent {
+  id: string;
+  name: string;
+  kind: GraphNodeKind;
+  component?: string;
+  depth: number;
+  path: string[];
+  via: string[];
+  uncertain?: boolean;
+}
+
+export interface ImpactGlobal {
+  id: string;
+  name: string;
+  reason: 'changed' | 'dependent';
+  path: string[];
+  components: string[];
+  feeders?: string[];
+}
+
+/** Same shape as `components.<id>.impact` in morphix-review.json. */
+export interface ComponentImpact {
+  role: ImpactRole;
+  via?: string[];
+  path?: string[];
+  depth?: number;
+  uncertain?: boolean;
+  visual?: ImpactVisual;
+  /** Only on `changed` components of morphix-review.json: the components that depend on it. */
+  dependents?: string[];
+}
+
+export interface MorphixImpact {
+  schemaVersion: number;
+  baseAvailable?: boolean;
+  maxDepth?: number;
+  changed: ImpactChangedSymbol[];
+  dependents: ImpactDependent[];
+  globals: ImpactGlobal[];
+  components?: Record<string, ComponentImpact>;
 }

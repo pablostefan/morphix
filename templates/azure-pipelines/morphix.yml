@@ -15,6 +15,13 @@
 #
 # PR builds come from the branch policy "Build validation" on main.
 # The build service needs "Contribute to pull requests" on the repository.
+#
+# Optional AI explanation (ai.mode: auto, with ai.model in morphix.yaml): create
+# a secret pipeline variable (or variable group) named MORPHIX_AI_KEY with the
+# provider key. The steps below map it to the environment explicitly, because
+# Azure does not expose secret variables to scripts by themselves. If the
+# variable does not exist, Azure leaves the text $(MORPHIX_AI_KEY) in place and
+# the provider refuses it (MX-702). /morphix explain is GitHub only.
 parameters:
   - name: config
     type: string
@@ -79,6 +86,7 @@ steps:
       displayName: Run Morphix
       env:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+        MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)
 
   - ${{ if ne(parameters.azureSubscription, '') }}:
     - task: AzureCLI@2
@@ -96,6 +104,7 @@ steps:
           dart run morphix "${args[@]}"
       env:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+        MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)
 
   - bash: |
       if [[ -f "$(MORPHIX_ROOT)/.morphix/site/index.html" ]]; then

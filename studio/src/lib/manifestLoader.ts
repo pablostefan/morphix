@@ -84,7 +84,7 @@ export const DEMO_HEAD_MANIFEST: MorphixManifest = {
   components: DEMO_BASE_MANIFEST.components,
 };
 
-async function fetchJsonSafe<T>(url: string): Promise<T | null> {
+export async function fetchJsonSafe<T>(url: string): Promise<T | null> {
   try {
     const response = await fetch(url, { cache: 'no-store' });
     if (!response.ok) return null;

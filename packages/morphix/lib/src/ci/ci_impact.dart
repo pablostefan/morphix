@@ -7,51 +7,155 @@
 /// output with [GraphImpact.fromJson].
 library;
 
+import 'ci_context.dart';
+import 'ci_cross.dart';
 import 'ci_report.dart';
 
 /// The "Impact" `<details>` block of the PR comment (slot
 /// [CommentBlock.impact] of `buildPrComment`). Null when there is nothing
-/// to show: no [impact], or no dependent component and no global change.
+/// to show: no [impact], or no dependent component, no global change and no
+/// change without an edge.
 ///
-/// [titles] maps component ids to their manifest titles.
+/// [titles] maps component ids to their manifest titles. With [cross] (G2,
+/// the visual diff ran), dependents are split into "visually affected",
+/// "no visual change" and "not compared", and components whose pixels
+/// changed without a graph edge get the first line. With [mermaid], the
+/// block starts with a diagram of at most 15 nodes when it fits the budget.
+/// Without [cross] and [mermaid] the block is exactly the G1 one.
 CommentDetails? buildImpactDetails(
   GraphImpact? impact, {
   Map<String, String> titles = const {},
+  ImpactCross? cross,
+  bool mermaid = false,
 }) {
   if (impact == null) return null;
   final dependents = [
     for (final e in impact.components.entries)
       if (e.value.role == ImpactRoles.dependent) e,
   ]..sort(_byDepthThenId);
-  if (dependents.isEmpty && impact.globals.isEmpty) return null;
+  final unexpected = cross?.unexpected ?? const <String>[];
+  if (dependents.isEmpty && impact.globals.isEmpty && unexpected.isEmpty) {
+    return null;
+  }
 
   // Components named in the bullet list or in a global line, once each.
-  final affected = {
+  final affectedIds = {
     for (final e in dependents) e.key,
     for (final g in impact.globals) ...g.components,
-  }.length;
-  final summary = impact.hasGlobal
-      ? '${_plural(affected, 'component')} affected, global change'
-      : _plural(affected, 'dependent');
-  final globals = [for (final g in impact.globals) _globalLine(g, titles)];
+  };
+  final affected = affectedIds.length;
+  final parts = [
+    impact.hasGlobal
+        ? '${_plural(affected, 'component')} affected, global change'
+        : _plural(affected, 'dependent'),
+    if (cross != null) ...[
+      '${affectedIds.where((id) => cross.visual[id] == ImpactVisuals.changed).length} '
+          'with pixel changes',
+      if (unexpected.isNotEmpty) '${unexpected.length} without a graph edge',
+    ],
+  ];
+  final globals = [
+    for (final g in impact.globals) _globalLine(g, titles, cross),
+  ];
   final changed = impact.changed.isEmpty ? null : _changedLine(impact.changed);
   String line(MapEntry<String, ImpactComponent> e) =>
       _componentLine(e.key, e.value, titles[e.key]);
-  final certain = [
-    for (final e in dependents)
-      if (!e.value.uncertain) line(e),
+
+  final List<_Group> groups;
+  if (cross == null) {
+    groups = [
+      _Group(null, [
+        for (final e in dependents)
+          if (!e.value.uncertain) line(e),
+      ]),
+      _Group(_uncertainSummary, [
+        for (final e in dependents)
+          if (e.value.uncertain) line(e),
+      ], folded: true),
+    ];
+  } else {
+    String visualOf(String id) => cross.visual[id] ?? ImpactVisuals.unverified;
+    // Pixels confirm an uncertain edge: those go to "visually affected".
+    List<String> pick(bool Function(MapEntry<String, ImpactComponent>) test) =>
+        [
+          for (final e in dependents)
+            if (test(e)) line(e),
+        ];
+    groups = [
+      _Group.counted(
+        'Visually affected',
+        pick((e) => visualOf(e.key) == ImpactVisuals.changed),
+      ),
+      _Group.counted(
+        'No visual change',
+        pick(
+          (e) => !e.value.uncertain && visualOf(e.key) == ImpactVisuals.same,
+        ),
+      ),
+      _Group.counted(
+        'Not compared',
+        pick(
+          (e) =>
+              !e.value.uncertain &&
+              visualOf(e.key) != ImpactVisuals.same &&
+              visualOf(e.key) != ImpactVisuals.changed,
+        ),
+      ),
+      _Group(
+        _uncertainSummary,
+        pick(
+          (e) => e.value.uncertain && visualOf(e.key) != ImpactVisuals.changed,
+        ),
+        folded: true,
+      ),
+    ];
+  }
+  final lead = [
+    if (unexpected.isNotEmpty) _unexpectedLine(unexpected, titles),
+    ...globals,
   ];
-  final uncertain = [
-    for (final e in dependents)
-      if (e.value.uncertain) line(e),
-  ];
+  final diagram = mermaid
+      ? buildImpactMermaid(impact, cross: cross, titles: titles)
+      : null;
   return CommentDetails(
     block: CommentBlock.impact,
-    summary: 'Impact ($summary)',
-    items: affected,
-    render: (budget) =>
-        _renderImpact(globals, changed, certain, uncertain, budget),
+    summary: 'Impact (${parts.join(', ')})',
+    items: affected + unexpected.length,
+    render: (budget) => _renderImpact(lead, changed, groups, diagram, budget),
   );
+}
+
+const _uncertainSummary = 'Possibly affected (widget picked at runtime)';
+
+/// A list of the Impact block: plain (no heading), with a bold heading and
+/// its count, or folded in a nested `<details>`.
+class _Group {
+  const _Group(this.heading, this.lines, {this.folded = false});
+
+  _Group.counted(String title, this.lines)
+    : heading = '**$title (${lines.length}):**',
+      folded = false;
+
+  final String? heading;
+  final List<String> lines;
+  final bool folded;
+
+  String render(List<String> shown) {
+    if (folded) {
+      return '<details><summary>$heading: ${lines.length}</summary>\n\n'
+          '${shown.join('\n')}\n\n</details>';
+    }
+    final body = shown.join('\n');
+    return heading == null ? body : '$heading\n$body';
+  }
+}
+
+String _unexpectedLine(List<String> ids, Map<String, String> titles) {
+  final names = [for (final id in ids) '**${titles[id] ?? id}** (`$id`)'];
+  return '**Pixels changed without a graph edge:** '
+      '${_joinCapped(names, _maxChangedNames)}. Nothing this PR changed '
+      'reaches ${ids.length == 1 ? 'it' : 'them'} in the graph: possible '
+      'regression (font, asset, external package or rendering).';
 }
 
 int _byDepthThenId(
@@ -73,13 +177,21 @@ String _joinCapped(List<String> items, int max) {
   return '${items.take(max).join(', ')}${more > 0 ? ', and $more more' : ''}';
 }
 
-String _globalLine(ImpactGlobal g, Map<String, String> titles) {
+String _globalLine(
+  ImpactGlobal g,
+  Map<String, String> titles,
+  ImpactCross? cross,
+) {
   final components = g.components.isEmpty
       ? 'no components'
       : _joinCapped([
           for (final id in g.components) titles[id] ?? id,
         ], _maxGlobalComponents);
-  final affecting = 'affecting $components.';
+  final pixels = cross == null
+      ? ''
+      : '; ${g.components.where((id) => cross.visual[id] == ImpactVisuals.changed).length} '
+            'with pixel changes';
+  final affecting = 'affecting $components$pixels.';
   if (g.reason == 'dependent' && g.path.length > 1) {
     return '**Global change:** `${g.name}` reaches `${g.path.last}` '
         '(${g.path.join(' ← ')}), $affecting';
@@ -102,34 +214,42 @@ String _componentLine(String id, ImpactComponent c, String? title) {
 String _impactTail(int hidden) =>
     '…and $hidden more, see them in Morphix Studio.';
 
-/// Entries are the global lines, then the certain list, then the uncertain
-/// list (folded); the "Changed:" paragraph always follows the globals and is
-/// not counted. Keeps the longest prefix that fits [budget] with the
-/// "…and K more" line; when no entry fits, returns a string longer than
-/// [budget] so the caller falls back to its stub.
+/// Entries are the [lead] lines (change without an edge, globals), then the
+/// lines of each group in order; the "Changed:" paragraph always follows the
+/// lead and is not counted. Keeps the longest prefix that fits [budget] with
+/// the "…and K more" line. The [diagram] goes first, only when everything
+/// fits with it: it is the first thing dropped. When no entry fits, returns
+/// a string longer than [budget] so the caller falls back to its stub.
 String _renderImpact(
-  List<String> globals,
+  List<String> lead,
   String? changed,
-  List<String> certain,
-  List<String> uncertain,
+  List<_Group> groups,
+  String? diagram,
   int budget,
 ) {
-  final total = globals.length + certain.length + uncertain.length;
+  final total =
+      lead.length + groups.fold<int>(0, (sum, g) => sum + g.lines.length);
   String compose(int n) {
-    final g = globals.take(n).toList();
-    final c = certain.take(n - g.length).toList();
-    final u = uncertain.take(n - g.length - c.length).toList();
+    final l = lead.take(n).toList();
+    var left = n - l.length;
+    final rendered = <String>[];
+    for (final g in groups) {
+      final shown = g.lines.take(left).toList();
+      left -= shown.length;
+      if (shown.isNotEmpty) rendered.add(g.render(shown));
+    }
     return [
-      ...g,
+      ...l,
       ?changed,
-      if (c.isNotEmpty) c.join('\n'),
-      if (u.isNotEmpty)
-        '<details><summary>Possibly affected (widget picked at runtime): '
-            '${uncertain.length}</summary>\n\n${u.join('\n')}\n\n</details>',
+      ...rendered,
       if (n < total) _impactTail(total - n),
     ].join('\n\n');
   }
 
+  if (diagram != null) {
+    final full = '$diagram\n\n${compose(total)}';
+    if (full.length <= budget) return full;
+  }
   for (var n = total; n > 0; n--) {
     final text = compose(n);
     if (text.length <= budget) return text;
@@ -137,11 +257,179 @@ String _renderImpact(
   return ' ' * (budget + 1);
 }
 
+/// Whether the Impact block carries a Mermaid diagram, from
+/// `graph.comment_mermaid`: `always`, `never`, or `auto` (GitHub and GitLab
+/// render Mermaid in PR comments; Azure DevOps does not).
+bool impactMermaidEnabled(String mode, CiProvider provider) => switch (mode) {
+  'always' => true,
+  'never' => false,
+  _ => provider == CiProvider.github || provider == CiProvider.gitlab,
+};
+
+/// Most nodes in the Impact diagram, the "+K more" node included.
+const maxMermaidNodes = 15;
+
+/// Mermaid diagram of the impact, fenced, with its legend line. Null when
+/// there is no dependent and no change without an edge (a lone global is
+/// already one line of text).
+///
+/// Nodes, in priority order when there are more than [maxNodes]: changed
+/// components and the other changed symbols they are reached through
+/// (thick border), components whose pixels changed without an edge, the
+/// dependents whose pixels changed, global nodes, then the other
+/// dependents. Edges go from the cause to the dependent (dotted when
+/// uncertain). With [cross]: red = pixels changed, gray = compared with no
+/// change, dashed = not compared. Node ids are generated (`n0`, `n1`...);
+/// labels (titles and names come from the repository, so they are
+/// untrusted) are escaped with [mermaidLabel].
+String? buildImpactMermaid(
+  GraphImpact impact, {
+  ImpactCross? cross,
+  Map<String, String> titles = const {},
+  int maxNodes = maxMermaidNodes,
+}) {
+  final comps = impact.components;
+  final dependents = [
+    for (final e in comps.entries)
+      if (e.value.role == ImpactRoles.dependent) e,
+  ]..sort(_byDepthThenId);
+  final unexpected = cross?.unexpected ?? const <String>[];
+  if (dependents.isEmpty && unexpected.isEmpty) return null;
+
+  String? visualClass(String id) => switch (cross?.visual[id]) {
+    ImpactVisuals.changed => 'pixels',
+    ImpactVisuals.same => 'same',
+    ImpactVisuals.unverified => 'unverified',
+    _ => null,
+  };
+  String key(String via) => comps.containsKey(via) ? 'c:$via' : 's:$via';
+  final nodes = <String, _MermaidNode>{};
+  void add(String k, String label, List<String> classes) =>
+      nodes.putIfAbsent(k, () => _MermaidNode(label, classes));
+
+  final changedIds = [
+    for (final e in comps.entries)
+      if (e.value.role == ImpactRoles.changed) e.key,
+  ]..sort();
+  for (final id in changedIds) {
+    add('c:$id', titles[id] ?? id, ['source', ?visualClass(id)]);
+  }
+  final causes = {
+    for (final d in dependents) ...d.value.via,
+  }.where((v) => !comps.containsKey(v)).toList()..sort();
+  for (final name in causes) {
+    add('s:$name', titles[name] ?? name, ['source']);
+  }
+  for (final id in unexpected) {
+    add('c:$id', '${titles[id] ?? id} (no edge)', ['unexpected']);
+  }
+  bool pixels(MapEntry<String, ImpactComponent> e) =>
+      cross?.visual[e.key] == ImpactVisuals.changed;
+  for (final e in dependents.where(pixels)) {
+    add('c:${e.key}', titles[e.key] ?? e.key, ['pixels']);
+  }
+  for (final g in impact.globals) {
+    add(
+      'g:${g.id}',
+      '${g.name} (global, ${_plural(g.components.length, 'component')})',
+      ['source'],
+    );
+  }
+  for (final e in dependents.where((e) => !pixels(e))) {
+    add('c:${e.key}', titles[e.key] ?? e.key, [?visualClass(e.key)]);
+  }
+
+  var keys = nodes.keys.toList();
+  var hidden = 0;
+  if (keys.length > maxNodes) {
+    hidden = keys.length - (maxNodes - 1);
+    keys = keys.take(maxNodes - 1).toList();
+  }
+  final idOf = {for (var i = 0; i < keys.length; i++) keys[i]: 'n$i'};
+  final lines = <String>['flowchart LR'];
+  for (final k in keys) {
+    lines.add('  ${idOf[k]}["${mermaidLabel(nodes[k]!.label)}"]');
+  }
+  if (hidden > 0) lines.add('  more["+$hidden more"]');
+  for (final e in dependents) {
+    final to = idOf['c:${e.key}'];
+    if (to == null) continue;
+    for (final v in e.value.via) {
+      final from = idOf[key(v)];
+      if (from == null || from == to) continue;
+      lines.add('  $from ${e.value.uncertain ? '-.->' : '-->'} $to');
+    }
+  }
+  final byClass = <String, List<String>>{};
+  for (final k in keys) {
+    for (final c in nodes[k]!.classes) {
+      (byClass[c] ??= []).add(idOf[k]!);
+    }
+  }
+  for (final c in _mermaidClasses.keys) {
+    if (byClass.containsKey(c)) {
+      lines.add('  classDef $c ${_mermaidClasses[c]}');
+    }
+  }
+  for (final c in _mermaidClasses.keys) {
+    final ids = byClass[c];
+    if (ids != null) lines.add('  class ${ids.join(',')} $c');
+  }
+  final legend = cross == null
+      ? 'Thick border: changed in this PR.'
+      : 'Thick border: changed in this PR · red: pixels changed · gray: no '
+            'visual change · dashed: not compared.';
+  return '```mermaid\n${lines.join('\n')}\n```\n\n$legend';
+}
+
+class _MermaidNode {
+  const _MermaidNode(this.label, this.classes);
+
+  final String label;
+  final List<String> classes;
+}
+
+/// Styles of the diagram, in the order they are declared.
+const _mermaidClasses = {
+  'source': 'stroke-width:3px',
+  'pixels': 'fill:#ffebe9,stroke:#cf222e,color:#1f2328',
+  'same': 'fill:#f6f8fa,stroke:#8c959f,color:#57606a',
+  'unverified':
+      'fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3',
+  'unexpected':
+      'fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-width:3px,'
+      'stroke-dasharray:4 3',
+};
+
+const _maxLabel = 40;
+final _safeLabelChar = RegExp(r'[A-Za-z0-9 _.,:/()+-]');
+
+/// Text of a quoted Mermaid label: whitespace collapsed, at most 40
+/// characters, and every character outside letters, digits and ` _.,:/()+-`
+/// written as a numeric entity (`#60;`), so a title can neither close the
+/// label, inject Mermaid statements or HTML, nor close the code fence.
+String mermaidLabel(String text) {
+  var t = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  final runes = t.runes.toList();
+  if (runes.length > _maxLabel) {
+    t = '${String.fromCharCodes(runes.take(_maxLabel - 1))}…';
+  }
+  final out = StringBuffer();
+  for (final r in t.runes) {
+    final ch = String.fromCharCode(r);
+    out.write(_safeLabelChar.hasMatch(ch) ? ch : '#$r;');
+  }
+  return out.toString();
+}
+
 /// Roles of `components.<id>.impact.role` in `morphix-review.json`.
 abstract final class ImpactRoles {
   static const changed = 'changed';
   static const dependent = 'dependent';
   static const global = 'global';
+
+  /// Outside the impact set: written only with `visual: unexpected` (G2).
+  static const none = 'none';
 }
 
 /// A declaration whose hash changed between Base and Head.

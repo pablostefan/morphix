@@ -59,10 +59,11 @@ Map<String, Object?>? readDiffReport(String path) {
 /// Status of the PR as far as Morphix is concerned.
 ///
 /// The visual rule is the one of [DiffConfig]. With [axes], the result is
-/// the worst of the visual and the Figma states (`axes.figma`, see
-/// [FigmaAxisKeys]); the graph and the AI axes never change the gate. One
-/// approval ([approved]) accepts every axis. Without a Figma axis the
-/// result is exactly the visual one.
+/// the worst of the visual, the Figma (`axes.figma`, see [FigmaAxisKeys])
+/// and the knob fuzz (`axes.fuzz.blocking`, see [FuzzAxisKeys]) states; the
+/// graph and the AI axes never change the gate. One approval ([approved])
+/// accepts every axis. Without a Figma or blocking fuzz axis the result is
+/// exactly the visual one.
 GateVerdict evaluateGate({
   required DiffConfig diff,
   required DiffSummary? summary,
@@ -75,7 +76,33 @@ GateVerdict evaluateGate({
   }
   final visual = _visualGate(diff, summary, approved);
   final figma = _figmaGate(diff, axes?.figma, approved);
-  return figma == null ? visual : _worst(visual, figma);
+  final fuzz = _fuzzGate(diff, axes?.fuzz, approved);
+  var verdict = figma == null ? visual : _worst(visual, figma);
+  if (fuzz != null) verdict = _worst(verdict, fuzz);
+  return verdict;
+}
+
+/// Knob fuzz part of the gate; null unless it found blocking problems
+/// (`fuzz.gate: block`). With `warn` the findings never touch the status.
+GateVerdict? _fuzzGate(DiffConfig diff, ReviewAxis? fuzz, bool approved) {
+  if (fuzz == null || !fuzz.enabled) return null;
+  final blocking = fuzz.count(FuzzAxisKeys.blocking);
+  if (blocking == 0) return null;
+  final what =
+      '$blocking layout problem(s) found by the knob fuzz in '
+      '${fuzz.count(FuzzAxisKeys.components)} component(s)';
+  if (approved) {
+    return GateVerdict(
+      GateState.approved,
+      'Knob fuzz findings approved',
+      '$what. Approved with the "${diff.approvalLabel}" label.',
+    );
+  }
+  return GateVerdict(
+    GateState.blocked,
+    '${MorphixCiCode.fuzzFindings.code}: knob fuzz found layout problems',
+    '$what. Fix them, or add the "${diff.approvalLabel}" label to approve.',
+  );
 }
 
 GateVerdict _visualGate(DiffConfig diff, DiffSummary? summary, bool approved) {
@@ -258,6 +285,9 @@ enum CommentBlock {
 
   /// Divergent Figma tokens (`ci_figma.dart`).
   figma,
+
+  /// Layout problems found by the knob fuzz (`ci_fuzz.dart`).
+  fuzz,
 }
 
 /// One `<details>` block of an axis, placed after the thumbnails.
@@ -501,12 +531,19 @@ String buildPrComment({
         figma != null &&
         figma.enabled &&
         figma.count(FigmaAxisKeys.blocking) > 0;
+    final fuzz = axes?.fuzz;
+    final fuzzBlocks =
+        fuzz != null && fuzz.enabled && fuzz.count(FuzzAxisKeys.blocking) > 0;
+    final also = [
+      if (figmaBlocks) 'the Figma divergences',
+      if (fuzzBlocks) 'the knob fuzz findings',
+    ];
     tail
       ..writeln()
       ..writeln(
-        figmaBlocks
+        also.isNotEmpty
             ? 'To approve these changes, $how. '
-                  'Approving also accepts the Figma divergences.'
+                  'Approving also accepts ${also.join(' and ')}.'
             : 'To approve these visual changes, $how.',
       );
   }

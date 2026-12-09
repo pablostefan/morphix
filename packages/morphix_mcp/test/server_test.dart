@@ -63,11 +63,12 @@ void main() {
     server = await connect(http.service());
   });
 
-  test('lists the five read-only tools', () async {
+  test('lists the six read-only tools', () async {
     final tools = (await server.listTools()).tools;
     expect(tools.map((t) => t.name), [
       'morphix_pr_summary',
       'morphix_component',
+      'morphix_explain',
       'morphix_impact_report',
       'morphix_dependents',
       'morphix_get_images',
@@ -222,6 +223,40 @@ void main() {
         final text = (res.contents.first as TextResourceContents).text;
         expect(text, isNot(contains(token)));
       }
+    });
+  });
+
+  group('morphix_explain', () {
+    test('is read-only, `component` is optional', () async {
+      final tool = (await server.listTools()).tools.firstWhere(
+        (t) => t.name == 'morphix_explain',
+      );
+      expect(tool.toolAnnotations?.readOnlyHint, isTrue);
+      expect(tool.inputSchema.required, ['pr']);
+    });
+
+    test('answers for one component and for all, only with GET', () async {
+      final one = await call(server, 'morphix_explain', {
+        'pr': '12',
+        'component': 'DsButton',
+      });
+      expect(one.isError, isNot(true));
+      expect(textOf(one), contains('## DsButton (`ds_button`)'));
+      expect(textOf(one), isNot(contains('## DsCard')));
+
+      final all = await call(server, 'morphix_explain', {'pr': '12'});
+      expect(all.isError, isNot(true));
+      expect(textOf(all), contains('## DsCard'));
+      expect(textOf(all), contains('## Checagem de tokens'));
+      expect(http.requests.map((q) => q.method).toSet(), {'GET'});
+    });
+
+    test('an unknown component is a tool error', () async {
+      final r = await call(server, 'morphix_explain', {
+        'pr': '12',
+        'component': 'Nope',
+      });
+      expect(r.isError, isTrue);
     });
   });
 

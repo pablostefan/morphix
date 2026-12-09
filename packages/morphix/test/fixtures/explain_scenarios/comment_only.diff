@@ -1,0 +1,10 @@
+diff --git a/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart b/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
++++ b/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
+@@ -5,5 +5,5 @@ import '../actions/ds_button.dart';
+ 
+-/// Card com título e uma ação principal.
++/// Card com título, texto e uma ação principal.
+ @Morphix(
+   args: {'title': 'Resumo do pedido', 'actionLabel': 'Continuar'},

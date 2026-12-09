@@ -318,6 +318,8 @@ previews:
 | `max_allowed_percent` | `0` | Percentual máximo tolerado antes de sinalizar alteração visual. |
 | `fail_on_changes` | `false` | Se `true`, bloqueia o status `Morphix Visual Review` até receber `/morphix approve` ou `approval_label`. |
 | `approval_label` | `morphix-approved` | Nome da label de aprovação visual na PR. |
+| `scope` | `auto` | Quais componentes o diff compara: `auto` (todos até 40 stories; acima disso, os alterados), `changed` (só os alterados no git), `all` (todos) ou `affected` (só os alterados e os dependentes do grafo de impacto, sem teto de stories; exige `graph.enabled: true`, senão cai para `auto` com `MX-803`). Veja [docs/ci.md](docs/ci.md#grafo-de-impacto). |
+| `affected_on_global` | `all` | Com `scope: affected`, o que comparar quando o tema ou um nome de `graph.globals` muda: `all` (todos) ou `readers` (só quem o grafo liga ao global). |
 
 ---
 

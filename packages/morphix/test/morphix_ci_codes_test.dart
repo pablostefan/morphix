@@ -23,6 +23,12 @@ void main() {
       expect(MorphixCiCode.aiOutputInvalid.code, 'MX-703');
       expect(MorphixCiCode.graphFailed.code, 'MX-801');
       expect(MorphixCiCode.graphBaseUnavailable.code, 'MX-802');
+      expect(MorphixCiCode.affectedScopeFallback.code, 'MX-803');
+      expect(MorphixCiCode.pruneFailed.code, 'MX-305');
+      expect(MorphixCiCode.siteSizeWarning.code, 'MX-306');
+      expect(MorphixCiCode.fuzzFailed.code, 'MX-251');
+      expect(MorphixCiCode.fuzzFindings.code, 'MX-252');
+      expect(MorphixCiCode.fuzzTruncated.code, 'MX-253');
     });
 
     test('error message starts with the code', () {

@@ -290,6 +290,7 @@ rename to lib/d.dart
         'verdict',
         'confidence',
         'headline',
+        'reasons',
       ]);
       final json = result.toJson();
       expect(json['schemaVersion'], 1);

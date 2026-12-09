@@ -12,6 +12,7 @@ abstract final class PublishedFiles {
   static const report = 'morphix-diff/report.json';
   static const graph = 'morphix-graph/graph.json';
   static const impact = 'morphix-graph/impact.json';
+  static const explain = 'morphix-explain/explain.json';
 }
 
 /// Why some data is missing. Rendered as notices, never as errors.
@@ -33,6 +34,10 @@ enum Gap {
   /// No impact data (graph off or failed).
   noImpact,
 
+  /// Preview published, but no `morphix-explain/explain.json`: no code
+  /// explanation, triage or token check (A0 off, or an older preview).
+  noExplain,
+
   /// The published files are from another commit than the PR head.
   stale,
 
@@ -52,6 +57,7 @@ class PrSnapshot {
     required this.review,
     required this.report,
     required this.impact,
+    required this.explain,
     required this.check,
     required this.store,
     required this.problems,
@@ -64,6 +70,7 @@ class PrSnapshot {
   final Map<String, Object?>? review;
   final Map<String, Object?>? report;
   final Map<String, Object?>? impact;
+  final Map<String, Object?>? explain;
   final ReviewCheck? check;
   final PreviewStore store;
 
@@ -93,6 +100,12 @@ class PrSnapshot {
       Gap.noPreview,
     if (review == null && report == null) Gap.noVisual,
     if (impact == null && axis('impact')['enabled'] != true) Gap.noImpact,
+    if (store.available &&
+        !pr.isFork &&
+        explain == null &&
+        (manifest != null || review != null) &&
+        !problems.containsKey(PublishedFiles.explain))
+      Gap.noExplain,
     if (publishedSha.isNotEmpty &&
         !pr.headSha.startsWith(publishedSha) &&
         !publishedSha.startsWith(pr.headSha))
@@ -138,6 +151,40 @@ class PrSnapshot {
     return fromImpact.isNotEmpty ? fromImpact : _map(reviewOf(id)['impact']);
   }
 
+  /// `components.<id>` of the code explanation: `explain.json`, falling back
+  /// to the `explain` sub-object of the review (verdict, confidence,
+  /// headline and reason codes only).
+  Map<String, Object?> explainOf(String id) {
+    final full = _map(_map(explain?['components'])[id]);
+    return full.isNotEmpty ? full : _map(reviewOf(id)['explain']);
+  }
+
+  /// Ids with an explanation, in published order.
+  List<String> get explainedIds {
+    final e = explain;
+    final source = e != null
+        ? _map(e['components'])
+        : _map(review?['components']);
+    return [
+      for (final id in source.keys)
+        if (explainOf(id).isNotEmpty) id,
+    ];
+  }
+
+  /// Whether `explain.json` carries a token check.
+  bool get hasTokenCheck => explain?['tokenCheck'] is Map;
+
+  /// `tokenCheck` of `explain.json`, empty when absent.
+  Map<String, Object?> get tokenCheck => _map(explain?['tokenCheck']);
+
+  /// Token check findings; only those that mention [component] when given.
+  List<Map<String, Object?>> tokenFindings({String? component}) => [
+    for (final f in _list(tokenCheck['findings']))
+      if (f is Map<String, Object?> &&
+          (component == null || _list(f['components']).contains(component)))
+        f,
+  ];
+
   /// Ids with any data in this PR: review components, then visual report
   /// components with a change, then impact components that are in the
   /// manifest (impact.json is unfiltered).
@@ -160,7 +207,11 @@ class PrSnapshot {
         .trim()
         .replaceAllMapped(RegExp(r'(?<=[a-z0-9])([A-Z])'), (m) => '_${m[1]}')
         .toLowerCase();
-    final ids = {...manifestIds, ...componentIds};
+    final ids = {
+      ...manifestIds,
+      ...componentIds,
+      ..._map(explain?['components']).keys,
+    };
     for (final id in ids) {
       if (id.toLowerCase() == q || id == snake) return id;
     }
@@ -261,6 +312,7 @@ class PrLoader {
       json(PublishedFiles.review),
       json(PublishedFiles.report),
       json(PublishedFiles.impact),
+      json(PublishedFiles.explain),
       github.reviewCheck(project.repo, info.headSha, reviewCheckName),
     ]);
     final snap = PrSnapshot(
@@ -271,7 +323,8 @@ class PrLoader {
       review: results[2] as Map<String, Object?>?,
       report: results[3] as Map<String, Object?>?,
       impact: results[4] as Map<String, Object?>?,
-      check: results[5] as ReviewCheck?,
+      explain: results[5] as Map<String, Object?>?,
+      check: results[6] as ReviewCheck?,
       store: store,
       problems: problems,
     );

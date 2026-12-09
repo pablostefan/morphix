@@ -1,0 +1,92 @@
+# Fuzz de knobs: overflow e erros de layout
+
+**Estado:** K1 implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; testes de unidade (K1.S1), `docs/ci.md` (K1.S2) e tipos do Studio (K1.S3) feitos; revisão da fase feita. Falta a validação em PR (aceite no `morphix_design_system` e no playground). K2 planejado.
+**Origem:** ideia 3 de IA/qualidade do Pablo. Sem doc de discussão.
+**Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Não depende de grafo nem de IA.
+
+## Objetivo
+
+Achar, na PR, componentes que quebram com valores-limite dos knobs: texto longo ou vazio, número no mínimo e no máximo, bool trocado, fonte em 2x e largura estreita. O `morphix ci` roda cada story num teste de widget gerado (debug, onde o Flutter reporta `RenderFlex overflowed`), captura overflow, erro de layout e exceção, e reporta por componente no `morphix-review.json` e no comentário. Sem rede, sem IA, determinístico.
+
+## Escopo
+
+- **K1 (este):** bloco `fuzz:` no `morphix.yaml`; teste gerado no catálogo escondido; execução no `_review()` depois de saber os componentes alterados; `morphix-fuzz/fuzz.json` publicado com o preview; eixo `fuzz` no `morphix-review.json`; nota e `<details>` no comentário; gate opcional; `doctor`.
+- **K2 (depois):** contar só achados **novos** em relação à Base (rodar também no push da `main` e publicar o `fuzz.json`), selo no Studio, aba com os casos.
+- **Fora:** rodar no Base local, imagens dos casos, sugestão de correção.
+
+## Como funciona
+
+1. `materializeHiddenCatalog` escreve `test/morphix_knob_fuzz_test.dart` e põe `flutter_test` em `dev_dependencies` do catálogo escondido. O `flutter build web` ignora `test/`.
+2. Em `_review()`, com `fuzz.enabled: true`, depois de `detectChangedComponents`: o CLI grava `build/morphix_fuzz_input.json` no catálogo (componentes, limites, larguras) e roda `flutter test test/morphix_knob_fuzz_test.dart`, com o tempo limitado.
+3. O teste, por story: monta uma vez sem valores para descobrir os knobs (`MorphixKnobs.descriptors`) e gera casos em ordem de prioridade: padrão; "estresse" (textos longos, números no máximo, largura estreita, fonte 2x); padrão estreito; padrão 2x; e um knob por vez (texto longo, texto vazio, número mínimo e máximo, bool trocado, primeira e última opção). Corta em `max_cases` por story e `max_stories` no total. Story sem knob (as fixas) roda só as variações de largura e fonte.
+4. Cada caso monta a story no tema claro do DS, com `FlutterError.onError` interceptado. Classifica: `overflow` (mensagem "overflowed by"), `layout` (outros erros da biblioteca de rendering), `exception` (o resto). `AssertionError` do construtor conta como `invalid` (combinação recusada, como o Studio já faz), não como achado.
+5. O teste reescreve `build/morphix_fuzz_result.json` depois de cada story, então um corte por tempo ainda deixa o parcial.
+6. O CLI lê o resultado, agrupa por componente e story (mesmo tipo e mensagem = um achado, com o número de casos), grava `morphix-fuzz/fuzz.json` no Head e preenche o eixo.
+
+## Decisões
+
+| # | Decisão | Motivo |
+| --- | --- | --- |
+| 1 | Desligado por padrão; só roda com `fuzz.enabled: true` | Regra da F0 para eixos novos |
+| 2 | `fuzz.gate: warn` por padrão: nota e bloco no comentário, **status inalterado**. `block` bloqueia com `MX-252` quando há achado; a aprovação única aceita | Pedido do Pablo: nunca bloqueia salvo config |
+| 3 | `fuzz.scope: changed` por padrão (componentes alterados da PR); `all` testa todos | Custo e ruído de DS legado até o K2 |
+| 4 | Códigos na sub-faixa `MX-25x` | `MX-1xx` a `MX-9xx` já têm dono (`MX-9xx` é do plano de a11y); `MX-25x` fica no grupo de build/diff, onde também está o `MX-206` (checagem de `assert`), e o teste de códigos exige três dígitos |
+| 5 | Os valores vêm dos knobs descobertos em tempo de execução, não de `stories[].args` | Os descritores já trazem tipo, `min`/`max` e opções; `args` só tem escalares das stories fixas, que não têm knobs |
+| 6 | Falha do próprio fuzz vira nota `MX-251` e nunca derruba o diff | Contrato 3 da F0 |
+
+## Contratos (aditivos, registrados em shared-foundation.md)
+
+```yaml
+fuzz:
+  enabled: false
+  gate: warn              # warn | block
+  scope: changed          # changed | all
+  max_stories: 30         # stories por PR
+  max_cases: 12           # casos por story
+  timeout_seconds: 300    # o teste para sozinho; o processo morre em +60 s
+  text_scale: 2.0
+  narrow_width: 320       # a largura normal é a de diff.viewport
+  long_text_length: 160
+  kinds: [overflow, layout, exception]
+```
+
+- `morphix-review.json`: `axes.fuzz` = `{enabled, components, findings, overflow, layout, exception, storiesRun, casesRun, truncated, blocking}` e `components.<id>.fuzz` = `{findings, kinds, headline}`. **Só aparecem com `fuzz.enabled: true`** (sem fuzz, o arquivo fica idêntico ao de hoje). Se o fuzz falhou: `axes.fuzz = {enabled: true, failed: true}` e nota `MX-251`. Sem componente alterado para testar (`scope: changed`), o eixo vem com contadores zerados.
+- `morphix-fuzz/fuzz.json` (publicado): `schemaVersion: 1`, `truncated`, `storiesRun`, `casesRun`, `components.<id>.stories.<story>.{cases, invalid, findings[{kind, message, cases, example{width, textScale, knobs}}]}`.
+- Gate: `axes.fuzz.blocking` (achados com `gate: block`) dá `blocked` com `MX-252`; aprovação dá `approved`. O re-gate usa os números do estado do comentário.
+- Comentário: bloco `<details>` "Knob fuzz" depois do Figma (`CommentBlock.fuzz`), dentro do orçamento, mais uma nota de uma linha.
+- Códigos: `MX-251` o fuzz falhou ou não terminou (nota), `MX-252` achados com `gate: block`, `MX-253` limite de stories, casos ou tempo atingido (nota, resultado parcial).
+
+## Tarefas do K1
+
+| # | Tarefa | Modelo | Arquivos | Estado |
+| --- | --- | --- | --- | --- |
+| 1 | Contratos, `FuzzConfig`, códigos `MX-25x`, eixo `fuzz`, gate, teste gerado, `ci_fuzz.dart` (parser, `fuzz.json`, nota, bloco), ligação em `_review()`, `doctor`, `timeout` em `runStreaming` | **O** | `ci_config.dart`, `ci_errors.dart`, `ci_review.dart`, `ci_report.dart`, `ci_process.dart`, `ci_fuzz.dart`, `ci_command.dart`, `morphix_hidden_catalog.dart`, `morphix_doctor.dart` | Feito |
+| 2 | K1.S1: testes de unidade (config, parser, eixo, gate, comentário, `doctor`, teste gerado) | **S** | novo `test/morphix_ci_fuzz_test.dart` | Feito |
+| 3 | K1.S2: `docs/ci.md` (bloco `fuzz`, códigos, saídas) ‖ | **S** ou **H** | `docs/ci.md` | Feito |
+| 4 | K1.S3: tipos do Studio para o eixo `fuzz` (só tipos, sem UI) ‖ | **S** | `studio/src/types/morphix.ts` | Feito |
+| 5 | Revisão da fase | **O** | | Feito |
+
+## Perguntas em aberto (para o Pablo)
+
+| # | Pergunta | Padrão enquanto não houver resposta |
+| --- | --- | --- |
+| 1 | Com `gate: warn`, o status deveria ficar `pending` (como o Figma em `warn`)? | Não: status inalterado, só nota e bloco |
+| 2 | Contar só achados novos contra a Base (K2) ou tudo do componente alterado? | Tudo do componente alterado (K1) |
+| 3 | `assert` do construtor recusando um valor-limite é achado? | Não: conta em `invalid` (o MX-206 cuida das stories padrão) |
+| 4 | Fuzz também no tema escuro e em outras marcas? | Não: só o tema claro padrão |
+
+## Aceite
+
+- `cd packages/morphix && flutter test`: testes existentes sem mudança; novos testes de config, parser, eixo, gate, comentário e `doctor` (briefing K1.S1).
+- No `morphix_design_system`, `dart run morphix generate` e depois `flutter test test/morphix_knob_fuzz_test.dart` no catálogo escondido gravam `build/morphix_fuzz_result.json` válido (validação manual no CI).
+- PR de teste no playground com um `Row` sem `Expanded` num texto: o comentário mostra o achado `overflow` com o caso (largura, escala, knob); com `gate: block`, o status fica bloqueado até o label.
+
+## Riscos
+
+| Risco | Mitigação |
+| --- | --- |
+| Tempo de CI (um `flutter test` a mais, compilação em debug) | Só com `enabled`; `scope: changed`; `max_stories`, `max_cases`, `timeout_seconds`; resultado parcial com `MX-253` |
+| Falso positivo de DS legado (overflow já existente) | `warn` por padrão; K2 conta só achados novos contra a Base |
+| Widget depende de algo que o teste não dá (rede, `ThemeExtension` de outro tema, plugin) | Só o tema claro padrão é aplicado; erros viram `exception` e o time pode desligar o tipo em `kinds` |
+| Conflito com o ramo do `MX-206` (também mexe no pubspec escondido e em `test/`) | Arquivos de teste distintos; o merge só junta o `dev_dependencies` |
+| Story com efeito colateral (timer, animação infinita) trava o `pump` | Um `pump` por caso, sem `pumpAndSettle`; prazo interno e `timeout_seconds` |

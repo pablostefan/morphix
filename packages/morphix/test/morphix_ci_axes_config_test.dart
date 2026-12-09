@@ -81,4 +81,31 @@ void main() {
       expect(withAxes.diff.scope, base.diff.scope);
     });
   });
+
+  group('diff.scope affected', () {
+    test('scope: affected is read', () {
+      expect(_parse('diff:\n  scope: affected\n').diff.scope, 'affected');
+    });
+
+    test('an unknown scope falls back to auto', () {
+      expect(_parse('diff:\n  scope: nearby\n').diff.scope, 'auto');
+    });
+
+    test('affected_on_global defaults to all', () {
+      expect(_parse('title: X\n').diff.affectedOnGlobal, 'all');
+      expect(_parse('diff:\n  scope: affected\n').diff.affectedOnGlobal, 'all');
+    });
+
+    test('affected_on_global accepts readers', () {
+      final config = _parse('diff:\n  affected_on_global: readers\n');
+      expect(config.diff.affectedOnGlobal, 'readers');
+    });
+
+    test('an invalid affected_on_global throws MX-102 naming the key', () {
+      expect(
+        () => _parse('diff:\n  affected_on_global: everything\n'),
+        _configInvalid('affected_on_global'),
+      );
+    });
+  });
 }

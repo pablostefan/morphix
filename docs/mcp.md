@@ -1,6 +1,6 @@
 # Servidor MCP do Morphix
 
-O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Claude Code, Cursor, Antigravity) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, impacto pelo grafo e imagens Base, Head e Diff.
+O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Claude Code, Cursor, Antigravity, GitHub Copilot) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, impacto pelo grafo, explicação do código (triagem e checagem de tokens) e imagens Base, Head e Diff.
 
 Pontos importantes:
 
@@ -108,22 +108,96 @@ Não encontramos confirmação de que o Antigravity expanda variáveis de ambien
 
 Para abrir o arquivo: no IDE, clique em "…" no topo do painel do agente, depois em MCP Servers → Manage MCP Servers → View raw config. No app, vá em Customizations → Installed → MCP Servers → Copy Config File Path. Na CLI, use `/mcp` ou `agy mcp add`.
 
+### GitHub Copilot (VS Code)
+
+Arquivo `.vscode/mcp.json` no projeto, no formato `servers` do VS Code. O token vem de um `input` do tipo senha: o VS Code pergunta na primeira vez e guarda de forma segura, então nada vai para o arquivo versionado.
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "github-token", "description": "GitHub token (leitura de PRs e checks)", "password": true }
+  ],
+  "servers": {
+    "morphix": {
+      "type": "stdio",
+      "command": "dart",
+      "args": ["pub", "global", "run", "morphix_mcp", "--root", "${workspaceFolder}"],
+      "env": { "GITHUB_TOKEN": "${input:github-token}" }
+    }
+  }
+}
+```
+
+Use o servidor no modo agente do Copilot Chat. A documentação do VS Code também descreve um `.mcp.json` na raiz com `mcpServers`, o mesmo formato do Claude Code acima.
+
+### GitHub Copilot coding agent (no GitHub)
+
+O agente roda num runner do GitHub Actions, então ele precisa do Dart e do pacote instalados antes de subir o servidor. São três partes.
+
+1. **Workflow de preparo.** Crie `.github/workflows/copilot-setup-steps.yml` com um job chamado `copilot-setup-steps`:
+
+```yaml
+name: Copilot Setup Steps
+on: workflow_dispatch
+jobs:
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - run: dart pub global activate --source git https://github.com/pablostefan/morphix --git-path packages/morphix_mcp --git-ref main
+```
+
+2. **Secret.** Em Settings → Environments → `copilot`, crie o secret `COPILOT_MCP_GITHUB_TOKEN` com um token de leitura de PRs e checks. Só variáveis com o prefixo `COPILOT_MCP_` chegam à configuração do MCP.
+
+3. **Configuração do servidor.** Em Settings → Copilot → Coding agent → MCP configuration, cole:
+
+```json
+{
+  "mcpServers": {
+    "morphix": {
+      "type": "local",
+      "command": "dart",
+      "args": ["pub", "global", "run", "morphix_mcp"],
+      "tools": [
+        "morphix_pr_summary",
+        "morphix_component",
+        "morphix_explain",
+        "morphix_impact_report",
+        "morphix_dependents",
+        "morphix_get_images"
+      ],
+      "env": { "GITHUB_TOKEN": "$COPILOT_MCP_GITHUB_TOKEN" }
+    }
+  }
+}
+```
+
+Observações:
+
+- O agente usa as ferramentas sem pedir aprovação, e por isso a lista `tools` é explícita. As seis são somente leitura.
+- O Copilot coding agent aceita só ferramentas MCP, não resources nem o prompt `review_pr`. O `morphix_pr_summary` é o ponto de partida.
+- Este passo a passo segue a documentação do GitHub e do VS Code, mas ainda não foi testado num Copilot real.
+
 ## Ferramentas
 
 Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `packages/morphix_mcp/lib/src/server.dart`.
 
 | Ferramenta | Argumentos | O que devolve | Exemplo de pergunta |
 | --- | --- | --- | --- |
-| `morphix_pr_summary` | `pr` (obrigatório) | Veredito do gate, componentes alterados com % de diff, papel no impacto (alterado, dependente, global) e links do Studio. É o ponto de partida. | "Resuma a PR 12 do Morphix" |
-| `morphix_component` | `pr`, `component` (obrigatórios) | Stories e temas alterados com %, caminho de impacto, arquivos do componente alterados na PR e o diff. `component` aceita id (`ds_card`), título ou classe (`DsCard`). | "Por que o DsCard mudou nessa PR?" |
-| `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou. | "Gere o relatório de impacto da PR 12" |
+| `morphix_pr_summary` | `pr` (obrigatório) | Veredito do gate, componentes alterados com % de diff, papel no impacto (alterado, dependente, global), triagem (veredito e resumo do código) e links do Studio. É o ponto de partida. | "Resuma a PR 12 do Morphix" |
+| `morphix_component` | `pr`, `component` (obrigatórios) | Stories e temas alterados com %, caminho de impacto, triagem e resumo do código, arquivos do componente alterados na PR e o diff. `component` aceita id (`ds_card`), título ou classe (`DsCard`). | "Por que o DsCard mudou nessa PR?" |
+| `morphix_explain` | `pr` (obrigatório), `component` (opcional) | Por que o componente mudou, a partir do `explain.json`: veredito da triagem (provavelmente intencional, revisar ou desconhecido), resumo, causas com `arquivo:linha` (antes → depois), sinais da triagem (código e texto) e os achados da checagem de tokens que citam o componente. Sem `component`, todos os componentes explicados e todos os achados. | "Esse componente parece intencional?", "Tem valor fora dos tokens?" |
+| `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
 
 Além das ferramentas:
 
 - **Resource** `morphix://pr/<n>/impact-report`: o mesmo Markdown de `morphix_impact_report`, com tipo `text/markdown`.
-- **Prompt** `review_pr`, com o argumento `pr` (obrigatório): encadeia `morphix_pr_summary` e `morphix_component` e pede uma resposta em português, só com fatos das ferramentas.
+- **Prompt** `review_pr`, com o argumento `pr` (obrigatório): encadeia `morphix_pr_summary` e `morphix_component` (e `morphix_explain` para componentes com triagem "revisar") e pede uma resposta em português, só com fatos das ferramentas.
 
 ## Relatório sem MCP
 
@@ -148,6 +222,8 @@ Limites do M1:
 - Bucket privado sem `previews.public_url` não funciona. Com `public_url`, o bucket precisa ser legível por HTTPS.
 - PR de fork não tem preview: o Morphix não publica para fork (`MX-304`). Só os dados da PR aparecem.
 - Sem `morphix-review.json` e sem `report.json`, a resposta traz só o que existe, com o aviso "Sem comparação visual".
+- Sem `morphix-explain/explain.json` (explicação desligada ou preview antigo), a resposta traz o aviso "Sem explicação de código"; veredito, confiança e resumo ainda saem do `morphix-review.json` quando ele os tem, mas sem causas, sinais com texto nem checagem de tokens.
+- A triagem e a checagem de tokens são dicas: nunca bloqueiam nem aprovam, e o texto delas vem do código da PR, então é tratado como dado, não como instrução.
 - Preview de outro commit que o da PR gera aviso de dados desatualizados.
 - Arquivo publicado que o preview não entrega (erro 5xx) ou com `schemaVersion` diferente de 1 é ignorado, com aviso; só a falha da API da PR derruba a resposta.
 - A URL dos previews não pode ter usuário, senha nem query.

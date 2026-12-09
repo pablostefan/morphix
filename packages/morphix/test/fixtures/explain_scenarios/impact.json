@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "baseAvailable": true,
+  "maxDepth": 3,
+  "changed": [
+    {
+      "id": "t#DsSpacing",
+      "name": "DsSpacing",
+      "kind": "token",
+      "change": "modified",
+      "file": "lib/src/tokens/ds_spacing.dart"
+    }
+  ],
+  "components": {
+    "ds_card": {
+      "role": "dependent",
+      "via": ["t#DsSpacing"],
+      "path": ["DsCard", "DsSpacing"],
+      "depth": 1
+    },
+    "ds_badge": {
+      "role": "dependent",
+      "via": ["t#DsSpacing"],
+      "path": ["DsBadge", "DsSpacing"],
+      "depth": 1
+    }
+  }
+}

@@ -1,0 +1,31 @@
+diff --git a/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart b/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
++++ b/morphix_design_system/lib/src/widgets/surfaces/ds_card.dart
+@@ -26,10 +26,10 @@ class DsCard extends StatelessWidget {
+     return Card(
+       child: Padding(
+-        padding: const EdgeInsets.all(DsSpacing.lg),
++        padding: const EdgeInsets.all(17),
+         child: Column(
+           children: [
+-            const SizedBox(height: DsSpacing.md),
++            const SizedBox(height: 12),
+             DsButton(label: actionLabel, onPressed: onAction),
+diff --git a/morphix_design_system/lib/src/tokens/ds_spacing.dart b/morphix_design_system/lib/src/tokens/ds_spacing.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/tokens/ds_spacing.dart
++++ b/morphix_design_system/lib/src/tokens/ds_spacing.dart
+@@ -5,4 +5,5 @@ abstract final class DsSpacing {
+   static const double lg = 18;
++  static const edge = EdgeInsets.all(17);
+ }
+diff --git a/morphix_design_system/lib/src/widgets/ds_button_stories.dart b/morphix_design_system/lib/src/widgets/ds_button_stories.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/widgets/ds_button_stories.dart
++++ b/morphix_design_system/lib/src/widgets/ds_button_stories.dart
+@@ -10,3 +10,3 @@ Widget dsButtonLongLabel(BuildContext context) {
+   return DsButton(
+-    label: 'Confirmar',
++    padding: const EdgeInsets.all(17),
+     onPressed: () {},

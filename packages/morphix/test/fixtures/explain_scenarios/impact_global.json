@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "baseAvailable": true,
+  "maxDepth": 3,
+  "changed": [
+    {
+      "id": "t#DsSpacing",
+      "name": "DsSpacing",
+      "kind": "token",
+      "change": "modified",
+      "file": "lib/src/tokens/ds_spacing.dart"
+    },
+    {
+      "id": "th#DsTheme",
+      "name": "DsTheme",
+      "kind": "theme",
+      "change": "modified",
+      "file": "lib/src/theme/ds_theme.dart",
+      "global": true
+    }
+  ],
+  "globals": [
+    {
+      "id": "th#DsTheme",
+      "name": "DsTheme",
+      "reason": "theme",
+      "path": ["DsTheme", "DsSpacing"],
+      "components": ["ds_card", "ds_badge"],
+      "feeders": ["DsSpacing"]
+    }
+  ],
+  "components": {}
+}

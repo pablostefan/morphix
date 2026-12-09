@@ -45,11 +45,13 @@ export function parseUrlState(search: string): UrlState {
     params.has('changed');
 
   const view: StudioView =
-    compareParam === '0'
-      ? 'catalog'
-      : compareParam === '1' || hasCompareContext
-        ? 'compare'
-        : 'catalog';
+    params.get('view') === 'graph'
+      ? 'graph'
+      : compareParam === '0'
+        ? 'catalog'
+        : compareParam === '1' || hasCompareContext
+          ? 'compare'
+          : 'catalog';
 
   const rawMode = params.get('mode') as CompareMode | null;
   const mode: CompareMode =
@@ -116,6 +118,7 @@ export function parseUrlState(search: string): UrlState {
     view,
     componentId: params.get('component')?.trim() ?? '',
     storyId: params.get('story')?.trim() ?? '',
+    symbol: params.get('symbol')?.trim() || undefined,
     baseBranch: params.get('base')?.trim() ?? 'main',
     headBranch: params.get('head')?.trim() ?? 'main',
     baseVersion: params.get('vbase')?.trim() ?? 'latest',
@@ -142,10 +145,15 @@ export function parseUrlState(search: string): UrlState {
 
 export function serializeUrlState(state: UrlState): string {
   const params = new URLSearchParams();
-  params.set('compare', state.view === 'compare' ? '1' : '0');
+  if (state.view === 'graph') {
+    params.set('view', 'graph');
+  } else {
+    params.set('compare', state.view === 'compare' ? '1' : '0');
+  }
 
   if (state.componentId) params.set('component', state.componentId);
   if (state.storyId) params.set('story', state.storyId);
+  if (state.view === 'graph' && state.symbol) params.set('symbol', state.symbol);
 
   if (state.view === 'compare') {
     params.set('base', state.baseBranch);
@@ -161,6 +169,18 @@ export function serializeUrlState(state: UrlState): string {
     }
     if (state.mode !== 'side-by-side') {
       params.set('mode', state.mode);
+    }
+  } else if (state.view === 'graph') {
+    params.set('base', state.baseBranch);
+    params.set('head', state.headBranch);
+    if (state.baseVersion && state.baseVersion !== 'latest') {
+      params.set('vbase', state.baseVersion);
+    }
+    if (state.headVersion && state.headVersion !== 'latest') {
+      params.set('vhead', state.headVersion);
+    }
+    if (state.changedIds.length > 0) {
+      params.set('changed', state.changedIds.join(','));
     }
   } else {
     params.set('head', state.headBranch);

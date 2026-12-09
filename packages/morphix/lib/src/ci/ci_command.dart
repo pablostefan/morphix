@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'ai/anthropic.dart';
+import 'ai/narrate.dart';
+import 'ai/on_demand.dart';
 import 'ci_assets.dart';
 import 'ci_build.dart';
 import 'ci_config.dart';
@@ -9,16 +12,21 @@ import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_explain.dart';
 import 'ci_feedback.dart';
+import 'ci_fuzz.dart';
 import 'ci_graph.dart';
+import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
 import 'ci_review.dart';
 import 'ci_targets.dart';
+import 'ci_tokens.dart';
+import 'ci_triage.dart';
+import '../generator/morphix_hidden_catalog.dart' show hiddenCatalogPath;
 
 const _usage =
     '''
-Usage: dart run morphix ci [run|prune|context] [options]
+Usage: dart run morphix ci [run|prune|context|explain] [options]
 
   run (default)   Does what the CI event needs:
                     push            build and publish the branch preview
@@ -32,12 +40,19 @@ Usage: dart run morphix ci [run|prune|context] [options]
                   GitLab, which have no "PR closed" trigger.
                   Add --dry-run to only list them.
   context         Prints what Morphix detected about this CI run.
+  explain         With --dry-run, prints the request the AI narration would
+                  send (no key is read, nothing leaves the machine). The
+                  narration itself runs in `ci run` (mode auto) or with
+                  /morphix explain.
 
 Options:
   --config <path>     morphix.yaml (default: ./morphix.yaml, then parents)
   --work-dir <path>   scratch folder (default: <root>/.morphix/work)
   --studio-ref <ref>  release tag or branch of the Studio and diff runner
                       (default: release v$morphixAssetsVersion, else main)
+  --explain <file>    explain: explain.json to read
+                      (default: <root>/.morphix/explain.json)
+  --base <ref>        explain: base of the diff (default: baseSha of explain.json)
 ''';
 
 /// Entry point of `morphix ci`. Returns the process exit code.
@@ -47,6 +62,8 @@ Future<int> runCiCommand(List<String> args) async {
   String? workDir;
   String? studioRef;
   var dryRun = false;
+  String? explainPath;
+  String? baseRef;
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String next() {
@@ -58,7 +75,7 @@ Future<int> runCiCommand(List<String> args) async {
     }
 
     switch (a) {
-      case 'run' || 'context' || 'prune':
+      case 'run' || 'context' || 'prune' || 'explain':
         sub = a;
       case '--config':
         configPath = next();
@@ -66,6 +83,10 @@ Future<int> runCiCommand(List<String> args) async {
         workDir = next();
       case '--studio-ref':
         studioRef = next();
+      case '--explain':
+        explainPath = next();
+      case '--base':
+        baseRef = next();
       case '--dry-run':
         dryRun = true;
       case '-h' || '--help':
@@ -85,6 +106,16 @@ Future<int> runCiCommand(List<String> args) async {
   } on MorphixCiError catch (e) {
     stderr.writeln(e);
     return 1;
+  }
+  if (sub == 'explain') {
+    if (!dryRun) {
+      stderr.writeln(
+        'only --dry-run is supported; the narration runs in `ci run` '
+        '(mode auto) or with /morphix explain',
+      );
+      return 64;
+    }
+    return explainDryRun(config, explainPath: explainPath, base: baseRef);
   }
   final ctx = CiContext.detect(defaultBranch: config.defaultBranch);
 
@@ -126,6 +157,81 @@ Future<int> runCiCommand(List<String> args) async {
   return runner.run();
 }
 
+/// The JSON printed by `ci explain --dry-run`: the request the narration
+/// would send (without any key), the component ids in it, the ones cut by
+/// the limits and the estimated input size. Pure: no environment, no network.
+Map<String, Object?> aiDryRunPayload({
+  required Map<String, Object?> explain,
+  required List<FileDiff> diffs,
+  required AiConfig config,
+}) {
+  final prompt = buildAiPrompt(explain: explain, diffs: diffs, config: config);
+  return {
+    'request': AnthropicProvider(
+      apiKey: '',
+      model: config.model,
+    ).requestBody(prompt.request),
+    'components': prompt.facts.components.keys.toList(),
+    'cut': prompt.cut,
+    'estimatedInputTokens': prompt.request.estimatedInputTokens,
+  };
+}
+
+/// `ci explain --dry-run`: prints [aiDryRunPayload] of the `explain.json`
+/// at [explainPath] with the diff of its evidence files from git. Never
+/// reads `ai.api_key_env` and never touches the network.
+int explainDryRun(MorphixCiConfig config, {String? explainPath, String? base}) {
+  final path = explainPath ?? '${config.rootDir}/.morphix/$explainFileName';
+  final Map<String, Object?> explain;
+  try {
+    final decoded = jsonDecode(File(path).readAsStringSync());
+    if (decoded is! Map) throw const FormatException('not a JSON object');
+    explain = decoded.cast<String, Object?>();
+  } on Object catch (e) {
+    stderr.writeln(
+      'Could not read $path ($e). Run `ci run` on a pull request first or '
+      'pass --explain <file>.',
+    );
+    return 1;
+  }
+  if (config.ai.model.isEmpty) {
+    stderr.writeln(
+      'ai.model is empty: the CI would not call the provider. '
+      'Printing the payload anyway.',
+    );
+  }
+  final paths = <String>{
+    for (final c in ((explain['components'] as Map?) ?? const {}).values)
+      if (c is Map && c['deterministic'] is Map)
+        for (final f in ((c['deterministic'] as Map)['files'] as List?) ?? [])
+          if (f is Map && f['path'] is String) f['path'] as String,
+  };
+  final baseRef = base ?? '${explain['baseSha'] ?? ''}';
+  final repoRoot =
+      runCapture('git', [
+        'rev-parse',
+        '--show-toplevel',
+      ], workingDirectory: config.rootDir) ??
+      config.rootDir;
+  final text = gitUnifiedDiff(repoRoot, baseRef, 'HEAD', paths.toList());
+  if (text == null) {
+    stderr.writeln(
+      'No diff for the evidence files (base "$baseRef"): the payload has no '
+      'code evidence. Pass --base <ref>.',
+    );
+  }
+  stdout.writeln(
+    const JsonEncoder.withIndent('  ').convert(
+      aiDryRunPayload(
+        explain: explain,
+        diffs: text == null ? const [] : parseUnifiedDiff(text),
+        config: config.ai,
+      ),
+    ),
+  );
+  return 0;
+}
+
 String _findConfig() {
   var dir = Directory.current.absolute;
   while (true) {
@@ -165,6 +271,8 @@ class CiRunner {
       '${ctx.branch}@${ctx.shortSha}',
     );
     Directory(workDir).createSync(recursive: true);
+    // The provider key never reaches `flutter build`, git or the runner.
+    if (config.ai.enabled) hideFromChildProcesses(config.ai.apiKeyEnv);
     try {
       return switch (ctx.event) {
         CiEvent.push => await _push(),
@@ -241,7 +349,7 @@ class CiRunner {
     required Directory headDir,
     required Directory baseDir,
     required bool hasBase,
-    required List<String> files,
+    required List<String> packageFiles,
     required Set<String> componentIds,
     required List<String> notes,
   }) async {
@@ -260,23 +368,11 @@ class CiRunner {
         logWarn(e.toString());
         notes.add('${e.message} ${e.code.fix}');
       }
-      var changed = const <String>[];
-      if (files.isNotEmpty) {
-        final repoRoot = runCapture('git', [
-          'rev-parse',
-          '--show-toplevel',
-        ], workingDirectory: config.rootDir);
-        changed = packageRelativePaths(
-          files,
-          repoRoot: repoRoot ?? config.rootDir,
-          packageRoot: config.commandDir,
-        );
-      }
       final impact = await computeGraphImpact(
         tool,
         headGraph: headGraph,
         baseGraph: hasBaseGraph ? baseFile : null,
-        changedFiles: changed,
+        changedFiles: packageFiles,
         maxDepth: config.graph.maxDepth,
         globals: config.graph.globals,
         outFile: publishedImpactPath(headDir.path),
@@ -298,7 +394,10 @@ class CiRunner {
   /// Deterministic explanation of the change, written to
   /// `morphix-explain/explain.json` in the Head preview. Null (with an
   /// MX-704 note) when it fails; never stops the visual diff or the publish.
-  ExplainResult? _explain({
+  /// With `ai.mode: auto` and `ai.model` set, a provider narrates it first
+  /// (A1); a provider failure is an MX-70x note and the text stays
+  /// deterministic.
+  Future<ExplainResult?> _explain({
     required Directory headDir,
     required List<String> files,
     required Map<String, ComponentChange> changes,
@@ -307,7 +406,7 @@ class CiRunner {
     required Map<String, Object?>? report,
     required GraphImpact? impact,
     required List<String> notes,
-  }) {
+  }) async {
     try {
       logStep('Explaining the code change');
       final repoRoot =
@@ -320,7 +419,28 @@ class CiRunner {
       final graphPrefix = impact == null
           ? ''
           : _repoRelative(repoRoot, config.commandDir);
-      final result = explainChanges(
+      TokenTable? tokens;
+      if (config.ai.tokenCheck.enabled) {
+        try {
+          tokens = loadTokenTableFrom(
+            repoRoot: repoRoot,
+            packageDir: _repoRelative(repoRoot, config.commandDir),
+            graphFile: impact == null
+                ? null
+                : '${headDir.path}/$graphDirName/$graphFileName',
+            classCategories: config.ai.tokenCheck.classes,
+          );
+        } on Object catch (e) {
+          final err = MorphixCiError.of(
+            MorphixCiCode.tokenCheckFailed,
+            detail: e is MorphixCiError ? e.message : '$e',
+          );
+          logWarn(err.toString());
+          notes.add('${err.message} ${err.code.fix}');
+        }
+      }
+      List<FileDiff>? loaded;
+      var result = explainChanges(
         sha: ctx.sha,
         baseSha: ctx.baseSha,
         changes: changes,
@@ -330,15 +450,27 @@ class CiRunner {
         changedFiles: files,
         impact: impact,
         graphPrefix: graphPrefix,
+        triageOptions: TriageOptions(
+          largeStoryPercent: config.ai.triageLargeStoryPercent,
+        ),
+        tokens: tokens,
+        tokenOptions: TokenCheckOptions(
+          colorDistance: config.ai.tokenCheck.colorDistance,
+        ),
         loadDiffs: (paths) {
           final text = gitUnifiedDiff(repoRoot, ctx.baseSha, ctx.sha, paths);
-          return text == null ? null : parseUnifiedDiff(text);
+          return loaded = text == null ? null : parseUnifiedDiff(text);
         },
         readFile: (path) {
           final f = File('$repoRoot/$path');
           return f.existsSync() ? f.readAsStringSync() : null;
         },
       );
+      if (config.ai.narratesOnEveryPr && result.components.isNotEmpty) {
+        result = result.withAi(
+          await _narrate(result, loaded ?? const [], notes),
+        );
+      }
       writeExplain(headDir.path, result);
       return result;
     } on Object catch (e) {
@@ -350,6 +482,154 @@ class CiRunner {
       notes.add('${err.message} ${err.code.fix}');
       return null;
     }
+  }
+
+  /// AI narration of [result] (A1, `mode: auto`). Null, with an MX-701,
+  /// MX-702 or MX-703 note, when it cannot run; the explanation stays
+  /// deterministic. The key is read from the environment only.
+  Future<AiExplainResult?> _narrate(
+    ExplainResult result,
+    List<FileDiff> diffs,
+    List<String> notes,
+  ) async {
+    void note(MorphixCiError err) {
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+    }
+
+    final key = aiApiKey(config.ai);
+    if (key == null) {
+      note(
+        MorphixCiError.of(
+          MorphixCiCode.aiKeyMissing,
+          detail: 'Environment variable ${config.ai.apiKeyEnv} is empty.',
+        ),
+      );
+      return null;
+    }
+    logStep('Narrating the explanation (${config.ai.provider})');
+    final pr = _prText();
+    try {
+      final ai = await narrateExplain(
+        explain: result.toJson(),
+        diffs: diffs,
+        config: config.ai,
+        provider: createAiProvider(config.ai, apiKey: key),
+        prTitle: pr.$1,
+        prBody: pr.$2,
+        cache: FileAiCache(
+          '${Platform.environment['RUNNER_TEMP'] ?? _outDir}/morphix-ai-cache',
+        ),
+      );
+      if (!ai.called) {
+        logInfo(
+          'No component reaches ai.min_diff_percent; nothing to narrate.',
+        );
+        return null;
+      }
+      logInfo(
+        '${ai.narrations.length} narrated, ${ai.discarded.length} discarded, '
+        '${ai.inputTokens} input / ${ai.outputTokens} output tokens'
+        '${ai.cached ? ' (cached)' : ''}.',
+      );
+      if (ai.discarded.isNotEmpty) {
+        note(
+          MorphixCiError.of(
+            MorphixCiCode.aiOutputInvalid,
+            detail:
+                '${ai.discarded.length} of '
+                '${ai.discarded.length + ai.narrations.length} readings '
+                '(${ai.discarded.keys.take(5).join(', ')}).',
+          ),
+        );
+      }
+      return ai;
+    } on MorphixCiError catch (e) {
+      note(e);
+      return null;
+    } on Object catch (e) {
+      // A bug in the narration never costs the deterministic explanation.
+      note(MorphixCiError.of(MorphixCiCode.aiOutputInvalid, detail: '$e'));
+      return null;
+    }
+  }
+
+  /// Title and description of the GitHub pull request of this run (data
+  /// for the AI, never instructions). Empty on other CIs.
+  (String, String) _prText() {
+    if (!config.ai.includePrDescription) return ('', '');
+    final path = Platform.environment['GITHUB_EVENT_PATH'];
+    if (path == null || !File(path).existsSync()) return ('', '');
+    try {
+      final payload = jsonDecode(File(path).readAsStringSync());
+      final pr = payload is Map ? payload['pull_request'] : null;
+      if (pr is! Map) return ('', '');
+      return ('${pr['title'] ?? ''}', '${pr['body'] ?? ''}');
+    } on Object {
+      return ('', '');
+    }
+  }
+
+  /// [files] (repo-relative) made relative to the analyzed package, the
+  /// paths the graph tool and `scope: affected` work with.
+  List<String> _packageFiles(List<String> files) {
+    if (files.isEmpty) return const [];
+    final repoRoot = runCapture('git', [
+      'rev-parse',
+      '--show-toplevel',
+    ], workingDirectory: config.rootDir);
+    return packageRelativePaths(
+      files,
+      repoRoot: repoRoot ?? config.rootDir,
+      packageRoot: config.commandDir,
+    );
+  }
+
+  /// Scope and direct components of the runner. Without the impact graph
+  /// everything is as before G2; with it, the structural dependents use the
+  /// direct threshold, and `scope: affected` compares only the impact set
+  /// (widened to `all` by a global change or a file the graph cannot see).
+  /// `affected` without the graph falls back to `auto` with an MX-803 note.
+  ({String scope, List<String> direct}) _diffTargets({
+    required GraphImpact? impact,
+    required List<String> gitChanged,
+    required List<String> packageFiles,
+    required List<String> notes,
+  }) {
+    final scope = config.diff.scope;
+    if (impact == null) {
+      if (scope != 'affected') return (scope: scope, direct: const []);
+      final e = MorphixCiError.of(
+        MorphixCiCode.affectedScopeFallback,
+        detail: config.graph.enabled ? '' : '(graph.enabled is false.)',
+      );
+      logWarn(e.toString());
+      notes.add('${e.message} ${e.code.fix}');
+      return (scope: 'auto', direct: const []);
+    }
+    if (scope != 'affected') {
+      return (scope: scope, direct: directComponentIds(impact, gitChanged));
+    }
+    final plan = planAffectedScope(
+      impact: impact,
+      gitChanged: gitChanged,
+      packageFiles: packageFiles,
+      onGlobal: config.diff.affectedOnGlobal,
+    );
+    switch (plan.widenedBy) {
+      case AffectedWidening.global:
+        logInfo('scope affected: a global node changed, comparing all.');
+      case AffectedWidening.blindFile:
+        logInfo(
+          'scope affected: ${plan.blindFile} is not in the graph, '
+          'comparing all.',
+        );
+      default:
+        logInfo(
+          'scope affected: comparing ${plan.direct.length} component(s).',
+        );
+    }
+    return (scope: plan.scope, direct: plan.direct);
   }
 
   Future<Directory?> _studio() async {
@@ -384,6 +664,8 @@ class CiRunner {
       slug: ctx.branchSlug,
       studio: await _studio(),
     );
+    await _autoPrune(null);
+    _checkSiteSize(null);
     final url = target.baseUrl;
     writeJobSummary(
       '## Morphix preview published\n\n'
@@ -397,20 +679,7 @@ class CiRunner {
     logStep('Pruning previews of closed pull requests');
     Directory(workDir).createSync(recursive: true);
     try {
-      final open = await openPullRequestBranches(ctx);
-      if (open == null) {
-        throw MorphixCiError.of(
-          MorphixCiCode.feedbackPermission,
-          detail:
-              'prune needs the CI token to list open pull requests '
-              '(MORPHIX_TOKEN, SYSTEM_ACCESSTOKEN or MORPHIX_GITLAB_TOKEN).',
-        );
-      }
-      final keep = {...open.map(slugify), slugify(config.defaultBranch)};
-      final stale = [
-        for (final slug in await target.listSlugs())
-          if (!keep.contains(slug)) slug,
-      ];
+      final stale = await _stalePreviews();
       if (stale.isEmpty) {
         logInfo('Nothing to prune.');
         return 0;
@@ -427,6 +696,7 @@ class CiRunner {
         '## Morphix\n\nRemoved ${stale.length} preview(s) of closed pull '
         'requests: ${stale.map((s) => '`$s`').join(', ')}.',
       );
+      _checkSiteSize(null);
       return 0;
     } on MorphixCiError catch (e) {
       stderr.writeln('\n$e');
@@ -434,10 +704,91 @@ class CiRunner {
     }
   }
 
+  /// Slugs of published previews whose branch has no open PR. Never the
+  /// default branch, nor the branch and base of this run (a branch pushed
+  /// before its PR is opened keeps its preview while it runs).
+  Future<List<String>> _stalePreviews() async {
+    // Slugs first: a preview published by a PR run in the meantime has its
+    // PR open before it is published, so the PR list below still has it.
+    final published = await target.listSlugs();
+    final open = await openPullRequestBranches(ctx);
+    if (open == null) {
+      throw MorphixCiError.of(
+        MorphixCiCode.feedbackPermission,
+        detail:
+            'prune needs the CI token to list open pull requests '
+            '(MORPHIX_TOKEN, SYSTEM_ACCESSTOKEN or MORPHIX_GITLAB_TOKEN).',
+      );
+    }
+    final keep = {
+      ...open.map(slugify),
+      slugify(config.defaultBranch),
+      if (ctx.branch.isNotEmpty) ctx.branchSlug,
+      if (ctx.baseBranch.isNotEmpty) ctx.baseSlug,
+    };
+    return [
+      for (final slug in published)
+        if (!keep.contains(slug)) slug,
+    ];
+  }
+
+  /// `previews.prune_on_run` on GitHub: removes the previews of branches
+  /// without an open PR after this run published. Never fails the run: a
+  /// problem becomes the MX-305 note in [notes] (when given) and the log.
+  Future<void> _autoPrune(List<String>? notes) async {
+    if (!config.previews.pruneOnRun ||
+        ctx.provider != CiProvider.github ||
+        ctx.isFork ||
+        config.previews.target == PreviewTargetKind.artifact) {
+      return;
+    }
+    logStep('Pruning previews of branches without an open pull request');
+    try {
+      final stale = await _stalePreviews();
+      if (stale.isEmpty) {
+        logInfo('Nothing to prune.');
+        return;
+      }
+      logInfo('Removing ${stale.length} preview(s): ${stale.join(', ')}');
+      await target.removeAll(stale);
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.pruneFailed,
+        detail: e is MorphixCiError ? e.message : '$e',
+      );
+      logWarn(err.toString());
+      notes?.add('${err.message} ${err.code.fix}');
+    }
+  }
+
+  /// MX-306 when the published site passed `previews.size_warn_mb`.
+  void _checkSiteSize(List<String>? notes) {
+    final bytes = target.publishedBytes;
+    final limit = config.previews.sizeWarnMb;
+    if (bytes == null || limit <= 0) return;
+    final mb = (bytes / (1024 * 1024)).round();
+    logInfo('Published site: $mb MB.');
+    if (mb < limit) return;
+    final err = MorphixCiError.of(
+      MorphixCiCode.siteSizeWarning,
+      detail:
+          '${config.previews.ghPagesBranch} has $mb MB '
+          '(warning at $limit MB).',
+    );
+    logWarn(err.toString());
+    if (notes == null) {
+      writeJobSummary('## Morphix\n\n⚠️ ${err.message}\n\n${err.code.fix}');
+    } else {
+      notes.add('${err.message} ${err.code.fix}');
+    }
+  }
+
   Future<int> _closed() async {
     logStep('Removing preview ${ctx.branchSlug}');
     if (ctx.branchSlug == slugify(config.defaultBranch)) return 0;
     await target.remove(ctx.branchSlug);
+    await _autoPrune(null);
+    _checkSiteSize(null);
     return 0;
   }
 
@@ -499,12 +850,15 @@ class CiRunner {
     );
 
     // Impact graph. Runs before the visual diff, never stops it.
+    final packageFiles = config.graph.enabled
+        ? _packageFiles(files)
+        : const <String>[];
     final impact = config.graph.enabled
         ? await _impact(
             headDir: headDir,
             baseDir: baseDir,
             hasBase: hasBase || hasBaseGraphSource,
-            files: files,
+            packageFiles: packageFiles,
             componentIds: {for (final c in headComps) '${c['id']}'},
             notes: notes,
           )
@@ -513,15 +867,26 @@ class CiRunner {
     // Pixel diff.
     Map<String, Object?>? report;
     if (hasBase) {
+      final gitChanged = [
+        for (final e in changes.entries)
+          if (e.value != ComponentChange.removed) e.key,
+      ];
+      final targets = _diffTargets(
+        impact: impact,
+        gitChanged: gitChanged,
+        packageFiles: packageFiles,
+        notes: notes,
+      );
       final ids = config.diff.scope == 'all'
           ? [for (final c in headComps) '${c['id']}']
-          : [
-              for (final e in changes.entries)
-                if (e.value != ComponentChange.removed) e.key,
-            ];
+          : gitChanged;
       // auto also runs with no component in the git diff: a change to a
-      // shared token or theme only shows up in the pixels.
-      if (ids.isNotEmpty || config.diff.scope != 'changed') {
+      // shared token or theme only shows up in the pixels. changed and
+      // affected with nothing to compare skip the runner; changed ignores
+      // the direct list (only git), so it never starts the runner alone.
+      if (ids.isNotEmpty ||
+          (targets.scope == 'affected' && targets.direct.isNotEmpty) ||
+          (targets.scope != 'changed' && targets.scope != 'affected')) {
         try {
           final runner = await resolveDiffRunner(
             rootDir: config.rootDir,
@@ -535,6 +900,8 @@ class CiRunner {
             outDir: '${headDir.path}/morphix-diff',
             diff: config.diff,
             componentIds: ids,
+            scope: targets.scope,
+            directComponentIds: targets.direct,
             meta: {
               'base-branch': ctx.baseBranch,
               'base-slug': ctx.baseSlug,
@@ -565,6 +932,17 @@ class CiRunner {
       }
     }
 
+    // Knob fuzz (docs/plans/knob-fuzz.md): debug test of the Head catalog
+    // with boundary knob values. Its own try; never stops the diff.
+    final fuzz = config.fuzz.enabled
+        ? await _fuzz(
+            changes: changes,
+            headComps: headComps,
+            headDir: headDir,
+            notes: notes,
+          )
+        : null;
+
     // Aggregate review, published next to the manifest. Each axis step
     // (graph, Figma, explanation) adds its part before this point, in its
     // own try, and never stops the visual diff or the publish.
@@ -575,17 +953,19 @@ class CiRunner {
       changes: changes,
       report: report,
     );
+    // Structural × visual cross-check (G2): null without the visual diff.
+    final cross = impact == null ? null : crossImpact(impact, report);
     if (impact != null) {
       review = review.withAxis(
         'impact',
-        impactReviewAxis(impact),
-        components: impactReviewComponents(impact),
+        impactReviewAxis(impact, cross: cross),
+        components: impactReviewComponents(impact, cross: cross),
       );
     }
     // Explanation of the code change (deterministic, A0). On with
     // `ai.enabled: true`; nothing leaves the CI machine in this mode.
     final explain = config.ai.enabled
-        ? _explain(
+        ? await _explain(
             headDir: headDir,
             files: files,
             changes: changes,
@@ -603,6 +983,14 @@ class CiRunner {
         components: explain.reviewComponents(),
       );
     }
+    if (fuzz != null) {
+      final result = fuzz.result;
+      review = review.withAxis(
+        'fuzz',
+        fuzzReviewAxis(result, config.fuzz),
+        components: result == null ? const {} : fuzzReviewComponents(result),
+      );
+    }
     try {
       writeReview(headDir.path, review);
     } on FileSystemException catch (e) {
@@ -616,6 +1004,8 @@ class CiRunner {
       await target.publish(site: baseDir, slug: ctx.baseSlug, studio: null);
     }
     await target.publish(site: headDir, slug: ctx.branchSlug, studio: studio);
+    await _autoPrune(notes);
+    _checkSiteSize(notes);
 
     // Feedback.
     final fb = feedback;
@@ -632,11 +1022,18 @@ class CiRunner {
       ctx: ctx,
       changedIds: changes.keys.toList()..sort(),
     );
+    final titles = {
+      for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',
+    };
+    final fuzzNote = fuzz == null
+        ? null
+        : buildFuzzNote(fuzz.result, config.fuzz, titles: titles);
+    if (fuzzNote != null) notes.add(fuzzNote);
     final impactDetails = buildImpactDetails(
       impact,
-      titles: {
-        for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',
-      },
+      titles: titles,
+      cross: cross,
+      mermaid: impactMermaidEnabled(config.graph.commentMermaid, ctx.provider),
     );
     final comment = buildPrComment(
       ctx: ctx,
@@ -649,9 +1046,15 @@ class CiRunner {
       links: links,
       notes: notes,
       axes: review.axes,
-      details: [?impactDetails, ?buildExplainDetails(explain)],
+      aiSummary: buildAiSummary(explain),
+      readingColumn: buildReadingColumn(explain),
+      details: [
+        ?impactDetails,
+        ?buildExplainDetails(explain),
+        ?buildFuzzDetails(fuzz?.result, titles: titles),
+      ],
     );
-    _writeOutputs(comment, verdict, report, review);
+    _writeOutputs(comment, verdict, report, review, explain);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
 
     if (fb == null) {
@@ -675,6 +1078,63 @@ class CiRunner {
     logStep(verdict.title);
     logInfo(verdict.summary);
     return verdict.state == GateState.blocked ? 1 : 0;
+  }
+
+  /// Runs the knob fuzz on the Head catalog (still resolved from the Head
+  /// build) and writes `morphix-fuzz/fuzz.json` into [headDir]. A failure
+  /// becomes an MX-251 note and a `failed` axis.
+  Future<_FuzzRun> _fuzz({
+    required Map<String, ComponentChange> changes,
+    required List<Map<String, Object?>> headComps,
+    required Directory headDir,
+    required List<String> notes,
+  }) async {
+    final targets = fuzzTargets(
+      fuzz: config.fuzz,
+      changed: [
+        for (final e in changes.entries)
+          if (e.value != ComponentChange.removed) e.key,
+      ],
+      headIds: {for (final c in headComps) '${c['id']}'},
+    );
+    if (targets != null && targets.isEmpty) {
+      logInfo('Knob fuzz: no changed component to fuzz.');
+      return const _FuzzRun(FuzzResult(stories: []));
+    }
+    logStep(
+      'Knob fuzz (${targets == null ? 'all components' : '${targets.length} component(s)'})',
+    );
+    try {
+      final result = await runKnobFuzz(
+        catalogPath: hiddenCatalogPath(config.rootDir),
+        fuzz: config.fuzz,
+        diff: config.diff,
+        components: targets,
+        rootDir: config.rootDir,
+      );
+      logInfo(
+        '${result.findings} problem(s) in ${result.storiesRun} stories, '
+        '${result.casesRun} cases.',
+      );
+      try {
+        writeFuzzReport(headDir.path, result);
+      } on FileSystemException catch (e) {
+        logWarn('Could not write $fuzzDirName/$fuzzFileName: ${e.message}');
+      }
+      return _FuzzRun(result);
+    } on MorphixCiError catch (e) {
+      final err = e.code == MorphixCiCode.fuzzFailed
+          ? e
+          : MorphixCiError.of(MorphixCiCode.fuzzFailed, detail: e.message);
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return const _FuzzRun(null);
+    } on Object catch (e) {
+      final err = MorphixCiError.of(MorphixCiCode.fuzzFailed, detail: '$e');
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return const _FuzzRun(null);
+    }
   }
 
   Future<bool> _buildBaseLocally(Directory dest, List<String> notes) async {
@@ -775,6 +1235,7 @@ class CiRunner {
     if (fb == null) return 0;
     if (ctx.event == CiEvent.comment) {
       if (fb is! GitHubFeedback) return 0;
+      if (await _explainCommand(fb)) return 0;
       final handled = await _approveCommand(fb);
       if (!handled) return 0;
     }
@@ -805,6 +1266,135 @@ class CiRunner {
     await fb.setStatus(verdict, targetUrl: state.studioUrl);
     logStep(verdict.title);
     return 0;
+  }
+
+  /// Handles `/morphix explain [component]` on GitHub. Returns whether the
+  /// comment was that command (handled, allowed or not).
+  ///
+  /// Never checks out, builds or runs code of the pull request: this event
+  /// has the repository secrets even for forks. It reads the explanation
+  /// published with the Head preview and the PR diff from the API, and
+  /// answers in a separate comment ([explainReplyMarker]).
+  Future<bool> _explainCommand(GitHubFeedback fb) async {
+    final payloadPath = Platform.environment['GITHUB_EVENT_PATH'];
+    if (payloadPath == null || !File(payloadPath).existsSync()) return false;
+    final payload = jsonDecode(File(payloadPath).readAsStringSync()) as Map;
+    final comment = (payload['comment'] as Map?) ?? const {};
+    final match = explainCommandPattern.firstMatch(
+      '${comment['body'] ?? ''}'.trim(),
+    );
+    if (match == null) return false;
+    final user = '${(comment['user'] as Map?)?['login'] ?? ''}';
+    final commentId = '${comment['id'] ?? ''}';
+
+    final permission = await fb.permissionOf(user);
+    if (!const {'admin', 'maintain', 'write'}.contains(permission)) {
+      await fb.react(commentId, 'confused');
+      await fb.reply(
+        '@$user, only collaborators with write access can run '
+        '`/morphix explain`.',
+      );
+      return true;
+    }
+    await fb.react(commentId, 'eyes');
+    if (!config.ai.enabled) {
+      await fb.reply(
+        'The code explanation is off for this repository '
+        '(`ai.enabled: false` in morphix.yaml).',
+      );
+      return true;
+    }
+
+    final sha = await fb.headSha();
+    Future<void> answer(
+      Map<String, Object?> explain,
+      String problem, [
+      AiExplainResult? ai,
+    ]) => fb.upsertMarkedComment(
+      explainReplyMarker,
+      buildExplainReply(explain: explain, sha: sha, ai: ai, problem: problem),
+    );
+    const empty = <String, Object?>{'components': <String, Object?>{}};
+
+    final body = await fb.existingComment();
+    final state = body == null ? null : CommentState.parse(body);
+    if (state == null || sha.isEmpty || state.sha != sha) {
+      await answer(
+        empty,
+        'Morphix has not finished the review of the latest commit yet; '
+        'run /morphix explain again after it comments.',
+      );
+      return true;
+    }
+    final preview = PublishedPreview.fromStudioUrl(state.studioUrl);
+    final published = preview == null
+        ? null
+        : await fetchPublishedJson(preview.explainUrl(sha));
+    if (published == null || '${published['sha'] ?? ''}' != sha) {
+      await answer(
+        empty,
+        'The explanation of this commit was not found in the published '
+        'preview (a preview without a public URL, such as previews.target '
+        'artifact, cannot be read).',
+      );
+      return true;
+    }
+    final query = match.group(1)?.trim() ?? '';
+    final explain = selectComponent(published, query);
+    if (explain == null) {
+      await answer(
+        published,
+        'No explained component matches "$query"; these are the ones in '
+        'this pull request.',
+      );
+      return true;
+    }
+    if (!config.ai.narrates) {
+      await answer(
+        explain,
+        'ai.model is empty in morphix.yaml: only the deterministic '
+        'explanation is available.',
+      );
+      return true;
+    }
+    final key = aiApiKey(config.ai);
+    if (key == null) {
+      final e = MorphixCiError.of(MorphixCiCode.aiKeyMissing);
+      await answer(explain, '${e.message} ${e.code.fix}');
+      return true;
+    }
+    try {
+      final pr = config.ai.includePrDescription
+          ? await fb.pullRequest()
+          : const <String, Object?>{};
+      final ai = await narrateExplain(
+        explain: explain,
+        diffs: diffsFromPullFiles(await fb.pullFiles()),
+        config: config.ai,
+        provider: createAiProvider(config.ai, apiKey: key),
+        prTitle: '${pr['title'] ?? ''}',
+        prBody: '${pr['body'] ?? ''}',
+      );
+      await answer(
+        explain,
+        ai.called
+            ? ''
+            : 'No component has a visual change above ai.min_diff_percent; '
+                  'only the deterministic explanation applies.',
+        ai.called ? ai : null,
+      );
+    } on MorphixCiError catch (e) {
+      logWarn(e.toString());
+      await answer(explain, '${e.message} ${e.code.fix}');
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.aiOutputInvalid,
+        detail: '$e',
+      );
+      logWarn(err.toString());
+      await answer(explain, '${err.message} ${err.code.fix}');
+    }
+    return true;
   }
 
   /// Handles `/morphix approve` and `/morphix reset` on GitHub. Returns
@@ -848,9 +1438,15 @@ class CiRunner {
     GateVerdict verdict,
     Map<String, Object?>? report,
     MorphixReview review,
+    ExplainResult? explain,
   ) {
     Directory(_outDir).createSync(recursive: true);
     File('$_outDir/comment.md').writeAsStringSync(comment);
+    if (explain != null) {
+      File('$_outDir/$explainFileName').writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert(explain.toJson()),
+      );
+    }
     File('$_outDir/report.json').writeAsStringSync(
       const JsonEncoder.withIndent('  ').convert({
         'verdict': verdict.state.name,
@@ -909,3 +1505,10 @@ Map<String, Object?> _emptyReport() => {
   },
   'components': <String, Object?>{},
 };
+
+/// Outcome of the knob fuzz step; [result] is null when it failed.
+class _FuzzRun {
+  const _FuzzRun(this.result);
+
+  final FuzzResult? result;
+}

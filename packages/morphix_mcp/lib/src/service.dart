@@ -26,7 +26,7 @@ class ToolOutput {
   final bool isError;
 }
 
-/// The five read-only tools, without the MCP wiring (testable with fake
+/// The six read-only tools, without the MCP wiring (testable with fake
 /// HTTP clients). Nothing here writes to GitHub.
 class MorphixService {
   MorphixService(this.loader);
@@ -75,6 +75,25 @@ class MorphixService {
       );
     }
     return ToolOutput(renderComponent(s, id, graph: await _graph(s)));
+  });
+
+  Future<ToolOutput> explain(
+    String pr, {
+    String? component,
+  }) => _guard(() async {
+    final s = await loader.load(pr);
+    final query = component?.trim() ?? '';
+    if (query.isEmpty) return ToolOutput(renderExplain(s));
+    final id = s.resolveComponent(query);
+    if (id == null) {
+      final known = s.explainedIds.isNotEmpty ? s.explainedIds : s.componentIds;
+      return ToolOutput.error(
+        'Componente ${mdCode(query)} não encontrado na PR '
+        '#${s.pr.number}.'
+        '${known.isEmpty ? '' : ' Componentes: ${known.take(30).map(mdCode).join(', ')}.'}',
+      );
+    }
+    return ToolOutput(renderExplain(s, id: id));
   });
 
   Future<ToolOutput> dependents(
