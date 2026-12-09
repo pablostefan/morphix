@@ -68,10 +68,14 @@ String _joinPath(String a, String b) {
 /// and CI workflows inside [rootDir].
 ///
 /// [morphixPackageRoot] overrides where the `morphix` package is (tests).
+/// [environment] replaces the process environment (tests); only the
+/// presence of the variable named in `ai.api_key_env` is read, never its
+/// value.
 MorphixDoctorReport runMorphixDoctor({
   required Directory rootDir,
   String configPath = 'morphix.yaml',
   String? morphixPackageRoot,
+  Map<String, String>? environment,
 }) {
   final checks = <MorphixDoctorCheck>[];
   final resolvedConfigPath =
@@ -159,15 +163,20 @@ MorphixDoctorReport runMorphixDoctor({
             'figma: ${axis(config.figma.enabled)}'
             '${diff.scope == 'affected' && config.graph.enabled ? ', affected_on_global: ${diff.affectedOnGlobal}' : ''}',
         hint:
-            'O graph ja roda; ai liga so a explicacao deterministica do '
-            'codigo (sem modelo nem chave, nada sai da CI); figma ainda e '
-            'apenas lido. Os eixos restantes seguem os planos em docs/plans.'
+            'O graph ja roda; ai liga a explicacao deterministica do '
+            'codigo (sem ai.model nada sai da CI; com ai.model a IA so '
+            'reescreve o texto, veja o check ai); figma ainda e apenas lido. '
+            'Os eixos restantes seguem os planos em docs/plans.'
             '${config.ai.enabled ? ' A explicacao inclui a triagem '
                       '(intencional/revisar, nunca bloqueia); checagem de '
                       'tokens ${config.ai.tokenCheck.enabled ? 'ligada' : 'desligada'} '
                       '(so notas, nunca bloqueia).' : ''}',
       ),
     );
+  }
+
+  if (config.ai.enabled) {
+    checks.add(_aiCheck(config.ai, environment ?? Platform.environment));
   }
 
   if (diff.scope == 'affected' && !config.graph.enabled) {
@@ -411,5 +420,48 @@ MorphixDoctorCheck _checkCiPipeline(Directory rootDir, String previewsTarget) {
     hint:
         'Execute "dart run morphix init --ci github|azure|gitlab" ou rode '
         '"dart run morphix ci" na sua CI.',
+  );
+}
+
+/// The AI narration (A1): model, mode and whether the key variable exists.
+MorphixDoctorCheck _aiCheck(AiConfig ai, Map<String, String> env) {
+  if (!ai.narrates) {
+    return const MorphixDoctorCheck(
+      id: 'ai',
+      title: 'Explicacao com IA (ai.model)',
+      severity: MorphixCheckSeverity.ok,
+      detail: 'sem ai.model: so a explicacao deterministica, nada sai da CI.',
+      hint:
+          'Para a IA reescrever o texto (BYOK), preencha ai.model e guarde a '
+          'chave no secret nomeado em ai.api_key_env.',
+    );
+  }
+  final hasKey = (env[ai.apiKeyEnv] ?? '').trim().isNotEmpty;
+  final mode = ai.mode == AiModes.auto
+      ? 'auto (toda PR)'
+      : 'on_demand (/morphix explain, so GitHub)';
+  final warnings = [
+    if (!hasKey)
+      'MX-701: a variavel ${ai.apiKeyEnv} nao esta neste ambiente (na CI, '
+          'passe o secret para o passo do Morphix)',
+    if (ai.images) 'ai.images ainda nao e usado (A1 envia so texto)',
+  ];
+  return MorphixDoctorCheck(
+    id: 'ai',
+    title: 'Explicacao com IA (ai.model)',
+    severity: warnings.isEmpty
+        ? MorphixCheckSeverity.ok
+        : MorphixCheckSeverity.warning,
+    detail:
+        '${ai.provider} ${ai.model}, modo $mode, idioma ${ai.language}, ate '
+        '${ai.maxComponents} componentes e ${ai.maxInputTokens} tokens de '
+        'entrada por PR, chave em ${ai.apiKeyEnv} '
+        '(${hasKey ? 'presente' : 'ausente'}).',
+    hint: [
+      ...warnings,
+      'A IA so narra os fatos do Morphix (citacoes validadas) e nunca aprova '
+          'nem bloqueia; o diff enviado passa por ai.redact e pela redacao de '
+          'segredos.',
+    ].join('; '),
   );
 }

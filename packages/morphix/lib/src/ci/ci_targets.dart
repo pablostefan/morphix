@@ -294,7 +294,7 @@ class GhPagesTarget implements PreviewTarget {
         'push',
         _remote,
         'HEAD:$_branch',
-      ], workingDirectory: dest);
+      ], workingDirectory: dest, environment: childProcessEnvironment(null));
       if (pushed.exitCode == 0) {
         logInfo('Published to $_branch (attempt $attempt).');
         return;
@@ -358,7 +358,12 @@ class BucketTarget implements PreviewTarget {
   Future<void> _run(List<String> args, {bool optional = false}) async {
     requireCommand(_tool, why: 'publishes previews to ${_b.provider.name}');
     if (optional) {
-      final r = Process.runSync(_tool, args, runInShell: Platform.isWindows);
+      final r = Process.runSync(
+        _tool,
+        args,
+        environment: childProcessEnvironment(null),
+        runInShell: Platform.isWindows,
+      );
       if (r.exitCode != 0) logInfo('(skipped: $_tool ${args.first})');
       return;
     }

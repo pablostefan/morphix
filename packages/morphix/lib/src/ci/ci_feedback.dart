@@ -258,6 +258,65 @@ class GitHubFeedback implements PrFeedback {
     );
   }
 
+  /// The pull request object of the REST API (`title`, `body`, `head`), or
+  /// an empty map.
+  Future<Map<String, Object?>> pullRequest() async {
+    final r = await _send('GET', '$_repo/pulls/${ctx.prNumber}', headers: _h);
+    final json = r.json;
+    return r.ok && json is Map<String, Object?> ? json : const {};
+  }
+
+  /// Changed files of the PR with their `patch` (unified diff hunks, no
+  /// header), as `GET pulls/{n}/files` returns them (at most 3000 files;
+  /// GitHub omits the patch of large files). Nothing is checked out.
+  Future<List<Map<String, Object?>>> pullFiles() async {
+    final out = <Map<String, Object?>>[];
+    for (var page = 1; page <= 30; page++) {
+      final r = await _send(
+        'GET',
+        '$_repo/pulls/${ctx.prNumber}/files?per_page=100&page=$page',
+        headers: _h,
+      );
+      final items = _list(r.json);
+      for (final f in items) {
+        if (f is Map<String, Object?>) out.add(f);
+      }
+      if (items.length < 100) break;
+    }
+    return out;
+  }
+
+  /// Creates or updates the comment that holds [marker] (a separate comment
+  /// from the Morphix review comment).
+  Future<void> upsertMarkedComment(String marker, String markdown) async {
+    Map<String, Object?>? found;
+    for (var page = 1; page <= 10 && found == null; page++) {
+      final r = await _send(
+        'GET',
+        '$_repo/issues/${ctx.prNumber}/comments?per_page=100&page=$page',
+        headers: _h,
+      );
+      final items = _list(r.json);
+      for (final c in items) {
+        if (c is Map<String, Object?> && '${c['body']}'.contains(marker)) {
+          found = c;
+          break;
+        }
+      }
+      if (items.length < 100) break;
+    }
+    if (found == null) {
+      await reply(markdown);
+    } else {
+      await _send(
+        'PATCH',
+        '$_repo/issues/comments/${found['id']}',
+        headers: _h,
+        body: {'body': markdown},
+      );
+    }
+  }
+
   /// Head sha of the PR (comment events do not carry it).
   Future<String> headSha() async {
     final r = await _send('GET', '$_repo/pulls/${ctx.prNumber}', headers: _h);

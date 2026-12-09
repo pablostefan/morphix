@@ -33,6 +33,13 @@ inputs:
     description: Release tag of Morphix Studio and the diff runner. Empty uses the one that matches the CLI.
     required: false
     default: ''
+  ai-api-key:
+    description: >-
+      AI provider key (BYOK), only used when ai.model is set in morphix.yaml.
+      Pass a secret, e.g. secrets.MORPHIX_AI_KEY. Exposed to the Morphix CLI
+      as MORPHIX_AI_KEY and hidden from the processes it starts.
+    required: false
+    default: ''
 
 outputs:
   verdict:
@@ -82,8 +89,12 @@ runs:
         MORPHIX_TOKEN: ${{ inputs.token }}
         STUDIO_REF: ${{ inputs.studio-ref }}
         CONFIG: ${{ steps.cfg.outputs.config }}
+        AI_API_KEY_INPUT: ${{ inputs.ai-api-key }}
       run: |
         flutter pub get
+        # An empty input keeps a MORPHIX_AI_KEY already set in the job env.
+        if [[ -n "$AI_API_KEY_INPUT" ]]; then export MORPHIX_AI_KEY="$AI_API_KEY_INPUT"; fi
+        unset AI_API_KEY_INPUT
         args=(ci run --config "$CONFIG")
         if [[ -n "$STUDIO_REF" ]]; then args+=(--studio-ref "$STUDIO_REF"); fi
         dart run morphix "${args[@]}"
