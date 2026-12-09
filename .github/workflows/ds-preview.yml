@@ -55,6 +55,15 @@ jobs:
           dart analyze
           dart format --output=none --set-exit-if-changed .
           dart test
+      - name: Analyze and test (morphix_mcp)
+        shell: bash
+        working-directory: packages/morphix_mcp
+        run: |
+          set -euo pipefail
+          dart pub get
+          dart analyze
+          dart format --output=none --set-exit-if-changed .
+          dart test
       - name: Lint and test (Studio, visual diff)
         shell: bash
         run: |

@@ -1,6 +1,6 @@
 # Contexto de IA nas PRs
 
-**Estado:** planejado, não implementado. Auditado contra o código em 08/12/2026.
+**Estado:** M1 (MCP somente leitura, `packages/morphix_mcp`) implementado, pendente de validação em PR; A0 com núcleo implementado e revisado (explicação determinística); o aceite do A0 (cinco PRs de teste no `morphix-ds-playground`) ainda não foi feito; A1 em diante planejado. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Fica bem melhor com o G1 de [impact-graph.md](impact-graph.md), mas a fase A0 funciona sem ele.
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo).
 
@@ -161,7 +161,9 @@ ai:
     - "lib/**/secrets/**"
 ```
 
-Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinística. A fase A0 não precisa do bloco `ai` (liga com `ai.enabled: false` e o determinístico roda sempre que houver mudança).
+Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinística.
+
+**Chave da fase A0 (decidido na implementação, 08/12/2026):** a explicação determinística liga com `ai.enabled: true` (sem `model`, sem chave, nada sai da máquina do CI). Com o bloco ausente ou `ai.enabled: false` o comentário fica byte a byte igual ao de antes, como exige o contrato 1 de [shared-foundation.md](shared-foundation.md). O texto anterior ("liga com `ai.enabled: false`") contradizia esse contrato e foi corrigido. Não há chave nova: `ai.enabled` é o interruptor do eixo `explain`, e `ai.model` (A1) decide se a IA reescreve o texto.
 
 ### `morphix-explain/explain.json`
 
@@ -206,7 +208,52 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 
 - Evidências com grafo (se G1 pronto) ou imports diretos; extração de literais; bloco `<details>` "O que mudou no código" por componente; `explain.json` com `mode: deterministic`.
 - **Aceite:** no `morphix-ds-playground`, cinco PRs de teste (cor, padding, raio, prop removida, mudança só de comentário) geram texto correto, e a de comentário diz "sem mudança visual".
-- **Testes:** `morphix_ci_test.dart` com diffs unificados de fixture para a extração de literais e o bloco do comentário dentro do orçamento.
+- **Testes:** `morphix_ci_explain_test.dart` (e `morphix_ci_explain_literals_test.dart`, os casos de borda da extração de literais) com diffs unificados de fixture para a extração de literais e o bloco do comentário dentro do orçamento.
+- **Implementado (núcleo, Opus):** `packages/morphix/lib/src/ci/ci_explain.dart` (parser de diff unificado, `explainFileDiff`, `explainChanges`, `buildExplainDetails`, `writeExplain`), `gitUnifiedDiff` em `ci_diff.dart`, `MX-704` (`explainFailed`) e a chamada em `_review` (`ci_command.dart`). Detalhes fixados:
+  - Componentes explicados: os de `changes`, os com `status` diferente de `unchanged` no `report.json` e, com grafo, os `changed`/`dependent` do impacto. Ordem: maior % visual, depois título.
+  - Evidências: arquivos do componente (`sourcePaths`, `previewFiles`) mais, com grafo, os arquivos dos símbolos alterados do próprio componente, de `via` e dos globais que ele lê (com seus `feeders`); sem grafo, os imports diretos dos arquivos do componente, seguindo cadeias de `export` (barrels), com `partial: true`. Só entram arquivos que mudaram na PR.
+  - Literais: blocos de linhas `-`/`+` viram tokens (comentários e espaços ignorados), alinhados por LCS; chamadas de tipos de valor (`Color`, `EdgeInsets`, `Duration`, `BorderRadius`...) aparecem inteiras; referência de token (`DsRadius.md`) aparece sozinha; props adicionadas/removidas viram `prop_added`/`prop_removed`; `const`, pontuação e diretivas `import` são ignorados. Bloco só de comentário/formatação é cosmético.
+  - Resultado por componente (`outcome`): `explained`, `no_visual_change` (só cosmético e sem pixel alterado), `code_only` (código mudou, pixels não), `no_cause` (pixels mudaram, nada no código explica), `no_diff` (diff indisponível), `added`, `removed`. `verdict` é sempre `unknown` no modo determinístico; `confidence` é `high` com literais e evidência completa (grafo), `medium` com evidência parcial, `low` sem causa.
+  - `explain.json` segue o esquema acima com `mode: deterministic`, `causes` = literais e o detalhe em `deterministic` (`outcome`, `evidence`, `partial`, `visual`, `stories` com temas, `path`, `files`, `literals` com `kind`, `name`, `line`, `baseLine`). `deterministic.path` guarda os nomes do caminho do grafo (o `via` do `impact.json` guarda ids); campo sem valor é omitido, nunca `null` (`change`, `visual`, `line`, `baseLine`).
+  - Bloco do comentário em inglês, como os outros: "What changed in the code (N components)" ou "(no visual change)"; até 6 valores por componente; corte por orçamento com "…and K more, see `morphix-explain/explain.json` in the preview".
+  - Revisão do núcleo (Opus, 08/12/2026): número negativo é um valor só (`-0.5 → 0.5`, o `-` binário continua operador); valor quebrado em várias linhas pelo `dart format` sai numa linha, sem vírgula final; bloco que só muda `const`/`new` ou vírgula final é cosmético; em `causes`, valor só removido cita `baseLine` (lado Base), nunca `line`, para o A2 comentar no lado certo do diff; valores com cara de segredo (prefixos de chave de provedor, chave privada, JWT, URL com usuário e senha) e strings de nomes como `apiKey`/`password` viram `[redacted]` (`redactSecrets`, reaproveitável pelo `redact.dart` do A1); o `doctor` deixou de dizer que o bloco `ai` só é lido. O `morphix.yaml` deste repositório liga `ai.enabled: true` para validar o A0 nas PRs (dogfooding, como o grafo).
+  - O estado do comentário (`<!-- morphix-state -->`) guarda só `axes.explain` (`enabled`, `mode`, `components`); o resumo por componente (`verdict`, `confidence`, `headline`) fica em `morphix-review.json` e o detalhe em `explain.json`. O re-gate (`/morphix approve`, label) troca só a linha do veredito e mantém o bloco.
+  - Consumo pelo MCP (A1.5): o `morphix_mcp` ainda não lê `explain.json`; quando ler, usa `PublishedFiles` com `morphix-explain/explain.json` (mesmo `?v=<sha curto>`), `schemaVersion: 1`, e trata ausência como aviso. Campos estáveis: `components.<id>.{verdict, confidence, headline, causes[{file, line|baseLine, before, after}], affects, note, deterministic}`; em `deterministic`, `path` (nomes do grafo) e `visual` ausente quando não houve comparação visual.
+  - Redação de segredos (revisão, 08/12/2026): o valor é redigido inteiro e só depois cortado em 80 caracteres (antes o corte vinha primeiro e deixava o prefixo de um JWT ou token longo passar). Além dos prefixos anteriores, cobre `sk_live_`/`rk_live_`, `glpat-`, `ASIA…`, `npm_`, `ya29.` e JWT a partir de `eyJ…`.`eyJ…`; os nomes (`apiKey`, `clientSecret`, `password`, `accessToken`, `refreshToken`, `idToken`, `sessionToken`, `apiToken`) valem só quando terminam na palavra, então `passwordLabel`, `colorToken` e `token` aparecem normalmente.
+  - **Pendências** (follow-ups da revisão do A0, fora desta entrega): unificar o helper de caminhos relativos do `ci_command.dart` com `packageRelativePaths` e `_normalize` do `ci_graph.dart` (hoje duplicados, e `git rev-parse --show-toplevel` roda duas vezes); unificar `_norm` e `_componentFiles` do `ci_explain.dart` com `ci_diff.dart`; `gitUnifiedDiff` limita o pathspec aos caminhos do Head, então renomeações aparecem como arquivo novo; `_resolveUri` não compara o nome do pacote de um `package:` (usa o pacote do arquivo de origem como candidato, o que exigiria ler o `pubspec.yaml`); `render` do bloco devolve um texto maior que o orçamento para sinalizar "não coube" (contrato do `CommentDetails` em `ci_report.dart`, trocar por um retorno nulo mexeria no F0); os três limites do leitor de literais listados em `docs/ci.md` (valor reescrito em várias linhas, string `'''`, hunk dentro de `/* */`) seguem com teste `skip`; aceite das cinco PRs no `morphix-ds-playground`.
+
+### M1. MCP simples de leitura (primeira entrega do MCP, 3 a 4 dias)
+
+Pedido do Pablo (08/12/2026): um MCP para tirar dúvidas sobre uma PR, gerar relatório de impacto e puxar informações da PR. **Não precisa de IA nem de chave no Morphix**: quem responde é o modelo do próprio cliente (Claude Code, Cursor, Antigravity); o MCP só entrega fatos que o Morphix já calculou. Por isso entra **antes do A1** e depende só de F0 e G1 (já na main). O A0 e o A1 enriquecem as respostas depois, sem mudar as ferramentas.
+
+**Como roda.** Pacote novo `packages/morphix_mcp` (isolado como o `morphix_graph`, para `dart_mcp` não entrar no `pubspec` de `packages/morphix`), servidor MCP local por stdio, iniciado pelo cliente. Lê os arquivos já publicados com o preview (`morphix-review.json`, `report.json`, `morphix-graph/graph.json`) por HTTPS e a PR pela API do GitHub com o `GITHUB_TOKEN` do ambiente do cliente. Nenhum servidor hospedado. Repositório e destino dos previews vêm do `morphix.yaml` da pasta aberta. Limite: preview privado (bucket ou artifact) precisa de URL ou credencial de leitura; fica para depois.
+
+| Ferramenta | Retorna | Exemplo de pergunta |
+| --- | --- | --- |
+| `morphix_pr_summary(pr)` | Veredito do gate, componentes alterados com % de diff, impacto (dependentes e mudança global), links do Studio | "Resuma a PR 12 do Morphix" |
+| `morphix_component(pr, component)` | Stories e temas alterados, % por story, papel no impacto (alterado, dependente, global), arquivos do componente e diff do código | "Por que o DsCard mudou nessa PR?" |
+| `morphix_impact_report(pr)` | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais com os símbolos que as alimentam, o que mudou de pixel e o que não mudou | "Gere o relatório de impacto da PR 12" |
+| `morphix_dependents(symbol, pr?)` | Quem depende de um símbolo ou componente, pelo `graph.json` (Head da PR ou da main) | "O que quebra se eu mudar o DsSpacing.lg?" |
+| `morphix_get_images(pr, component, story, theme)` | URLs de Base, Head e Diff (e os bytes se o cliente aceitar imagem) | "Mostre o antes e depois do Primary" |
+
+Também publica o relatório como **resource** (`morphix://pr/<n>/impact-report`) e um **prompt** "revisar PR" que encadeia `morphix_pr_summary` e `morphix_component`. O mesmo relatório sai do CLI sem MCP: `morphix_mcp report --pr <n> [--out impact-report.md]`, que o `morphix ci` também pode publicar no resumo do job (follow-up, fora do M1).
+
+Detalhes fixados na implementação do M1:
+
+- **Relatório pelo CLI do `morphix_mcp`, não do `morphix`.** A renderização e a leitura por HTTPS ficam no pacote isolado; repetir isso em `packages/morphix` (que só usa `dart:io`) duplicaria o código. Sem `--out`, o Markdown vai para o stdout (dá para `>> $GITHUB_STEP_SUMMARY`).
+- **Instalação global**, porque o pacote não entra no `pubspec` do app: `dart pub global activate --source git https://github.com/pablostefan/morphix --git-path packages/morphix_mcp --git-ref main`; os clientes chamam `dart pub global run morphix_mcp` (ou `morphix_mcp`, com o bin do pub-cache no `PATH`) na pasta do projeto. Comandos por cliente no `docs/mcp.md`.
+- **Arquivos lidos do preview do Head** (`?v=<sha curto>`): `morphix_manifest.json`, `morphix-review.json`, `morphix-diff/report.json`, `morphix-graph/graph.json` e `morphix-graph/impact.json` (publicado a partir do M1, ver `impact-graph.md`). Da API: `pulls/{n}`, `pulls/{n}/files` (até 300 arquivos) e o check run `Morphix Visual Review`. Cada arquivo ausente vira aviso, nunca erro.
+- **Configuração** (sem chave nova no `morphix.yaml`): repositório por `--repo`, `MORPHIX_REPO`, `GITHUB_REPOSITORY` ou remote `origin`; URL dos previews por `--previews-url`, `MORPHIX_PREVIEWS_URL`, `previews.public_url` ou o padrão do `gh-pages`; token por `GITHUB_TOKEN` ou `GH_TOKEN` (opcional em repositório público), enviado só para a API do GitHub e nunca em log.
+- **Textos em pt-BR** (padrão da pergunta 5); o título, a descrição, o diff e os nomes vindos dos arquivos publicados saem escapados ou dentro de bloco cercado, com o aviso de dado não confiável.
+
+**Uso nos clientes** (registrar o servidor uma vez; os comandos exatos dos arquivos de configuração entram no `docs/mcp.md`, conferindo a documentação de cada cliente):
+- Claude Code: `claude mcp add morphix -- dart pub global run morphix_mcp` na pasta do projeto.
+- Cursor: entrada `morphix` em `.cursor/mcp.json` com o mesmo comando.
+- Antigravity: entrada no arquivo de servidores MCP do editor com o mesmo comando (verificar o caminho na documentação atual antes de escrever o `docs/mcp.md`).
+
+**Aceite:** num cliente MCP, perguntar "resuma a PR N" e "gere o relatório de impacto" para uma PR com o grafo ligado devolve os componentes e dependentes certos (conferidos contra o comentário da PR); PR sem `morphix-review.json` devolve só o que existe, com o aviso "sem comparação visual"; nenhuma ferramenta escreve no GitHub.
+**Testes:** servidor com um cliente MCP falso em teste; fixtures de `morphix-review.json` e `graph.json`; teste de que o pacote não adiciona dependência a `packages/morphix`.
+**Modelos (execution.md):** Opus desenha o contrato das ferramentas; Sonnet implementa; Haiku escreve `docs/mcp.md`.
 
 ### A1. IA BYOK (cerca de 1 semana)
 
@@ -215,7 +262,9 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 - **Aceite:** os cinco cenários do A0 com `ai.enabled: true` produzem veredito coerente; uma citação inventada (teste com provedor falso) é descartada; PR sem chave fica idêntica ao A0; custo registrado no rodapé do bloco.
 - **Testes:** provedor falso (`FakeAiProvider`) em teste, sem rede; teste de redação; teste de que `issue_comment` não chama `flutter build`.
 
-### A1.5. MCP em leitura (3 a 4 dias)
+### A1.5. MCP: explicações no M1 (2 dias)
+
+O M1 já entrega a leitura. Aqui as ferramentas passam a devolver também `explain.json` (A0 e A1) e `morphix_explain(pr, component)`. As linhas abaixo descrevem o escopo original.
 
 - `dart run morphix mcp` com `morphix_pr_summary`, `morphix_explain`, `morphix_get_images`, `morphix_get_dependents`.
 - Lê `morphix-review.json`, `explain.json`, `report.json` e `graph.json` publicados; diff pela API com o token do revisor (`GITHUB_TOKEN` do ambiente do cliente MCP).

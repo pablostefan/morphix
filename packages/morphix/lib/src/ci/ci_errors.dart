@@ -116,8 +116,8 @@ enum MorphixCiCode {
   aiKeyMissing(
     'MX-701',
     'AI provider key missing.',
-    'Set the environment variable named in ai.api_key_env, or set '
-        'ai.enabled: false.',
+    'Set the environment variable named in ai.api_key_env, or clear '
+        'ai.model.',
   ),
   aiProviderFailed(
     'MX-702',
@@ -130,6 +130,11 @@ enum MorphixCiCode {
     'The AI output was invalid and was discarded.',
     'Nothing to do, the deterministic explanation is shown; report it if it '
         'repeats.',
+  ),
+  explainFailed(
+    'MX-704',
+    'The code explanation failed.',
+    'Check the log of the explanation step; the visual diff still ran.',
   ),
   graphFailed(
     'MX-801',

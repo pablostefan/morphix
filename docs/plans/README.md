@@ -1,6 +1,6 @@
 # Planos do Morphix
 
-Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **Nenhum deles está implementado.**
+Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **F0, G1 e o M1 do contexto de IA estão implementados, pendentes de validação em PR; o resto não.**
 
 Quem implementa e com qual modelo está em [execution.md](execution.md) (Opus decide e revisa, Sonnet implementa, Haiku procura e documenta; subagentes em `.claude/agents/`).
 
@@ -12,7 +12,7 @@ Leia primeiro [shared-foundation.md](shared-foundation.md): os três planos escr
 | --- | --- | --- | --- | --- |
 | Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Implementado (F0), pendente de validação em PR | Fase G0 / A0 | (novo, nasceu da auditoria) |
 | Grafo de impacto | [impact-graph.md](impact-graph.md) | G1 implementado, pendente de validação em PR (próximo: G1.5/G2; para a IA, o próximo é A0); G0 concluído (no-go para dartograph como motor, ver "Resultado do G0") | Fase G1 (`package:analyzer` direto) | [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw) |
-| Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | Planejado, decisões parciais | Fase A0 (explicação determinística) | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
+| Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | M1 (MCP somente leitura) e A0 (explicação determinística, `ai.enabled: true`) implementados, pendentes de validação em PR (aceite do A0: cinco PRs de teste no playground ainda por fazer); resto planejado | Fase A0 / A1 | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
 | Comparação com Figma | [figma-comparison.md](figma-comparison.md) | **Estacionado pelo Pablo** (lembrete para decidir) | Não iniciar sem ok do Pablo | [Claude Doc](https://claude.ai/artifact/4iJSnhjPG8zkevey611bYd) |
 
 Os arquivos deste diretório são a fonte de verdade para execução. Os Claude Docs ficam como histórico da discussão.
@@ -29,7 +29,9 @@ flowchart LR
   G1 --> G2[G2 scope: affected<br/>+ cruzamento visual]
   A0 --> A1[A1 IA BYOK<br/>on_demand]
   G2 --> A1
-  A1 --> A15[A1.5 MCP leitura]
+  G1 --> M1[M1 MCP simples<br/>leitura]
+  M1 --> A15[A1.5 MCP + explain]
+  A1 --> A15
   A15 --> A2[A2 MCP pedido de mudança]
   F0 -.estacionado.-> FG0[FG0 Validação Figma]
   FG0 -.-> FG1[FG1 MVP Figma]
@@ -39,7 +41,7 @@ flowchart LR
 2. **G0 e G1, grafo estrutural** (cerca de 1 semana). Vem antes da IA porque dá a ela a causa ("mudou porque o `DsSpacing.md` mudou") e o conjunto certo de arquivos para o diff de código. Também corrige um problema real de hoje (o corte alfabético acima de 40 stories, ver o plano do grafo).
 3. **A0, explicação determinística** (2 a 3 dias). Já entrega valor sem chave de API e vira o esqueleto da IA.
 4. **G1.5, página Graph no Studio** (3 a 5 dias) e **G2, scope `affected` e cruzamento visual** (cerca de 1 semana).
-5. **A1, IA BYOK sob demanda** (cerca de 1 semana), depois **A1.5, MCP em leitura** (3 a 4 dias) e **A2, MCP com pedido de mudança** (cerca de 1 semana).
+5. **M1, MCP simples de leitura** (3 a 4 dias, sem IA nem chave; pedido do Pablo em 08/12). Pode rodar em paralelo com o A0. Depois **A1, IA BYOK sob demanda** (cerca de 1 semana), depois **A1.5, MCP com explicações** (2 dias) e **A2, MCP com pedido de mudança** (cerca de 1 semana).
 6. **Figma**: só quando o Pablo decidir retomar. Ele depende apenas da F0, então pode entrar em paralelo a qualquer momento.
 7. Depois: G3 (apps consumidores), camada de tokens do Figma, Cloud.
 

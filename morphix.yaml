@@ -17,3 +17,7 @@ diff:
 
 graph:
   enabled: true
+
+# Explicação determinística do código na PR (fase A0): sem modelo nem chave.
+ai:
+  enabled: true

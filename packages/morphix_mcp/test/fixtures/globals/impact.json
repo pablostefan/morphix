@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "baseAvailable": true,
+  "maxDepth": 3,
+  "changed": [
+    {
+      "id": "package:morphix_design_system/src/theme/ds_theme.dart#DsTheme",
+      "name": "DsTheme",
+      "kind": "theme",
+      "change": "modified",
+      "file": "lib/src/theme/ds_theme.dart"
+    }
+  ],
+  "dependents": [],
+  "globals": [
+    {
+      "id": "morphix:theme",
+      "name": "Theme.of(context)",
+      "reason": "fed",
+      "feeders": [
+        "DsTheme"
+      ],
+      "components": [
+        "ds_button",
+        "ds_badge",
+        "internal_helper"
+      ]
+    },
+    {
+      "id": "morphix:media",
+      "name": "MediaQuery",
+      "reason": "changed",
+      "feeders": [],
+      "components": [
+        "ds_card"
+      ]
+    }
+  ],
+  "components": {
+    "ds_button": {
+      "role": "global",
+      "via": [],
+      "path": [],
+      "depth": 0
+    },
+    "ds_badge": {
+      "role": "global",
+      "via": [],
+      "path": [],
+      "depth": 0
+    }
+  }
+}

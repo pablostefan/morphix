@@ -86,6 +86,39 @@ List<String> gitChangedFiles(String rootDir, String baseSha, String headSha) {
       .toList();
 }
 
+/// Unified diff of [paths] (relative to [repoRoot]) between two commits, with
+/// the same `base...head` range as [gitChangedFiles] (falling back to
+/// `base head`). Null when git cannot tell (missing commit, no git).
+///
+/// Run from the repository root so the paths match what git reports. Read
+/// by the explain axis (`ci_explain.dart`, `parseUnifiedDiff`).
+String? gitUnifiedDiff(
+  String repoRoot,
+  String baseSha,
+  String headSha,
+  List<String> paths,
+) {
+  if (baseSha.isEmpty || headSha.isEmpty || paths.isEmpty) return null;
+  List<String> args(List<String> range) => [
+    '-c',
+    'core.quotePath=false',
+    'diff',
+    '--no-color',
+    '--no-ext-diff',
+    '--unified=3',
+    '-M',
+    ...range,
+    '--',
+    ...paths,
+  ];
+  return runCapture(
+        'git',
+        args(['$baseSha...$headSha']),
+        workingDirectory: repoRoot,
+      ) ??
+      runCapture('git', args([baseSha, headSha]), workingDirectory: repoRoot);
+}
+
 /// Runs the Node pixel-diff runner (Playwright + pixelmatch).
 Future<void> runVisualDiff({
   required String runnerDir,
@@ -147,6 +180,8 @@ Future<void> runVisualDiff({
       '${diff.height}',
       '--text-scale',
       '${diff.textScale}',
+      '--scale',
+      '${diff.scale}',
       '--threshold',
       '${diff.threshold}',
       '--min-diff-percent',

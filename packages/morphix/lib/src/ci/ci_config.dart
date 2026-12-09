@@ -60,6 +60,7 @@ class DiffConfig {
     this.width = 600,
     this.height = 380,
     this.textScale = 1.0,
+    this.scale = 4,
     this.threshold = 0.12,
     this.minDiffPercent = 0.01,
     this.maxAllowedPercent = 0,
@@ -74,6 +75,9 @@ class DiffConfig {
   final int width;
   final int height;
   final double textScale;
+
+  /// Device pixel ratio of the captures (1 to 4). 4 keeps them razor-sharp on retina.
+  final int scale;
   final double threshold;
   final double minDiffPercent;
   final double maxAllowedPercent;
@@ -254,6 +258,7 @@ class MorphixCiConfig {
         width: int.tryParse(viewport?.group(1) ?? '') ?? 600,
         height: int.tryParse(viewport?.group(2) ?? '') ?? 380,
         textScale: _double(diff['text_scale'], 1),
+        scale: _double(diff['scale'], 4).round().clamp(1, 4),
         threshold: _double(diff['threshold'], 0.12),
         minDiffPercent: _double(diff['min_diff_percent'], 0.01),
         maxAllowedPercent: _double(diff['max_allowed_percent'], 0),
