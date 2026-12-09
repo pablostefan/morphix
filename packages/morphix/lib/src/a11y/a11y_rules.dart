@@ -352,6 +352,10 @@ String readingLine(A11yNode node, {String lang = 'pt'}) {
     parts.add(t['image']!);
   }
   final spoken = parts.join(', ');
+  // Nothing at all to say: show it, instead of an empty line.
+  if (spoken.isEmpty && node.hint.isEmpty) {
+    return lang == 'en' ? '(no label)' : '(sem rótulo)';
+  }
   if (node.hint.isEmpty) return spoken;
   return spoken.isEmpty ? node.hint : '$spoken. ${node.hint}';
 }

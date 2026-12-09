@@ -1,0 +1,4 @@
+title: A11y fixture
+default_branch: main
+widgets_dirs:
+  - lib

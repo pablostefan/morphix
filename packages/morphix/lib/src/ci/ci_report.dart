@@ -77,9 +77,36 @@ GateVerdict evaluateGate({
   final visual = _visualGate(diff, summary, approved);
   final figma = _figmaGate(diff, axes?.figma, approved);
   final fuzz = _fuzzGate(diff, axes?.fuzz, approved);
+  final a11y = _a11yGate(diff, axes?.a11y, approved);
   var verdict = figma == null ? visual : _worst(visual, figma);
   if (fuzz != null) verdict = _worst(verdict, fuzz);
+  if (a11y != null) verdict = _worst(verdict, a11y);
   return verdict;
+}
+
+/// VoiceOver part of the gate; null unless the pull request introduces
+/// findings and `a11y.gate: block` is set. Only **new** findings count, so a
+/// design system with old problems is never blocked by them.
+GateVerdict? _a11yGate(DiffConfig diff, ReviewAxis? a11y, bool approved) {
+  if (a11y == null || !a11y.enabled) return null;
+  final blocking = a11y.count(A11yAxisKeys.blocking);
+  if (blocking == 0) return null;
+  final what =
+      '$blocking new VoiceOver problem(s) in '
+      '${a11y.count(A11yAxisKeys.components)} component(s)';
+  if (approved) {
+    return GateVerdict(
+      GateState.approved,
+      'VoiceOver findings approved',
+      '$what. Approved with the "${diff.approvalLabel}" label.',
+    );
+  }
+  return GateVerdict(
+    GateState.blocked,
+    '${MorphixCiCode.a11yFindings.code}: the pull request adds VoiceOver '
+        'problems',
+    '$what. Fix them, or add the "${diff.approvalLabel}" label to approve.',
+  );
 }
 
 /// Knob fuzz part of the gate; null unless it found blocking problems
@@ -288,6 +315,9 @@ enum CommentBlock {
 
   /// Layout problems found by the knob fuzz (`ci_fuzz.dart`).
   fuzz,
+
+  /// VoiceOver findings and reading changes (`ci_a11y.dart`).
+  a11y,
 }
 
 /// One `<details>` block of an axis, placed after the thumbnails.
@@ -534,9 +564,13 @@ String buildPrComment({
     final fuzz = axes?.fuzz;
     final fuzzBlocks =
         fuzz != null && fuzz.enabled && fuzz.count(FuzzAxisKeys.blocking) > 0;
+    final a11y = axes?.a11y;
+    final a11yBlocks =
+        a11y != null && a11y.enabled && a11y.count(A11yAxisKeys.blocking) > 0;
     final also = [
       if (figmaBlocks) 'the Figma divergences',
       if (fuzzBlocks) 'the knob fuzz findings',
+      if (a11yBlocks) 'the VoiceOver findings',
     ];
     tail
       ..writeln()

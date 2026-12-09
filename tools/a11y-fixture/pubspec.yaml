@@ -1,0 +1,17 @@
+name: a11y_fixture
+description: "Widgets with VoiceOver problems on purpose. CI runs `morphix a11y` on them to prove the checks catch real problems. Not part of any product."
+publish_to: none
+
+environment:
+  sdk: ^3.11.4
+  flutter: ">=1.17.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  morphix_annotations:
+    path: ../../packages/morphix_annotations
+
+dev_dependencies:
+  morphix:
+    path: ../../packages/morphix

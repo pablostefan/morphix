@@ -338,6 +338,39 @@ abstract final class FuzzKinds {
   static const all = [overflow, layout, exception];
 }
 
+/// The VoiceOver reading axis (docs/plans/pages-flows-a11y.md, VO-2).
+class A11yConfig {
+  const A11yConfig({
+    this.enabled = false,
+    this.gate = A11yGates.warn,
+    this.scope = A11yScopes.changed,
+  });
+
+  final bool enabled;
+
+  /// `warn` (default: comment only, status unchanged) or `block`, which
+  /// blocks only on findings the pull request **introduces** (present in
+  /// the Head reading and absent from the Base).
+  final String gate;
+
+  /// `changed` (components changed in the pull request) or `all`.
+  final String scope;
+
+  bool get blocks => gate == A11yGates.block;
+}
+
+abstract final class A11yGates {
+  static const warn = 'warn';
+  static const block = 'block';
+  static const all = [warn, block];
+}
+
+abstract final class A11yScopes {
+  static const changed = 'changed';
+  static const all = 'all';
+  static const values = [changed, all];
+}
+
 class MorphixCiConfig {
   const MorphixCiConfig({
     required this.rootDir,
@@ -351,6 +384,7 @@ class MorphixCiConfig {
     this.ai = const AiConfig(),
     this.figma = const FigmaConfig(),
     this.fuzz = const FuzzConfig(),
+    this.a11y = const A11yConfig(),
   });
 
   /// Repository root (where `morphix.yaml` lives).
@@ -371,6 +405,7 @@ class MorphixCiConfig {
   final AiConfig ai;
   final FigmaConfig figma;
   final FuzzConfig fuzz;
+  final A11yConfig a11y;
 
   /// Folder where the CI runs `flutter pub get` and `dart run morphix`.
   String get commandDir =>
@@ -398,9 +433,8 @@ class MorphixCiConfig {
         .where((e) => e == 'light' || e == 'dark')
         .toSet()
         .toList();
-    final viewport = RegExp(
-      r'^(\d+)\s*[xX×]\s*(\d+)$',
-    ).firstMatch(_str(diff['viewport']));
+    final viewport = RegExp(r'^(\d+)\s*[xX×]\s*(\d+)$')
+        .firstMatch(_str(diff['viewport']));
 
     final targetRaw = _str(previews['target'], 'gh-pages').toLowerCase();
     final target = switch (targetRaw) {
@@ -500,6 +534,7 @@ class MorphixCiConfig {
       ai: _aiConfig(map['ai']),
       figma: FigmaConfig(enabled: _axisEnabled(map['figma'], 'figma')),
       fuzz: _fuzzConfig(map['fuzz']),
+      a11y: _a11yConfig(map['a11y']),
     );
   }
 }
@@ -712,6 +747,27 @@ AiConfig _aiConfig(Object? block) {
     includePrDescription: boolKey('include_pr_description', true),
     redact: redactRaw == null ? defaultAiRedact : _list(redactRaw),
     effort: effort,
+  );
+}
+
+A11yConfig _a11yConfig(Object? block) {
+  final enabled = _axisEnabled(block, 'a11y');
+  final map = _map(block);
+  String oneOf(String key, String fallback, List<String> values) {
+    final v = _str(map[key], fallback).toLowerCase();
+    if (!values.contains(v)) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail: 'a11y.$key "$v" must be ${values.join(' or ')}.',
+      );
+    }
+    return v;
+  }
+
+  return A11yConfig(
+    enabled: enabled,
+    gate: oneOf('gate', A11yGates.warn, A11yGates.all),
+    scope: oneOf('scope', A11yScopes.changed, A11yScopes.values),
   );
 }
 
