@@ -76,6 +76,41 @@ Tudo **determinístico, sem IA e sem navegador**: roda no teste de debug que o `
 - Config: bloco `a11y:` no `morphix.yaml` (`enabled`, `gate.level`, `text_scales`, `checks`), desligado por padrão como os outros eixos. Faixa de códigos nova **MX-9xx**.
 - Aceite: no playground, um botão de 32dp e um ícone sem rótulo viram achados na PR; remover o rótulo de um botão aparece no diff semântico. **O** contrato do `semantics.json` e do eixo, **S** checagens e Studio, **H** `docs/ci.md`.
 
+### P1-VO. Foco em VoiceOver (prioridade do Pablo, 09/12)
+
+O Pablo quer começar pelo leitor de tela. O Morphix **não roda o VoiceOver**; ele **simula a leitura** a partir da árvore semântica do Flutter, que é a mesma fonte que o VoiceOver usa no iOS. Isso pega a maior parte dos erros de rótulo e de ordem sem aparelho.
+
+**O que se gera por story** (no teste de debug do `ci`, via `SemanticsController` e `simulatedAccessibilityTraversal()` do `flutter_test`):
+
+| Saída | Conteúdo |
+| --- | --- |
+| `semantics.json` | Lista na **ordem de travessia** do leitor: rótulo, valor, dica, flags (botão, campo, cabeçalho, selecionado, desabilitado), ações e retângulo na tela. |
+| **Roteiro de leitura** | Texto no estilo do VoiceOver, um item por linha: "Pagar, botão", "E-mail, campo de texto, vazio", "Termos, cabeçalho". Mapa de flags para o falado em iOS, em PT-BR e EN. É uma **aproximação**, e o doc diz isso. |
+| Achados | Veja a tabela abaixo. |
+
+**Checagens de VoiceOver (determinísticas):**
+
+| Código | Achado | Exemplo |
+| --- | --- | --- |
+| rótulo ausente | Elemento tocável ou campo sem rótulo | `IconButton` sem `tooltip`; VoiceOver lê só "botão" |
+| imagem sem decisão | Imagem sem rótulo e sem `excludeSemantics` | Ícone decorativo sendo lido |
+| rótulo redundante | Rótulo repete o papel ("Botão Pagar") | VoiceOver diria "Botão Pagar, botão" |
+| rótulo duplicado | Vários elementos com o mesmo rótulo na tela | Lista de "Editar" sem contexto |
+| ordem de leitura | Travessia foge da ordem visual (cima→baixo, esquerda→direita; direita→esquerda em RTL) | Rodapé lido antes do título |
+| agrupamento | Item de lista lido em 4 paradas em vez de 1 | Card com título, preço e botão soltos |
+| estrutura | Página sem cabeçalho, ou sem título de rota (`namesRoute`); cabeçalhos sem hierarquia | Tela que o usuário não consegue navegar por rotor |
+| estado | Selecionado, desabilitado, marcado e valor não expostos | Toggle que não diz se está ligado |
+| área de toque | Menor que 44x44 pt no iOS | Botão de fechar de 28 pt |
+| fonte grande | Em `textScale` 2,0, texto cortado ou elemento fora da tela | "Larger Text" do iOS |
+
+**Diff de leitura Base × Head:** o roteiro vai para o comentário da PR e para o Studio como diff de texto ("− Pagar, botão / + Botão, sem rótulo"). Para o revisor é a forma mais clara de ver regressão de VoiceOver, que o pixel diff não enxerga.
+
+**Studio:** aba **VoiceOver** no Inspector com o roteiro numerado e, ao passar o mouse, a caixa do elemento destacada no preview, com o número da ordem de leitura sobre cada elemento.
+
+**O que continua precisando de aparelho:** gestos e rotor, verbosidade das dicas, entonação, foco inicial ao abrir a tela, anúncios (`liveRegion`) e o comportamento real de widgets customizados. Entra um **checklist de teste manual** gerado por página no comentário ("abra no aparelho e confirme: foco inicial em 'Endereço'"), sem prometer certificação.
+
+**Dá para implementar já, sem PR real:** tudo acima roda localmente e no CI do repositório com o DS de exemplo. Primeira fatia (**VO-1**, cerca de 3 a 4 dias): gerar `semantics.json` + roteiro + as checagens de rótulo, ordem, toque e fonte grande, via um comando `dart run morphix a11y` que imprime o relatório; ainda **sem** gate, comentário ou Studio. Segunda fatia (**VO-2**, 3 a 4 dias): eixo `a11y` no `morphix-review.json`, diff de leitura Base × Head no comentário e gate por regressão. Terceira (**VO-3**, 3 a 4 dias): aba VoiceOver no Studio. A validação com PR real vem depois, como nos outros planos.
+
 ### P2. Páginas e harness (1 a 1,5 semana)
 
 - `@MorphixPage` (ou `kind: page`), `viewport:` com presets (`phone` 390x844, `tablet`, `desktop`) e `defaultDark`. O runner passa a capturar **viewport de aparelho, DPR 2, tela inteira** quando `kind: page` (usa o modo de captura por bounds do achado 12 como base).
