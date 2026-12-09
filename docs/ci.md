@@ -508,7 +508,7 @@ ai:
 | `max_input_tokens` | `40000` | Orçamento de entrada por PR (mínimo `2000`). Estimativa de 4 caracteres por token; o que passa é cortado. |
 | `min_diff_percent` | `0.5` | Só narra componentes com diff visual igual ou acima disso. |
 | `include_pr_description` | `true` | Envia título e descrição da PR, como dado não confiável. |
-| `redact` | `["**/*.env", "lib/**/secrets/**"]` | Globs que nunca saem da CI (além da lista fixa abaixo). |
+| `redact` | `["**/*.env", "lib/**/secrets/**"]` | Globs, relativos à raiz do repositório, que nunca saem da CI (além da lista fixa abaixo). |
 | `effort` | `""` | `low`, `medium`, `high`, `xhigh` ou `max`. Vazio = padrão do provedor. |
 
 Recomendação de modelo: veja [execution.md](plans/execution.md), "Modelo usado pelo próprio Morphix" (Haiku em `auto`, Sonnet em `on_demand`). O custo real por PR ainda não foi medido.
@@ -549,7 +549,7 @@ O input `ai-api-key` vira `MORPHIX_AI_KEY` depois do `flutter pub get`. Se vier 
 
 **Ver o que seria enviado.** `dart run morphix ci explain --dry-run` imprime o pedido que a IA receberia (corpo da Messages API, sem chave), os componentes incluídos, os cortados pelos limites e a estimativa de tokens. Lê `.morphix/explain.json` (escrito pelo `ci run`; outro arquivo com `--explain <arquivo>`) e o diff dos arquivos de evidência pelo git, contra o `baseSha` do arquivo ou `--base <ref>`. Não lê a variável da chave e não usa a rede.
 
-**Cache.** A resposta do provedor fica em `.morphix/ai-cache/<hash>.json`, com o hash do pedido inteiro (provedor, modelo, regras, fatos e diff). Um pedido igual não chama o provedor de novo, e a resposta guardada é validada outra vez contra os fatos atuais. Só persiste onde a pasta `.morphix` sobrevive entre execuções (localmente ou com cache de CI configurado).
+**Cache.** A resposta do provedor fica em `<RUNNER_TEMP ou .morphix>/morphix-ai-cache/<hash>.json`, com o hash do pedido inteiro (provedor, modelo, regras, fatos e diff). Um pedido igual não chama o provedor de novo, e a resposta guardada é validada outra vez contra os fatos atuais. Em CI o runner é descartado, então o cache só ajuda em execuções locais ou com a pasta restaurada por cache de CI.
 
 **Pendências desta versão.** Aceite com os cinco cenários do A0 no `morphix-ds-playground` com uma chave real; custo real por PR, a medir antes de recomendar um modelo padrão.
 

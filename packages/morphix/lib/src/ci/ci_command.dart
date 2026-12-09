@@ -517,7 +517,9 @@ class CiRunner {
         provider: createAiProvider(config.ai, apiKey: key),
         prTitle: pr.$1,
         prBody: pr.$2,
-        cache: FileAiCache('$_outDir/ai-cache'),
+        cache: FileAiCache(
+          '${Platform.environment['RUNNER_TEMP'] ?? _outDir}/morphix-ai-cache',
+        ),
       );
       if (!ai.called) {
         logInfo(

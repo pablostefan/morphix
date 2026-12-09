@@ -1826,7 +1826,7 @@ String? _aiFooter(AiExplainResult? ai) {
     '_AI reading by ${ai.provider} `${ai.model.replaceAll('`', "'")}`: '
         'a suggestion written from the facts above; it never approves or '
         'blocks. ${ai.inputTokens} input / ${ai.outputTokens} output '
-        'tokens._',
+        'tokens${ai.cached ? ' (cached)' : ''}._',
     if (ai.discarded.isNotEmpty)
       '_${ai.discarded.length} AI reading'
           '${ai.discarded.length == 1 ? ' was' : 's were'} discarded '

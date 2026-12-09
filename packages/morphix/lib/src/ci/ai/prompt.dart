@@ -300,7 +300,7 @@ Map<String, Object?> _componentFacts(
     'component': id,
     'verdict': c['verdict'],
     'confidence': c['confidence'],
-    'deterministicHeadline': c['headline'],
+    'deterministicHeadline': det['headline'] ?? c['headline'],
     'outcome': det['outcome'],
     'change': ?det['change'],
     'maxDiffPercent': ?maxPct,
