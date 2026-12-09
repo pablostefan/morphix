@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/g2-affected",
     "branchSlug": "claude-g2-affected",
-    "sha": "e51dcc757b6748d26b120422259a581011883d82",
-    "shortSha": "e51dcc757b67",
-    "builtAt": "2026-12-09T11:49:22Z"
+    "sha": "a051affdd4abde2306e0f2555e6acad5efc45c65",
+    "shortSha": "a051affdd4ab",
+    "builtAt": "2026-12-09T11:52:20Z"
   }
 }
