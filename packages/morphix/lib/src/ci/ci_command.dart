@@ -611,9 +611,10 @@ class CiRunner {
           : gitChanged;
       // auto also runs with no component in the git diff: a change to a
       // shared token or theme only shows up in the pixels. changed and
-      // affected with nothing to compare skip the runner.
+      // affected with nothing to compare skip the runner; changed ignores
+      // the direct list (only git), so it never starts the runner alone.
       if (ids.isNotEmpty ||
-          targets.direct.isNotEmpty ||
+          (targets.scope == 'affected' && targets.direct.isNotEmpty) ||
           (targets.scope != 'changed' && targets.scope != 'affected')) {
         try {
           final runner = await resolveDiffRunner(

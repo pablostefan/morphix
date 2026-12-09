@@ -493,7 +493,6 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-101 | `morphix.yaml` não encontrado | `dart run morphix init` na raiz, ou `--config` |
 | MX-102 | Valor inválido no `morphix.yaml` | Corrija a chave citada; `dart run morphix doctor` confere |
 | MX-105 | Falha ao gerar o catálogo | Confira `package_dir`, `widgets_dirs` e as anotações `@Morphix`; `dart run morphix generate` mostra o mesmo erro |
-| MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
 | MX-201 | `flutter build web` falhou | Veja o log do build |
 | MX-202 | Sem Base para comparar | Rode o Morphix na branch principal, ou `diff.base_build: local` |
 | MX-203 | O build da Base falhou | A branch principal precisa compilar sozinha |
@@ -517,6 +516,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-705 | A checagem de tokens falhou | Veja o log da etapa de explicação; a explicação e o diff visual rodaram normalmente |
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
+| MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
 
 Os códigos `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` muda o status da PR.
 
