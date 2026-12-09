@@ -683,7 +683,14 @@ bool _disabled(SemanticsData data) {
 
 Map<String, Object?> _node(SemanticsNode node) {
   final data = node.getSemanticsData();
-  final rect = MatrixUtils.transformRect(node.getTransformTo(null), node.rect);
+  // Rectangle in global coordinates: the transforms of the node and of its
+  // ancestors, from the root down.
+  var matrix = Matrix4.identity();
+  for (SemanticsNode? n = node; n != null; n = n.parent) {
+    final t = n.transform;
+    if (t != null) matrix = t.multiplied(matrix);
+  }
+  final rect = MatrixUtils.transformRect(matrix, node.rect);
   final flags = <String>[
     for (final f in const [
       'button',
