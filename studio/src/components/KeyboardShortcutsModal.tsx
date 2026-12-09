@@ -18,6 +18,7 @@ const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
   { keys: ['['], label: 'Show or hide the sidebar' },
   { keys: ['I'], label: 'Show or hide the inspector' },
   { keys: ['Shift', 'R'], label: 'Reload Base and Head builds' },
+  { keys: ['G'], label: 'Open the dependency graph' },
   { keys: ['C'], label: 'Copy a link to this view' },
   { keys: ['?'], label: 'Show or hide this list' },
 ];

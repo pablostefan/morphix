@@ -1,5 +1,12 @@
 import { useT } from './lib/i18n';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Check } from 'lucide-react';
 import { CatalogStage } from './components/CatalogStage';
 import { CompareStage } from './components/CompareStage';
@@ -29,8 +36,11 @@ import {
   type KnobValue,
   type KnobValues,
   type StudioTheme,
+  type StudioView,
   type UrlState,
 } from './types/morphix';
+
+const GraphView = React.lazy(() => import('./components/GraphView'));
 
 // Keys 1–3 are the primary modes shown in the toolbar; 4–6 live in "More".
 const COMPARE_MODES_ORDER: CompareMode[] = [
@@ -153,6 +163,7 @@ export const App: React.FC = () => {
       setUrlState((prev) => {
         const nextView =
           !window.location.search.includes('compare=') &&
+          !window.location.search.includes('view=') &&
           result.isStandaloneDemo
             ? 'compare'
             : prev.view;
@@ -363,11 +374,15 @@ export const App: React.FC = () => {
   );
 
   const handleCopyShareLink = useCallback(() => {
-    const shareUrl = buildShareUrl({
-      ...urlState,
-      componentId: selectedComponent?.id ?? urlState.componentId,
-      storyId: selectedStoryId || urlState.storyId,
-    });
+    const shareUrl = buildShareUrl(
+      urlState.view === 'graph'
+        ? urlState
+        : {
+            ...urlState,
+            componentId: selectedComponent?.id ?? urlState.componentId,
+            storyId: selectedStoryId || urlState.storyId,
+          },
+    );
     copyText(shareUrl, 'Link to this view copied');
   }, [urlState, selectedComponent, selectedStoryId, copyText]);
 
@@ -385,6 +400,7 @@ export const App: React.FC = () => {
         ...prev,
         componentId: nextComp.id,
         storyId: nextComp.stories[0]?.id ?? '',
+        symbol: undefined,
       }));
     },
     [diffItems, selectedComponent],
@@ -414,6 +430,7 @@ export const App: React.FC = () => {
   }, []);
 
   const selectedComponentId = selectedComponent?.id;
+  const viewBeforeGraphRef = useRef<StudioView>('catalog');
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -485,7 +502,17 @@ export const App: React.FC = () => {
           e.preventDefault();
           toggleReviewed(selectedComponentId);
         }
+      } else if (lower === 'g') {
+        e.preventDefault();
+        if (urlState.view === 'graph') {
+          const back = viewBeforeGraphRef.current;
+          setUrlState((prev) => ({ ...prev, view: back }));
+        } else {
+          viewBeforeGraphRef.current = urlState.view;
+          setUrlState((prev) => ({ ...prev, view: 'graph' }));
+        }
       } else if (lower === 'i') {
+        if (urlState.view === 'graph') return;
         e.preventDefault();
         setInspectorOpen((prev) => !prev);
       } else if (e.key === '[') {
@@ -523,6 +550,7 @@ export const App: React.FC = () => {
 
   const isNarrow = () => window.innerWidth < NARROW_BREAKPOINT;
   const isCompare = urlState.view === 'compare';
+  const isGraph = urlState.view === 'graph';
 
   return (
     <div
@@ -530,7 +558,7 @@ export const App: React.FC = () => {
         'studio-shell',
         sidebarOpen ? 'sidebar-open' : 'sidebar-closed',
         inspectorOpen ? 'inspector-open' : 'inspector-closed',
-        isCompare ? 'view-compare' : 'view-catalog',
+        `view-${urlState.view}`,
       ].join(' ')}
     >
       <TopBar
@@ -599,6 +627,7 @@ export const App: React.FC = () => {
               ...prev,
               componentId,
               storyId: storyId ?? '',
+              symbol: undefined,
             }));
             if (isNarrow()) setSidebarOpen(false);
           }}
@@ -613,6 +642,7 @@ export const App: React.FC = () => {
         )}
 
         <main className="stage-column">
+          {!isGraph && (
           <CompareToolbar
             view={urlState.view}
             urlState={urlState}
@@ -645,9 +675,46 @@ export const App: React.FC = () => {
             }
             onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
           />
+          )}
 
           <div className="stage-with-knobs">
-            {isCompare ? (
+            {isGraph ? (
+              <Suspense
+                fallback={
+                  <div className="graph-loading">{t('Loading graph…')}</div>
+                }
+              >
+                <GraphView
+                  branchSlug={studioData?.resolvedHeadBranch ?? urlState.headBranch}
+                  version={urlState.headVersion}
+                  urlOverride={
+                    urlState.headUrlOverride || urlState.localUrlOverride
+                  }
+                  manifest={studioData?.headManifest ?? null}
+                  review={studioData?.review ?? null}
+                  focusComponentId={urlState.componentId}
+                  focusSymbol={urlState.symbol ?? ''}
+                  onFocusChange={({ componentId, symbol }) =>
+                    setUrlState((prev) => ({
+                      ...prev,
+                      componentId,
+                      storyId:
+                        componentId === prev.componentId ? prev.storyId : '',
+                      symbol: symbol || undefined,
+                    }))
+                  }
+                  onOpenComponent={(componentId, view) =>
+                    setUrlState((prev) => ({
+                      ...prev,
+                      view,
+                      componentId,
+                      storyId: '',
+                      symbol: undefined,
+                    }))
+                  }
+                />
+              </Suspense>
+            ) : isCompare ? (
               <CompareStage
                 component={selectedComponent}
                 storyId={selectedStoryId}
@@ -716,7 +783,7 @@ export const App: React.FC = () => {
           )}
         </main>
 
-        {inspectorOpen && (
+        {inspectorOpen && !isGraph && (
           <>
             <div
               className="drawer-backdrop inspector-backdrop"
