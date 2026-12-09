@@ -329,7 +329,7 @@ Regra do veredito: `review` se algum sinal pede revisão, senão `intentional` s
 | --- | --- | --- |
 | `unexpected_pixels` | Pixels mudaram e nem o código do componente nem nada de que ele depende mudou (com grafo: sem papel no impacto; sem grafo: nada nos imports diretos) | `review` |
 | `cause_outside_evidence` | Pixels mudaram, o grafo liga o componente à mudança, mas os arquivos lidos só mudaram comentário (ou a causa está fora do pacote) | `review` |
-| `diff_exceeds_literals` | Só mudanças numéricas pequenas (≤ 2 ou ≤ 10% do valor da Base) e uma story mudou ≥ `large_story_percent` (padrão 50%) | `review` |
+| `diff_exceeds_literals` | Só mudanças numéricas pequenas (≤ 2 ou ≤ 10% do valor da Base), num número puro ou numa chamada de tipo de valor em que só os números mudaram (`EdgeInsets.all(12) → EdgeInsets.all(13)`), e uma story mudou ≥ `large_story_percent` (padrão 50%) | `review` |
 | `component_removed` | Componente removido (apps consumidores podem quebrar) | `review` |
 | `literal_explains` | Pixels mudaram e todos os arquivos com mudança real do próprio componente têm literais de valor, sem outra mudança de código | `intentional` |
 | `dependency_explains` | O mesmo, mas os literais estão numa dependência (token, tema, widget interno no caminho do grafo) | `intentional` |
@@ -340,7 +340,9 @@ Regra do veredito: `review` se algum sinal pede revisão, senão `intentional` s
 | `uncertain_path` | O caminho do grafo passa por widget escolhido em tempo de execução | `info` |
 | `cosmetic_only`, `no_visual_comparison`, `no_code_diff` | O que o nome diz; a linha de cabeçalho do bloco já mostra | `info` |
 
-"Literal de valor" aqui é `number`, `color`, `duration`, `token`, `string`, `prop_added`, `prop_removed`, ou `code` quando o valor é uma chamada de tipo de valor inteira (`EdgeInsets.all(DsSpacing.sm) → EdgeInsets.all(17)`).
+"Literal de valor" aqui é `number`, `color`, `duration`, `token`, `string`, `prop_added`, `prop_removed`, ou `code` quando o valor é uma chamada de tipo de valor inteira (`EdgeInsets.all(DsSpacing.sm) → EdgeInsets.all(17)`) ou um token trocado por número (`DsSpacing.md → 12`). Hexadecimal não conta como número pequeno: mudar uma cor nunca dispara `diff_exceeds_literals`.
+
+Uma mudança global (tema) aparece como uma linha só, como no grafo: componentes que ela alcança sem pixel alterado não ganham entrada no bloco.
 
 Onde o veredito aparece:
 
@@ -367,14 +369,14 @@ Isso é só uma nota. **Nunca bloqueia nem aprova.**
 - Com grafo: só as declarações `token` e os arquivos `theme` do `graph.json`. O `graph.json` não guarda valores; ele só indica onde ler.
 - Sem grafo: os `.dart` de `<package_dir>/lib` (sem `.g.dart`, `.freezed.dart` e `.mocks.dart`), classes que parecem de token (só membros `static`, com ao menos um `static const`) e `const` de topo com nome de espaçamento, raio ou cor.
 
-**O que é verificado.** Só o lado Head dos literais nos arquivos de evidência do componente:
+**O que é verificado.** Só o lado Head dos literais nos arquivos de evidência do componente, e só os valores que a PR escreveu: um valor que o lado Base do mesmo literal já tinha não gera nota (em `EdgeInsets.symmetric(horizontal: 12, vertical: 5) → (horizontal: 13, vertical: 5)` só `horizontal: 13` é verificado).
 
-- `EdgeInsets.*` (cada argumento numérico), `SizedBox(height|width: n)` sozinho e `Gap(n)` → espaçamento.
-- Número em argumento `padding`, `margin`, `spacing`, `gap`, `horizontal`, `top` etc. → espaçamento; em `radius` ou `borderRadius` → raio.
+- `EdgeInsets.*` (cada argumento numérico), `SizedBox(height|width: n)` sozinho e `Gap(n)` → espaçamento, também quando só o argumento mudou (`SizedBox(height: DsSpacing.md → 12)`).
+- Número em argumento `padding`, `margin`, `spacing`, `runSpacing`, `mainAxisSpacing`, `crossAxisSpacing`, `gap`, `indent`, `endIndent`, `horizontal`, `vertical`, `left`, `top`, `right` ou `bottom` → espaçamento; em `radius`, `borderRadius` ou `cornerRadius` → raio. `start` e `end` soltos ficam de fora (quase sempre são `Tween(end: …)` ou `Interval`); dentro de `EdgeInsetsDirectional` eles contam.
 - `Color(0x…)`, `Color.fromARGB` e `Color.fromRGBO` → cor; `Radius.circular` e `BorderRadius.circular` → raio; `Duration(...)` com literais → duração em ms.
 - Número puro fora desses casos entra pelo nome da classe (`radius`, `radii` ou `corner` → raio; `spacing`, `space`, `gap`, `gutter`, `inset`, `padding`, `margin` → espaçamento); se o nome não diz, é ignorado.
 
-**O que é pulado.** Os próprios arquivos de token e de tema, os arquivos de story, os testes, zero, cor totalmente transparente, expressões (`sm * 2`) e categorias sem nenhum token no DS (assim não há ruído).
+**O que é pulado.** Os próprios arquivos de token e de tema, os arquivos de story, os testes, zero, espaçamento e raio negativos (deslocamento proposital), número solto menor que 1 (fator, como o `radius` de um `RadialGradient`), cor totalmente transparente, expressões (`sm * 2`), tamanhos (`width`, `height` fora de um `SizedBox` sozinho), tamanho de fonte, opacidade, `flex`, `elevation` e categorias sem nenhum token no DS (assim não há ruído).
 
 **Status de cada achado:**
 
@@ -517,6 +519,7 @@ No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em
 - O `/morphix approve` confere a permissão de quem comentou.
 - Cada job recebe só as permissões listadas acima.
 - No modo determinístico da explicação, nada é enviado para fora da CI.
+- A tabela da checagem de tokens é lida como texto do código do Head: nenhum código da PR é executado. Caminhos do `graph.json` fora do repositório e links simbólicos são ignorados. As notas mostram só valores dos literais, já com a redação abaixo aplicada.
 - Valores com cara de segredo (prefixos de chave de provedor, chave privada, JWT, URL com usuário e senha) e strings de nomes como `apiKey`, `password`, `clientSecret` ou `refreshToken` (nomes que só começam com a palavra, como `passwordLabel` ou `colorToken`, não contam) aparecem como `[redacted]` no comentário e no `explain.json`. O `explain.json` é público quando o preview é público.
 
 ## Limites desta versão

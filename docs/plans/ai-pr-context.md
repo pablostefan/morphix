@@ -286,6 +286,12 @@ ai:
 
 - **Erro:** falha ao ler a tabela vira nota `MX-705` (nova, ver [shared-foundation.md](shared-foundation.md), item 6) e a explicação segue sem a seção de tokens.
 - **Limites conhecidos:** tokens calculados (`sm * 2`), `ThemeExtension` com cores em construtor não-`const`, `Colors.*` do Material (sem tabela de valores) e tipografia (tamanho de fonte) ficam de fora; o DS de exemplo hoje só tem `DsSpacing`, então os cenários de raio, cor e duração usam fixtures (S-A).
+- **Revisão da fase (Opus, 09/12/2026, depois da CI dos cenários S-A):**
+  - Triagem: `diff_exceeds_literals` passa a valer também para chamada de tipo de valor em que só os números decimais mudaram (`EdgeInsets.symmetric(horizontal: 12 → 13, …)`); antes só número puro contava e o sinal quase nunca disparava. Hexadecimal não é número (cor nunca é "pequena"). Token trocado por número (`DsSpacing.md → 12`, literal `code`) conta como literal de valor.
+  - Mudança global: componente alcançado só por um `global` e sem pixel alterado continua fora do bloco (uma linha, regra do G1); o cenário S-A esperava uma entrada e foi corrigido.
+  - Tokens: só valores que a PR escreveu (o que o lado Base do mesmo literal já tinha não gera nota); `SizedBox(height: n)`/`Gap(n)` são reconhecidos também quando só o argumento mudou (`CodeLiteral.call`, interno, fora do `explain.json`); `start`/`end` soltos saem dos nomes de espaçamento (`Tween(end: 1.2)`); número solto < 1 e espaçamento/raio negativos são ignorados; arquivo não UTF-8 é pulado em vez de derrubar a tabela; caminhos do grafo fora do repositório e links simbólicos não são lidos.
+  - `doctor`: "checagem de tokens ligada/desligada (so notas, nunca bloqueia)".
+  - Fica em aberto: um arquivo com literal de valor e também literal `code` que não é valor (`label → padding`) ainda dá `literal_explains`; `Duration` longa (timeout, debounce) num widget é comparada com os tokens de movimento.
 
 **Tarefas restantes (briefings):** S-A cenários e fixtures (os cinco do A0 mais triagem e tokens), S-B ligação na CI, config, `doctor` e `MX-705`, H `docs/ci.md`. Podem rodar em paralelo (arquivos disjuntos).
 

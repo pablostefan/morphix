@@ -160,10 +160,18 @@ final _valueCall = RegExp(
   r'|Alignment|AlignmentDirectional|FontWeight|TextStyle)\b',
 );
 
+/// A lone number or token reference (`DsSpacing.md → 12` is a `code`
+/// literal, as the two sides have different kinds).
+final _plainValue = RegExp(
+  r'^(?:-?\d+(?:\.\d+)?|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)$',
+);
+
 bool _isValue(CodeLiteral l) =>
     _valueKinds.contains(l.kind) ||
     (l.kind == LiteralKinds.code &&
-        (_valueCall.hasMatch(l.after) || _valueCall.hasMatch(l.before)));
+        (_valueCall.hasMatch(l.after) ||
+            _valueCall.hasMatch(l.before) ||
+            (_plainValue.hasMatch(l.before) && _plainValue.hasMatch(l.after))));
 
 /// Classifies one component.
 ///
@@ -366,10 +374,12 @@ Triage triageComponent({
     );
   }
 
-  // Small numeric tweaks should not repaint most of a story.
-  final small =
-      values.every((l) => l.kind == LiteralKinds.number) &&
-      values.every((l) => _isSmall(l, options));
+  // Small numeric tweaks should not repaint most of a story. A value call
+  // counts when only its numbers changed (`EdgeInsets.all(12)` → `(13)`).
+  final small = values.every((l) {
+    final pairs = _numberChanges(l);
+    return pairs != null && pairs.every((p) => _isSmall(p.$1, p.$2, options));
+  });
   if (small) {
     final big = [
       for (final s in stories)
@@ -392,10 +402,37 @@ Triage triageComponent({
   return _verdict(reasons, uncertain: uncertain);
 }
 
-bool _isSmall(CodeLiteral l, TriageOptions options) {
-  final a = num.tryParse(l.before);
-  final b = num.tryParse(l.after);
-  if (a == null || b == null) return false;
+/// Tokens of a rendered value: hex literals and identifiers stay whole, so
+/// only decimal numbers are compared.
+final _valueToken = RegExp(
+  r'0[xX][0-9a-fA-F]+|[A-Za-z_$][\w$]*|\d+(?:\.\d+)?|\S',
+);
+final _decimal = RegExp(r'^\d+(?:\.\d+)?$');
+
+/// The Base → Head pairs of decimal numbers of [l] when nothing else
+/// changed (`const` ignored); null when anything else changed or no number
+/// did.
+List<(num, num)>? _numberChanges(CodeLiteral l) {
+  if (l.kind != LiteralKinds.number && l.kind != LiteralKinds.code) {
+    return null;
+  }
+  List<String> tokens(String s) => [
+    for (final m in _valueToken.allMatches(s))
+      if (m.group(0) != 'const') m.group(0)!,
+  ];
+  final a = tokens(l.before);
+  final b = tokens(l.after);
+  if (a.isEmpty || a.length != b.length) return null;
+  final pairs = <(num, num)>[];
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] == b[i]) continue;
+    if (!_decimal.hasMatch(a[i]) || !_decimal.hasMatch(b[i])) return null;
+    pairs.add((num.parse(a[i]), num.parse(b[i])));
+  }
+  return pairs.isEmpty ? null : pairs;
+}
+
+bool _isSmall(num a, num b, TriageOptions options) {
   final delta = (b - a).abs();
   return delta <= options.smallNumberDelta ||
       (a != 0 && delta / a.abs() <= options.smallRelativeDelta);

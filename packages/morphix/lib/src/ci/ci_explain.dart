@@ -292,9 +292,16 @@ class CodeLiteral {
     this.line,
     this.baseLine,
     this.name,
+    this.call,
   });
 
   final String file;
+
+  /// Head text of the short `SizedBox(…)` or `Gap(…)` call that holds the
+  /// value, when only an argument of it changed (`SizedBox(height: 12)` for
+  /// `DsSpacing.md → 12`): the bare number does not say it is a gap. Read
+  /// by the token check (A0.6); not written to `explain.json`.
+  final String? call;
 
   /// Head line; null when the value was only removed.
   final int? line;
@@ -773,6 +780,7 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
     final at = _render(_trimEdges(after));
     if (bt == at) continue;
     final name = _nameBefore(b, r.bStart);
+    final call = _gapCall(b, r.bStart, r.bEnd);
     out.add(
       CodeLiteral(
         file: file,
@@ -782,6 +790,7 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
         name: name,
         before: _clip(redactSecrets(bt, name: name)),
         after: _clip(redactSecrets(at, name: name)),
+        call: call == null ? null : redactSecrets(call),
       ),
     );
   }
@@ -894,6 +903,39 @@ void _expandToValueCall(_Region r, List<_Tok> a, List<_Tok> b) {
     ..aEnd = math.max(r.aEnd, ac.$2)
     ..bStart = math.min(r.bStart, bc.$1)
     ..bEnd = math.max(r.bEnd, bc.$2);
+}
+
+/// Calls whose number argument is a gap between widgets (token check).
+const _gapCallees = {'SizedBox', 'Gap'};
+
+/// Text of the short `SizedBox(…)`/`Gap(…)` call whose parentheses directly
+/// hold `toks[s, e)`; null otherwise.
+String? _gapCall(List<_Tok> toks, int s, int e) {
+  var depth = 0;
+  for (var k = s - 1; k >= 0; k--) {
+    final t = toks[k];
+    if (t.type != 'p') continue;
+    if (t.text == ';' || t.text == '{' || t.text == '}') return null;
+    if (t.text == ')') depth++;
+    if (t.text != '(') continue;
+    if (depth > 0) {
+      depth--;
+      continue;
+    }
+    if (k == 0 || !_gapCallees.contains(toks[k - 1].text)) return null;
+    var d = 0;
+    for (var j = k; j < toks.length; j++) {
+      if (toks[j].type != 'p') continue;
+      if (toks[j].text == '(') d++;
+      if (toks[j].text == ')' && --d == 0) {
+        if (j < e) return null;
+        final text = _render(toks.sublist(k - 1, j + 1));
+        return text.length > _maxLiteralLength ? null : text;
+      }
+    }
+    return null;
+  }
+  return null;
 }
 
 /// `[start, end)` of the call `Callee(…)` that contains `toks[s, e)`, or

@@ -629,8 +629,13 @@ TokenTable loadTokenTable({
   final prefix = packageDir.isEmpty || packageDir.endsWith('/')
       ? packageDir
       : '$packageDir/';
+  // Graph paths stay inside the repository; links are not followed (the
+  // Head checkout is PR content).
   String? read(String rel) {
-    final f = File('$repoRoot/$rel');
+    if (rel.startsWith('/') || rel.split('/').contains('..')) return null;
+    final path = '$repoRoot/$rel';
+    if (FileSystemEntity.isLinkSync(path)) return null;
+    final f = File(path);
     return f.existsSync() ? f.readAsStringSync() : null;
   }
 
@@ -674,7 +679,12 @@ TokenTable loadTokenTable({
         final rel = abs.startsWith('$root/')
             ? abs.substring(root.length + 1)
             : abs;
-        final text = File(abs).readAsStringSync();
+        final String text;
+        try {
+          text = File(abs).readAsStringSync();
+        } on FileSystemException {
+          continue; // Not UTF-8 or unreadable: not a token source.
+        }
         sources[rel] = text;
         if (text.contains('ThemeData(')) themeFiles.add(rel);
       }
@@ -745,8 +755,8 @@ const spacingArgNames = {
   'top',
   'right',
   'bottom',
-  'start',
-  'end',
+  // Not `start`/`end`: bare, they are mostly `Tween(end: 1.2)` or
+  // `Interval` bounds; `EdgeInsetsDirectional` arguments are read anyway.
 };
 
 /// Named arguments whose bare number is a radius.
@@ -754,11 +764,31 @@ const radiusArgNames = {'radius', 'borderRadius', 'cornerRadius'};
 
 const _numPattern = r'-?\d+(?:\.\d+)?';
 
-/// The hardcoded spacing, radius, color and duration values in the Head side
-/// of [l] (`after`). Token references (`DsSpacing.lg`) are not values.
+final _gapCall = RegExp(
+  '^(?:const\\s+)?(?:SizedBox\\s*\\(\\s*(?:height|width)\\s*:\\s*|Gap\\s*\\(\\s*)'
+  '($_numPattern)\\s*,?\\s*\\)\$',
+);
+
+/// The hardcoded spacing, radius, color and duration values the PR wrote in
+/// the Head side of [l] (`after`). Token references (`DsSpacing.lg`) are not
+/// values, and neither are the ones the Base side already had (the other
+/// arguments of an edited `EdgeInsets.symmetric(…)`).
 List<HardcodedValue> hardcodedValues(CodeLiteral l) {
-  final text = l.after;
-  if (text.isEmpty || text == redactedValue || l.line == null) return const [];
+  if (l.line == null) return const [];
+  final head = _valuesIn(l.after, l.name, l.call);
+  if (head.isEmpty || l.before.isEmpty) return head;
+  final base = <String>[
+    for (final v in _valuesIn(l.before, l.name, null))
+      '${v.category}|${v.label}',
+  ];
+  return [
+    for (final v in head)
+      if (!base.remove('${v.category}|${v.label}')) v,
+  ];
+}
+
+List<HardcodedValue> _valuesIn(String text, String? name, String? call) {
+  if (text.isEmpty || text == redactedValue) return const [];
   final out = <HardcodedValue>[];
   String clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
@@ -792,7 +822,7 @@ List<HardcodedValue> hardcodedValues(CodeLiteral l) {
     '(?:BorderRadius|BorderRadiusDirectional|Radius)\\.circular\\s*\\(\\s*($_numPattern)\\s*\\)',
   ).allMatches(text)) {
     final v = num.parse(m.group(1)!);
-    if (v != 0) {
+    if (v > 0) {
       out.add(
         HardcodedValue(
           category: TokenCategories.radius,
@@ -812,12 +842,13 @@ List<HardcodedValue> hardcodedValues(CodeLiteral l) {
       ).firstMatch(arg);
       if (a == null) continue;
       final v = num.parse(a.group(2)!);
-      if (v == 0) continue;
+      // Zero is no spacing; a negative inset is a deliberate offset.
+      if (v <= 0) continue;
       final argName = a.group(1);
       final label = argName != null
           ? '$argName: ${a.group(2)}'
           : ctor == 'all'
-          ? '${l.name ?? 'EdgeInsets.all'}: ${a.group(2)}'
+          ? '${name ?? 'EdgeInsets.all'}: ${a.group(2)}'
           : clean(m.group(0)!);
       out.add(
         HardcodedValue(
@@ -832,7 +863,7 @@ List<HardcodedValue> hardcodedValues(CodeLiteral l) {
     '(?:SizedBox\\s*\\(\\s*(?:height|width)\\s*:\\s*|Gap\\s*\\(\\s*)($_numPattern)\\s*\\)',
   ).allMatches(text)) {
     final v = num.parse(m.group(1)!);
-    if (v != 0) {
+    if (v > 0) {
       out.add(
         HardcodedValue(
           category: TokenCategories.spacing,
@@ -842,20 +873,30 @@ List<HardcodedValue> hardcodedValues(CodeLiteral l) {
       );
     }
   }
-  if (out.isEmpty &&
-      l.name != null &&
-      RegExp('^$_numPattern\$').hasMatch(text)) {
-    final v = num.parse(text);
-    final category = spacingArgNames.contains(l.name)
-        ? TokenCategories.spacing
-        : radiusArgNames.contains(l.name)
-        ? TokenCategories.radius
-        : null;
-    if (category != null && v != 0) {
-      out.add(
-        HardcodedValue(category: category, value: v, label: '${l.name}: $text'),
-      );
-    }
+  if (out.isNotEmpty || !RegExp('^$_numPattern\$').hasMatch(text)) return out;
+  final v = num.parse(text);
+  // Only the argument changed (`SizedBox(height: DsSpacing.md → 12)`).
+  final gap = call == null ? null : _gapCall.firstMatch(call);
+  if (gap != null && num.parse(gap.group(1)!) == v && v > 0) {
+    return [
+      HardcodedValue(
+        category: TokenCategories.spacing,
+        value: v,
+        label: clean(call!.replaceFirst(RegExp(r'^const\s+'), '')),
+      ),
+    ];
+  }
+  // A bare fraction is a factor (gradient radius, scale), not a size.
+  if (name == null || v < 1) return out;
+  final category = spacingArgNames.contains(name)
+      ? TokenCategories.spacing
+      : radiusArgNames.contains(name)
+      ? TokenCategories.radius
+      : null;
+  if (category != null) {
+    out.add(
+      HardcodedValue(category: category, value: v, label: '$name: $text'),
+    );
   }
   return out;
 }

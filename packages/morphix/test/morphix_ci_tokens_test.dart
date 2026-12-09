@@ -186,6 +186,84 @@ void main() {
       );
     });
 
+    test('values the Base already had are not new', () {
+      final v = hardcodedValues(
+        const CodeLiteral(
+          file: 'lib/a.dart',
+          kind: LiteralKinds.code,
+          before: 'EdgeInsets.symmetric(horizontal: 12, vertical: 5)',
+          after: 'EdgeInsets.symmetric(horizontal: 13, vertical: 5)',
+          line: 4,
+          baseLine: 4,
+          name: 'padding',
+        ),
+      );
+      expect(v.single.label, 'horizontal: 13');
+    });
+
+    test('a gap call around a changed argument says it is spacing', () {
+      CodeLiteral arg(String? call) => CodeLiteral(
+        file: 'lib/a.dart',
+        kind: LiteralKinds.code,
+        before: 'DsSpacing.md',
+        after: '12',
+        line: 4,
+        baseLine: 4,
+        name: 'height',
+        call: call,
+      );
+      expect(
+        hardcodedValues(arg('SizedBox(height: 12)')).single.label,
+        'SizedBox(height: 12)',
+      );
+      expect(hardcodedValues(arg('Gap(12)')).single.label, 'Gap(12)');
+      // A sized child or no call: `height` alone is a size.
+      expect(hardcodedValues(arg(null)), isEmpty);
+      expect(hardcodedValues(arg('SizedBox(height: 12, child: x)')), isEmpty);
+    });
+
+    test('the A0 extraction keeps the gap call of a changed argument', () {
+      List<CodeLiteral> literals(String before, String after) =>
+          explainFileDiff(
+            parseUnifiedDiff(
+              'diff --git a/lib/a.dart b/lib/a.dart\n'
+              '--- a/lib/a.dart\n'
+              '+++ b/lib/a.dart\n'
+              '@@ -1,1 +1,1 @@\n'
+              '-    $before\n'
+              '+    $after\n',
+            ).single,
+          ).literals;
+      final gap = literals(
+        'const SizedBox(height: DsSpacing.md),',
+        'const SizedBox(height: 12),',
+      ).single;
+      expect(gap.call, 'SizedBox(height: 12)');
+      final box = literals(
+        'Container(height: DsSpacing.md),',
+        'Container(height: 12),',
+      ).single;
+      expect(box.call, isNull);
+      expect(gap.toJson().containsKey('call'), isFalse);
+    });
+
+    test('fractions, negatives and tween bounds are not sizes', () {
+      for (final (after, name) in [
+        ('0.5', 'radius'),
+        ('-4', 'padding'),
+        ('1.2', 'end'),
+        ('8', 'start'),
+      ]) {
+        expect(
+          hardcodedValues(_lit(after, name: name, kind: LiteralKinds.number)),
+          isEmpty,
+          reason: '$name: $after',
+        );
+      }
+      expect(hardcodedValues(_lit('EdgeInsets.only(left: -4)')), isEmpty);
+      expect(hardcodedValues(_lit('Radius.circular(-2)')), isEmpty);
+    });
+
     test('removed values, zero, tokens and redacted values are ignored', () {
       expect(hardcodedValues(_lit('EdgeInsets.all(17)', line: null)), isEmpty);
       expect(hardcodedValues(_lit('EdgeInsets.all(0)')), isEmpty);

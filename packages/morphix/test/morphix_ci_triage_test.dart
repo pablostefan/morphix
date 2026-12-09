@@ -352,6 +352,67 @@ void main() {
       );
       expect(t.verdict, TriageVerdicts.review);
     });
+
+    Triage one(String kind, String before, String after) => triageComponent(
+      outcome: ExplainOutcomes.explained,
+      visualStatus: 'changed',
+      files: [
+        _file(
+          'lib/a.dart',
+          literals: [
+            CodeLiteral(
+              file: 'lib/a.dart',
+              kind: kind,
+              before: before,
+              after: after,
+              line: 4,
+              baseLine: 4,
+              name: 'padding',
+            ),
+          ],
+        ),
+      ],
+      stories: const [StoryFact(id: 's', name: 'S', percent: 62)],
+      graph: true,
+      role: ImpactRoles.changed,
+    );
+
+    test('a value call is small when only its numbers changed', () {
+      final edge = one(
+        LiteralKinds.code,
+        'EdgeInsets.symmetric(horizontal: 12, vertical: 5)',
+        'EdgeInsets.symmetric(horizontal: 13, vertical: 5)',
+      );
+      expect(edge.reasons.map((r) => r.code), [
+        TriageSignals.literalExplains,
+        TriageSignals.diffExceedsLiterals,
+      ]);
+      // A hex digit is not a small number; a token swap is not a number.
+      for (final (kind, before, after) in [
+        (LiteralKinds.color, 'Color(0xFF000000)', 'Color(0xFF000001)'),
+        (
+          LiteralKinds.code,
+          'EdgeInsets.all(12)',
+          'EdgeInsets.all(DsSpacing.md)',
+        ),
+        (LiteralKinds.code, 'EdgeInsets.all(12)', 'EdgeInsets.only(top: 12)'),
+        (LiteralKinds.number, '12', '40'),
+      ]) {
+        final t = one(kind, before, after);
+        expect(t.verdict, TriageVerdicts.intentional, reason: before);
+        expect(t.reasons.map((r) => r.code), [TriageSignals.literalExplains]);
+      }
+    });
+
+    test('a token replaced by a number is a value change', () {
+      final t = one(LiteralKinds.code, 'DsSpacing.md', '12');
+      expect(t.reasons.first.code, TriageSignals.literalExplains);
+      // A renamed identifier is not a value.
+      expect(
+        one(LiteralKinds.code, 'label', 'padding').reasons.single.code,
+        TriageSignals.structuralChange,
+      );
+    });
   });
 
   group('comment block', () {

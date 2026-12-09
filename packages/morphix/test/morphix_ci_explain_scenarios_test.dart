@@ -142,7 +142,10 @@ void main() {
       expect(_review(r, 'ds_button')['reasons'], ['literal_explains']);
       expect(
         _render(r),
-        contains('- `$_button:44` `Color(0xFF2563EB)` → `Color(0xFF16A34A)`'),
+        contains(
+          '- `$_button:44` background: `Color(0xFF2563EB)` → '
+          '`Color(0xFF16A34A)`',
+        ),
       );
     });
 
@@ -262,7 +265,9 @@ void main() {
       expect(_review(r, 'ds_card')['verdict'], 'intentional');
       expect(_review(r, 'ds_card')['reasons'], ['dependency_explains']);
       expect(_of(r, 'ds_card').path, isEmpty);
-      expect(_review(r, 'ds_badge')['reasons'], ['dependent_no_pixels']);
+      // A global change is one line, not a list of dependents (G1): a
+      // component it reaches without changed pixels is not explained.
+      expect(r.reviewComponents().containsKey('ds_badge'), isFalse);
     });
 
     test('an uncertain path is context and keeps the verdict', () {
@@ -556,8 +561,10 @@ void main() {
       final details = buildExplainDetails(result)!;
       final full = details.render(60000);
       expect(full, contains('**Token check**'));
-      final text = details.render(4000);
-      expect(text.length, lessThanOrEqualTo(4000));
+      // One character short of everything: the token section goes first.
+      final budget = full.length - 1;
+      final text = details.render(budget);
+      expect(text.length, lessThanOrEqualTo(budget));
       expect(text, isNot(contains('**Token check**')));
       for (var i = 0; i < 30; i++) {
         expect(text, contains('(`c$i`)'));
@@ -593,9 +600,15 @@ void main() {
       ).withAxis('explain', r.reviewAxis(), components: r.reviewComponents());
       final json = review.toJson();
       expect(json['schemaVersion'], 1);
-      expect(jsonEncode(json), isNot(contains('null')));
-      expect(json.toString(), isNot(contains('null')));
+      // `impact: null` and `figma: null` are the F0 convention for an axis
+      // with no data; the explain sub-objects never hold null.
       final comps = json['components']! as Map<String, Object?>;
+      expect(comps.keys, containsAll(['ds_card', 'ds_button']));
+      for (final comp in comps.values) {
+        final explain = (comp! as Map<String, Object?>)['explain'];
+        expect(explain, isA<Map<String, Object?>>());
+        expect(jsonEncode(explain), isNot(contains('null')));
+      }
       final card = comps['ds_card']! as Map<String, Object?>;
       expect((card['explain']! as Map)['reasons'], isA<List>());
     });
