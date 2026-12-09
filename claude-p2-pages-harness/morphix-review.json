@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "sha": "eeb3512eda05a9718fa6b548c721d8618efdee5d",
+  "baseSha": "8de04ca88be930f9b4daf43105a0016000559106",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 0,
+      "changedStories": 0,
+      "totalStories": 15,
+      "maxPercent": 0.71
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 0,
+      "dependents": 0,
+      "global": false,
+      "baseAvailable": true,
+      "visuallyConfirmed": 0,
+      "visuallySame": 0,
+      "unverified": 0,
+      "unexpected": 0
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 0
+    },
+    "a11y": {
+      "enabled": true,
+      "findings": 0,
+      "newFindings": 0,
+      "readingChanges": 0,
+      "components": 0,
+      "baseAvailable": true,
+      "blocking": 0
+    }
+  },
+  "components": {
+    "ds_badge": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_button": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0.71
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_card": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    }
+  }
+}
