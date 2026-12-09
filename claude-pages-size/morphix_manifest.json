@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/pages-size",
     "branchSlug": "claude-pages-size",
-    "sha": "37b520d4fdee7b9dc2bee395bbac7aed2011008f",
-    "shortSha": "37b520d4fdee",
-    "builtAt": "2026-12-09T18:18:10Z"
+    "sha": "3c7ce7272eaf0db50a0b6d97d8deb16a3ddd32f0",
+    "shortSha": "3c7ce7272eaf",
+    "builtAt": "2026-12-09T18:22:30Z"
   }
 }
