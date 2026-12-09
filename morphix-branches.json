@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T19:39:08Z",
+  "generatedAt": "2026-12-09T19:41:00Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -21,13 +21,6 @@
       "branch": "claude/project-thread-i5z0bi",
       "shortSha": "838a6120de48",
       "builtAt": "2026-12-09T01:18:28Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-project-thread-q7y69l",
-      "branch": "claude/project-thread-q7y69l",
-      "shortSha": "339d81ab2b65",
-      "builtAt": "2026-12-09T19:37:52Z",
       "componentCount": 3
     },
     {
