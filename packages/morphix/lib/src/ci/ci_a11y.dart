@@ -354,7 +354,10 @@ String _md(String s) =>
     _clip(
           s
               .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
-              .replaceAll(RegExp('[​-‏‪-‮⁠-⁩﻿]'), ''),
+              .replaceAll(
+                RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'),
+                '',
+              ),
           200,
         )
         .replaceAll('|', r'\|')
