@@ -3,6 +3,10 @@ export const PT: Record<string, string> = {
   // Navegação e topo
   Review: 'Revisar',
   Catalog: 'Catálogo',
+  Graph: 'Grafo',
+  'Dependency graph (G)': 'Grafo de dependências (G)',
+  'Open the dependency graph': 'Abrir o grafo de dependências',
+  'Loading graph…': 'Carregando o grafo…',
   Share: 'Compartilhar',
   Demo: 'Demo',
   Navigate: 'Navegar',

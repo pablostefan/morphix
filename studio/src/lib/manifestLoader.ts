@@ -1,7 +1,11 @@
 import type {
   BranchesIndex,
   ComponentDiffStatus,
+  GraphEdge,
+  GraphNode,
   ManifestComponent,
+  MorphixGraph,
+  MorphixImpact,
   MorphixManifest,
   MorphixReview,
   UrlState,
@@ -167,6 +171,110 @@ export async function fetchReview(
     return null;
   }
   return parsed;
+}
+
+function previewFileUrl(
+  branchSlug: string,
+  version: string,
+  path: string,
+  overrideUrl?: string,
+): string {
+  const baseUrl = resolveBranchBaseUrl(branchSlug, overrideUrl);
+  const url = new URL(path, new URL(baseUrl, window.location.href));
+  if (version && version !== 'latest') {
+    url.searchParams.set('v', version);
+  }
+  return url.toString();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Validates and normalizes a parsed graph.json. Returns null when the file is not
+ * a schemaVersion 1 graph with a `nodes` array. Invalid nodes/edges are dropped,
+ * duplicate node ids keep the first entry and a missing `edges` means no edges.
+ */
+export function normalizeGraph(raw: unknown): MorphixGraph | null {
+  if (!isRecord(raw) || raw.schemaVersion !== 1 || !Array.isArray(raw.nodes)) {
+    return null;
+  }
+  const seen = new Set<string>();
+  const nodes: GraphNode[] = [];
+  for (const item of raw.nodes) {
+    if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue;
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    const node: GraphNode = {
+      id: item.id,
+      kind: typeof item.kind === 'string' ? item.kind : 'symbol',
+      name: typeof item.name === 'string' && item.name ? item.name : item.id,
+    };
+    if (typeof item.file === 'string') node.file = item.file;
+    if (typeof item.component === 'string') node.component = item.component;
+    if (typeof item.hash === 'string') node.hash = item.hash;
+    if (item.global === true) node.global = true;
+    nodes.push(node);
+  }
+  const edges: GraphEdge[] = [];
+  for (const item of Array.isArray(raw.edges) ? raw.edges : []) {
+    if (!isRecord(item) || typeof item.from !== 'string' || typeof item.to !== 'string') {
+      continue;
+    }
+    edges.push({
+      from: item.from,
+      to: item.to,
+      kind: typeof item.kind === 'string' ? item.kind : 'uses',
+      uncertain: item.uncertain === true,
+    });
+  }
+  return {
+    schemaVersion: 1,
+    sha: typeof raw.sha === 'string' ? raw.sha : undefined,
+    analyzer: typeof raw.analyzer === 'string' ? raw.analyzer : undefined,
+    package: typeof raw.package === 'string' ? raw.package : undefined,
+    errors: typeof raw.errors === 'number' ? raw.errors : undefined,
+    nodes,
+    edges,
+  };
+}
+
+/** `morphix-graph/graph.json` of a branch preview; null when absent (old preview, graph off) or invalid. */
+export async function fetchGraph(
+  branchSlug: string,
+  version: string,
+  overrideUrl?: string,
+): Promise<MorphixGraph | null> {
+  const parsed = await fetchJsonSafe<unknown>(
+    previewFileUrl(branchSlug, version, 'morphix-graph/graph.json', overrideUrl),
+  );
+  return normalizeGraph(parsed);
+}
+
+/** `morphix-graph/impact.json` of a PR preview; null when absent or invalid. Missing lists become empty. */
+export async function fetchImpact(
+  branchSlug: string,
+  version: string,
+  overrideUrl?: string,
+): Promise<MorphixImpact | null> {
+  const parsed = await fetchJsonSafe<unknown>(
+    previewFileUrl(branchSlug, version, 'morphix-graph/impact.json', overrideUrl),
+  );
+  if (!isRecord(parsed) || parsed.schemaVersion !== 1) return null;
+  const list = <T,>(value: unknown): T[] =>
+    Array.isArray(value) ? (value.filter(isRecord) as T[]) : [];
+  return {
+    schemaVersion: 1,
+    baseAvailable: typeof parsed.baseAvailable === 'boolean' ? parsed.baseAvailable : undefined,
+    maxDepth: typeof parsed.maxDepth === 'number' ? parsed.maxDepth : undefined,
+    changed: list(parsed.changed),
+    dependents: list(parsed.dependents),
+    globals: list(parsed.globals),
+    components: isRecord(parsed.components)
+      ? (parsed.components as MorphixImpact['components'])
+      : undefined,
+  };
 }
 
 export async function loadStudioData(
