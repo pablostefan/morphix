@@ -232,7 +232,7 @@ Set<String> _numbers(String s) => {
 /// time, not here (the JSON files keep the plain text).
 String cleanAiText(String s, int max) {
   var t = s
-      .replaceAll(RegExp(r'[\u0000-\u001f\u007f​-‏‪-‮]'), ' ')
+      .replaceAll(RegExp(r'[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]'), ' ')
       .replaceAll(RegExp(r'(?:https?|ftp)://\S+', caseSensitive: false), '')
       .replaceAll(RegExp(r'\bwww\.\S+', caseSensitive: false), '')
       .replaceAll(RegExp(r'\s+'), ' ')
