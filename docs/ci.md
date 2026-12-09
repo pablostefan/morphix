@@ -198,9 +198,11 @@ figma:
   enabled: false
 fuzz:
   enabled: false
+a11y:
+  enabled: false
 ```
 
-O `fuzz` renderiza cada story com valores-limite dos knobs num teste de widget gerado; veja [Fuzz de knobs](#fuzz-de-knobs) e o [plano](plans/knob-fuzz.md).
+O `a11y` lê as stories como o VoiceOver leria e compara com a Base; veja [Acessibilidade na PR](#acessibilidade-leitura-de-voiceover-morphix-a11y). O `fuzz` renderiza cada story com valores-limite dos knobs num teste de widget gerado; veja [Fuzz de knobs](#fuzz-de-knobs) e o [plano](plans/knob-fuzz.md).
 
 O grafo de impacto já roda na PR, como descrito abaixo. `ai.enabled: true` liga a explicação determinística do código: sem modelo, sem chave, e nada sai da máquina da CI. O Figma ainda só é lido. `dart run morphix doctor` avisa quando algum eixo está ligado. Valor inválido dá `MX-102`. Segredos nunca ficam no arquivo: só o nome da variável de ambiente.
 
@@ -724,6 +726,8 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 | MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
 | MX-901 | A leitura de VoiceOver (`morphix a11y`) falhou | Veja o log do teste; rode `flutter test test/morphix_a11y_test.dart` em `.dart_tool/morphix/catalog` |
+| MX-902 | A PR introduz problemas de VoiceOver (`a11y.gate: block`) | Corrija o achado citado, ou aplique a label de aprovação |
+| MX-903 | Leitura de VoiceOver da Base indisponível | Ligue o `a11y` na branch padrão para publicá-la; até lá nada bloqueia |
 
 `MX-305` e `MX-306` são avisos da publicação: viram nota no comentário (ou no resumo do job) e nunca mudam o status da PR nem derrubam o diff visual.
 
@@ -823,7 +827,7 @@ Com `fuzz.enabled: true`, o preview do Head também publica `morphix-fuzz/fuzz.j
 
 ## Acessibilidade: leitura de VoiceOver (`morphix a11y`)
 
-Fatia VO-1 do plano [pages-flows-a11y.md](plans/pages-flows-a11y.md). Roda localmente, sem PR e sem gate:
+Plano [pages-flows-a11y.md](plans/pages-flows-a11y.md). O comando roda localmente, sem PR e sem gate (VO-1):
 
 ```bash
 dart run morphix a11y [--component ds_button] [--text-scale 2] [--lang pt|en] [--fail-on-findings]
@@ -843,3 +847,20 @@ Cada story é renderizada com semântica ligada, em Light, com texto 1x e 2x ("L
 | `nothing_read` | a story não expõe nenhum elemento acessível |
 
 O relatório completo vai para `.morphix/a11y.json`. **É uma simulação** a partir da árvore semântica do Flutter: não cobre gestos, rotor, verbosidade de dicas nem anúncios, e não substitui testar com o VoiceOver em um aparelho.
+
+### Na PR (VO-2)
+
+Com `a11y.enabled: true`, o `morphix ci` faz o mesmo para os componentes alterados da PR e **compara com a leitura da Base**:
+
+```yaml
+a11y:
+  enabled: true
+  gate: warn        # warn | block
+  scope: changed    # changed | all
+```
+
+- A leitura do Head vai publicada em `morphix-a11y/a11y.json`, junto com o preview. A leitura da Base é a que a branch padrão publicou, então **ligue o `a11y` na branch padrão primeiro**. Sem ela, a PR mostra todos os achados do Head e a nota `MX-903`, e nada bloqueia.
+- O comentário ganha o bloco **VoiceOver**: tabela dos achados que a PR **introduz** (ausentes na Base) e o diff do roteiro de leitura ("- Pagar, botão / + botão"). Um achado antigo não aparece nem bloqueia; a identidade do achado é o tipo mais o rótulo e o papel dos elementos, então mover um elemento não o torna novo.
+- `gate: warn` só informa. `gate: block` barra a PR com `MX-902` quando ela introduz achados, e a aprovação normal (label ou `/morphix approve`) a libera.
+- `morphix-review.json` ganha `axes.a11y` (`findings`, `newFindings`, `readingChanges`, `components`, `baseAvailable`, `blocking`) e `components.<id>.a11y`. Os campos são opcionais e o `schemaVersion` continua 1.
+- Se a leitura falhar, vira a nota `MX-901` e nunca derruba o diff visual.

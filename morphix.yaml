@@ -21,3 +21,7 @@ graph:
 # Explicação determinística do código na PR (fase A0): sem modelo nem chave.
 ai:
   enabled: true
+
+# Leitura de VoiceOver (plano de páginas, fluxos e acessibilidade, VO-2).
+a11y:
+  enabled: true
