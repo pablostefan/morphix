@@ -1359,7 +1359,7 @@ void main() {
       expect(reply, contains('@​user'));
       expect(reply, isNot(contains('@user')));
       expect(reply, contains(r'\<img src=x\>'));
-      expect(reply, isNot(contains('<img')));
+      expect(reply, isNot(contains(RegExp(r'(?<!\\)<img'))));
       expect(reply, contains(r'\<b\>this\<\/b\>'.replaceAll(r'\/', '/')));
       expect(reply, isNot(contains('@team')));
     });
@@ -1380,7 +1380,7 @@ void main() {
       final card = lines.firstWhere((l) => l.contains('`ds_card`'));
       expect(button, isNot(contains('_(deterministic)_')));
       expect(card, endsWith('_(deterministic)_'));
-      expect(card, contains('Padding changed in ds_card'));
+      expect(card, contains(r'Padding changed in ds\_card'));
     });
 
     test('the footer has the provider, tokens and the discarded count', () {

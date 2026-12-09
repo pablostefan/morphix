@@ -42,6 +42,7 @@ class PublishedPreview {
     if (head.isEmpty ||
         siteUri == null ||
         siteUri.scheme != 'https' ||
+        head.startsWith('.') ||
         !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(head)) {
       return null;
     }
