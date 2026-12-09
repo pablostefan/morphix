@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "baseAvailable": true,
+  "maxDepth": 3,
+  "changed": [
+    {
+      "id": "package:morphix_design_system/src/widgets/actions/ds_button.dart#DsButton",
+      "name": "DsButton",
+      "kind": "widget",
+      "change": "modified",
+      "file": "lib/src/widgets/actions/ds_button.dart",
+      "component": "ds_button"
+    }
+  ],
+  "dependents": [
+    {
+      "id": "package:morphix_design_system/src/widgets/ds_button_stories.dart#dsButtonLongLabel",
+      "name": "dsButtonLongLabel",
+      "kind": "story",
+      "component": "ds_button",
+      "depth": 1,
+      "path": [
+        "dsButtonLongLabel",
+        "DsButton"
+      ],
+      "via": [
+        "package:morphix_design_system/src/widgets/actions/ds_button.dart#DsButton"
+      ],
+      "uncertain": false
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/surfaces/ds_card.dart#DsCard",
+      "name": "DsCard",
+      "kind": "widget",
+      "component": "ds_card",
+      "depth": 1,
+      "path": [
+        "DsCard",
+        "DsButton"
+      ],
+      "via": [
+        "package:morphix_design_system/src/widgets/actions/ds_button.dart#DsButton"
+      ],
+      "uncertain": false
+    }
+  ],
+  "globals": [],
+  "components": {
+    "ds_button": {
+      "role": "changed",
+      "via": [],
+      "path": [
+        "DsButton"
+      ],
+      "depth": 0
+    },
+    "ds_card": {
+      "role": "dependent",
+      "via": [
+        "ds_button"
+      ],
+      "path": [
+        "DsCard",
+        "DsButton"
+      ],
+      "depth": 1
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "sha": "732bf52e4ffaa23f34be169c3dcd5d790866c065",
+  "baseSha": "4f6cc5e4b7a84203cfa9acceccbd6477806d0225",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 2,
+      "changedStories": 9,
+      "totalStories": 15,
+      "maxPercent": 24.8
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 1,
+      "dependents": 1,
+      "global": false,
+      "baseAvailable": true,
+      "visuallyConfirmed": 2,
+      "visuallySame": 0,
+      "unverified": 0,
+      "unexpected": 0
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 2
+    },
+    "a11y": {
+      "enabled": true,
+      "findings": 27,
+      "newFindings": 27,
+      "readingChanges": 20,
+      "components": 2,
+      "baseAvailable": true,
+      "blocking": 0
+    }
+  },
+  "components": {
+    "ds_button": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 24.8
+      },
+      "impact": {
+        "role": "changed",
+        "via": [],
+        "path": [
+          "DsButton"
+        ],
+        "depth": 0,
+        "dependents": [
+          "ds_card"
+        ],
+        "visual": "changed"
+      },
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "minimumSize added: const Size(0, 30) in ds_button.dart:59 (+3 more)",
+        "reasons": [
+          "literal_explains"
+        ]
+      },
+      "figma": null,
+      "a11y": {
+        "findings": 21,
+        "newFindings": 21,
+        "readingChanges": 14,
+        "headline": "The label \"Botão Continuar\" repeats the role: VoiceOver already says it after the label."
+      }
+    },
+    "ds_card": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 7.82
+      },
+      "impact": {
+        "role": "dependent",
+        "via": [
+          "ds_button"
+        ],
+        "path": [
+          "DsCard",
+          "DsButton"
+        ],
+        "depth": 1,
+        "visual": "changed"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "cause_outside_evidence"
+        ]
+      },
+      "figma": null,
+      "a11y": {
+        "findings": 6,
+        "newFindings": 6,
+        "readingChanges": 6,
+        "headline": "The label \"Resumo do pedido\nBotão Continuar\" repeats the role: VoiceOver already says it after the label."
+      }
+    },
+    "ds_badge": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    }
+  }
+}
