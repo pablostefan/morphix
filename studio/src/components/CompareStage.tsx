@@ -46,6 +46,7 @@ interface CompareStageProps {
     knobs: KnobDescriptor[],
   ) => void;
   onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
+  onInvalidKnobs?: (message: string, revertKnobs?: KnobValues) => void;
   onBaseKnobsDiscovered?: (
     componentId: string,
     storyId: string,
@@ -110,6 +111,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   blinkShowHead,
   knobValues,
   onKnobsDiscovered,
+  onInvalidKnobs,
   onBaseKnobsDiscovered,
   onBrandsDiscovered,
   onToggleBlink,
@@ -293,6 +295,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             : undefined
         }
         onBrandsDiscovered={reportMetadata ? onBrandsDiscovered : undefined}
+        onInvalidKnobs={reportMetadata ? onInvalidKnobs : undefined}
         onContentSize={(w, h) => reportContentSize(role, w, h)}
         onRetry={onRetryFrames}
       />
@@ -928,6 +931,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                         onKnobsDiscovered(component.id, effectiveStoryId, knobs)
                       }
                       onBrandsDiscovered={onBrandsDiscovered}
+                      onInvalidKnobs={onInvalidKnobs}
                       onContentSize={(w, h) => reportContentSize('head', w, h)}
                       onRetry={onRetryFrames}
                     />

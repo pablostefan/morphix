@@ -215,7 +215,10 @@ Isso gera as stories **Primary**, **Secondary** e **Danger** (uma por valor do e
 | `auto` | `true` | Gera stories a partir do construtor. |
 | `playground` | `true` | Gera a story `Playground` com knobs. |
 | `maxBoolStories` | `3` | Quantos parâmetros `bool` ganham story própria. |
+| `skipStories` | `[]` | Nomes de stories geradas a descartar (ex.: `['Disabled']`). |
 | `id`, `title`, `description`, `category`, `tags`, `figmaUrl`, `defaultDark` | derivados | Sobrescrevem o que o Morphix deduz. |
+
+**E os `assert`s do construtor?** O Morphix respeita eles. No Studio, se um knob levar a uma combinação que viola um `assert`, a mudança é recusada, o knob volta ao último valor válido e aparece a mensagem do assert (sem tela vermelha). Na CI, o build web é release (sem `assert`s), então o `morphix ci` roda antes um teste em debug que constrói cada story; as que violam um `assert` ficam fora do preview e do diff, e o comentário da PR lista elas (MX-206). Para silenciar uma story gerada, use `skipStories`.
 
 Para uma story que não dá para gerar, escreva uma função com `@Story` em qualquer arquivo que o catálogo escaneia:
 

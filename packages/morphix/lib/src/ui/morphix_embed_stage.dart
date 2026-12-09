@@ -41,6 +41,8 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
       const <MorphixKnobDescriptor>[];
   String _lastKnobsSchemaSignature = '';
   Size? _contentSize;
+  String? _invalidMessage;
+  Map<String, dynamic>? _lastInvalidRevert;
 
   @override
   void initState() {
@@ -134,6 +136,10 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     final componentOrStoryChanged =
         nextComponentId != _state.componentId ||
         resolvedStoryId != _state.storyId;
+    if (componentOrStoryChanged) {
+      _invalidMessage = null;
+      _lastInvalidRevert = null;
+    }
 
     Map<String, dynamic> nextKnobValues;
     final rawKnobs = message['knobs'];
@@ -192,6 +198,20 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     }
   }
 
+  void _onInvalidKnobs(String? message, Map<String, dynamic>? revertTo) {
+    if (!mounted) {
+      return;
+    }
+    // Keep the stage on the last valid values; the Studio reverts its knob
+    // and shows the message (it is part of the next ready message).
+    if (message != null && revertTo != null) {
+      setState(() => _state = _state.copyWith(knobValues: revertTo));
+    }
+    _invalidMessage = message;
+    _lastInvalidRevert = revertTo;
+    _sendReady();
+  }
+
   void _onContentSize(Size size) {
     final rounded = Size(
       size.width.roundToDouble(),
@@ -229,6 +249,11 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
       'brand': ?resolvedBrand,
       'brands': widget.themePresets.map((p) => p.toJson()).toList(),
       'knobs': _discoveredKnobs.map((k) => k.toJson()).toList(),
+      if (_invalidMessage != null)
+        'invalid': <String, dynamic>{
+          'message': _invalidMessage,
+          'revertKnobs': ?_lastInvalidRevert,
+        },
       if (_contentSize != null && !isAllStories) ...<String, dynamic>{
         'contentWidth': _contentSize!.width,
         'contentHeight': _contentSize!.height,
@@ -260,6 +285,7 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
         themePresets: widget.themePresets,
         onKnobsDiscovered: _onKnobsDiscovered,
         onContentSize: _onContentSize,
+        onInvalidKnobs: _onInvalidKnobs,
       ),
     );
   }

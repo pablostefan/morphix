@@ -34,6 +34,7 @@ interface CatalogStageProps {
   onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
   onEffectiveZoomChange: (zoom: number) => void;
   onSelectStory: (storyId: string) => void;
+  onInvalidKnobs?: (message: string, revertKnobs?: KnobValues) => void;
   onCompareWithOtherBranch: () => void;
   onCopyText: (text: string, label: string) => void;
   onRetryFrames: () => void;
@@ -47,6 +48,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   isStandaloneDemo,
   knobValues,
   onKnobsDiscovered,
+  onInvalidKnobs,
   onBrandsDiscovered,
   onEffectiveZoomChange,
   onSelectStory,
@@ -224,6 +226,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
                 onKnobsDiscovered(component.id, effectiveStoryId, knobs)
               }
               onBrandsDiscovered={onBrandsDiscovered}
+              onInvalidKnobs={onInvalidKnobs}
               onContentSize={(w, h) => reportContentSize('catalog', w, h)}
               onRetry={onRetryFrames}
             />

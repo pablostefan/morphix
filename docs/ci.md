@@ -699,6 +699,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-203 | O build da Base falhou | A branch principal precisa compilar sozinha |
 | MX-204 | O runner de diff falhou | Node.js 20+ e download do Chromium |
 | MX-205 | Comando obrigatório não instalado | Instale o comando citado ou use o template da sua CI |
+| MX-206 | Stories que falham um `assert` do construtor | Ficam fora do preview e do diff. Corrija os valores em `@Morphix(args: ...)` ou use `skipStories` |
 | MX-251 | O fuzz de knobs falhou ou não terminou | Veja o log da etapa do fuzz; o diff visual rodou normalmente. Para repetir, `flutter test test/morphix_knob_fuzz_test.dart` em `.dart_tool/morphix/catalog` |
 | MX-252 | O fuzz de knobs achou problemas de layout com `fuzz.gate: block` | Corrija o overflow ou erro citado, ou aprove com a label `diff.approval_label`; com `fuzz.gate: warn` o achado só é reportado |
 | MX-253 | O fuzz de knobs atingiu o limite; o resultado é parcial | Aumente `fuzz.max_stories`, `fuzz.max_cases` ou `fuzz.timeout_seconds`, ou mantenha `fuzz.scope: changed` |

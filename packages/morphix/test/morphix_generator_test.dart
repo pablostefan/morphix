@@ -216,6 +216,24 @@ Widget infoCardDefault() => const SizedBox();
       expect(card.stories.map((s) => s.id), ['default']);
     });
 
+    test('skipStories drops the named generated stories', () {
+      File(
+        '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',
+      ).writeAsStringSync(
+        _buttonSource.replaceFirst(
+          "args: {'label': 'Continuar'},",
+          "args: {'label': 'Continuar'}, skipStories: ['Disabled', 'Danger'],",
+        ),
+      );
+      final ids = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      ).components.single.stories.map((s) => s.id);
+      expect(ids, isNot(contains('disabled')));
+      expect(ids, isNot(contains('danger')));
+      expect(ids, contains('primary'));
+    });
+
     test('fills required params it understands and limits bool stories', () {
       File('${tempDir.path}/lib/src/widgets/chip.dart').writeAsStringSync('''
 enum Size { small, large }

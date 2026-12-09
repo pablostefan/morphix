@@ -122,6 +122,23 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
     });
   }
 
+  void _onInvalidKnobs(String? message, Map<String, dynamic>? revertTo) {
+    if (!mounted || message == null) {
+      return;
+    }
+    if (revertTo != null) {
+      setState(() => _state = _state.copyWith(knobValues: revertTo));
+    }
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Combinação inválida: $message'),
+          duration: const Duration(seconds: 4),
+        ),
+      );
+  }
+
   void _updateKnobValue(String id, dynamic value) {
     final nextValues = Map<String, dynamic>.from(_state.knobValues);
     nextValues[id] = value;
@@ -458,6 +475,7 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                           darkTheme: widget.darkTheme,
                           themePresets: widget.themePresets,
                           onKnobsDiscovered: _onKnobsDiscovered,
+                          onInvalidKnobs: _onInvalidKnobs,
                         ),
                       ),
                     )
@@ -498,6 +516,7 @@ class _MorphixLocalCatalogState extends State<MorphixLocalCatalog> {
                                     darkTheme: widget.darkTheme,
                                     themePresets: widget.themePresets,
                                     onKnobsDiscovered: _onKnobsDiscovered,
+                                    onInvalidKnobs: _onInvalidKnobs,
                                   ),
                                 ),
                               ),

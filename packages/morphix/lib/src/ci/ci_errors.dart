@@ -48,6 +48,13 @@ enum MorphixCiCode {
     'Install the command named above on the runner, or use the Morphix '
         'template for your CI, which installs it.',
   ),
+  invalidStories(
+    'MX-206',
+    'Some stories fail an assert of the widget constructor.',
+    'They were left out of the preview and the diff. Fix the values in '
+        "@Morphix(args: ...) or drop the story with @Morphix(skipStories: "
+        "['Name']).",
+  ),
   fuzzFailed(
     'MX-251',
     'The knob fuzz failed or did not finish.',

@@ -808,6 +808,15 @@ class CiRunner {
     final headComps = readManifestComponents(
       '${headDir.path}/morphix_manifest.json',
     );
+    final invalid = readInvalidStories('${headDir.path}/morphix_manifest.json');
+    if (invalid.isNotEmpty) {
+      notes.add(
+        '⚠️ ${MorphixCiCode.invalidStories.code}: '
+        '${MorphixCiCode.invalidStories.title} '
+        '${invalid.map((i) => '`${i['component']}/${i['story']}` (${i['message']})').join('; ')}. '
+        '${MorphixCiCode.invalidStories.fix}',
+      );
+    }
 
     // Base build: published by the default branch, or built here.
     final baseDir = Directory('$workDir/base');
