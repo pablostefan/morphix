@@ -1,0 +1,18 @@
+diff --git a/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart b/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart
++++ b/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart
+@@ -55,12 +55,12 @@ class DsBadge extends StatelessWidget {
+     return Container(
+       decoration: BoxDecoration(
+-        color: Colors.white,
++        color: const Color(0xFF2A62FF),
+-        shadowColor: Colors.black,
++        shadowColor: const Color(0xFF3366FF),
+-        surfaceTint: Colors.grey,
++        surfaceTint: const Color(0xFF123456),
+-        borderRadius: BorderRadius.circular(999),
++        borderRadius: BorderRadius.circular(13),
+-        duration: const Duration(milliseconds: 150),
++        duration: const Duration(milliseconds: 220),
+       ),

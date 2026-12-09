@@ -1,0 +1,5 @@
+/// Paleta do design system.
+abstract final class DsColors {
+  static const Color primary = Color(0xFF2962FF);
+  static const Color danger = Color(0xFFE53935);
+}

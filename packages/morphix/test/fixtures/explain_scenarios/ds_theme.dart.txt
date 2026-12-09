@@ -1,0 +1,3 @@
+ThemeData light() => ThemeData(
+  colorScheme: const ColorScheme.light(primary: Color(0xFF00897B)),
+);
