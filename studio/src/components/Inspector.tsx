@@ -8,6 +8,7 @@ import {
   type KnobDescriptor,
   type KnobValue,
   type KnobValues,
+  type MorphixReview,
   type StageTheme,
   type StudioView,
   type VisualDiffReport,
@@ -15,9 +16,11 @@ import {
 } from '../types/morphix';
 import { formatPercent } from '../lib/format';
 import { FigmaSpecPanel } from './FigmaSpecPanel';
+import { ImpactPanel } from './ImpactPanel';
 import { KnobsPanel } from './KnobsPanel';
+import { impactPanelModel } from '../lib/impactView';
 
-export type InspectorTab = 'props' | 'changes' | 'figma';
+export type InspectorTab = 'props' | 'changes' | 'impact' | 'figma';
 
 interface InspectorProps {
   view: StudioView;
@@ -29,6 +32,9 @@ interface InspectorProps {
   knobs: KnobDescriptor[];
   baseKnobIds?: string[] | null;
   knobValues: KnobValues;
+  review: MorphixReview | null;
+  titles: Record<string, string>;
+  onSelectComponent?: (id: string) => void;
   onChangeTab: (tab: InspectorTab) => void;
   onKnobChange: (id: string, value: KnobValue) => void;
   onKnobsReset: () => void;
@@ -57,6 +63,9 @@ export const Inspector: React.FC<InspectorProps> = ({
   knobs,
   baseKnobIds,
   knobValues,
+  review,
+  titles,
+  onSelectComponent,
   onChangeTab,
   onKnobChange,
   onKnobsReset,
@@ -65,11 +74,13 @@ export const Inspector: React.FC<InspectorProps> = ({
   const t = useT();
   const component = entry?.component ?? null;
   const hasFigma = isSafeFigmaUrl(component?.figmaUrl);
+  const impactModel = component ? impactPanelModel(review, component.id, titles) : null;
   const tabs: Array<{ id: InspectorTab; label: string }> = [
     { id: 'props', label: t('Props') },
     ...(view === 'compare'
       ? [{ id: 'changes' as const, label: t('Changes') }]
       : []),
+    ...(impactModel ? [{ id: 'impact' as const, label: t('Impact') }] : []),
     { id: 'figma', label: t('Figma') },
   ];
   const activeTab = tabs.some((x) => x.id === tab) ? tab : 'props';
@@ -237,6 +248,10 @@ export const Inspector: React.FC<InspectorProps> = ({
               </div>
             )}
           </div>
+        )}
+
+        {activeTab === 'impact' && impactModel && (
+          <ImpactPanel model={impactModel} onSelectComponent={onSelectComponent} />
         )}
 
         {activeTab === 'figma' &&

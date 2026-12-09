@@ -1,6 +1,6 @@
 # Grafo de impacto
 
-**Estado:** G0 feito (dartograph no-go). G1 implementado, pendente de validação em PR. G1.5 implementado, pendente de validação em PR (próximo: G2; para a IA, o próximo é A0). Auditado contra o código em 08/12/2026.
+**Estado:** G0 feito (dartograph no-go). G1 e G1.5 implementados, pendentes de validação em PR. G2 implementado em 09/12/2026 (runner, cruzamento, Mermaid, Studio, `doctor`, docs), pendente de validação em PR (aceite no playground com mais de 40 stories). Para a IA, o próximo é A0. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0).
 **Alimenta:** [ai-pr-context.md](ai-pr-context.md) (causa da mudança e arquivos do diff).
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw).
@@ -133,9 +133,10 @@ graph:
       path: apps/checkout     # monorepo: caminho relativo
 diff:
   scope: affected         # NOVO valor: auto | changed | all | affected
+  affected_on_global: all # G2: all (padrão) | readers
 ```
 
-- `scope: affected` só é aceito com `graph.enabled: true`; sem grafo, `doctor` avisa e o CI cai para `auto` com nota `MX-801`.
+- `scope: affected` só é aceito com `graph.enabled: true`; sem grafo (desligado ou falho), `doctor` avisa e o CI cai para `auto` com nota `MX-803` (o plano dizia `MX-801`; `MX-801` continua sendo a nota da falha da análise, quando é o caso).
 - Recomendação: `affected` nas PRs e `all` no job agendado da branch padrão (o mesmo job que hoje roda o `prune`), como rede de segurança.
 
 ### `morphix-graph/graph.json` (publicado com o preview)
@@ -226,7 +227,7 @@ Saída de `impact` (`impact.json`; o resumo vai para `morphix-review.json`). Des
 | `packages/morphix/lib/src/ci/ci_graph.dart` (novo) | Gera `.dart_tool/morphix/graph/pubspec.yaml` apontando para `morphix_graph` (mesmo ref do CLI), roda `dart pub get` e `dart run`, lê o resultado. Cache por hash de `pubspec.lock` + arquivos `.dart`. |
 | `packages/morphix/lib/src/ci/ci_config.dart` | `GraphConfig` (`max_depth`, `globals`, `comment_mermaid`, `consumers`); valor `affected` em `diff.scope` |
 | `packages/morphix/lib/src/ci/ci_command.dart` | Em `_review()`: depois de `gitChangedFiles`, chamar o grafo; somar dependentes aos `ids` passados ao runner quando `scope: affected`; passar `--direct-components` (alterados + dependentes estruturais) ao runner |
-| `packages/morphix/lib/src/ci/ci_diff.dart` | Função `crossImpact(structural, visualReport)` que produz `visual: changed/same/unverified/unexpected` |
+| `packages/morphix/lib/src/ci/ci_cross.dart` (novo no G2; o plano previa `ci_diff.dart`) | `crossImpact(impact, report)` que produz `visual: changed/same/unverified/unexpected`, `impactRoleOf`, `planAffectedScope` |
 | `packages/morphix/lib/src/ci/ci_impact.dart` (novo) | Modelo `GraphImpact` que lê o `impact.json` da ferramenta (sem importar `morphix_graph`), bloco `<details>` "Impacto" do comentário e o diagrama Mermaid (G2) |
 | `tools/visual-diff/src/pixel-diff.mjs` | `resolveTargetComponentIds` aceita `scope: 'affected'` (usa só a lista recebida, sem corte alfabético) |
 | `tools/visual-diff/src/run-diff.mjs` | Novo argumento `--direct-components`: dependentes estruturais usam `min-diff-percent` em vez do limiar indireto |
@@ -307,6 +308,29 @@ Detalhes fixados na implementação do G1.5:
 - Aba Impact e selo no Studio.
 - **Aceite:** no playground com mais de 40 stories (duplicar stories de teste se preciso), uma mudança em `DsSpacing` compara exatamente os componentes que usam o token, em menos tempo que `scope: all`, e o comentário separa "afetado visualmente" de "sem mudança".
 - **Testes:** `tools/visual-diff/test/pixel-diff.test.mjs` para `affected`; snapshot do Mermaid; vitest para `ImpactPanel`.
+
+Detalhes fixados na implementação do G2 (09/12/2026):
+
+- **Runner** (`tools/visual-diff/src/pixel-diff.mjs`, `run-diff.mjs`): `--scope affected` e `--direct-components a,b,c`. Com `affected`, compara exatamente `--components` (alterados no git) + `--direct-components` + componentes adicionados ou removidos, sem teto de stories e sem corte alfabético; lista vazia é válida (nada a comparar). `--direct-components` usa `min-diff-percent` (0,01%) em vez do limiar indireto (0,15%) em qualquer escopo; em `auto` acima de 40 stories ele também entra na lista alvo, então o corte alfabético só sobra sem grafo. `changed` ignora a lista (só o git). O `report.json` ganha `scope` (aditivo). Testes: `tools/visual-diff/test/affected-scope.test.mjs`.
+- **CLI** (`ci_cross.dart`, `ci_command.dart`, `_diffTargets`): a lista direta é o conjunto de impacto (`changed`, `dependent`, `global` de `impact.components`, mais os leitores de `globals[]`) somado aos alterados no git; vai ao runner sempre que o grafo rodou. Sem grafo, a linha de comando do runner é a de antes do G2.
+- **Mudança global com `scope: affected`:** compara **todos** os componentes (`all`), porque o tema chega pelo `MaterialApp` a widgets que nunca chamam `Theme.of` (estilo de texto padrão, cores do Material). Configurável: `diff.affected_on_global: readers` compara só os leitores que o grafo liga ao global. Mesma linha do TurboSnap e do Nx para arquivos globais.
+- **Arquivo que o grafo não vê:** com `affected`, se a PR muda `pubspec.yaml`/`pubspec.lock` ou um arquivo não Dart do pacote (imagem, fonte, JSON lido em runtime, `morphix.yaml`), compara `all`. Não contam documentação (`*.md`, `*.txt`, `LICENSE`), dotfiles, `analysis_options.yaml` e as pastas `test/`, `integration_test/`, `test_driver/`, `doc/`, `docs/`, `.github/`, `build/`, `.dart_tool/` (`isGraphBlindFile`). Arquivos fora do pacote analisado (outro pacote do monorepo via `path:`) não são vistos: o job agendado com `scope: all` é a rede de segurança.
+- **Cruzamento** (`crossImpact`, `ci_cross.dart`), só quando o diff visual rodou:
+
+| Situação | `visual` |
+| --- | --- |
+| No conjunto de impacto e status `changed`, `added` ou `removed` no `report.json` | `changed` |
+| No conjunto de impacto, status `unchanged` com pelo menos uma story | `same` |
+| No conjunto de impacto, fora do relatório (escopo, corte) ou sem story | `unverified` |
+| Fora do conjunto de impacto e status `changed` | `unexpected` ("mudança sem aresta") |
+| Fora do conjunto de impacto e `added`/`removed` | sem `impact` (a adição/remoção explica os pixels) |
+
+- **Uma regra de pertinência só:** `impactRoleOf` decide se um componente está no conjunto de impacto e é usada pelo cruzamento e pela triagem do A0.5 (`ci_explain.dart`). Assim `unexpected_pixels` da triagem implica `visual: unexpected`; o contrário não vale quando a triagem acha código real nos arquivos do próprio componente (ex.: só diretivas mudaram e nenhuma declaração mudou de hash): o cruzamento diz "sem aresta", a triagem cita o literal. Os dois sinais se completam, não se contradizem.
+- **`morphix-review.json`:** `components.<id>.impact.visual`; componentes `unexpected` ganham `{"role": "none", "via": [], "path": [], "depth": 0, "visual": "unexpected"}`; leitores de global sem entrada ganham `role: global`. `axes.impact` ganha `visuallyConfirmed`, `visuallySame`, `unverified`, `unexpected` (contados sobre o conjunto de impacto inteiro). Tudo aditivo, `schemaVersion` 1.
+- **Bloco "Impacto" do comentário:** sem cruzamento e sem Mermaid é byte a byte o do G1. Com cruzamento: resumo `Impact (N dependents, K with pixel changes, U without a graph edge)`; primeira linha "**Pixels changed without a graph edge:**" (o sinal mais forte de regressão); depois globais (com "K with pixel changes"), "Changed:", e os dependentes em "**Visually affected (n):**", "**No visual change (n):**", "**Not compared (n):**"; dependente incerto cujo pixel mudou sobe para "Visually affected" (o pixel confirma a aresta), o resto dos incertos continua recolhido.
+- **Mermaid** (`buildImpactMermaid`, `ci_impact.dart`): `graph.comment_mermaid` `auto` (GitHub e GitLab), `always`, `never`. No máximo 15 nós contando o nó "+K more"; prioridade: alterados e causas (borda grossa), mudanças sem aresta (vermelho tracejado), dependentes com pixel alterado (vermelho), globais, outros dependentes (cinza = sem mudança, tracejado = não comparado). Arestas da causa para o dependente, pontilhadas quando incertas. Ids gerados (`n0`...); rótulos com no máximo 40 caracteres e todo caractere fora de `[A-Za-z0-9 _.,:/()+-]` vira entidade numérica (`#60;`), então título nenhum fecha o rótulo, injeta comando ou fecha o bloco de código. O diagrama fica no topo do bloco e é a primeira coisa a sair quando o orçamento da F0 aperta.
+- **Studio:** `studio/src/lib/impactView.ts` (`impactPanelModel` para a aba Impact do Inspector, `impactBadge` para o selo da sidebar, `visualTone`), `ImpactPanel.tsx` (aba Impact), selo na `ComponentSidebar`, textos em `pt.ts`; `ImpactRole` aceita `none`; o overlay da página Graph leva `visual: unexpected` aos nós sem mudar o status de PR deles.
+- **Feito também:** casos de borda do runner (`affected-scope.test.mjs`, `cli-args.test.mjs`), `doctor` (`diff_scope` avisa `scope: affected` sem grafo; `affected_on_global` inválido é MX-102 do parser), UI do Studio e `docs/ci.md`. Aceite do plano (playground com mais de 40 stories) continua pendente de validação em PR.
 
 ### G3. Apps consumidores (depende da pergunta 3)
 

@@ -11,6 +11,7 @@ import 'dart:io';
 
 import '../generator/morphix_hidden_catalog.dart';
 import 'ci_assets.dart';
+import 'ci_cross.dart';
 import 'ci_errors.dart';
 import 'ci_impact.dart';
 import 'ci_process.dart';
@@ -340,28 +341,60 @@ String _normalize(String path) {
   return real.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
 }
 
-/// The `axes.impact` summary of `morphix-review.json`.
-ReviewAxis impactReviewAxis(GraphImpact impact) => ReviewAxis(
-  enabled: true,
-  data: {
-    'changed': impact.changed.length,
-    'dependents': impact.dependentComponents.length,
-    'global': impact.hasGlobal,
-    'baseAvailable': impact.baseAvailable,
-  },
-);
+/// The `axes.impact` summary of `morphix-review.json`. With [cross] (G2)
+/// it also counts, over the impact set, the components whose pixels
+/// changed (`visuallyConfirmed`), did not change (`visuallySame`) or were
+/// not compared (`unverified`), and the changes without a graph edge
+/// (`unexpected`).
+ReviewAxis impactReviewAxis(GraphImpact impact, {ImpactCross? cross}) =>
+    ReviewAxis(
+      enabled: true,
+      data: {
+        'changed': impact.changed.length,
+        'dependents': impact.dependentComponents.length,
+        'global': impact.hasGlobal,
+        'baseAvailable': impact.baseAvailable,
+        if (cross != null) ...{
+          'visuallyConfirmed': cross.count(ImpactVisuals.changed),
+          'visuallySame': cross.count(ImpactVisuals.same),
+          'unverified': cross.count(ImpactVisuals.unverified),
+          'unexpected': cross.count(ImpactVisuals.unexpected),
+        },
+      },
+    );
 
 /// The `components.<id>.impact` sub-objects of `morphix-review.json`. A
-/// `changed` component also lists the components that depend on it.
-Map<String, Map<String, Object?>> impactReviewComponents(GraphImpact impact) =>
-    {
-      for (final e in impact.components.entries)
-        e.key: {
-          ...e.value.toReviewJson(),
-          if (e.value.role == ImpactRoles.changed)
-            'dependents': [
-              for (final o in impact.components.entries)
-                if (o.key != e.key && o.value.via.contains(e.key)) o.key,
-            ]..sort(),
-        },
-    };
+/// `changed` component also lists the components that depend on it. With
+/// [cross] (G2) each one gets `visual`, global readers missing from
+/// `components` get a `global` entry, and every change without a graph
+/// edge gets `{role: none, visual: unexpected}`.
+Map<String, Map<String, Object?>> impactReviewComponents(
+  GraphImpact impact, {
+  ImpactCross? cross,
+}) {
+  final out = <String, Map<String, Object?>>{
+    for (final e in impact.components.entries)
+      e.key: {
+        ...e.value.toReviewJson(),
+        if (e.value.role == ImpactRoles.changed)
+          'dependents': [
+            for (final o in impact.components.entries)
+              if (o.key != e.key && o.value.via.contains(e.key)) o.key,
+          ]..sort(),
+      },
+  };
+  if (cross == null) return out;
+  for (final e in cross.visual.entries) {
+    final entry = out[e.key] ??= e.value == ImpactVisuals.unexpected
+        ? const ImpactComponent(role: ImpactRoles.none).toReviewJson()
+        : ImpactComponent(
+            role: ImpactRoles.global,
+            via: [
+              for (final g in impact.globals)
+                if (g.components.contains(e.key)) g.name,
+            ],
+          ).toReviewJson();
+    entry['visual'] = e.value;
+  }
+  return out;
+}

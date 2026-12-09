@@ -23,6 +23,7 @@ void main() {
       expect(MorphixCiCode.aiOutputInvalid.code, 'MX-703');
       expect(MorphixCiCode.graphFailed.code, 'MX-801');
       expect(MorphixCiCode.graphBaseUnavailable.code, 'MX-802');
+      expect(MorphixCiCode.affectedScopeFallback.code, 'MX-803');
     });
 
     test('error message starts with the code', () {

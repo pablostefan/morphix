@@ -10,6 +10,7 @@ import 'ci_errors.dart';
 import 'ci_explain.dart';
 import 'ci_feedback.dart';
 import 'ci_graph.dart';
+import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
@@ -243,7 +244,7 @@ class CiRunner {
     required Directory headDir,
     required Directory baseDir,
     required bool hasBase,
-    required List<String> files,
+    required List<String> packageFiles,
     required Set<String> componentIds,
     required List<String> notes,
   }) async {
@@ -262,23 +263,11 @@ class CiRunner {
         logWarn(e.toString());
         notes.add('${e.message} ${e.code.fix}');
       }
-      var changed = const <String>[];
-      if (files.isNotEmpty) {
-        final repoRoot = runCapture('git', [
-          'rev-parse',
-          '--show-toplevel',
-        ], workingDirectory: config.rootDir);
-        changed = packageRelativePaths(
-          files,
-          repoRoot: repoRoot ?? config.rootDir,
-          packageRoot: config.commandDir,
-        );
-      }
       final impact = await computeGraphImpact(
         tool,
         headGraph: headGraph,
         baseGraph: hasBaseGraph ? baseFile : null,
-        changedFiles: changed,
+        changedFiles: packageFiles,
         maxDepth: config.graph.maxDepth,
         globals: config.graph.globals,
         outFile: publishedImpactPath(headDir.path),
@@ -379,6 +368,68 @@ class CiRunner {
       notes.add('${err.message} ${err.code.fix}');
       return null;
     }
+  }
+
+  /// [files] (repo-relative) made relative to the analyzed package, the
+  /// paths the graph tool and `scope: affected` work with.
+  List<String> _packageFiles(List<String> files) {
+    if (files.isEmpty) return const [];
+    final repoRoot = runCapture('git', [
+      'rev-parse',
+      '--show-toplevel',
+    ], workingDirectory: config.rootDir);
+    return packageRelativePaths(
+      files,
+      repoRoot: repoRoot ?? config.rootDir,
+      packageRoot: config.commandDir,
+    );
+  }
+
+  /// Scope and direct components of the runner. Without the impact graph
+  /// everything is as before G2; with it, the structural dependents use the
+  /// direct threshold, and `scope: affected` compares only the impact set
+  /// (widened to `all` by a global change or a file the graph cannot see).
+  /// `affected` without the graph falls back to `auto` with an MX-803 note.
+  ({String scope, List<String> direct}) _diffTargets({
+    required GraphImpact? impact,
+    required List<String> gitChanged,
+    required List<String> packageFiles,
+    required List<String> notes,
+  }) {
+    final scope = config.diff.scope;
+    if (impact == null) {
+      if (scope != 'affected') return (scope: scope, direct: const []);
+      final e = MorphixCiError.of(
+        MorphixCiCode.affectedScopeFallback,
+        detail: config.graph.enabled ? '' : '(graph.enabled is false.)',
+      );
+      logWarn(e.toString());
+      notes.add('${e.message} ${e.code.fix}');
+      return (scope: 'auto', direct: const []);
+    }
+    if (scope != 'affected') {
+      return (scope: scope, direct: directComponentIds(impact, gitChanged));
+    }
+    final plan = planAffectedScope(
+      impact: impact,
+      gitChanged: gitChanged,
+      packageFiles: packageFiles,
+      onGlobal: config.diff.affectedOnGlobal,
+    );
+    switch (plan.widenedBy) {
+      case AffectedWidening.global:
+        logInfo('scope affected: a global node changed, comparing all.');
+      case AffectedWidening.blindFile:
+        logInfo(
+          'scope affected: ${plan.blindFile} is not in the graph, '
+          'comparing all.',
+        );
+      default:
+        logInfo(
+          'scope affected: comparing ${plan.direct.length} component(s).',
+        );
+    }
+    return (scope: plan.scope, direct: plan.direct);
   }
 
   Future<Directory?> _studio() async {
@@ -528,12 +579,15 @@ class CiRunner {
     );
 
     // Impact graph. Runs before the visual diff, never stops it.
+    final packageFiles = config.graph.enabled
+        ? _packageFiles(files)
+        : const <String>[];
     final impact = config.graph.enabled
         ? await _impact(
             headDir: headDir,
             baseDir: baseDir,
             hasBase: hasBase || hasBaseGraphSource,
-            files: files,
+            packageFiles: packageFiles,
             componentIds: {for (final c in headComps) '${c['id']}'},
             notes: notes,
           )
@@ -542,15 +596,26 @@ class CiRunner {
     // Pixel diff.
     Map<String, Object?>? report;
     if (hasBase) {
+      final gitChanged = [
+        for (final e in changes.entries)
+          if (e.value != ComponentChange.removed) e.key,
+      ];
+      final targets = _diffTargets(
+        impact: impact,
+        gitChanged: gitChanged,
+        packageFiles: packageFiles,
+        notes: notes,
+      );
       final ids = config.diff.scope == 'all'
           ? [for (final c in headComps) '${c['id']}']
-          : [
-              for (final e in changes.entries)
-                if (e.value != ComponentChange.removed) e.key,
-            ];
+          : gitChanged;
       // auto also runs with no component in the git diff: a change to a
-      // shared token or theme only shows up in the pixels.
-      if (ids.isNotEmpty || config.diff.scope != 'changed') {
+      // shared token or theme only shows up in the pixels. changed and
+      // affected with nothing to compare skip the runner; changed ignores
+      // the direct list (only git), so it never starts the runner alone.
+      if (ids.isNotEmpty ||
+          (targets.scope == 'affected' && targets.direct.isNotEmpty) ||
+          (targets.scope != 'changed' && targets.scope != 'affected')) {
         try {
           final runner = await resolveDiffRunner(
             rootDir: config.rootDir,
@@ -564,6 +629,8 @@ class CiRunner {
             outDir: '${headDir.path}/morphix-diff',
             diff: config.diff,
             componentIds: ids,
+            scope: targets.scope,
+            directComponentIds: targets.direct,
             meta: {
               'base-branch': ctx.baseBranch,
               'base-slug': ctx.baseSlug,
@@ -604,11 +671,13 @@ class CiRunner {
       changes: changes,
       report: report,
     );
+    // Structural × visual cross-check (G2): null without the visual diff.
+    final cross = impact == null ? null : crossImpact(impact, report);
     if (impact != null) {
       review = review.withAxis(
         'impact',
-        impactReviewAxis(impact),
-        components: impactReviewComponents(impact),
+        impactReviewAxis(impact, cross: cross),
+        components: impactReviewComponents(impact, cross: cross),
       );
     }
     // Explanation of the code change (deterministic, A0). On with
@@ -666,6 +735,8 @@ class CiRunner {
       titles: {
         for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',
       },
+      cross: cross,
+      mermaid: impactMermaidEnabled(config.graph.commentMermaid, ctx.provider),
     );
     final comment = buildPrComment(
       ctx: ctx,

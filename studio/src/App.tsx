@@ -243,6 +243,14 @@ export const App: React.FC = () => {
     );
   }, [studioData, urlState.changedIds]);
 
+  const componentTitles = useMemo(
+    () =>
+      Object.fromEntries(
+        (studioData?.headManifest?.components ?? []).map((c) => [c.id, c.title]),
+      ),
+    [studioData],
+  );
+
   const selectedEntry = useMemo(() => {
     if (diffItems.length === 0) return null;
     return (
@@ -567,6 +575,16 @@ export const App: React.FC = () => {
   const isCompare = urlState.view === 'compare';
   const isGraph = urlState.view === 'graph';
 
+  const handleSelectComponent = (componentId: string, storyId?: string) => {
+    setUrlState((prev) => ({
+      ...prev,
+      componentId,
+      storyId: storyId ?? '',
+      symbol: undefined,
+    }));
+    if (isNarrow()) setSidebarOpen(false);
+  };
+
   return (
     <div
       className={[
@@ -639,15 +657,9 @@ export const App: React.FC = () => {
           selectedComponentId={isGraph ? urlState.componentId : (selectedComponent?.id ?? '')}
           selectedStoryId={selectedStoryId}
           reviewedIds={reviewedIds}
-          onSelectComponent={(componentId, storyId) => {
-            setUrlState((prev) => ({
-              ...prev,
-              componentId,
-              storyId: storyId ?? '',
-              symbol: undefined,
-            }));
-            if (isNarrow()) setSidebarOpen(false);
-          }}
+          review={studioData?.review ?? null}
+          titles={componentTitles}
+          onSelectComponent={handleSelectComponent}
           onToggleReviewed={toggleReviewed}
         />
         {sidebarOpen && (
@@ -817,6 +829,9 @@ export const App: React.FC = () => {
               knobs={discoveredKnobs}
               baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
+              review={studioData?.review ?? null}
+              titles={componentTitles}
+              onSelectComponent={handleSelectComponent}
               onChangeTab={setInspectorTab}
               onKnobChange={handleKnobChange}
               onKnobsReset={handleKnobsReset}

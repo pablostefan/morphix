@@ -120,6 +120,12 @@ String? gitUnifiedDiff(
 }
 
 /// Runs the Node pixel-diff runner (Playwright + pixelmatch).
+///
+/// [scope] overrides `diff.scope` (`scope: affected` resolved by the impact
+/// graph, see `ci_cross.dart`). [directComponentIds] (impact graph) are
+/// compared with `min_diff_percent` like the git-changed [componentIds] and
+/// are the target list of `--scope affected`; the flag is left out when
+/// empty, so the command line without the graph is unchanged.
 Future<void> runVisualDiff({
   required String runnerDir,
   required String baseDir,
@@ -128,6 +134,8 @@ Future<void> runVisualDiff({
   required DiffConfig diff,
   required List<String> componentIds,
   required Map<String, String> meta,
+  String? scope,
+  List<String> directComponentIds = const [],
 }) async {
   requireCommand('node', why: 'the visual diff runs on Node.js 20+');
   requireCommand('npm', why: 'installs the visual diff runner');
@@ -171,7 +179,11 @@ Future<void> runVisualDiff({
       '--components',
       componentIds.join(','),
       '--scope',
-      diff.scope,
+      scope ?? diff.scope,
+      if (directComponentIds.isNotEmpty) ...[
+        '--direct-components',
+        directComponentIds.join(','),
+      ],
       '--themes',
       diff.themes.join(','),
       '--width',

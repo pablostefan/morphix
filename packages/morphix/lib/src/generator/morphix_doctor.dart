@@ -156,7 +156,8 @@ MorphixDoctorReport runMorphixDoctor({
         severity: MorphixCheckSeverity.warning,
         detail:
             'graph: ${axis(config.graph.enabled)}, ai: ${axis(config.ai.enabled)}, '
-            'figma: ${axis(config.figma.enabled)}',
+            'figma: ${axis(config.figma.enabled)}'
+            '${diff.scope == 'affected' && config.graph.enabled ? ', affected_on_global: ${diff.affectedOnGlobal}' : ''}',
         hint:
             'O graph ja roda; ai liga so a explicacao deterministica do '
             'codigo (sem modelo nem chave, nada sai da CI); figma ainda e '
@@ -165,6 +166,18 @@ MorphixDoctorReport runMorphixDoctor({
                       '(intencional/revisar, nunca bloqueia); checagem de '
                       'tokens ${config.ai.tokenCheck.enabled ? 'ligada' : 'desligada'} '
                       '(so notas, nunca bloqueia).' : ''}',
+      ),
+    );
+  }
+
+  if (diff.scope == 'affected' && !config.graph.enabled) {
+    checks.add(
+      const MorphixDoctorCheck(
+        id: 'diff_scope',
+        title: 'Escopo do diff (diff.scope)',
+        severity: MorphixCheckSeverity.warning,
+        detail: 'scope affected sem grafo: o CI usa auto (MX-803)',
+        hint: 'ligue graph.enabled: true',
       ),
     );
   }

@@ -2863,3 +2863,90 @@ select:focus:not(:focus-visible) {
   color: var(--text-secondary);
   font-size: 13px;
 }
+
+/* Impact (G2): panel, pills and sidebar badges */
+.impact-pill,
+.impact-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.impact-badge {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tone-danger {
+  background: var(--accent-danger-soft);
+  color: var(--accent-danger);
+}
+
+.tone-warning {
+  background: var(--accent-warning-soft);
+  color: var(--accent-warning);
+}
+
+.tone-neutral {
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.tone-muted {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px dashed var(--border-strong);
+}
+
+.impact-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.impact-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.impact-role {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.impact-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.impact-dependent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.impact-dependent:hover {
+  background: var(--bg-hover);
+}

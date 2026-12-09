@@ -174,7 +174,7 @@ graph:
   globals:               # declarações tratadas como mudança global, além do tema
     - buildDsTheme
     - DsBrand
-  comment_mermaid: auto  # auto (GitHub e GitLab) | always | never; lido nesta versão, usado numa versão futura
+  comment_mermaid: auto  # auto (GitHub e GitLab) | always | never
 ```
 
 Na PR, o CLI analisa o pacote de `package_dir` com uma ferramenta isolada em `.dart_tool/morphix/graph/`. O `analyzer` não entra no `pubspec.lock` do app. O grafo do Head é comparado com o do Base pelo hash de cada declaração, então editar só um comentário não conta como mudança. Depois, o CLI lista os componentes que dependem do que mudou, até `max_depth`, com o caminho:
@@ -190,6 +190,61 @@ O Base vem do `morphix-graph/graph.json` publicado com o preview da branch padr�
 O grafo e o bloco "Impact" do comentário nunca bloqueiam a PR. O gate continua sendo o diff visual.
 
 A primeira análise resolve o SDK do Flutter, o que leva cerca de 20 s. O grafo fica em cache em `.dart_tool/morphix/graph/cache/` (chave: fontes do pacote, locks, fontes do `morphix_graph` quando local e versão do Dart). O cache só persiste onde o `.dart_tool` sobrevive, ou seja, em execuções locais; os caches de CI não o incluem, então lá cada execução refaz a análise.
+
+**Diagrama Mermaid.** Com `comment_mermaid` em `auto` (GitHub e GitLab), `always` ou `never`, o topo do bloco "Impact" ganha um diagrama com no máximo 15 nós, contando o nó "+K more". As cores são: borda grossa = alterado; vermelho = pixel mudou; cinza = verificado, sem mudança; tracejado = não comparado; vermelho tracejado = mudança sem aresta do grafo. Arestas pontilhadas são incertas. Quando falta espaço no comentário, o diagrama é o primeiro a sair.
+
+#### Escopo `affected`
+
+Com `scope: affected`, o diff visual compara só os componentes que o grafo liga à mudança, em vez de todos:
+
+```yaml
+graph:
+  enabled: true            # exigido por scope: affected
+diff:
+  scope: affected          # auto | changed | all | affected
+  affected_on_global: all  # all (padrão) | readers
+```
+
+O conjunto comparado é:
+
+- os componentes alterados no git;
+- os de `impact.components` com papel `changed`, `dependent` ou `global`, mais os leitores dos nomes de `graph.globals`;
+- os componentes adicionados ou removidos.
+
+Não há teto de stories nem corte alfabético. Uma lista vazia é válida: nada a comparar. Os componentes do conjunto usam o limiar direto (`min-diff-percent` de 0,01%) em qualquer escopo, em vez do limiar indireto de 0,15%.
+
+**Mudança global.** Quando o tema ou um nome de `graph.globals` muda, `affected` compara **todos** os componentes por padrão. O motivo: o tema chega pelo `MaterialApp` a widgets que nunca chamam `Theme.of` (estilo de texto padrão, cores do Material), e o grafo não os liga ao tema. Com `affected_on_global: readers`, só os leitores que o grafo liga ao global são comparados. É a mesma regra que o TurboSnap e o Nx usam para arquivos globais.
+
+**Arquivos que o grafo não vê.** Se a PR muda `pubspec.yaml`, `pubspec.lock` ou um arquivo não Dart do pacote (imagem, fonte, JSON lido em runtime, `morphix.yaml`), `affected` compara tudo. Não contam: documentação (`*.md`, `*.txt`, `LICENSE`), dotfiles, `analysis_options.yaml` e as pastas `test/`, `integration_test/`, `test_driver/`, `doc/`, `docs/`, `.github/`, `build/` e `.dart_tool/`. Arquivos de outro pacote do monorepo (via `path:`) também não são vistos; o job agendado com `scope: all` é a rede de segurança.
+
+**Sem grafo.** Se o grafo está desligado ou a análise falha, o CI cai para `auto` e registra a nota `MX-803` (veja [Códigos de erro](#códigos-de-erro)).
+
+**Recomendação:** `affected` nas PRs e `all` no job agendado da branch padrão (o mesmo que roda o `prune`), como rede de segurança.
+
+#### Cruzamento estrutural × visual
+
+Quando o diff visual roda, cada componente do conjunto de impacto recebe um campo `visual`, que cruza o grafo com o pixel diff:
+
+| Situação | `visual` |
+| --- | --- |
+| No conjunto de impacto e status `changed`, `added` ou `removed` no relatório | `changed` |
+| No conjunto de impacto, status `unchanged` e com pelo menos uma story | `same` |
+| No conjunto de impacto, mas fora do relatório (escopo ou corte) ou sem story | `unverified` |
+| Fora do conjunto de impacto e status `changed` | `unexpected` (mudança sem aresta) |
+| Fora do conjunto de impacto e `added` ou `removed` | sem `impact`: a adição ou remoção explica os pixels |
+
+**Regra de pertinência.** Uma só: `impactRoleOf` decide se um componente está no conjunto de impacto, e o cruzamento e a triagem ([Triagem](#triagem-intencional-ou-revisar)) usam essa mesma regra. Por isso `unexpected_pixels` implica `visual: unexpected`, mas o contrário não vale: a triagem pode achar um literal num arquivo do próprio componente (por exemplo, só diretivas mudaram e nenhuma declaração mudou de hash), e o cruzamento diz "sem aresta". Os dois sinais se completam; não se contradizem. A triagem `unexpected_pixels` é um subconjunto de `visual: unexpected`.
+
+**Bloco "Impact".** Com cruzamento, o bloco fica assim:
+
+- resumo: `Impact (N dependents, K with pixel changes, U without a graph edge)`;
+- primeira linha, quando houver: "**Pixels changed without a graph edge:**", o sinal mais forte de regressão;
+- globais (com "K with pixel changes"), depois "Changed:";
+- os dependentes em três grupos: "**Visually affected (n):**", "**No visual change (n):**" e "**Not compared (n):**".
+
+Um dependente incerto cujo pixel mudou sobe para "Visually affected", porque o pixel confirma a aresta. Os demais incertos continuam recolhidos.
+
+**`morphix-review.json`.** O campo fica em `components.<id>.impact.visual`. Componentes `unexpected` ganham `{"role": "none", "via": [], "path": [], "depth": 0, "visual": "unexpected"}`, e leitores de global sem entrada ganham `role: global`. `axes.impact` ganha os contadores `visuallyConfirmed`, `visuallySame`, `unverified` e `unexpected`, contados sobre o conjunto de impacto inteiro. Tudo é aditivo, com `schemaVersion` 1.
 
 #### Página Graph no Studio
 
@@ -461,6 +516,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-705 | A checagem de tokens falhou | Veja o log da etapa de explicação; a explicação e o diff visual rodaram normalmente |
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
+| MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
 
 Os códigos `MX-6xx`, `MX-7xx` e `MX-8xx` são dos eixos opcionais (Figma, IA, grafo). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` muda o status da PR.
 

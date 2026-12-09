@@ -629,7 +629,7 @@ export function prOverlay(
     const s = componentStatus(value);
     for (const nodeId of primaryNodes.get(componentId) ?? []) {
       // Symbol-level data from impact.json is more precise than the component summary.
-      if (!fromSymbols.has(nodeId)) set(status, nodeId, s);
+      if (s && !fromSymbols.has(nodeId)) set(status, nodeId, s);
       if (value.visual) visual.set(nodeId, value.visual);
     }
   }
@@ -643,11 +643,13 @@ function isImpact(value: unknown): value is ComponentImpact {
   return (
     typeof value === 'object' &&
     value !== null &&
-    ['changed', 'dependent', 'global'].includes((value as ComponentImpact).role)
+    ['changed', 'dependent', 'global', 'none'].includes((value as ComponentImpact).role)
   );
 }
 
-function componentStatus(value: ComponentImpact): PrStatus {
+/** Null for `none`: outside the impact set, it only carries `visual: unexpected` (G2). */
+function componentStatus(value: ComponentImpact): PrStatus | null {
+  if (value.role === 'none') return null;
   if (value.role === 'dependent' && value.uncertain) return 'uncertain';
   return value.role;
 }
