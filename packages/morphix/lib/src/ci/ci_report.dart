@@ -531,12 +531,19 @@ String buildPrComment({
         figma != null &&
         figma.enabled &&
         figma.count(FigmaAxisKeys.blocking) > 0;
+    final fuzz = axes?.fuzz;
+    final fuzzBlocks =
+        fuzz != null && fuzz.enabled && fuzz.count(FuzzAxisKeys.blocking) > 0;
+    final also = [
+      if (figmaBlocks) 'the Figma divergences',
+      if (fuzzBlocks) 'the knob fuzz findings',
+    ];
     tail
       ..writeln()
       ..writeln(
-        figmaBlocks
+        also.isNotEmpty
             ? 'To approve these changes, $how. '
-                  'Approving also accepts the Figma divergences.'
+                  'Approving also accepts ${also.join(' and ')}.'
             : 'To approve these visual changes, $how.',
       );
   }

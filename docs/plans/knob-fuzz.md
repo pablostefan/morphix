@@ -1,6 +1,6 @@
 # Fuzz de knobs: overflow e erros de layout
 
-**Estado:** K1 (núcleo) implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; faltam testes, `docs/ci.md` e a validação em PR (briefings K1.S1 a K1.S3). K2 planejado.
+**Estado:** K1 implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; testes de unidade (K1.S1), `docs/ci.md` (K1.S2) e tipos do Studio (K1.S3) feitos; revisão da fase feita. Falta a validação em PR (aceite no `morphix_design_system` e no playground). K2 planejado.
 **Origem:** ideia 3 de IA/qualidade do Pablo. Sem doc de discussão.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Não depende de grafo nem de IA.
 
@@ -61,10 +61,10 @@ fuzz:
 | # | Tarefa | Modelo | Arquivos | Estado |
 | --- | --- | --- | --- | --- |
 | 1 | Contratos, `FuzzConfig`, códigos `MX-25x`, eixo `fuzz`, gate, teste gerado, `ci_fuzz.dart` (parser, `fuzz.json`, nota, bloco), ligação em `_review()`, `doctor`, `timeout` em `runStreaming` | **O** | `ci_config.dart`, `ci_errors.dart`, `ci_review.dart`, `ci_report.dart`, `ci_process.dart`, `ci_fuzz.dart`, `ci_command.dart`, `morphix_hidden_catalog.dart`, `morphix_doctor.dart` | Feito |
-| 2 | K1.S1: testes de unidade (config, parser, eixo, gate, comentário, `doctor`, teste gerado) | **S** | novo `test/morphix_ci_fuzz_test.dart` | Briefing |
-| 3 | K1.S2: `docs/ci.md` (bloco `fuzz`, códigos, saídas) ‖ | **S** ou **H** | `docs/ci.md` | Briefing |
-| 4 | K1.S3: tipos do Studio para o eixo `fuzz` (só tipos, sem UI) ‖ | **S** | `studio/src/types/morphix.ts` | Briefing |
-| 5 | Revisão da fase | **O** | | |
+| 2 | K1.S1: testes de unidade (config, parser, eixo, gate, comentário, `doctor`, teste gerado) | **S** | novo `test/morphix_ci_fuzz_test.dart` | Feito |
+| 3 | K1.S2: `docs/ci.md` (bloco `fuzz`, códigos, saídas) ‖ | **S** ou **H** | `docs/ci.md` | Feito |
+| 4 | K1.S3: tipos do Studio para o eixo `fuzz` (só tipos, sem UI) ‖ | **S** | `studio/src/types/morphix.ts` | Feito |
+| 5 | Revisão da fase | **O** | | Feito |
 
 ## Perguntas em aberto (para o Pablo)
 

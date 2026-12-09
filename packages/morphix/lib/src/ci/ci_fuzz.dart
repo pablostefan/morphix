@@ -461,22 +461,24 @@ CommentDetails? buildFuzzDetails(
 }
 
 // Text from the pull request's code (error messages, knob values) goes into
-// Markdown: no table breaks, no HTML, no links, one line.
-String _md(String s) => _clip(
-  s
-      .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
-      .replaceAll('|', r'\|')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('[', r'\[')
-      .replaceAll(']', r'\]')
-      .replaceAll('`', "'")
-      .replaceAll(
-        RegExp('[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'),
-        '',
-      ),
-  200,
-);
+// Markdown: no table breaks, no HTML, no links, one line. Clipped before
+// escaping, so the cut never splits an escape (`\|`, `&lt;`).
+String _md(String s) =>
+    _clip(
+          s
+              .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
+              .replaceAll(
+                RegExp('[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'),
+                '',
+              ),
+          200,
+        )
+        .replaceAll('|', r'\|')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('[', r'\[')
+        .replaceAll(']', r'\]')
+        .replaceAll('`', "'");
 
 String _code(String s) => _md(s).replaceAll(r'\|', '/');
 

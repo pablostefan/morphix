@@ -434,8 +434,10 @@ void main() {
     var truncated = false;
     var casesRun = 0;
 
+    // Written to a temporary file and renamed, so a kill by the time limit
+    // never leaves half a JSON behind.
     void write({required bool done}) {
-      File(_resultPath)
+      File('$_resultPath.tmp')
         ..parent.createSync(recursive: true)
         ..writeAsStringSync(
           jsonEncode({
@@ -447,7 +449,8 @@ void main() {
             'casesRun': casesRun,
             'stories': results,
           }),
-        );
+        )
+        ..renameSync(_resultPath);
     }
 
     // Changed components first (the order of `components`), stories with

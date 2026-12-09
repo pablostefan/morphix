@@ -851,6 +851,50 @@ fuzz:
         lessThan(md.indexOf('Knob fuzz (2 problems)')),
       );
     });
+
+    test('with gate block the approval line names the fuzz findings', () {
+      const ctx = CiContext(
+        provider: CiProvider.github,
+        event: CiEvent.pullRequest,
+        branch: 'feat/a',
+        sha: 'headsha1234567',
+        baseBranch: 'main',
+        baseSha: 'basesha1234567',
+        prNumber: '5',
+        repoSlug: 'o/r',
+      );
+      const config = MorphixCiConfig(rootDir: '/r');
+      String comment(int blocking) {
+        final axes = ReviewAxes(
+          fuzz: ReviewAxis(
+            enabled: true,
+            data: {
+              FuzzAxisKeys.blocking: blocking,
+              FuzzAxisKeys.findings: 2,
+              FuzzAxisKeys.components: 1,
+            },
+          ),
+        );
+        return buildPrComment(
+          ctx: ctx,
+          config: config,
+          head: const [],
+          base: const [],
+          changes: const {},
+          report: null,
+          verdict: const GateVerdict(GateState.blocked, 'blocked', 'why'),
+          links: StudioLinks(siteUrl: '', ctx: ctx, changedIds: const []),
+          axes: axes,
+        );
+      }
+
+      expect(
+        comment(2),
+        contains('Approving also accepts the knob fuzz findings.'),
+      );
+      expect(comment(0), contains('To approve these visual changes'));
+      expect(comment(0), isNot(contains('knob fuzz findings')));
+    });
   });
 
   group('writeFuzzReport', () {
