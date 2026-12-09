@@ -120,6 +120,25 @@ void main() {
     });
   });
 
+  group('role none', () {
+    test('an entry with role none is outside the impact set', () {
+      final impact = GraphImpact.fromJson({
+        'schemaVersion': 1,
+        'components': {
+          'ds_x': {'role': 'none'},
+          'ds_a': {
+            'role': 'dependent',
+            'via': ['DsSpacing'],
+            'depth': 1,
+          },
+        },
+      });
+      expect(impactRoleOf(impact, 'ds_x'), isNull);
+      expect(impactRoleOf(impact, 'ds_a'), ImpactRoles.dependent);
+      expect(impactSetIds(impact), ['ds_a']);
+    });
+  });
+
   group('review', () {
     test('axis counters and component entries carry the cross-check', () {
       final impact = _tokenImpact();
@@ -145,6 +164,41 @@ void main() {
         'depth': 0,
         'visual': ImpactVisuals.unexpected,
       });
+    });
+
+    test('a global reader missing from components gets role global', () {
+      final impact = _tokenImpact(
+        globals: [
+          {
+            'id': 'morphix:theme',
+            'name': 'Theme',
+            'reason': 'changed',
+            'components': ['ds_badge'],
+          },
+          {
+            'id': 'morphix:brand',
+            'name': 'Brand',
+            'reason': 'dependent',
+            'components': ['ds_badge', 'ds_tag'],
+          },
+        ],
+      );
+      final cross = crossImpact(
+        impact,
+        _report({
+          'ds_badge': {'status': 'changed', 'totalStories': 1},
+        }),
+      );
+      final comps = impactReviewComponents(impact, cross: cross);
+      expect(comps['ds_badge'], {
+        'role': ImpactRoles.global,
+        'via': ['Theme', 'Brand'],
+        'path': <String>[],
+        'depth': 0,
+        'visual': ImpactVisuals.changed,
+      });
+      expect(comps['ds_tag']!['via'], ['Brand']);
+      expect(comps['ds_tag']!['visual'], ImpactVisuals.unverified);
     });
 
     test('without the cross-check the review is the G1 one', () {
@@ -306,6 +360,57 @@ void main() {
       expect(buildImpactDetails(impact), isNull);
     });
 
+    test('the summary counts global readers and their pixel changes', () {
+      final impact = _tokenImpact(
+        globals: [
+          {
+            'id': 'morphix:theme',
+            'name': 'Theme',
+            'reason': 'changed',
+            'components': ['ds_badge'],
+          },
+        ],
+      );
+      final cross = crossImpact(
+        impact,
+        _report({
+          'ds_button': {'status': 'changed', 'totalStories': 1},
+          'ds_badge': {'status': 'changed', 'totalStories': 1},
+        }),
+      );
+      final d = buildImpactDetails(impact, cross: cross)!;
+      expect(
+        d.summary,
+        'Impact (5 components affected, global change, 2 with pixel changes)',
+      );
+    });
+
+    test('with a short budget the change without an edge stays first', () {
+      final impact = _tokenImpact();
+      final cross = crossImpact(
+        impact,
+        _report({
+          'ds_badge': {'status': 'changed', 'totalStories': 1},
+        }),
+      );
+      final d = buildImpactDetails(
+        impact,
+        cross: cross,
+        titles: {'ds_badge': 'Badge'},
+      )!;
+      final full = d.render(60000);
+      final short = d.render(300);
+      expect(short.length, lessThanOrEqualTo(300));
+      expect(short.length, lessThan(full.length));
+      expect(
+        short,
+        startsWith('**Pixels changed without a graph edge:** **Badge** '),
+      );
+      expect(short, contains('Changed: `DsSpacing`'));
+      expect(short, contains('…and'));
+      expect(short, isNot(contains('ds_chip')));
+    });
+
     test('the diagram is dropped first when the budget is short', () {
       final impact = _tokenImpact();
       final d = buildImpactDetails(impact, mermaid: true)!;
@@ -379,6 +484,68 @@ void main() {
       final nodes = RegExp(r'^  (n\d+|more)\[', multiLine: true);
       expect(nodes.allMatches(text), hasLength(15));
       expect(text, contains('  more["+17 more"]'));
+    });
+
+    test('the unexpected node survives the 15-node cap', () {
+      final impact = GraphImpact.fromJson({
+        'schemaVersion': 1,
+        'components': {
+          for (var i = 0; i < 30; i++)
+            'c${i.toString().padLeft(2, '0')}': {
+              'role': 'dependent',
+              'via': ['DsSpacing'],
+              'depth': 1,
+            },
+        },
+      });
+      final cross = crossImpact(
+        impact,
+        _report({
+          'zz_badge': {'status': 'changed', 'totalStories': 1},
+        }),
+      );
+      final text = buildImpactMermaid(impact, cross: cross)!;
+      final nodes = RegExp(r'^  (n\d+|more)\[', multiLine: true);
+      expect(nodes.allMatches(text), hasLength(15));
+      expect(text, contains('["zz_badge (no edge)"]'));
+      expect(text, contains('  more["+18 more"]'));
+      expect(text, contains('classDef unexpected'));
+    });
+
+    test('a global node is labelled with its reader count', () {
+      final impact = _tokenImpact(
+        globals: [
+          {
+            'id': 'morphix:theme',
+            'name': 'Theme',
+            'reason': 'changed',
+            'components': ['ds_badge', 'ds_tag'],
+          },
+        ],
+      );
+      final text = buildImpactMermaid(impact)!;
+      expect(text, contains('["Theme (global, 2 components)"]'));
+    });
+
+    test('the legend without a cross-check only explains the border', () {
+      final text = buildImpactMermaid(_tokenImpact())!;
+      expect(text, endsWith('```\n\nThick border: changed in this PR.'));
+    });
+
+    test('only global nodes give no diagram', () {
+      final impact = GraphImpact.fromJson({
+        'schemaVersion': 1,
+        'globals': [
+          {
+            'id': 'morphix:theme',
+            'name': 'Theme',
+            'reason': 'changed',
+            'components': ['ds_badge'],
+          },
+        ],
+      });
+      expect(buildImpactMermaid(impact), isNull);
+      expect(buildImpactDetails(impact, mermaid: true), isNotNull);
     });
 
     test('labels cannot break out of the label or the fence', () {

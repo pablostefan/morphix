@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/ci/ci_config.dart';
 import 'package:morphix/src/ci/ci_context.dart';
+import 'package:morphix/src/ci/ci_cross.dart';
 import 'package:morphix/src/ci/ci_diff.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
+import 'package:morphix/src/ci/ci_impact.dart';
 import 'package:morphix/src/ci/ci_report.dart';
 import 'package:morphix/src/ci/ci_review.dart';
 import 'package:morphix/src/ci/ci_targets.dart';
@@ -672,6 +674,83 @@ previews:
         );
       },
     );
+
+    group('G2 impact block in the comment', () {
+      final impact = GraphImpact.fromJson({
+        'schemaVersion': 1,
+        'components': {
+          for (var i = 0; i < 300; i++)
+            'c${i.toString().padLeft(3, '0')}': {
+              'role': 'dependent',
+              'via': ['DsSpacing'],
+              'path': ['Widget$i', 'DsSpacing'],
+              'depth': 1,
+            },
+        },
+      });
+      final cross = crossImpact(impact, {
+        'components': {
+          'c000': {'status': 'changed', 'totalStories': 1},
+          'c001': {'status': 'unchanged', 'totalStories': 1},
+        },
+      });
+
+      test(
+        '300 dependents stay under the limit and the diagram goes first',
+        () {
+          final withDiagram = buttonComment(
+            details: [buildImpactDetails(impact, cross: cross, mermaid: true)!],
+          );
+          expect(withDiagram.length, lessThanOrEqualTo(maxCommentLength));
+
+          final plain = buttonComment(
+            details: [buildImpactDetails(impact, cross: cross)!],
+          );
+          expect(plain, isNot(contains('```mermaid')));
+          expect(plain, contains('- **c299** (`c299`)'));
+
+          // With a limit that fits the lines but not the diagram on top, the
+          // diagram is dropped and every line stays.
+          String build(CommentDetails block, {int? maxLength}) =>
+              buildPrComment(
+                ctx: glCtx,
+                config: config,
+                head: const [],
+                base: const [],
+                changes: const {},
+                report: null,
+                verdict: evaluateGate(
+                  diff: config.diff,
+                  summary: null,
+                  approved: false,
+                ),
+                links: StudioLinks(
+                  siteUrl: '',
+                  ctx: glCtx,
+                  changedIds: const [],
+                ),
+                maxLength: maxLength ?? maxCommentLength,
+                details: [block],
+              );
+          final lines = build(buildImpactDetails(impact, cross: cross)!);
+          final tight = build(
+            buildImpactDetails(impact, cross: cross, mermaid: true)!,
+            maxLength: lines.length,
+          );
+          expect(tight, isNot(contains('```mermaid')));
+          expect(tight, contains('- **c299** (`c299`)'));
+          expect(tight, isNot(contains('see them in Morphix Studio')));
+        },
+      );
+
+      test('without the new axes the comment keeps the snapshot', () {
+        expect(buttonComment(), _buttonCommentSnapshot);
+        expect(buttonComment(details: const []), _buttonCommentSnapshot);
+        final small = GraphImpact.fromJson({'schemaVersion': 1});
+        expect(buildImpactDetails(small), isNull);
+        expect(buildImpactDetails(small, mermaid: true), isNull);
+      });
+    });
 
     test('CommentState reads old comments and round-trips axes', () {
       const old =
