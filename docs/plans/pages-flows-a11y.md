@@ -174,8 +174,8 @@ Enquanto não houver resposta, vale o padrão recomendado.
 | 3 | O gate de acessibilidade começa em `warn` e só `block` **em regressão vs Base**? | Sim. |
 | 4 | Componente **novo** (sem Base) bloqueia a PR ou só avisa? | Só avisa; o label de aprovação continua valendo. |
 | 5 | Mocks: **harness + costuras** (P2), depois **mocks gerados a partir de `provides`** (P2b); stubs de plugin (P4) só se um time pedir? | Sim. |
-| 5b | O fake gerado devolve dados de exemplo pelo tipo, com cenários `ok/empty/error/loading` automáticos; aceitar que isso mostra aparência e não comportamento? | Sim. |
-| 6 | Qual gerenciador de estado/DI os apps de vocês usam (Bloc, Riverpod, Provider, GetIt)? Define quais receitas de harness escrever primeiro. | Bloc e Provider primeiro; Riverpod e GetIt em seguida. |
+| 5b | O fake gerado devolve dados de exemplo pelo tipo, com cenários `ok/empty/error/loading` automáticos; aceitar que isso mostra aparência e não comportamento? | **Decidido pelo Pablo (09/12): sim.** |
+| 6 | Qual gerenciador de estado/DI os apps de vocês usam (Bloc, Riverpod, Provider, GetIt)? Define quais receitas de harness escrever primeiro. | **Parcial (09/12): Bloc é o principal; o Pablo vai conferir as outras opções.** Bloc primeiro (Cubit/Bloc falso com estado fixo e `BlocProvider.value`), depois Provider, GetIt e Riverpod. |
 | 7 | Por "annotations" você quis dizer **anotações Dart** (`@MorphixPage`, `@MorphixFlow`, `@MorphixHarness`, `a11y:` na `@Morphix`), como está aqui, ou também **anotações de revisão** dos revisores sobre o preview no Studio? | Anotações Dart; comentários de revisão ficam fora deste plano. |
 | 8 | Aceitar a promessa limitada de acessibilidade (árvore semântica e guidelines, sem leitor de tela real)? | Sim. |
 
