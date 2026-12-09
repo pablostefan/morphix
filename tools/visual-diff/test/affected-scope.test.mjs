@@ -137,3 +137,85 @@ test('diffThresholdFor uses the direct threshold for git-changed and structural 
   assert.equal(diffThresholdFor('ds_badge', opts), 0.15);
   assert.equal(diffThresholdFor('ds_card', { ...opts, directIds: new Set(['ds_card']) }), 0.01);
 });
+
+test('affected with a component only in Base (removed) or only in Head (added) plus directIds', () => {
+  const base = { components: [{ id: 'gone', stories: [{ id: 'a' }] }, { id: 'keep', stories: [{ id: 'a' }] }, { id: 'other', stories: [{ id: 'a' }] }] };
+  const head = { components: [{ id: 'keep', stories: [{ id: 'a' }] }, { id: 'other', stories: [{ id: 'a' }] }, { id: 'fresh', stories: [{ id: 'a' }] }] };
+  assert.deepEqual(
+    resolveTargetComponentIds({ baseManifest: base, headManifest: head, directIds: ['keep'], scope: 'affected' }),
+    ['fresh', 'gone', 'keep'],
+  );
+});
+
+test('affected with gitChangedIds and no directIds', () => {
+  const manifest = catalog(5, 1);
+  assert.deepEqual(
+    resolveTargetComponentIds({ baseManifest: manifest, headManifest: manifest, gitChangedIds: ['c04', 'c01'], scope: 'affected' }),
+    ['c01', 'c04'],
+  );
+});
+
+test('auto with up to 40 stories still compares everything despite directIds', () => {
+  const manifest = catalog(10, 4); // exactly 40 stories
+  const ids = resolveTargetComponentIds({ baseManifest: manifest, headManifest: manifest, directIds: ['c03'], scope: 'auto', maxStories: 40 });
+  assert.equal(ids.length, 10);
+});
+
+test('all ignores directIds', () => {
+  const manifest = catalog(30);
+  const ids = resolveTargetComponentIds({ baseManifest: manifest, headManifest: manifest, directIds: ['c03'], scope: 'all' });
+  assert.equal(ids.length, 30);
+});
+
+test('directIds with spaces and repeated entries are trimmed and deduplicated', () => {
+  const manifest = catalog(5, 1);
+  assert.deepEqual(
+    resolveTargetComponentIds({
+      baseManifest: manifest,
+      headManifest: manifest,
+      directIds: [' c02 ', 'c02', '', 'c01'],
+      scope: 'affected',
+    }),
+    ['c01', 'c02'],
+  );
+});
+
+test('manifests without components resolve to nothing in every scope', () => {
+  for (const scope of ['auto', 'changed', 'all', 'affected']) {
+    assert.deepEqual(
+      resolveTargetComponentIds({ baseManifest: {}, headManifest: undefined, directIds: ['a'], scope }),
+      [],
+    );
+  }
+});
+
+test('diffThresholdFor works with default parameters and with Sets', () => {
+  assert.equal(diffThresholdFor('x'), 0.15);
+  assert.equal(diffThresholdFor('x', {}), 0.15);
+  assert.equal(
+    diffThresholdFor('x', { gitChangedIds: new Set(['x']), directIds: new Set() }),
+    0.01,
+  );
+  assert.equal(
+    diffThresholdFor('y', { gitChangedIds: new Set(['x']), directIds: new Set(['y']) }),
+    0.01,
+  );
+  assert.equal(
+    diffThresholdFor('z', { gitChangedIds: new Set(['x']), directIds: new Set(['y']) }),
+    0.15,
+  );
+});
+
+test('affected returns a sorted list even when directIds and gitChangedIds are unordered', () => {
+  const manifest = catalog(10, 1);
+  assert.deepEqual(
+    resolveTargetComponentIds({
+      baseManifest: manifest,
+      headManifest: manifest,
+      gitChangedIds: ['c09', 'c00'],
+      directIds: ['c07', 'c02', 'c05'],
+      scope: 'affected',
+    }),
+    ['c00', 'c02', 'c05', 'c07', 'c09'],
+  );
+});

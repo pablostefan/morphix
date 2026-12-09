@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
+import { parseCliArgs } from './cli-args.mjs';
 import {
   comparePngBuffers,
   diffThresholdFor,
@@ -31,29 +32,6 @@ const MIME_TYPES = {
   '.woff2': 'font/woff2',
   '.map': 'application/json; charset=utf-8',
 };
-
-function parseCliArgs(argv) {
-  const args = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const token = argv[i];
-    if (!token.startsWith('--')) continue;
-    const eqIndex = token.indexOf('=');
-    if (eqIndex !== -1) {
-      const key = token.slice(2, eqIndex);
-      args[key] = token.slice(eqIndex + 1);
-      continue;
-    }
-    const key = token.slice(2);
-    const next = argv[i + 1];
-    if (next !== undefined && !next.startsWith('--')) {
-      args[key] = next;
-      i += 1;
-    } else {
-      args[key] = 'true';
-    }
-  }
-  return args;
-}
 
 function toNumber(raw, fallback) {
   if (raw === undefined) return fallback;
