@@ -86,7 +86,46 @@ List<String> gitChangedFiles(String rootDir, String baseSha, String headSha) {
       .toList();
 }
 
+/// Unified diff of [paths] (relative to [repoRoot]) between two commits, with
+/// the same `base...head` range as [gitChangedFiles] (falling back to
+/// `base head`). Null when git cannot tell (missing commit, no git).
+///
+/// Run from the repository root so the paths match what git reports. Read
+/// by the explain axis (`ci_explain.dart`, `parseUnifiedDiff`).
+String? gitUnifiedDiff(
+  String repoRoot,
+  String baseSha,
+  String headSha,
+  List<String> paths,
+) {
+  if (baseSha.isEmpty || headSha.isEmpty || paths.isEmpty) return null;
+  List<String> args(List<String> range) => [
+    '-c',
+    'core.quotePath=false',
+    'diff',
+    '--no-color',
+    '--no-ext-diff',
+    '--unified=3',
+    '-M',
+    ...range,
+    '--',
+    ...paths,
+  ];
+  return runCapture(
+        'git',
+        args(['$baseSha...$headSha']),
+        workingDirectory: repoRoot,
+      ) ??
+      runCapture('git', args([baseSha, headSha]), workingDirectory: repoRoot);
+}
+
 /// Runs the Node pixel-diff runner (Playwright + pixelmatch).
+///
+/// [scope] overrides `diff.scope` (`scope: affected` resolved by the impact
+/// graph, see `ci_cross.dart`). [directComponentIds] (impact graph) are
+/// compared with `min_diff_percent` like the git-changed [componentIds] and
+/// are the target list of `--scope affected`; the flag is left out when
+/// empty, so the command line without the graph is unchanged.
 Future<void> runVisualDiff({
   required String runnerDir,
   required String baseDir,
@@ -95,6 +134,8 @@ Future<void> runVisualDiff({
   required DiffConfig diff,
   required List<String> componentIds,
   required Map<String, String> meta,
+  String? scope,
+  List<String> directComponentIds = const [],
 }) async {
   requireCommand('node', why: 'the visual diff runs on Node.js 20+');
   requireCommand('npm', why: 'installs the visual diff runner');
@@ -138,7 +179,11 @@ Future<void> runVisualDiff({
       '--components',
       componentIds.join(','),
       '--scope',
-      diff.scope,
+      scope ?? diff.scope,
+      if (directComponentIds.isNotEmpty) ...[
+        '--direct-components',
+        directComponentIds.join(','),
+      ],
       '--themes',
       diff.themes.join(','),
       '--width',
@@ -147,6 +192,8 @@ Future<void> runVisualDiff({
       '${diff.height}',
       '--text-scale',
       '${diff.textScale}',
+      '--scale',
+      '${diff.scale}',
       '--threshold',
       '${diff.threshold}',
       '--min-diff-percent',
@@ -156,4 +203,32 @@ Future<void> runVisualDiff({
     workingDirectory: runnerDir,
     failCode: MorphixCiCode.diffFailed,
   );
+}
+
+/// Summary numbers of `morphix-diff/report.json`.
+class DiffSummary {
+  const DiffSummary({
+    required this.changedComponents,
+    required this.changedStories,
+    required this.totalStories,
+    required this.maxPercent,
+  });
+
+  factory DiffSummary.fromReport(Map<String, Object?> report) {
+    final s = (report['summary'] as Map?) ?? const {};
+    num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
+    return DiffSummary(
+      changedComponents: n(s['changedComponents']).toInt(),
+      changedStories: n(s['changedStories']).toInt(),
+      totalStories: n(s['totalStories']).toInt(),
+      maxPercent: n(
+        s['maxContentDiffPercent'] ?? s['maxDiffPercent'],
+      ).toDouble(),
+    );
+  }
+
+  final int changedComponents;
+  final int changedStories;
+  final int totalStories;
+  final double maxPercent;
 }

@@ -14,3 +14,10 @@ diff:
   max_allowed_percent: 0
   fail_on_changes: false
   approval_label: morphix-approved
+
+graph:
+  enabled: true
+
+# Explicação determinística do código na PR (fase A0): sem modelo nem chave.
+ai:
+  enabled: true

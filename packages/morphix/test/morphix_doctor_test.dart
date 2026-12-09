@@ -89,4 +89,71 @@ dev_dependencies:
     expect(report.checks.single.severity, MorphixCheckSeverity.error);
     expect(report.checks.single.detail, contains('MX-102'));
   });
+
+  group('axes check', () {
+    MorphixDoctorReport doctorFor(String yaml) {
+      final root = Directory.systemTemp.createTempSync('morphix_doctor_axes_');
+      addTearDown(() => root.deleteSync(recursive: true));
+      File('${root.path}/morphix.yaml').writeAsStringSync(yaml);
+      return runMorphixDoctor(rootDir: root);
+    }
+
+    test('is ok when no axis block is present', () {
+      final report = doctorFor('title: X\n');
+      expect(report.checks.map((c) => c.id), isNot(contains('axes')));
+    });
+
+    test('warns when an axis is enabled', () {
+      final report = doctorFor('figma:\n  enabled: true\n');
+      final axes = report.checks.firstWhere((c) => c.id == 'axes');
+      expect(axes.severity, MorphixCheckSeverity.warning);
+      expect(axes.detail, 'graph: desligado, ai: desligado, figma: ligado');
+    });
+
+    test('reports MX-102 for an invalid enabled value', () {
+      final report = doctorFor('graph:\n  enabled: maybe\n');
+      expect(report.checks.single.id, 'config');
+      expect(report.checks.single.severity, MorphixCheckSeverity.error);
+      expect(report.checks.single.detail, contains('MX-102'));
+    });
+  });
+
+  group('diff_scope check', () {
+    MorphixDoctorReport doctorFor(String yaml) {
+      final root = Directory.systemTemp.createTempSync('morphix_doctor_scope_');
+      addTearDown(() => root.deleteSync(recursive: true));
+      File('${root.path}/morphix.yaml').writeAsStringSync(yaml);
+      return runMorphixDoctor(rootDir: root);
+    }
+
+    test('warns when scope is affected and the graph is off', () {
+      final report = doctorFor('diff:\n  scope: affected\n');
+      final check = report.checks.firstWhere((c) => c.id == 'diff_scope');
+      expect(check.severity, MorphixCheckSeverity.warning);
+      expect(check.detail, contains('scope affected sem grafo'));
+      expect(check.detail, contains('MX-803'));
+      expect(check.hint, contains('graph.enabled: true'));
+    });
+
+    test(
+      'does not warn when the graph is on, and names affected_on_global',
+      () {
+        final report = doctorFor(
+          'diff:\n  scope: affected\n  affected_on_global: readers\n'
+          'graph:\n  enabled: true\n',
+        );
+        expect(report.checks.map((c) => c.id), isNot(contains('diff_scope')));
+        final axes = report.checks.firstWhere((c) => c.id == 'axes');
+        expect(axes.detail, contains('affected_on_global: readers'));
+      },
+    );
+
+    test('does not warn with scope auto', () {
+      final report = doctorFor('diff:\n  scope: auto\n');
+      expect(report.checks.map((c) => c.id), isNot(contains('diff_scope')));
+      final withGraph = doctorFor('graph:\n  enabled: true\n');
+      final axes = withGraph.checks.firstWhere((c) => c.id == 'axes');
+      expect(axes.detail, isNot(contains('affected_on_global')));
+    });
+  });
 }

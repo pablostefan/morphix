@@ -1,3 +1,4 @@
+import { useT } from '../lib/i18n';
 import React from 'react';
 import { ExternalLink, Info } from 'lucide-react';
 import { buildFigmaEmbedUrl } from '../lib/figma';
@@ -11,6 +12,7 @@ export const FigmaSpecPanel: React.FC<FigmaSpecPanelProps> = ({
   componentTitle,
   figmaUrl,
 }) => {
+  const t = useT();
   const embedUrl = buildFigmaEmbedUrl(figmaUrl);
   if (!embedUrl) {
     return null;
@@ -20,7 +22,7 @@ export const FigmaSpecPanel: React.FC<FigmaSpecPanelProps> = ({
     <div
       id="figma-spec-panel"
       className="figma-panel"
-      aria-label={`Figma spec · ${componentTitle}`}
+      aria-label={t('Figma spec · {name}', { name: componentTitle })}
     >
       <div className="figma-panel-header">
         <a
@@ -29,17 +31,17 @@ export const FigmaSpecPanel: React.FC<FigmaSpecPanelProps> = ({
           target="_blank"
           rel="noreferrer"
           className="action-btn"
-          title="Open the file in Figma"
+          title={t('Open the file in Figma')}
         >
           <ExternalLink size={12} />
-          Open in Figma
+          {t('Open in Figma')}
         </a>
       </div>
 
       <div className="figma-panel-hint">
         <Info size={12} />
         <span>
-          Private Figma files need a signed-in browser session. If the embed asks you to log in, use <strong>Open in Figma</strong>.
+          {t('Private Figma files need a signed-in browser session. If the embed asks you to log in, use the Open in Figma button.')}
         </span>
       </div>
 
@@ -47,7 +49,7 @@ export const FigmaSpecPanel: React.FC<FigmaSpecPanelProps> = ({
         <iframe
           className="figma-iframe"
           src={embedUrl}
-          aria-label={`Figma spec for ${componentTitle}`}
+          aria-label={t('Figma spec for {name}', { name: componentTitle })}
           allowFullScreen
         />
       </div>

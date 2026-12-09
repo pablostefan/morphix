@@ -1,3 +1,4 @@
+import { useT, type TFn } from '../lib/i18n';
 import React from 'react';
 import { Check, CircleCheck } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
@@ -12,29 +13,29 @@ interface ReviewBarProps {
   onApprove: () => void;
 }
 
-function describeChange(entry: ComponentWithDiff | null): {
+function describeChange(entry: ComponentWithDiff | null, t: TFn): {
   tone: 'changed' | 'added' | 'removed' | 'neutral';
   text: string;
 } {
-  if (!entry) return { tone: 'neutral', text: 'Nothing selected' };
+  if (!entry) return { tone: 'neutral', text: t('Nothing selected') };
   const diff = entry.visualDiff;
   if (entry.status === 'added') {
-    return { tone: 'added', text: 'New component in this branch' };
+    return { tone: 'added', text: t('New component in this branch') };
   }
   if (entry.status === 'removed') {
-    return { tone: 'removed', text: 'Component removed in this branch' };
+    return { tone: 'removed', text: t('Component removed in this branch') };
   }
   if (diff && diff.changedStories > 0) {
     const pct = diff.maxContentDiffPercent ?? diff.maxDiffPercent;
     return {
       tone: 'changed',
-      text: `${diff.changedStories} of ${diff.totalStories} ${diff.totalStories === 1 ? 'story' : 'stories'} changed · up to ${formatPercent(pct)}`,
+      text: t('{changed} of {total} {unit} changed · up to {pct}', { changed: diff.changedStories, total: diff.totalStories, unit: diff.totalStories === 1 ? t('story') : t('stories'), pct: formatPercent(pct) }),
     };
   }
   if (entry.status === 'modified') {
-    return { tone: 'changed', text: 'Source changed, no pixel report yet' };
+    return { tone: 'changed', text: t('Source changed, no pixel report yet') };
   }
-  return { tone: 'neutral', text: 'No visual changes' };
+  return { tone: 'neutral', text: t('No visual changes') };
 }
 
 export const ReviewBar: React.FC<ReviewBarProps> = ({
@@ -45,12 +46,13 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
   onToggleReviewed,
   onApprove,
 }) => {
-  const change = describeChange(entry);
+  const t = useT();
+  const change = describeChange(entry, t);
   const allReviewed =
     totalTargetsCount > 0 && reviewedCount >= totalTargetsCount;
 
   return (
-    <footer className="review-bar" aria-label="Review">
+    <footer className="review-bar" aria-label={t('Review')}>
       <div className="review-bar-note">
         <span className={`review-dot ${change.tone}`} aria-hidden="true" />
         <span className="review-bar-text">{change.text}</span>
@@ -65,7 +67,7 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
           onClick={onToggleReviewed}
         >
           <Check size={13} />
-          {isReviewed ? 'Reviewed' : 'Mark reviewed'}
+          {isReviewed ? t('Reviewed') : t('Mark reviewed')}
           <kbd className="kbd">R</kbd>
         </button>
         <button
@@ -74,13 +76,13 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
           className="action-btn primary"
           title={
             allReviewed
-              ? 'Copy /morphix approve and open the pull request'
-              : `${reviewedCount} of ${totalTargetsCount} reviewed. You can still approve.`
+              ? t('Copy /morphix approve and open the pull request')
+              : t('{done} of {total} reviewed. You can still approve.', { done: reviewedCount, total: totalTargetsCount })
           }
           onClick={onApprove}
         >
           <CircleCheck size={13} />
-          Approve changes
+          {t('Approve changes')}
         </button>
       </div>
     </footer>

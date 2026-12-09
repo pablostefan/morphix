@@ -55,6 +55,27 @@ enum MorphixCiCode {
         "@Morphix(args: ...) or drop the story with @Morphix(skipStories: "
         "['Name']).",
   ),
+  fuzzFailed(
+    'MX-251',
+    'The knob fuzz failed or did not finish.',
+    'Check the log of the knob fuzz step; the visual diff still ran. The '
+        'same test runs locally with "flutter test '
+        'test/morphix_knob_fuzz_test.dart" in .dart_tool/morphix/catalog.',
+  ),
+  fuzzFindings(
+    'MX-252',
+    'The knob fuzz found layout problems.',
+    'Fix the overflow or layout error named above, or approve with the '
+        'label named in diff.approval_label (GitHub also accepts "/morphix '
+        'approve"). The approval also accepts the visual changes of the pull '
+        'request. Set fuzz.gate: warn to only report them.',
+  ),
+  fuzzTruncated(
+    'MX-253',
+    'The knob fuzz hit its limit; the result is partial.',
+    'Raise fuzz.max_stories, fuzz.max_cases or fuzz.timeout_seconds, or '
+        'keep fuzz.scope: changed.',
+  ),
   publishFailed(
     'MX-301',
     'Publishing the previews failed.',
@@ -78,6 +99,23 @@ enum MorphixCiCode {
     'Forks get a read-only token. A maintainer can re-run the job from a '
         'branch of this repository.',
   ),
+  pruneFailed(
+    'MX-305',
+    'Removing the previews of closed pull requests failed; this preview '
+        'was published normally.',
+    'Check that the token can read pull requests ("pull-requests: read") '
+        'and push to the destination. "dart run morphix ci prune --dry-run" '
+        'lists what would be removed; previews.prune_on_run: false turns '
+        'the automatic prune off.',
+  ),
+  siteSizeWarning(
+    'MX-306',
+    'The published preview site is close to the GitHub Pages limit (1 GB).',
+    'Close or merge old pull requests (their previews are pruned on the '
+        'next run), keep previews.share_runtime on, or switch '
+        'previews.target to bucket. previews.size_warn_mb sets the '
+        'threshold.',
+  ),
   feedbackPermission(
     'MX-401',
     'Could not write the PR comment or status.',
@@ -96,6 +134,83 @@ enum MorphixCiCode {
     'Visual changes need review.',
     'Review them in Morphix Studio, then approve with the label named in '
         'diff.approval_label (GitHub also accepts "/morphix approve").',
+  ),
+  figmaAccess(
+    'MX-601',
+    'Figma token missing or without access.',
+    'Set the environment variable named in figma.token_env with a token '
+        'that can read the file (scope file_content:read).',
+  ),
+  figmaRateLimited(
+    'MX-602',
+    'Figma API rate limit reached.',
+    'Re-run later; the reference is cached per file version.',
+  ),
+  figmaNodeNotFound(
+    'MX-603',
+    'Figma node not found.',
+    'Check the figmaUrl (node-id) of the component named above.',
+  ),
+  figmaDivergence(
+    'MX-604',
+    'Figma divergences need review.',
+    'Review them in Morphix Studio, then approve with the label named in '
+        'diff.approval_label (GitHub also accepts "/morphix approve"). The '
+        'approval also accepts the visual changes of the pull request.',
+  ),
+  aiKeyMissing(
+    'MX-701',
+    'AI provider key missing.',
+    'Set the environment variable named in ai.api_key_env, or clear '
+        'ai.model.',
+  ),
+  aiProviderFailed(
+    'MX-702',
+    'The AI provider failed or hit a limit.',
+    'The deterministic explanation is shown instead; re-run later or check '
+        'the provider quota.',
+  ),
+  aiOutputInvalid(
+    'MX-703',
+    'The AI output was invalid and was discarded.',
+    'Nothing to do, the deterministic explanation is shown; report it if it '
+        'repeats.',
+  ),
+  explainFailed(
+    'MX-704',
+    'The code explanation failed.',
+    'Check the log of the explanation step; the visual diff still ran.',
+  ),
+  tokenCheckFailed(
+    'MX-705',
+    'The design-token check failed.',
+    'Check the log of the explanation step; the explanation and the visual '
+        'diff still ran.',
+  ),
+  graphFailed(
+    'MX-801',
+    'The impact analysis failed.',
+    'Check the log of the graph step; the visual diff still ran.',
+  ),
+  graphBaseUnavailable(
+    'MX-802',
+    'The Base graph is not available; the structural graph of the Head is '
+        'used.',
+    'Run Morphix on the default branch so its graph is published.',
+  ),
+  affectedScopeFallback(
+    'MX-803',
+    '`diff.scope: affected` needs the impact graph; the visual diff ran with '
+        '`auto` instead.',
+    'Enable `graph` in morphix.yaml, or check the MX-801 note of the graph '
+        'step.',
+  ),
+  a11yFailed(
+    'MX-901',
+    'The VoiceOver reading failed or did not finish.',
+    'Check the log of the test step. The same test runs locally with '
+        '"flutter test test/morphix_a11y_test.dart" in '
+        '.dart_tool/morphix/catalog.',
   );
 
   const MorphixCiCode(this.code, this.title, this.fix);

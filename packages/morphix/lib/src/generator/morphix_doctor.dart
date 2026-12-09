@@ -68,10 +68,14 @@ String _joinPath(String a, String b) {
 /// and CI workflows inside [rootDir].
 ///
 /// [morphixPackageRoot] overrides where the `morphix` package is (tests).
+/// [environment] replaces the process environment (tests); only the
+/// presence of the variable named in `ai.api_key_env` is read, never its
+/// value.
 MorphixDoctorReport runMorphixDoctor({
   required Directory rootDir,
   String configPath = 'morphix.yaml',
   String? morphixPackageRoot,
+  Map<String, String>? environment,
 }) {
   final checks = <MorphixDoctorCheck>[];
   final resolvedConfigPath =
@@ -146,6 +150,50 @@ MorphixDoctorReport runMorphixDoctor({
           : null,
     ),
   );
+
+  if (config.graph.enabled || config.ai.enabled || config.figma.enabled) {
+    String axis(bool on) => on ? 'ligado' : 'desligado';
+    checks.add(
+      MorphixDoctorCheck(
+        id: 'axes',
+        title: 'Eixos opcionais (graph, ai, figma)',
+        severity: MorphixCheckSeverity.warning,
+        detail:
+            'graph: ${axis(config.graph.enabled)}, ai: ${axis(config.ai.enabled)}, '
+            'figma: ${axis(config.figma.enabled)}'
+            '${diff.scope == 'affected' && config.graph.enabled ? ', affected_on_global: ${diff.affectedOnGlobal}' : ''}',
+        hint:
+            'O graph ja roda; ai liga a explicacao deterministica do '
+            'codigo (sem ai.model nada sai da CI; com ai.model a IA so '
+            'reescreve o texto, veja o check ai); figma ainda e apenas lido. '
+            'Os eixos restantes seguem os planos em docs/plans.'
+            '${config.ai.enabled ? ' A explicacao inclui a triagem '
+                      '(intencional/revisar, nunca bloqueia); checagem de '
+                      'tokens ${config.ai.tokenCheck.enabled ? 'ligada' : 'desligada'} '
+                      '(so notas, nunca bloqueia).' : ''}',
+      ),
+    );
+  }
+
+  if (config.ai.enabled) {
+    checks.add(_aiCheck(config.ai, environment ?? Platform.environment));
+  }
+
+  if (config.fuzz.enabled) {
+    checks.add(_fuzzCheck(config.fuzz, diff));
+  }
+
+  if (diff.scope == 'affected' && !config.graph.enabled) {
+    checks.add(
+      const MorphixDoctorCheck(
+        id: 'diff_scope',
+        title: 'Escopo do diff (diff.scope)',
+        severity: MorphixCheckSeverity.warning,
+        detail: 'scope affected sem grafo: o CI usa auto (MX-803)',
+        hint: 'ligue graph.enabled: true',
+      ),
+    );
+  }
 
   // 2. widgets_dirs
   if (config.widgetsDirs.isEmpty) {
@@ -376,5 +424,84 @@ MorphixDoctorCheck _checkCiPipeline(Directory rootDir, String previewsTarget) {
     hint:
         'Execute "dart run morphix init --ci github|azure|gitlab" ou rode '
         '"dart run morphix ci" na sua CI.',
+  );
+}
+
+/// The knob fuzz (docs/plans/knob-fuzz.md): limits, gate and cost warnings.
+MorphixDoctorCheck _fuzzCheck(FuzzConfig fuzz, DiffConfig diff) {
+  final warnings = [
+    if (fuzz.scope == FuzzScopes.all)
+      'scope all testa todos os componentes em toda PR; o custo cresce com o '
+          'DS (prefira changed)',
+    if (fuzz.narrowWidth >= diff.width)
+      'narrow_width (${fuzz.narrowWidth}) nao e menor que a largura do '
+          'diff.viewport (${diff.width}): os casos estreitos nao estreitam',
+    if (fuzz.maxStories * fuzz.maxCases > 2000)
+      'max_stories x max_cases passa de 2000 casos; o limite de '
+          '${fuzz.timeoutSeconds} s deve cortar o resultado (MX-253)',
+  ];
+  return MorphixDoctorCheck(
+    id: 'fuzz',
+    title: 'Fuzz de knobs (fuzz)',
+    severity: warnings.isEmpty
+        ? MorphixCheckSeverity.ok
+        : MorphixCheckSeverity.warning,
+    detail:
+        'gate ${fuzz.gate}, scope ${fuzz.scope}, ate ${fuzz.maxStories} '
+        'stories e ${fuzz.maxCases} casos por story em '
+        '${fuzz.timeoutSeconds} s; larguras ${diff.width} e '
+        '${fuzz.narrowWidth} px, fonte ${fuzz.textScale}x, texto longo de '
+        '${fuzz.longTextLength} caracteres; tipos ${fuzz.kinds.join(', ')}.',
+    hint: [
+      ...warnings,
+      fuzz.blocks
+          ? 'gate block: achados bloqueiam a PR (MX-252) ate a aprovacao.'
+          : 'gate warn: achados so viram nota e bloco no comentario, o status '
+                'nao muda.',
+      'Roda um flutter test em debug no catalogo escondido, sem rede e sem IA.',
+    ].join('; '),
+  );
+}
+
+/// The AI narration (A1): model, mode and whether the key variable exists.
+MorphixDoctorCheck _aiCheck(AiConfig ai, Map<String, String> env) {
+  if (!ai.narrates) {
+    return const MorphixDoctorCheck(
+      id: 'ai',
+      title: 'Explicacao com IA (ai.model)',
+      severity: MorphixCheckSeverity.ok,
+      detail: 'sem ai.model: so a explicacao deterministica, nada sai da CI.',
+      hint:
+          'Para a IA reescrever o texto (BYOK), preencha ai.model e guarde a '
+          'chave no secret nomeado em ai.api_key_env.',
+    );
+  }
+  final hasKey = (env[ai.apiKeyEnv] ?? '').trim().isNotEmpty;
+  final mode = ai.mode == AiModes.auto
+      ? 'auto (toda PR)'
+      : 'on_demand (/morphix explain, so GitHub)';
+  final warnings = [
+    if (!hasKey)
+      'MX-701: a variavel ${ai.apiKeyEnv} nao esta neste ambiente (na CI, '
+          'passe o secret para o passo do Morphix)',
+    if (ai.images) 'ai.images ainda nao e usado (A1 envia so texto)',
+  ];
+  return MorphixDoctorCheck(
+    id: 'ai',
+    title: 'Explicacao com IA (ai.model)',
+    severity: warnings.isEmpty
+        ? MorphixCheckSeverity.ok
+        : MorphixCheckSeverity.warning,
+    detail:
+        '${ai.provider} ${ai.model}, modo $mode, idioma ${ai.language}, ate '
+        '${ai.maxComponents} componentes e ${ai.maxInputTokens} tokens de '
+        'entrada por PR, chave em ${ai.apiKeyEnv} '
+        '(${hasKey ? 'presente' : 'ausente'}).',
+    hint: [
+      ...warnings,
+      'A IA so narra os fatos do Morphix (citacoes validadas) e nunca aprova '
+          'nem bloqueia; o diff enviado passa por ai.redact e pela redacao de '
+          'segredos.',
+    ].join('; '),
   );
 }

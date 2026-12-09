@@ -1,9 +1,12 @@
+import { useT } from '../lib/i18n';
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { KnobDescriptor, KnobValue, KnobValues } from '../types/morphix';
 
 interface KnobsPanelProps {
   knobs: KnobDescriptor[];
+  /** Knob ids exposed by the Base frame; null/undefined = unknown. */
+  baseKnobIds?: string[] | null;
   values: KnobValues;
   onChange: (id: string, value: KnobValue) => void;
   onReset: () => void;
@@ -11,14 +14,22 @@ interface KnobsPanelProps {
 
 export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   knobs,
+  baseKnobIds,
   values,
   onChange,
   onReset,
 }) => {
+  const t = useT();
   const hasOverrides = Object.keys(values).length > 0;
+  const missingInBase = baseKnobIds
+    ? knobs.filter((k) => !baseKnobIds.includes(k.id))
+    : [];
+  const unknownToHead = baseKnobIds
+    ? baseKnobIds.filter((id) => !knobs.some((k) => k.id === id))
+    : [];
 
   return (
-    <div className="knobs-panel" aria-label="Props">
+    <div className="knobs-panel" aria-label={t('Props')}>
       <div className="knobs-header">
         <span className="knobs-title">
           {knobs.length} {knobs.length === 1 ? 'prop' : 'props'}
@@ -27,12 +38,12 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
           id="knobs-reset-btn"
           type="button"
           className="text-btn"
-          title="Reset to default values"
+          title={t('Reset to default values')}
           disabled={!hasOverrides}
           onClick={onReset}
         >
           <RotateCcw size={12} />
-          Reset
+          {t('Reset')}
         </button>
       </div>
 
@@ -130,8 +141,18 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
         })}
       </div>
 
+      {missingInBase.length > 0 && (
+        <div className="knobs-warning" role="alert">
+          Not in Base: {missingInBase.map((k) => k.id).join(', ')}. Base ignores{' '}
+          {missingInBase.length === 1 ? 'this prop' : 'these props'}
+          {unknownToHead.length > 0 &&
+            ` (Base has: ${unknownToHead.join(', ')})`}
+          . Rename or add it on Base to compare.
+        </div>
+      )}
+
       <div className="knobs-footer">
-        Changes apply live to both Base and Head.
+        {t('Changes apply live to both Base and Head.')}
       </div>
     </div>
   );

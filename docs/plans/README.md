@@ -1,18 +1,20 @@
 # Planos do Morphix
 
-Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **Nenhum deles está implementado.**
+Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **F0, G1, G1.5, G2 e o M1 do contexto de IA estão implementados, pendentes de validação em PR; o resto não.**
 
 Quem implementa e com qual modelo está em [execution.md](execution.md) (Opus decide e revisa, Sonnet implementa, Haiku procura e documenta; subagentes em `.claude/agents/`).
 
-Leia primeiro [shared-foundation.md](shared-foundation.md): os três planos escrevem no mesmo `morphix.yaml`, no mesmo `report.json`, no mesmo comentário de PR e no mesmo Studio. Essa base comum define os contratos uma vez, para os planos não se atropelarem.
+Leia primeiro [shared-foundation.md](shared-foundation.md): os planos escrevem no mesmo `morphix.yaml`, no mesmo `report.json`, no mesmo comentário de PR e no mesmo Studio. Essa base comum define os contratos uma vez, para os planos não se atropelarem.
 
 ## Estado
 
 | Plano | Arquivo | Estado | Próximo passo | Doc original |
 | --- | --- | --- | --- | --- |
-| Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Proposto, pré-requisito dos três | Fase F0 | (novo, nasceu da auditoria) |
-| Grafo de impacto | [impact-graph.md](impact-graph.md) | Planejado, 5 perguntas em aberto | Fase G0 (protótipo) | [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw) |
-| Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | Planejado, decisões parciais | Fase A0 (explicação determinística) | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
+| Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Implementado (F0), pendente de validação em PR | Fase G0 / A0 | (novo, nasceu da auditoria) |
+| Grafo de impacto | [impact-graph.md](impact-graph.md) | G1 e G1.5 implementados, pendentes de validação em PR; G2 implementado (runner `scope: affected`, cruzamento, Mermaid, aba Impact do Studio), pendente de validação em PR (aceite no playground com mais de 40 stories); para a IA, o próximo é A0; G0 concluído (no-go para dartograph como motor, ver "Resultado do G0") | Validar G1, G1.5 e G2 em PR; depois G3 | [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw) |
+| Contexto de IA nas PRs | [ai-pr-context.md](ai-pr-context.md) | M1 (MCP somente leitura) e A0 (explicação determinística, `ai.enabled: true`) implementados, pendentes de validação em PR (aceite do A0: cinco PRs de teste no playground ainda por fazer); A0.5 (triagem intencional/revisar) e A0.6 (checagem de tokens) com núcleo implementado, faltando ligação na CI, config e docs; A1 (IA BYOK, `mode: auto`, `/morphix explain`, `ci explain --dry-run` e cache por hash) implementado (Opus, 09/12/2026), pendente de validação em PR; resto planejado | Validar M1, A0 e A1 em PR; aceite do A1 com chave real no playground; A0.5/A0.6 (briefings S-A, S-B); depois A2 | [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo) |
+| Fuzz de knobs (overflow e layout) | [knob-fuzz.md](knob-fuzz.md) | K1 (núcleo: config, teste gerado, parser, eixo `fuzz`, comentário, gate, `doctor`) implementado (Opus, 09/12/2026), com testes, `docs/ci.md` e tipos do Studio; pendente de validação em PR | Validar K1 em PR (aceite no playground); depois K2 (só achados novos contra a Base, Studio) | (ideia 3 de IA/qualidade do Pablo, sem doc) |
+| Páginas, fluxos, componentes novos e acessibilidade | [pages-flows-a11y.md](pages-flows-a11y.md) | Planejado (09/12/2026); VO-1 (comando `morphix a11y`, leitura de VoiceOver) implementado, pendente de validação; 8 decisões abertas do Pablo | VO-2 (eixo a11y, diff de leitura, gate) e P0 (componente novo sem Base) | (novo, pedido do Pablo) |
 | Comparação com Figma | [figma-comparison.md](figma-comparison.md) | **Estacionado pelo Pablo** (lembrete para decidir) | Não iniciar sem ok do Pablo | [Claude Doc](https://claude.ai/artifact/4iJSnhjPG8zkevey611bYd) |
 
 Os arquivos deste diretório são a fonte de verdade para execução. Os Claude Docs ficam como histórico da discussão.
@@ -29,7 +31,9 @@ flowchart LR
   G1 --> G2[G2 scope: affected<br/>+ cruzamento visual]
   A0 --> A1[A1 IA BYOK<br/>on_demand]
   G2 --> A1
-  A1 --> A15[A1.5 MCP leitura]
+  G1 --> M1[M1 MCP simples<br/>leitura]
+  M1 --> A15[A1.5 MCP + explain]
+  A1 --> A15
   A15 --> A2[A2 MCP pedido de mudança]
   F0 -.estacionado.-> FG0[FG0 Validação Figma]
   FG0 -.-> FG1[FG1 MVP Figma]
@@ -39,7 +43,7 @@ flowchart LR
 2. **G0 e G1, grafo estrutural** (cerca de 1 semana). Vem antes da IA porque dá a ela a causa ("mudou porque o `DsSpacing.md` mudou") e o conjunto certo de arquivos para o diff de código. Também corrige um problema real de hoje (o corte alfabético acima de 40 stories, ver o plano do grafo).
 3. **A0, explicação determinística** (2 a 3 dias). Já entrega valor sem chave de API e vira o esqueleto da IA.
 4. **G1.5, página Graph no Studio** (3 a 5 dias) e **G2, scope `affected` e cruzamento visual** (cerca de 1 semana).
-5. **A1, IA BYOK sob demanda** (cerca de 1 semana), depois **A1.5, MCP em leitura** (3 a 4 dias) e **A2, MCP com pedido de mudança** (cerca de 1 semana).
+5. **M1, MCP simples de leitura** (3 a 4 dias, sem IA nem chave; pedido do Pablo em 08/12). Pode rodar em paralelo com o A0. Depois **A1, IA BYOK sob demanda** (cerca de 1 semana), depois **A1.5, MCP com explicações** (2 dias) e **A2, MCP com pedido de mudança** (cerca de 1 semana).
 6. **Figma**: só quando o Pablo decidir retomar. Ele depende apenas da F0, então pode entrar em paralelo a qualquer momento.
 7. Depois: G3 (apps consumidores), camada de tokens do Figma, Cloud.
 

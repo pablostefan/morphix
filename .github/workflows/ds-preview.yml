@@ -46,6 +46,31 @@ jobs:
             echo "::endgroup::"
           done
           (cd morphix_design_system && dart run morphix generate)
+      - name: VoiceOver reading (morphix a11y)
+        shell: bash
+        working-directory: morphix_design_system
+        run: |
+          set -euo pipefail
+          dart run morphix a11y
+          test -s ../.morphix/a11y.json || test -s .morphix/a11y.json
+      - name: Analyze and test (morphix_graph)
+        shell: bash
+        working-directory: packages/morphix_graph
+        run: |
+          set -euo pipefail
+          dart pub get
+          dart analyze
+          dart format --output=none --set-exit-if-changed .
+          dart test
+      - name: Analyze and test (morphix_mcp)
+        shell: bash
+        working-directory: packages/morphix_mcp
+        run: |
+          set -euo pipefail
+          dart pub get
+          dart analyze
+          dart format --output=none --set-exit-if-changed .
+          dart test
       - name: Lint and test (Studio, visual diff)
         shell: bash
         run: |
@@ -64,3 +89,5 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./
+        with:
+          ai-api-key: ${{ secrets.MORPHIX_AI_KEY }}

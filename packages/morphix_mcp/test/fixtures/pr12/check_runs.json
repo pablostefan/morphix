@@ -1,0 +1,13 @@
+{
+  "total_count": 1,
+  "check_runs": [
+    {
+      "name": "Morphix Visual Review",
+      "status": "completed",
+      "conclusion": "neutral",
+      "output": {
+        "title": "2 components changed visually"
+      }
+    }
+  ]
+}

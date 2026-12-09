@@ -1,7 +1,9 @@
+import { useT } from '../lib/i18n';
 import React, { useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
-import type { ComponentDiffStatus, StudioView } from '../types/morphix';
+import { impactBadge } from '../lib/impactView';
+import type { ComponentDiffStatus, MorphixReview, StudioView } from '../types/morphix';
 
 interface ComponentSidebarProps {
   open: boolean;
@@ -10,6 +12,8 @@ interface ComponentSidebarProps {
   selectedComponentId: string;
   selectedStoryId: string;
   reviewedIds: Set<string>;
+  review?: MorphixReview | null;
+  titles?: Record<string, string>;
   onSelectComponent: (componentId: string, storyId?: string) => void;
   onToggleReviewed: (componentId: string) => void;
 }
@@ -41,9 +45,12 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   selectedComponentId,
   selectedStoryId,
   reviewedIds,
+  review,
+  titles,
   onSelectComponent,
   onToggleReviewed,
 }) => {
+  const t = useT();
   const [search, setSearch] = useState('');
   const changedCount = useMemo(
     () => items.filter((item) => item.status !== 'unchanged').length,
@@ -101,7 +108,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   if (!open) return null;
 
   return (
-    <aside className="sidebar" aria-label="Components">
+    <aside className="sidebar" aria-label={t('Components')}>
       <div className="sidebar-header">
         <div className="search-box">
           <Search size={14} className="search-icon" />
@@ -109,7 +116,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
             id="sidebar-search"
             type="search"
             className="search-input"
-            placeholder="Search components"
+            placeholder={t('Search components')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -127,7 +134,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               className={`filter-pill ${filterMode === 'changed' ? 'active' : ''}`}
               onClick={() => setFilterMode('changed')}
             >
-              Changed {changedCount}
+              {t('Changed')} {changedCount}
             </button>
             <button
               id="filter-pending-btn"
@@ -135,7 +142,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               className={`filter-pill ${filterMode === 'pending' ? 'active' : ''}`}
               onClick={() => setFilterMode('pending')}
             >
-              To review {pendingCount}
+              {t('To review')} {pendingCount}
             </button>
             <button
               id="filter-all-btn"
@@ -143,7 +150,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               className={`filter-pill ${filterMode === 'all' ? 'active' : ''}`}
               onClick={() => setFilterMode('all')}
             >
-              All {items.length}
+              {t('All')} {items.length}
             </button>
           </div>
         )}
@@ -159,7 +166,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               textAlign: 'center',
             }}
           >
-            No components match.
+            {t('No components match.')}
           </div>
         ) : (
           grouped.map(([category, groupItems]) => (
@@ -168,6 +175,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               {groupItems.map(({ component, status, visualDiff }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
+                const impact = impactBadge(review?.components?.[component.id]?.impact, titles);
                 const badgeText = view === 'compare' ? statusLabel(status) : null;
                 const primaryCompDiffPct =
                   visualDiff?.maxContentDiffPercent ?? visualDiff?.maxDiffPercent ?? 0;
@@ -192,7 +200,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           id={`review-check-${component.id}`}
                           type="button"
                           className={`review-checkbox ${isReviewed ? 'checked' : ''}`}
-                          aria-label={`Mark ${component.title} as reviewed`}
+                          aria-label={t('Mark {name} as reviewed', { name: component.title })}
                           aria-pressed={isReviewed}
                           onClick={() => onToggleReviewed(component.id)}
                         >
@@ -226,8 +234,8 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             className="diff-pct-pill changed"
                             title={
                               visualDiff.maxContentDiffPercent !== undefined
-                                ? `Changed: component ${visualDiff.maxContentDiffPercent.toFixed(1)}% · screen ${viewportCompDiffPct.toFixed(2)}%`
-                                : `Changed: up to ${viewportCompDiffPct.toFixed(2)}%`
+                                ? t('Changed: component {c}% · screen {s}%', { c: visualDiff.maxContentDiffPercent.toFixed(1), s: viewportCompDiffPct.toFixed(2) })
+                                : t('Changed: up to {p}%', { p: viewportCompDiffPct.toFixed(2) })
                             }
                           >
                             <span className="diff-pct-dot" />
@@ -243,7 +251,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           <span
                             id={`diff-pct-${component.id}`}
                             className="diff-pct-pill unchanged"
-                            title="No visual change (0.00%)"
+                            title={t('No visual change (0.00%)')}
                           >
                             0%
                           </span>
@@ -253,6 +261,14 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                               {badgeText}
                             </span>
                           )
+                        )}
+                        {impact && (
+                          <span
+                            className={`impact-badge tone-${impact.tone}`}
+                            title={impact.hint}
+                          >
+                            {t(impact.label, impact.params)}
+                          </span>
                         )}
                       </button>
                     </div>
@@ -298,8 +314,8 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                                   className="story-diff-chip-pct"
                                   title={
                                     storyDiff.contentDiffPercent !== undefined
-                                      ? `Component ${storyDiff.contentDiffPercent.toFixed(1)}% · screen ${storyDiff.diffPercent.toFixed(2)}%`
-                                      : `${storyDiff.diffPercent.toFixed(2)}% of screen`
+                                      ? t('Component {c}% · screen {s}%', { c: storyDiff.contentDiffPercent.toFixed(1), s: storyDiff.diffPercent.toFixed(2) })
+                                      : t('{p}% of screen', { p: storyDiff.diffPercent.toFixed(2) })
                                   }
                                 >
                                   {formatDiffPill(storyPrimaryPct)}
@@ -332,7 +348,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
       </div>
 
       <div className="sidebar-footer">
-        <span>Navigate</span>
+        <span>{t('Navigate')}</span>
         <span>
           <kbd className="kbd">J</kbd> / <kbd className="kbd">K</kbd>
         </span>

@@ -1,6 +1,6 @@
 # Base comum dos planos (fase F0)
 
-**Estado:** proposto, não implementado. Pré-requisito de [impact-graph.md](impact-graph.md), [ai-pr-context.md](ai-pr-context.md) e [figma-comparison.md](figma-comparison.md).
+**Estado:** implementado (F0), pendente de validação em PR. Pré-requisito de [impact-graph.md](impact-graph.md), [ai-pr-context.md](ai-pr-context.md) e [figma-comparison.md](figma-comparison.md).
 **Esforço:** 2 a 3 dias.
 
 ## Objetivo
@@ -35,6 +35,8 @@ ai:           # ai-pr-context.md
   enabled: false
 figma:        # figma-comparison.md
   enabled: false
+fuzz:         # knob-fuzz.md (adicionado depois da F0)
+  enabled: false
 ```
 
 Regras para todos os blocos:
@@ -55,9 +57,11 @@ O runner continua gravando `morphix-diff/report.json` como hoje (o Studio já pu
   morphix-diff/report.json       # existe (eixo visual)
   morphix-review.json            # NOVO: agregado por componente
   morphix-graph/graph.json       # impact-graph.md
-  morphix-explain/explain.json   # ai-pr-context.md (modo auto)
+  morphix-graph/impact.json      # impact-graph.md (saída de `impact`, sem filtro; lida pelo morphix_mcp, M1)
+  morphix-explain/explain.json   # ai-pr-context.md
   morphix-figma/report.json      # figma-comparison.md
   morphix-figma/<componente>/<story>/{figma,head,diff}.png
+  morphix-fuzz/fuzz.json         # knob-fuzz.md
 ```
 
 ```json
@@ -86,9 +90,12 @@ O runner continua gravando `morphix-diff/report.json` como hoje (o Studio já pu
 Regras:
 
 - `schemaVersion` fica em **1** e todo campo novo é opcional. O Studio trata ausência como "eixo desligado".
-- Cada eixo é dono só do seu sub-objeto (`impact`, `explain`, `figma`). Detalhes grandes vão no arquivo do eixo; o agregado guarda só o resumo usado no comentário, na sidebar do Studio e no re-gate.
+- Cada eixo é dono só do seu sub-objeto (`impact`, `explain`, `figma`). O `explain` de cada componente é `{verdict, confidence, headline}` e, a partir do A0.5, `reasons` (lista de códigos de sinal da triagem, opcional). Detalhes grandes vão no arquivo do eixo; o agregado guarda só o resumo usado no comentário, na sidebar do Studio e no re-gate.
 - `.morphix/report.json` (saída do job) passa a incluir `review` com o mesmo conteúdo, para o `action.yml` e para outras CIs.
 - Escrito por uma função nova `writeReview(...)` em `packages/morphix/lib/src/ci/ci_review.dart`, chamada em `_review()` antes do publish.
+- Detalhes fixados no G2 (aditivos): `components.<id>.impact.visual` (`changed`, `same`, `unverified`, `unexpected`) e os contadores `axes.impact.visuallyConfirmed`, `visuallySame`, `unverified` e `unexpected`, só quando o diff visual rodou. Um componente que mudou de pixel sem aresta no grafo ganha `impact: {"role": "none", "visual": "unexpected"}`; `none` é o único papel novo e só aparece com `unexpected`.
+- Eixo `fuzz` ([knob-fuzz.md](knob-fuzz.md), aditivo, depois da F0): `axes.fuzz` (`enabled`, `components`, `findings`, `overflow`, `layout`, `exception`, `storiesRun`, `casesRun`, `truncated`, `blocking`) e `components.<id>.fuzz` (`findings`, `kinds`, `headline`). Diferente dos quatro eixos da F0, **só é escrito quando `fuzz.enabled: true`**: sem fuzz, `morphix-review.json` e o estado do comentário ficam idênticos aos de antes.
+- Detalhes fixados na implementação da F0: `buildReview(...)` monta o eixo visual (`axes.visual` com `enabled`, `changedComponents`, `changedStories`, `totalStories`, `maxPercent`; só `enabled` quando o diff não rodou). Os quatro eixos são sempre escritos em `axes`; eixo que não rodou é `{"enabled": false}`. `components` tem os componentes de `changes` e depois os que o diff visual relatou; `change` é omitido quando o componente só aparece no diff (`scope: all`); `visual`, `impact`, `explain` e `figma` são `null` quando o eixo não tem dado para o componente. Cada plano preenche o seu eixo com `MorphixReview.withAxis('<eixo>', ReviewAxis(...), components: {...})`.
 
 ### 3. Ordem do pipeline em `_review()`
 
@@ -106,9 +113,10 @@ Cada etapa nova é um `try` isolado: falha vira nota no comentário com o códig
 
 ### 4. Gate e aprovação
 
-- `evaluateGate` passa a receber os resumos por eixo e devolve o **pior** estado entre o visual (regra atual) e o Figma (`figma.gate`). Grafo e IA **nunca** bloqueiam.
+- `evaluateGate` passa a receber os resumos por eixo e devolve o **pior** estado entre o visual (regra atual), o Figma (`figma.gate`) e o fuzz de knobs (`fuzz.gate`). Grafo e IA **nunca** bloqueiam. O fuzz entra só por `axes.fuzz.blocking` (achados com `fuzz.gate: block`): `> 0` dá `blocked` com `MX-252`, aprovação dá `approved`; com `gate: warn` (padrão) o status não muda.
 - A aprovação continua única: o label `diff.approval_label` ou `/morphix approve` aprova a PR inteira (visual e Figma). Isso fica escrito no comentário quando o Figma está em `block`: "Aprovar aceita também as divergências do Figma".
 - `CommentState` ganha `axes` (o mesmo objeto de `morphix-review.json`, só os números), mantendo `summary` para comentários antigos. `_regate` recalcula com `axes` quando existir.
+- Detalhes fixados na implementação da F0: `axes` só é gravado no estado quando um eixo além do visual está ligado (sem eixo novo, o comentário é idêntico ao de antes). O eixo Figma entra no gate só pelos contadores `axes.figma.blocking` (componentes com divergência em nível `block`) e `axes.figma.warnings` (nível `warn`), definidos em `FigmaAxisKeys`; o plano do Figma decide como seus níveis viram esses contadores. `blocking > 0` dá `blocked` com `MX-604`, `warnings > 0` dá `pending`, aprovação dá `approved`. O resultado é o pior entre visual e Figma (`skipped < passed < approved < pending < blocked < failed`), e o resumo cita o outro eixo quando ele também pede atenção.
 
 ### 5. Comentário da PR: ordem fixa e orçamento
 
@@ -125,11 +133,13 @@ Base → Head
 <details> Impacto (N dependentes) </details>          # grafo
 <details> Explicações por componente </details>     # IA/determinística
 <details> Figma: tokens divergentes </details>       # Figma camada 2
+<details> Knob fuzz </details>                       # knob-fuzz.md
 <notas>
 ```
 
 - Colunas com `*` só aparecem quando o eixo está ligado.
 - Cada `<details>` é montado por uma função do seu plano em um arquivo próprio (`ci_impact.dart`, `ci_explain.dart`, `ci_figma.dart`) e recebe um orçamento de caracteres. O comentário inteiro fica abaixo de **60.000** caracteres (o GitHub corta em 65.536); passou disso, o bloco vira "N itens, veja no Studio".
+- Detalhes fixados na implementação da F0 (`buildPrComment`): os slots são `aiSummary`, `figmaColumn`, `readingColumn` (mapa id → célula; `null` esconde a coluna) e `details` (`CommentDetails` com `block`, `summary`, `items` e `render(budget)`). Prioridade do orçamento: o que sempre aparece (estado, veredito, 5 linhas visíveis, miniaturas, notas), depois as linhas recolhidas da tabela, depois os blocos na ordem fixa `impact`, `explain`, `figma`. O stub de cada bloco fica reservado; um bloco cujo `render` passa do espaço que sobrou vira o stub, e o próximo bloco ainda pode caber. Limite conhecido: os links do Studio levam `changed=<todos os ids>`, então com algumas centenas de componentes alterados a parte fixa sozinha passa de 60.000 (ver nota de follow-up da F0).
 - `<details>` e tabelas Markdown funcionam em GitHub, GitLab e Azure DevOps. Mermaid renderiza em GitHub e GitLab; no Azure, mande o texto equivalente (ver o plano do grafo).
 
 ### 6. Códigos de erro
@@ -137,10 +147,11 @@ Base → Head
 | Faixa | Eixo | Exemplos |
 | --- | --- | --- |
 | `MX-6xx` | Figma | `MX-601` token ausente ou sem permissão, `MX-602` rate limit, `MX-603` node não encontrado, `MX-604` divergência bloqueante |
-| `MX-7xx` | IA | `MX-701` chave ausente, `MX-702` provedor falhou ou estourou limite, `MX-703` saída inválida descartada |
-| `MX-8xx` | Grafo | `MX-801` análise falhou, `MX-802` grafo do Base indisponível (cai para estrutural do Head) |
+| `MX-7xx` | IA | `MX-701` chave ausente, `MX-702` provedor falhou ou estourou limite, `MX-703` saída inválida descartada, `MX-704` explicação do código (determinística) falhou, `MX-705` checagem de tokens falhou (a explicação segue sem ela) |
+| `MX-8xx` | Grafo | `MX-801` análise falhou, `MX-802` grafo do Base indisponível (cai para estrutural do Head), `MX-803` `diff.scope: affected` sem grafo (o diff visual roda com `auto`) |
+| `MX-25x` | Fuzz de knobs ([knob-fuzz.md](knob-fuzz.md)) | `MX-251` fuzz falhou ou não terminou, `MX-252` achados com `fuzz.gate: block`, `MX-253` limite de stories, casos ou tempo atingido (resultado parcial). Sub-faixa de `MX-2xx` (checagem em debug no build, como o `MX-206`), porque `MX-1xx` a `MX-9xx` já têm dono (`MX-9xx` é do plano de acessibilidade) |
 
-Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/ci.md`. Só `MX-604` muda o gate; os demais viram nota.
+Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/ci.md`. Só `MX-604` e `MX-252` mudam o gate; os demais viram nota.
 
 ### 7. Manifest: campos opcionais que os planos precisam
 
@@ -191,6 +202,7 @@ Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/
 | Quebrar Studios já publicados | `schemaVersion` fica 1, arquivo novo em vez de mudar o antigo |
 | Comentário cresce demais | Orçamento por bloco e total; detalhe no Studio |
 | Um eixo derruba a PR | `try` isolado por etapa; só `MX-604` (Figma em `block`) bloqueia |
+| Comentário passa de 60.000 caracteres com centenas de componentes alterados (nota de follow-up da F0) | A parte fixa do comentário inclui os links do Studio, que levam `changed=<ids>`. Follow-up: o Studio lê a lista de alterados de `morphix-review.json` e o comentário limita ou omite `changed=` |
 | Parser de YAML limitado | Schemas pensados para o subconjunto; se for estender, testes de regressão para todos os exemplos de `docs/ci.md` |
 
 ## Referências

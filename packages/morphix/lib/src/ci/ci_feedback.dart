@@ -258,6 +258,65 @@ class GitHubFeedback implements PrFeedback {
     );
   }
 
+  /// The pull request object of the REST API (`title`, `body`, `head`), or
+  /// an empty map.
+  Future<Map<String, Object?>> pullRequest() async {
+    final r = await _send('GET', '$_repo/pulls/${ctx.prNumber}', headers: _h);
+    final json = r.json;
+    return r.ok && json is Map<String, Object?> ? json : const {};
+  }
+
+  /// Changed files of the PR with their `patch` (unified diff hunks, no
+  /// header), as `GET pulls/{n}/files` returns them (at most 3000 files;
+  /// GitHub omits the patch of large files). Nothing is checked out.
+  Future<List<Map<String, Object?>>> pullFiles() async {
+    final out = <Map<String, Object?>>[];
+    for (var page = 1; page <= 30; page++) {
+      final r = await _send(
+        'GET',
+        '$_repo/pulls/${ctx.prNumber}/files?per_page=100&page=$page',
+        headers: _h,
+      );
+      final items = _list(r.json);
+      for (final f in items) {
+        if (f is Map<String, Object?>) out.add(f);
+      }
+      if (items.length < 100) break;
+    }
+    return out;
+  }
+
+  /// Creates or updates the comment that holds [marker] (a separate comment
+  /// from the Morphix review comment).
+  Future<void> upsertMarkedComment(String marker, String markdown) async {
+    Map<String, Object?>? found;
+    for (var page = 1; page <= 10 && found == null; page++) {
+      final r = await _send(
+        'GET',
+        '$_repo/issues/${ctx.prNumber}/comments?per_page=100&page=$page',
+        headers: _h,
+      );
+      final items = _list(r.json);
+      for (final c in items) {
+        if (c is Map<String, Object?> && '${c['body']}'.contains(marker)) {
+          found = c;
+          break;
+        }
+      }
+      if (items.length < 100) break;
+    }
+    if (found == null) {
+      await reply(markdown);
+    } else {
+      await _send(
+        'PATCH',
+        '$_repo/issues/comments/${found['id']}',
+        headers: _h,
+        body: {'body': markdown},
+      );
+    }
+  }
+
   /// Head sha of the PR (comment events do not carry it).
   Future<String> headSha() async {
     final r = await _send('GET', '$_repo/pulls/${ctx.prNumber}', headers: _h);
@@ -489,7 +548,8 @@ Future<bool> tryFeedback(String what, Future<void> Function() action) async {
 }
 
 /// Source branches of the pull / merge requests that are still open, or null
-/// when the CI has no API access (no token, local run).
+/// when the CI has no API access (no token, local run) or a page of the list
+/// failed (a partial list would prune live previews).
 ///
 /// Used to prune previews of closed PRs on CIs that have no "closed" trigger
 /// (Azure DevOps, GitLab) and as a safety net on GitHub.
@@ -507,6 +567,9 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
             'Accept': 'application/vnd.github+json',
           },
         );
+        // A failed page would leave live branches out of the list, and the
+        // prune would remove their previews: give up instead.
+        if (!r.ok || r.json is! List && r.json is! Map) return null;
         final items = _list(r.json);
         for (final pr in items) {
           if (pr is Map && pr['head'] is Map) {
@@ -514,8 +577,10 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
             if (ref != null) branches.add('$ref');
           }
         }
-        if (items.length < 100) break;
+        if (items.length < 100) return branches;
       }
+      // Every page was full up to the cap: the list may be partial.
+      return null;
     case CiProvider.azure:
       for (var skip = 0; skip < 2000; skip += 100) {
         final r = await _send(
@@ -524,6 +589,9 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
               '?searchCriteria.status=active&\$top=100&\$skip=$skip&api-version=7.1',
           headers: {'Authorization': 'Bearer ${ctx.token}'},
         );
+        // A failed page would leave live branches out of the list, and the
+        // prune would remove their previews: give up instead.
+        if (!r.ok || r.json is! List && r.json is! Map) return null;
         final items = _list(r.json);
         for (final pr in items) {
           if (pr is Map && pr['sourceRefName'] != null) {
@@ -532,8 +600,10 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
             );
           }
         }
-        if (items.length < 100) break;
+        if (items.length < 100) return branches;
       }
+      // Every page was full up to the cap: the list may be partial.
+      return null;
     case CiProvider.gitlab:
       for (var page = 1; page <= 20; page++) {
         final r = await _send(
@@ -542,16 +612,20 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
               '/merge_requests?state=opened&per_page=100&page=$page',
           headers: {'PRIVATE-TOKEN': ctx.token},
         );
+        // A failed page would leave live branches out of the list, and the
+        // prune would remove their previews: give up instead.
+        if (!r.ok || r.json is! List && r.json is! Map) return null;
         final items = _list(r.json);
         for (final mr in items) {
           if (mr is Map && mr['source_branch'] != null) {
             branches.add('${mr['source_branch']}');
           }
         }
-        if (items.length < 100) break;
+        if (items.length < 100) return branches;
       }
+      // Every page was full up to the cap: the list may be partial.
+      return null;
     case CiProvider.local:
       return null;
   }
-  return branches;
 }

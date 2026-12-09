@@ -1,6 +1,6 @@
 # Execução dos planos: qual modelo faz o quê
 
-**Objetivo:** implementar os planos com qualidade, gastando Opus só onde ele faz diferença. Vale para Claude Code (subagentes em `.claude/agents/`) e serve de guia para o Antigravity ou qualquer outro agente.
+**Objetivo:** implementar os planos com qualidade, gastando Opus só onde ele faz diferença. Vale para Claude Code (subagentes em `.claude/agents/`) e para o Antigravity (regra em `.agents/rules/`, skills em `.agents/skills/`); serve de guia para qualquer outro agente.
 
 ## Modelos e custo (dezembro de 2026)
 
@@ -62,7 +62,7 @@ Legenda: **O** Opus 5.5, **S** Sonnet 5.5, **H** Haiku 5.5. "‖" = pode rodar e
 | G1 fixtures e testes do extrator | **S** ‖ | Depois que o Opus define os casos |
 | G1 `ci_graph.dart` (ferramenta isolada em `.dart_tool`, cache) | **S** ‖ | Segue o padrão do catálogo escondido |
 | G1 bloco "Impacto" no comentário | **S** | Dentro do orçamento definido na F0 |
-| G1.5 página Graph no Studio (React Flow + elkjs) | **S** | UI bem especificada |
+| G1.5 página Graph no Studio (SVG próprio, layout em `graphLayout.ts`) | **O** (núcleo: tipos, `fetchGraph`, layout) + **S** (UI) | UI bem especificada; o layout é a parte que pode dar bug silencioso |
 | G2 `scope: affected` e `--direct-components` no runner | **S** | Mudança localizada |
 | G2 cruzamento estrutural × visual | **S** (effort high) | Regras simples, mas muitos casos |
 | G2 Mermaid no comentário | **H** | Formatação |
@@ -75,6 +75,11 @@ Legenda: **O** Opus 5.5, **S** Sonnet 5.5, **H** Haiku 5.5. "‖" = pode rodar e
 | --- | --- | --- |
 | A0 extração de literais Base → Head do diff | **S** | Parsing com testes de fixture |
 | A0 montagem de evidências (grafo ou imports) | **S** | |
+| A0.5 regras de triagem (sinais → veredito) | **O** | Regra errada vira falso "intencional" silencioso |
+| A0.6 tabela de tokens e casamento com o mais próximo | **O** | Mesmo motivo; distância de cor |
+| A0.5/A0.6 cenários e fixtures | **S** ‖ | Depois que o Opus fixou as regras |
+| A0.5/A0.6 ligação na CI, config, `doctor`, `MX-705` | **S** ‖ | Mecânico |
+| A0.5/A0.6 `docs/ci.md` | **H** ‖ | Texto |
 | A1 prompt, esquema de saída e validação de citações | **O** | Qualidade e alucinação |
 | A1 caminho do `/morphix explain` sem build (secrets) | **O** | Segurança |
 | A1 cliente HTTP do provedor, cache, limites, `--dry-run` | **S** ‖ | Mecânico |
@@ -83,6 +88,16 @@ Legenda: **O** Opus 5.5, **S** Sonnet 5.5, **H** Haiku 5.5. "‖" = pode rodar e
 | A2 escrita no GitHub com `draft_id` + confirmação | **O** desenha, **S** implementa | Segurança |
 | A4 MCP para o autor (`fix_context`, `verify`) | **O** desenha, **S** implementa | |
 | Conjunto de avaliação (cenários do playground) | **H** monta os casos, **O** define os critérios | |
+
+### Fuzz de knobs ([knob-fuzz.md](knob-fuzz.md))
+
+| Fase / tarefa | Modelo | Por quê |
+| --- | --- | --- |
+| K1 contratos, teste gerado, parser, eixo, gate, `doctor` | **O** | Contrato novo no relatório e no gate; teste gerado que não roda localmente |
+| K1 testes de unidade | **S** | Depois que o Opus fixou o formato |
+| K1 `docs/ci.md` | **H** ‖ | Texto |
+| K1 tipos do Studio | **S** ‖ | Mecânico |
+| K2 achados novos contra a Base, selo e aba no Studio | **S**, revisado por **O** | |
 
 ### Figma ([figma-comparison.md](figma-comparison.md)), só quando o Pablo retomar
 

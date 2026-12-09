@@ -11,8 +11,24 @@ void logInfo(String message) => stdout.writeln('    $message');
 
 void logWarn(String message) => stderr.writeln('warning: $message');
 
+final _hiddenFromChildren = <String>{};
+
+/// Environment variables (like the AI provider key) that child processes
+/// (`flutter build`, `git`, the diff runner) must not see: they run code of
+/// the pull request. They are passed to children as empty strings.
+void hideFromChildProcesses(String name) {
+  if (name.isNotEmpty) _hiddenFromChildren.add(name);
+}
+
+/// [environment] with the variables of [hideFromChildProcesses] blanked.
+Map<String, String>? childProcessEnvironment(Map<String, String>? environment) {
+  if (_hiddenFromChildren.isEmpty) return environment;
+  return {...?environment, for (final n in _hiddenFromChildren) n: ''};
+}
+
 /// Runs [executable] streaming its output. Throws [MorphixCiError] with
-/// [failCode] when it exits with a non-zero code.
+/// [failCode] when it exits with a non-zero code, or when it runs longer
+/// than [timeout] (the process is killed).
 Future<void> runStreaming(
   String executable,
   List<String> args, {
@@ -20,6 +36,7 @@ Future<void> runStreaming(
   Map<String, String>? environment,
   MorphixCiCode failCode = MorphixCiCode.buildFailed,
   String? redact,
+  Duration? timeout,
 }) async {
   final shown = [executable, ...args].join(' ');
   logInfo(
@@ -31,7 +48,7 @@ Future<void> runStreaming(
       executable,
       args,
       workingDirectory: workingDirectory,
-      environment: environment,
+      environment: childProcessEnvironment(environment),
       mode: ProcessStartMode.inheritStdio,
       runInShell: Platform.isWindows,
     );
@@ -41,7 +58,24 @@ Future<void> runStreaming(
       detail: '"$executable" is not installed or not on PATH.',
     );
   }
-  final code = await process.exitCode;
+  final int code;
+  if (timeout == null) {
+    code = await process.exitCode;
+  } else {
+    final exited = await process.exitCode
+        .then<int?>((c) => c)
+        .timeout(timeout, onTimeout: () => null);
+    if (exited == null) {
+      process.kill(ProcessSignal.sigkill);
+      throw MorphixCiError.of(
+        failCode,
+        detail:
+            '"$executable ${args.isEmpty ? '' : args.first}" timed out after '
+            '${timeout.inSeconds} s.',
+      );
+    }
+    code = exited;
+  }
   if (code != 0) {
     throw MorphixCiError.of(
       failCode,
@@ -63,7 +97,7 @@ String? runCapture(
       executable,
       args,
       workingDirectory: workingDirectory,
-      environment: environment,
+      environment: childProcessEnvironment(environment),
       runInShell: Platform.isWindows,
     );
     if (r.exitCode != 0) return null;

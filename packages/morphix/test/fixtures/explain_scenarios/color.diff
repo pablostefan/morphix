@@ -1,0 +1,11 @@
+diff --git a/morphix_design_system/lib/src/widgets/actions/ds_button.dart b/morphix_design_system/lib/src/widgets/actions/ds_button.dart
+index 1111111..2222222 100644
+--- a/morphix_design_system/lib/src/widgets/actions/ds_button.dart
++++ b/morphix_design_system/lib/src/widgets/actions/ds_button.dart
+@@ -42,7 +42,7 @@ class DsButton extends StatelessWidget {
+     switch (variant) {
+       case DsButtonVariant.primary:
+-        background = isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB);
++        background = isDark ? const Color(0xFF3B82F6) : const Color(0xFF16A34A);
+         foreground = Colors.white;
+       case DsButtonVariant.secondary:

@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "sha": "abcdef1234567890abcdef1234567890abcdef12",
+  "baseSha": "1111111111111111111111111111111111111111",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 2,
+      "changedStories": 3,
+      "totalStories": 4,
+      "maxPercent": 6.8
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 1,
+      "dependents": 1,
+      "global": false,
+      "baseAvailable": true
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 2
+    }
+  },
+  "components": {
+    "ds_button": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 6.8
+      },
+      "impact": {
+        "role": "changed",
+        "via": [],
+        "path": [
+          "DsButton"
+        ],
+        "depth": 0,
+        "dependents": [
+          "ds_card"
+        ]
+      },
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "borderRadius DsRadius.md → DsRadius.pill in ds_button.dart:41",
+        "reasons": [
+          "literal_explains",
+          "uncertain_path"
+        ]
+      },
+      "figma": null
+    },
+    "ds_card": {
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 1.2
+      },
+      "impact": {
+        "role": "dependent",
+        "via": [
+          "ds_button"
+        ],
+        "path": [
+          "DsCard",
+          "DsButton"
+        ],
+        "depth": 1
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "medium",
+        "headline": "Code changed in ds_button.dart",
+        "reasons": [
+          "cause_outside_evidence"
+        ]
+      },
+      "figma": null
+    }
+  }
+}

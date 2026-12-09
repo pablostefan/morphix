@@ -222,6 +222,124 @@ export function computeContentBoundingBox(
   };
 }
 
+
+/**
+ * Groups changed pixels into rectangular regions: dilates the mask by `radius`
+ * so nearby pixels (glyph strokes, AA fringes) join, labels connected
+ * components, then merges boxes closer than `mergeGap`.
+ */
+export function groupDiffRegions(mask, width, height, options = {}) {
+  const radius = options.radius ?? 4;
+  const mergeGap = options.mergeGap ?? 10;
+  const maxRegions = options.maxRegions ?? 50;
+  const dil = new Uint8Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (!mask[y * width + x]) continue;
+      const y0 = Math.max(0, y - radius);
+      const y1 = Math.min(height - 1, y + radius);
+      const x0 = Math.max(0, x - radius);
+      const x1 = Math.min(width - 1, x + radius);
+      for (let yy = y0; yy <= y1; yy += 1) {
+        dil.fill(1, yy * width + x0, yy * width + x1 + 1);
+      }
+    }
+  }
+  const seen = new Uint8Array(width * height);
+  let boxes = [];
+  const stack = [];
+  for (let start = 0; start < dil.length; start += 1) {
+    if (!dil[start] || seen[start]) continue;
+    let minX = width, minY = height, maxX = 0, maxY = 0, count = 0;
+    stack.push(start);
+    seen[start] = 1;
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % width;
+      const y = (i - x) / width;
+      if (mask[i]) {
+        count += 1;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+      if (x > 0 && dil[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; stack.push(i - 1); }
+      if (x < width - 1 && dil[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; stack.push(i + 1); }
+      if (y > 0 && dil[i - width] && !seen[i - width]) { seen[i - width] = 1; stack.push(i - width); }
+      if (y < height - 1 && dil[i + width] && !seen[i + width]) { seen[i + width] = 1; stack.push(i + width); }
+    }
+    if (count > 0) boxes.push({ minX, minY, maxX, maxY, pixels: count });
+  }
+  // Merge boxes that overlap or sit within mergeGap of each other.
+  let merged = true;
+  while (merged) {
+    merged = false;
+    outer: for (let a = 0; a < boxes.length; a += 1) {
+      for (let b = a + 1; b < boxes.length; b += 1) {
+        const A = boxes[a], B = boxes[b];
+        if (
+          A.minX - mergeGap <= B.maxX && B.minX - mergeGap <= A.maxX &&
+          A.minY - mergeGap <= B.maxY && B.minY - mergeGap <= A.maxY
+        ) {
+          boxes[a] = {
+            minX: Math.min(A.minX, B.minX), minY: Math.min(A.minY, B.minY),
+            maxX: Math.max(A.maxX, B.maxX), maxY: Math.max(A.maxY, B.maxY),
+            pixels: A.pixels + B.pixels,
+          };
+          boxes.splice(b, 1);
+          merged = true;
+          break outer;
+        }
+      }
+    }
+  }
+  boxes.sort((a, b) => b.pixels - a.pixels);
+  return boxes.slice(0, maxRegions).map((b) => ({
+    x: b.minX, y: b.minY, width: b.maxX - b.minX + 1, height: b.maxY - b.minY + 1, pixels: b.pixels,
+  }));
+}
+
+/**
+ * Review-friendly diff image: Head dimmed (still readable), changed pixels in
+ * solid color, and every changed region wrapped in a translucent box.
+ */
+function renderRegionOverlay(headData, mask, regions, width, height, color, scale = 1) {
+  const out = new PNG({ width, height });
+  const fade = 0.5; // share of the original kept visible
+  for (let i = 0; i < width * height; i += 1) {
+    const o = i * 4;
+    const gray = headData[o] * 0.3 + headData[o + 1] * 0.59 + headData[o + 2] * 0.11;
+    // desaturate and blend toward white: context stays readable, color is reserved for changes
+    out.data[o] = gray * fade + 255 * (1 - fade);
+    out.data[o + 1] = out.data[o];
+    out.data[o + 2] = out.data[o];
+    out.data[o + 3] = 255;
+  }
+  const pad = 4 * scale;
+  for (const r of regions) {
+    const x0 = Math.max(0, r.x - pad), y0 = Math.max(0, r.y - pad);
+    const x1 = Math.min(width - 1, r.x + r.width - 1 + pad);
+    const y1 = Math.min(height - 1, r.y + r.height - 1 + pad);
+    for (let y = y0; y <= y1; y += 1) {
+      for (let x = x0; x <= x1; x += 1) {
+        const o = (y * width + x) * 4;
+        const edge = x - x0 < 2 * scale || x1 - x < 2 * scale || y - y0 < 2 * scale || y1 - y < 2 * scale;
+        const a = edge ? 1 : 0.14;
+        for (let c = 0; c < 3; c += 1) {
+          out.data[o + c] = Math.round(out.data[o + c] * (1 - a) + color[c] * a);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < width * height; i += 1) {
+    if (!mask[i]) continue;
+    const o = i * 4;
+    out.data[o] = color[0]; out.data[o + 1] = color[1]; out.data[o + 2] = color[2];
+  }
+  return out;
+}
+
 /**
  * Compares two PNG buffers and produces an RGBA pixelmatch heatmap PNG plus diff metrics
  * (both viewport-wide `diffPercent` and bounding-box-scoped `contentDiffPercent`).
@@ -297,8 +415,33 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
       ? 0
       : Number(Math.min(100, (diffPixels / contentAreaPixels) * 100).toFixed(2));
 
+  const mask = new Uint8Array(width * height);
+  for (let i = 0; i < width * height; i += 1) {
+    const o = i * 4;
+    const d = diffPng.data;
+    if (d[o + 3] !== 255) continue;
+    const isA = d[o] === diffColor[0] && d[o + 1] === diffColor[1] && d[o + 2] === diffColor[2];
+    const isB = d[o] === diffColorAlt[0] && d[o + 1] === diffColorAlt[1] && d[o + 2] === diffColorAlt[2];
+    if (isA || isB) mask[i] = 1;
+  }
+  const scale = Math.max(1, options.scale ?? 1);
+  const regions = groupDiffRegions(mask, width, height, {
+    radius: 4 * scale,
+    mergeGap: 10 * scale,
+  });
+  const overlay = renderRegionOverlay(
+    headData,
+    mask,
+    regions,
+    width,
+    height,
+    diffColor,
+    scale,
+  );
+
   return {
-    diffBuffer: PNG.sync.write(diffPng),
+    diffBuffer: PNG.sync.write(overlay),
+    regions,
     diffPixels,
     totalPixels,
     diffPercent,
@@ -310,13 +453,63 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
   };
 }
 
+/** Scopes accepted by `--scope`; anything else falls back to `auto`. */
+export const DIFF_SCOPES = ['auto', 'changed', 'all', 'affected'];
+
+/** Normalizes a `--scope` value: unknown or empty values become `auto`. */
+export function normalizeScope(raw) {
+  const clean = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  return DIFF_SCOPES.includes(clean) ? clean : 'auto';
+}
+
+/** Parses a comma-separated id list (`--components`, `--direct-components`), deduplicated, in order. */
+export function parseIdList(raw) {
+  if (typeof raw !== 'string') return [];
+  const out = [];
+  for (const part of raw.split(',')) {
+    const id = part.trim();
+    if (id && !out.includes(id)) out.push(id);
+  }
+  return out;
+}
+
 /**
- * Resolves which component IDs should be visually diffed based on scope (`auto`, `changed`, `all`).
+ * Change threshold (in %) for a component: components changed in git and the
+ * structural dependents from the impact graph (`--direct-components`) use
+ * `minDiffPercent`; every other component uses the higher indirect threshold.
+ */
+export function diffThresholdFor(
+  componentId,
+  { gitChangedIds = [], directIds = [], minDiffPercent = 0.01, indirectMinDiffPercent = 0.15 } = {},
+) {
+  const direct = toSet(gitChangedIds).has(componentId) || toSet(directIds).has(componentId);
+  return direct ? minDiffPercent : indirectMinDiffPercent;
+}
+
+function toSet(ids) {
+  return ids instanceof Set
+    ? ids
+    : new Set((ids ?? []).map((id) => String(id).trim()).filter(Boolean));
+}
+
+/**
+ * Resolves which component IDs should be visually diffed based on scope
+ * (`auto`, `changed`, `all`, `affected`).
+ *
+ * - `all`: every component.
+ * - `auto`: every component up to `maxStories`; above it, the components
+ *   changed in git, the structural dependents (`directIds`) and the added or
+ *   removed ones; with none of those, an alphabetical cut at `maxStories`.
+ * - `changed`: only git-changed plus added or removed components.
+ * - `affected` (impact graph): exactly git-changed + `directIds` + added or
+ *   removed components, with no story cap and no alphabetical cut. An empty
+ *   result is valid (nothing to compare).
  */
 export function resolveTargetComponentIds({
   baseManifest,
   headManifest,
   gitChangedIds = [],
+  directIds = [],
   scope = 'auto',
   maxStories = 40,
 }) {
@@ -356,17 +549,18 @@ export function resolveTargetComponentIds({
     return allIds;
   }
 
-  const gitSet = new Set(
-    (gitChangedIds ?? []).map((id) => String(id).trim()).filter(Boolean),
-  );
+  const gitSet = toSet(gitChangedIds);
+  // `changed` keeps its meaning (only what git touched); the graph only
+  // widens `auto` (above the cap) and `affected`.
+  const directSet = scope === 'changed' ? new Set() : toSet(directIds);
   const targeted = allIds.filter((cid) => {
-    if (gitSet.has(cid)) return true;
+    if (gitSet.has(cid) || directSet.has(cid)) return true;
     const inBase = baseById.has(cid);
     const inHead = headById.has(cid);
     return !inBase || !inHead;
   });
 
-  if (targeted.length > 0) {
+  if (scope === 'affected' || targeted.length > 0) {
     return targeted;
   }
 

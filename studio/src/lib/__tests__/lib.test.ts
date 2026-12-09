@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildFigmaEmbedUrl, isSafeFigmaUrl } from '../figma';
+import { computeDiffDisplay } from '../diffCrop';
 import { computeFitZoom } from '../fitZoom';
 import { formatPercent } from '../format';
 import {
@@ -334,5 +335,23 @@ describe('mergeAndDiffComponents', () => {
     expect(mergeAndDiffComponents(null, null, [])).toEqual([]);
     const onlyHead = mergeAndDiffComponents(null, manifest(component('a')), []);
     expect(onlyHead[0].status).toBe('added');
+  });
+});
+
+describe('computeDiffDisplay', () => {
+  it('crops a small component out of a big viewport and keeps the aspect', () => {
+    const d = computeDiffDisplay(1200, 760, 2, { x: 500, y: 340, width: 200, height: 80 });
+    expect(d.crop.width).toBeLessThan(1200);
+    expect(d.crop.x).toBeGreaterThanOrEqual(0);
+    expect(d.crop.x + d.crop.width).toBeLessThanOrEqual(1200);
+    expect(d.crop.y + d.crop.height).toBeLessThanOrEqual(760);
+    // Never magnified past 2x the captured CSS size.
+    expect(d.cssWidth).toBeLessThanOrEqual(Math.round((d.crop.width / 2) * 2));
+  });
+
+  it('shows the whole image without bbox or when content fills it', () => {
+    expect(computeDiffDisplay(600, 380, 1, null).crop).toEqual({ x: 0, y: 0, width: 600, height: 380 });
+    const full = computeDiffDisplay(600, 380, 1, { x: 10, y: 10, width: 580, height: 360 });
+    expect(full.crop).toEqual({ x: 0, y: 0, width: 600, height: 380 });
   });
 });

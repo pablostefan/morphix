@@ -4,9 +4,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/ci/ci_config.dart';
 import 'package:morphix/src/ci/ci_context.dart';
+import 'package:morphix/src/ci/ci_cross.dart';
 import 'package:morphix/src/ci/ci_diff.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
+import 'package:morphix/src/ci/ci_impact.dart';
 import 'package:morphix/src/ci/ci_report.dart';
+import 'package:morphix/src/ci/ci_review.dart';
 import 'package:morphix/src/ci/ci_targets.dart';
 import 'package:morphix/src/ci/ci_yaml.dart';
 
@@ -45,6 +48,45 @@ previews:
       expect(c.previews.target, PreviewTargetKind.ghPages);
       expect(c.diff.themes, ['light', 'dark']);
       expect(c.diff.approvalLabel, 'morphix-approved');
+    });
+
+    test('previews defaults: shared runtime, prune on run, 800 MB', () {
+      final c = MorphixCiConfig.fromYaml(
+        'previews:\n  target: artifact\n',
+        rootDir: '/repo',
+      );
+      expect(c.previews.shareRuntime, isTrue);
+      expect(c.previews.pruneOnRun, isTrue);
+      expect(c.previews.sizeWarnMb, 800);
+    });
+
+    test('previews reads share_runtime, prune_on_run and size_warn_mb', () {
+      final c = MorphixCiConfig.fromYaml(
+        'previews:\n  share_runtime: false\n  prune_on_run: false\n'
+        '  size_warn_mb: 0\n',
+        rootDir: '/repo',
+      );
+      expect(c.previews.shareRuntime, isFalse);
+      expect(c.previews.pruneOnRun, isFalse);
+      expect(c.previews.sizeWarnMb, 0);
+    });
+
+    test('invalid size_warn_mb is MX-102', () {
+      for (final value in ['-1', 'abc']) {
+        expect(
+          () => MorphixCiConfig.fromYaml(
+            'previews:\n  size_warn_mb: $value\n',
+            rootDir: '/repo',
+          ),
+          throwsA(
+            isA<MorphixCiError>().having(
+              (e) => e.code,
+              'code',
+              MorphixCiCode.configInvalid,
+            ),
+          ),
+        );
+      }
     });
 
     test('bucket target needs a name and a public_url (MX-102)', () {
@@ -403,4 +445,676 @@ previews:
     expect(slugs, ['main', 'feat-a']);
     expect((index['branches'] as List).first['componentCount'], 2);
   });
+
+  group('F0 review contracts', () {
+    const glCtx = CiContext(
+      provider: CiProvider.gitlab,
+      event: CiEvent.pullRequest,
+      branch: 'feat/a',
+      sha: 'headsha1234567',
+      baseBranch: 'main',
+      baseSha: 'basesha1234567',
+      prNumber: '5',
+      prUrl: 'https://gitlab.com/g/p/-/merge_requests/5',
+    );
+    const ghCtx = CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.pullRequest,
+      branch: 'feat/a',
+      sha: 'headsha1234567',
+      baseBranch: 'main',
+      baseSha: 'basesha1234567',
+      prNumber: '5',
+      repoSlug: 'o/r',
+      runUrl: 'https://github.com/o/r/actions/runs/1',
+    );
+    const config = MorphixCiConfig(rootDir: '/r');
+    final buttonReport = <String, Object?>{
+      'summary': {
+        'changedComponents': 1,
+        'changedStories': 1,
+        'totalStories': 3,
+        'maxContentDiffPercent': 2.5,
+      },
+      'components': {
+        'button': {
+          'status': 'changed',
+          'maxContentDiffPercent': 2.5,
+          'changedStories': 1,
+          'totalStories': 3,
+        },
+      },
+    };
+
+    String buttonComment({
+      ReviewAxes? axes,
+      String aiSummary = '',
+      Map<String, String>? figmaColumn,
+      Map<String, String>? readingColumn,
+      List<CommentDetails> details = const [],
+    }) => buildPrComment(
+      ctx: glCtx,
+      config: config,
+      head: [
+        {'id': 'button', 'title': 'Button', 'stories': []},
+      ],
+      base: [
+        {'id': 'button', 'title': 'Button', 'stories': []},
+      ],
+      changes: {'button': ComponentChange.modified},
+      report: buttonReport,
+      verdict: evaluateGate(
+        diff: config.diff,
+        summary: DiffSummary.fromReport(buttonReport),
+        approved: false,
+        axes: axes,
+      ),
+      links: StudioLinks(
+        siteUrl: 'https://cdn.example.com/ds',
+        ctx: glCtx,
+        changedIds: const ['button'],
+      ),
+      axes: axes,
+      aiSummary: aiSummary,
+      figmaColumn: figmaColumn,
+      readingColumn: readingColumn,
+      details: details,
+    );
+
+    test('comment without new axes is byte-identical to the F0 baseline', () {
+      expect(buttonComment(), _buttonCommentSnapshot);
+      // A visual-only axes object (what F0 writes) changes nothing either.
+      expect(
+        buttonComment(
+          axes: ReviewAxes(
+            visual: ReviewAxis.visual(
+              enabled: true,
+              summary: DiffSummary.fromReport(buttonReport),
+            ),
+            figma: const ReviewAxis(),
+          ),
+        ),
+        _buttonCommentSnapshot,
+      );
+      final empty = buildPrComment(
+        ctx: ghCtx,
+        config: config,
+        head: const [],
+        base: const [],
+        changes: const {},
+        report: null,
+        verdict: evaluateGate(
+          diff: config.diff,
+          summary: null,
+          approved: false,
+        ),
+        links: StudioLinks(siteUrl: '', ctx: ghCtx, changedIds: const []),
+      );
+      expect(empty, _emptyCommentSnapshot);
+    });
+
+    test('axis slots add columns, the AI line and ordered details', () {
+      final md = buttonComment(
+        aiSummary: '> AI: radius change looks intentional.',
+        figmaColumn: {'button': '🟡 4.1%'},
+        readingColumn: const {},
+        details: [
+          CommentDetails(
+            block: CommentBlock.figma,
+            summary: 'Figma: divergent tokens',
+            items: 1,
+            render: (_) => 'figma body',
+          ),
+          CommentDetails(
+            block: CommentBlock.impact,
+            summary: 'Impact (2 dependents)',
+            items: 2,
+            render: (_) => 'impact body',
+          ),
+        ],
+      );
+      expect(
+        md,
+        contains(
+          '| Component | Change | Stories | Visual diff | Figma | Reading '
+          '| Links |',
+        ),
+      );
+      expect(md, contains('| 🔴 2.50% (1/3) | 🟡 4.1% | — | [Compare]'));
+      expect(md, contains('> AI: radius change looks intentional.\n'));
+      expect(md.indexOf('impact body'), lessThan(md.indexOf('figma body')));
+      expect(
+        md.indexOf('figma body'),
+        lessThan(md.indexOf('To approve these visual changes')),
+      );
+    });
+
+    test('comment stays under 60,000 characters with many components', () {
+      final ids = [for (var i = 0; i < 150; i++) 'component_$i'];
+      final comps = [
+        for (final id in ids) {'id': id, 'title': 'Title $id', 'stories': []},
+      ];
+      final report = {
+        'summary': {
+          'changedComponents': ids.length,
+          'changedStories': ids.length,
+          'totalStories': ids.length,
+          'maxContentDiffPercent': 9.0,
+        },
+        'components': {
+          for (var i = 0; i < ids.length; i++)
+            ids[i]: {
+              'status': 'changed',
+              'maxContentDiffPercent': (i % 90) / 10,
+              'changedStories': 1,
+              'totalStories': 1,
+            },
+        },
+      };
+      String build(List<CommentDetails> details) => buildPrComment(
+        ctx: ghCtx,
+        config: config,
+        head: comps,
+        base: comps,
+        changes: {for (final id in ids) id: ComponentChange.modified},
+        report: report,
+        verdict: evaluateGate(
+          diff: config.diff,
+          summary: DiffSummary.fromReport(report),
+          approved: false,
+        ),
+        links: StudioLinks(
+          siteUrl: 'https://cdn.example.com/ds',
+          ctx: ghCtx,
+          changedIds: ids,
+        ),
+        details: details,
+      );
+
+      final md = build(const []);
+      expect(md.length, lessThanOrEqualTo(maxCommentLength));
+      expect(md, contains('<summary>+145 more components</summary>'));
+      expect(
+        md,
+        matches(RegExp(r'\+\d+ more components, see them in Morphix')),
+      );
+      expect(
+        md,
+        endsWith('<sub>Published by [this run](${ghCtx.runUrl}).</sub>\n'),
+      );
+
+      final withDetails = build([
+        for (final block in CommentBlock.values)
+          CommentDetails(
+            block: block,
+            summary: 'Block ${block.name}',
+            items: 300,
+            render: (budget) => 'x' * 70000,
+          ),
+      ]);
+      expect(withDetails.length, lessThanOrEqualTo(maxCommentLength));
+      for (final block in CommentBlock.values) {
+        expect(withDetails, contains('<summary>Block ${block.name}</summary>'));
+      }
+      expect(withDetails, contains('300 items, see them in Morphix Studio.'));
+    });
+
+    test(
+      'details fill the budget in the fixed order and get stubbed after',
+      () {
+        const bodies = {
+          CommentBlock.impact: 'i',
+          CommentBlock.explain: 'e',
+          CommentBlock.figma: 'f',
+        };
+        const sizes = {
+          CommentBlock.impact: 3000,
+          CommentBlock.explain: 3000,
+          CommentBlock.figma: 1000,
+        };
+        final md = buildPrComment(
+          ctx: glCtx,
+          config: config,
+          head: const [],
+          base: const [],
+          changes: const {},
+          report: null,
+          verdict: evaluateGate(
+            diff: config.diff,
+            summary: null,
+            approved: false,
+          ),
+          links: StudioLinks(siteUrl: '', ctx: glCtx, changedIds: const []),
+          maxLength: 5000,
+          details: [
+            for (final block in CommentBlock.values.reversed)
+              if (bodies.containsKey(block))
+                CommentDetails(
+                block: block,
+                summary: block.name,
+                items: 7,
+                render: (_) => bodies[block]! * sizes[block]!,
+              ),
+          ],
+        );
+        expect(md.length, lessThanOrEqualTo(5000));
+        // impact is first and fits; explain no longer fits and becomes a
+        // stub; figma, smaller, still fits in what is left.
+        expect(md, contains('i' * 3000));
+        expect(md, isNot(contains('e' * 3000)));
+        expect(md, contains('<summary>explain</summary>\n\n7 items'));
+        expect(md, contains('f' * 1000));
+        expect(
+          md.indexOf('<summary>impact'),
+          lessThan(md.indexOf('<summary>explain')),
+        );
+        expect(
+          md.indexOf('<summary>explain'),
+          lessThan(md.indexOf('<summary>figma')),
+        );
+      },
+    );
+
+    group('G2 impact block in the comment', () {
+      final impact = GraphImpact.fromJson({
+        'schemaVersion': 1,
+        'components': {
+          for (var i = 0; i < 300; i++)
+            'c${i.toString().padLeft(3, '0')}': {
+              'role': 'dependent',
+              'via': ['DsSpacing'],
+              'path': ['Widget$i', 'DsSpacing'],
+              'depth': 1,
+            },
+        },
+      });
+      final cross = crossImpact(impact, {
+        'components': {
+          'c000': {'status': 'changed', 'totalStories': 1},
+          'c001': {'status': 'unchanged', 'totalStories': 1},
+        },
+      });
+
+      test(
+        '300 dependents stay under the limit and the diagram goes first',
+        () {
+          final withDiagram = buttonComment(
+            details: [buildImpactDetails(impact, cross: cross, mermaid: true)!],
+          );
+          expect(withDiagram.length, lessThanOrEqualTo(maxCommentLength));
+
+          final plain = buttonComment(
+            details: [buildImpactDetails(impact, cross: cross)!],
+          );
+          expect(plain, isNot(contains('```mermaid')));
+          expect(plain, contains('- **c299** (`c299`)'));
+
+          // With a limit that fits the lines but not the diagram on top, the
+          // diagram is dropped and every line stays.
+          String build(CommentDetails block, {int? maxLength}) =>
+              buildPrComment(
+                ctx: glCtx,
+                config: config,
+                head: const [],
+                base: const [],
+                changes: const {},
+                report: null,
+                verdict: evaluateGate(
+                  diff: config.diff,
+                  summary: null,
+                  approved: false,
+                ),
+                links: StudioLinks(
+                  siteUrl: '',
+                  ctx: glCtx,
+                  changedIds: const [],
+                ),
+                maxLength: maxLength ?? maxCommentLength,
+                details: [block],
+              );
+          final lines = build(buildImpactDetails(impact, cross: cross)!);
+          final tight = build(
+            buildImpactDetails(impact, cross: cross, mermaid: true)!,
+            maxLength: lines.length,
+          );
+          expect(tight, isNot(contains('```mermaid')));
+          expect(tight, contains('- **c299** (`c299`)'));
+          expect(tight, isNot(contains('see them in Morphix Studio')));
+        },
+      );
+
+      test('without the new axes the comment keeps the snapshot', () {
+        expect(buttonComment(), _buttonCommentSnapshot);
+        expect(buttonComment(details: const []), _buttonCommentSnapshot);
+        final small = GraphImpact.fromJson({'schemaVersion': 1});
+        expect(buildImpactDetails(small), isNull);
+        expect(buildImpactDetails(small, mermaid: true), isNull);
+      });
+    });
+
+    test('CommentState reads old comments and round-trips axes', () {
+      const old =
+          '<!-- morphix-state {"sha":"abc","studioUrl":"https://x",'
+          '"summary":{"changedComponents":2,"changedStories":3,'
+          '"totalStories":9,"maxContentDiffPercent":4.5}} -->';
+      final s = CommentState.parse('$prCommentMarker\n$old\n## Morphix')!;
+      expect(s.sha, 'abc');
+      expect(s.summary!.changedStories, 3);
+      expect(s.axes, isNull);
+
+      const visualOnly = CommentState(
+        sha: 'abc',
+        studioUrl: 'https://x',
+        axes: ReviewAxes(visual: ReviewAxis(enabled: true)),
+      );
+      expect(visualOnly.encode(), isNot(contains('axes')));
+
+      const withFigma = CommentState(
+        sha: 'abc',
+        axes: ReviewAxes(
+          visual: ReviewAxis(enabled: true, data: {'maxPercent': 1.5}),
+          figma: ReviewAxis(
+            enabled: true,
+            data: {'blocking': 2, 'warnings': 1},
+          ),
+          explain: ReviewAxis(
+            enabled: true,
+            data: {'mode': 'deterministic -->'},
+          ),
+        ),
+      );
+      final encoded = withFigma.encode();
+      expect(encoded.indexOf(' -->'), encoded.length - 4);
+      final back = CommentState.parse('x\n$encoded\ny')!;
+      expect(back.axes!.figma!.count(FigmaAxisKeys.blocking), 2);
+      expect(back.axes!.figma!.count(FigmaAxisKeys.warnings), 1);
+      expect(back.axes!.explain!.data['mode'], 'deterministic -->');
+      expect(back.axes!.impact!.enabled, isFalse);
+      expect(back.axes!.visual!.data['maxPercent'], 1.5);
+    });
+
+    group('evaluateGate per axis', () {
+      const strict = DiffConfig(failOnChanges: true);
+      const changed = DiffSummary(
+        changedComponents: 1,
+        changedStories: 2,
+        totalStories: 10,
+        maxPercent: 3.5,
+      );
+      const none = DiffSummary(
+        changedComponents: 0,
+        changedStories: 0,
+        totalStories: 4,
+        maxPercent: 0,
+      );
+      ReviewAxes figma({int blocking = 0, int warnings = 0}) => ReviewAxes(
+        figma: ReviewAxis(
+          enabled: true,
+          data: {'blocking': blocking, 'warnings': warnings},
+        ),
+      );
+
+      test('identical without new axes', () {
+        for (final diff in const [DiffConfig(), strict]) {
+          for (final summary in const [null, none, changed]) {
+            for (final approved in const [false, true]) {
+              final before = evaluateGate(
+                diff: diff,
+                summary: summary,
+                approved: approved,
+              );
+              for (final axes in [
+                const ReviewAxes(),
+                const ReviewAxes(
+                  impact: ReviewAxis(enabled: true, data: {'dependents': 9}),
+                  explain: ReviewAxis(enabled: true),
+                  figma: ReviewAxis(data: {'blocking': 3}),
+                ),
+                figma(),
+              ]) {
+                final after = evaluateGate(
+                  diff: diff,
+                  summary: summary,
+                  approved: approved,
+                  axes: axes,
+                );
+                expect(after.state, before.state);
+                expect(after.title, before.title);
+                expect(after.summary, before.summary);
+              }
+            }
+          }
+        }
+      });
+
+      test('Figma at block level blocks with MX-604 until approved', () {
+        final v = evaluateGate(
+          diff: const DiffConfig(),
+          summary: none,
+          approved: false,
+          axes: figma(blocking: 1),
+        );
+        expect(v.state, GateState.blocked);
+        expect(v.title, startsWith('MX-604'));
+        expect(
+          evaluateGate(
+            diff: const DiffConfig(),
+            summary: null,
+            approved: false,
+            axes: figma(blocking: 1),
+          ).state,
+          GateState.blocked,
+        );
+        expect(
+          evaluateGate(
+            diff: strict,
+            summary: changed,
+            approved: true,
+            axes: figma(blocking: 1),
+          ).state,
+          GateState.approved,
+        );
+      });
+
+      test('worst state wins and mentions the other axis', () {
+        final warn = evaluateGate(
+          diff: const DiffConfig(),
+          summary: none,
+          approved: false,
+          axes: figma(warnings: 2),
+        );
+        expect(warn.state, GateState.pending);
+        final both = evaluateGate(
+          diff: strict,
+          summary: changed,
+          approved: false,
+          axes: figma(warnings: 2),
+        );
+        expect(both.state, GateState.blocked);
+        expect(both.title, startsWith('MX-501'));
+        expect(both.summary, contains('Also: Figma divergences'));
+        final error = evaluateGate(
+          diff: strict,
+          summary: changed,
+          approved: false,
+          error: MorphixCiError.of(MorphixCiCode.buildFailed),
+          axes: figma(blocking: 1),
+        );
+        expect(error.state, GateState.failed);
+      });
+
+      test('the comment says that approving also accepts Figma', () {
+        final axes = figma(blocking: 1);
+        final md = buttonComment(axes: axes);
+        expect(md, contains('Approving also accepts the Figma divergences.'));
+        expect(CommentState.parse(md)!.axes!.figma!.enabled, isTrue);
+      });
+    });
+
+    test('buildReview and writeReview produce morphix-review.json', () {
+      final dir = Directory.systemTemp.createTempSync('morphix_review_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final review = buildReview(
+        sha: 'headsha',
+        baseSha: 'basesha',
+        visualEnabled: true,
+        changes: {
+          'button': ComponentChange.modified,
+          'old': ComponentChange.removed,
+        },
+        report: {
+          ...buttonReport,
+          'components': {
+            ...(buttonReport['components']! as Map),
+            'card': {'status': 'unchanged'},
+          },
+        },
+      );
+      final file = writeReview(dir.path, review);
+      expect(file.path, endsWith('/$reviewFileName'));
+      final json = jsonDecode(file.readAsStringSync()) as Map;
+      expect(json['schemaVersion'], 1);
+      expect(json['sha'], 'headsha');
+      expect(json['baseSha'], 'basesha');
+      final axes = json['axes'] as Map;
+      expect(axes['visual'], {
+        'enabled': true,
+        'changedComponents': 1,
+        'changedStories': 1,
+        'totalStories': 3,
+        'maxPercent': 2.5,
+      });
+      for (final axis in ['impact', 'explain', 'figma']) {
+        expect(axes[axis], {'enabled': false});
+      }
+      final comps = json['components'] as Map;
+      expect(comps.keys.toList(), ['button', 'old', 'card']);
+      expect(comps['button'], {
+        'change': 'modified',
+        'visual': {'status': 'changed', 'maxContentDiffPercent': 2.5},
+        'impact': null,
+        'explain': null,
+        'figma': null,
+      });
+      expect((comps['old'] as Map)['visual'], isNull);
+      expect((comps['card'] as Map).containsKey('change'), isFalse);
+
+      final read = readReview(file.path)!;
+      expect(read.axes.visual!.count('changedStories'), 1);
+      expect(read.components['button']!.change, 'modified');
+      expect(readReview('${dir.path}/missing.json'), isNull);
+
+      final noDiff = buildReview(
+        sha: 's',
+        baseSha: '',
+        visualEnabled: true,
+        changes: const {},
+        report: null,
+      );
+      expect(
+        noDiff.toJson()['axes'],
+        containsPair('visual', {'enabled': true}),
+      );
+
+      final withImpact = review.withAxis(
+        'impact',
+        const ReviewAxis(enabled: true, data: {'dependents': 1}),
+        components: {
+          'card': {'role': 'dependent'},
+        },
+      );
+      expect(withImpact.axes.hasExtraAxes, isTrue);
+      expect(withImpact.components['card']!.impact, {'role': 'dependent'});
+      expect(withImpact.components['card']!.visual, {'status': 'unchanged'});
+    });
+
+    test('writeReview then readReview round-trips the whole review', () {
+      final dir = Directory.systemTemp.createTempSync('morphix_review_rt_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final review =
+          buildReview(
+            sha: 'headsha',
+            baseSha: 'basesha',
+            visualEnabled: true,
+            changes: {'button': ComponentChange.modified},
+            report: buttonReport,
+          ).withAxis(
+            'impact',
+            const ReviewAxis(enabled: true, data: {'dependents': 1}),
+            components: {
+              'button': {'role': 'changed'},
+            },
+          );
+      final file = writeReview(dir.path, review);
+      expect(readReview(file.path)!.toJson(), review.toJson());
+    });
+
+    test('withAxis fills figma with per-component data', () {
+      final review = MorphixReview(
+        sha: 's',
+        baseSha: 'b',
+        components: const {'button': ComponentReview(change: 'modified')},
+      );
+      final filled = review.withAxis(
+        'figma',
+        const ReviewAxis(enabled: true, data: {'blocking': 1, 'warnings': 0}),
+        components: {
+          'button': {'status': 'divergent'},
+          'card': {'status': 'ok'},
+        },
+      );
+      final json = filled.toJson();
+      expect((json['axes']! as Map)['figma'], {
+        'enabled': true,
+        'blocking': 1,
+        'warnings': 0,
+      });
+      final comps = json['components']! as Map;
+      expect(comps['button'], containsPair('figma', {'status': 'divergent'}));
+      expect(comps['button'], containsPair('change', 'modified'));
+      expect(comps['card'], containsPair('figma', {'status': 'ok'}));
+      expect(review.axes.figma, isNull);
+    });
+
+    test('withAxis rejects an unknown axis', () {
+      const review = MorphixReview(sha: 's', baseSha: 'b');
+      expect(
+        () => review.withAxis('graph', const ReviewAxis(enabled: true)),
+        throwsArgumentError,
+      );
+    });
+  });
 }
+
+/// PR comment of `ci_report.dart` before the F0 axis slots existed.
+const _buttonCommentSnapshot = r'''<!-- morphix-pr-compare -->
+<!-- morphix-state {"sha":"headsha1234567","studioUrl":"https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff","summary":{"changedComponents":1,"changedStories":1,"totalStories":3,"maxContentDiffPercent":2.5}} -->
+## Morphix Visual Review
+
+👀 **Visual changes detected (informational).** 1 component(s), 1 story(ies), up to 2.50%. Review them in Morphix Studio and add the "morphix-approved" label to approve.
+
+**Base** main → **Head** feat/a
+
+[**Open in Morphix Studio**](https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff)
+
+| Component | Change | Stories | Visual diff | Links |
+| --- | :---: | :---: | :---: | --- |
+| **Button** | modified | 0 | 🔴 2.50% (1/3) | [Compare](https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff) · [Base](https://cdn.example.com/ds/main/button?v=basesha12345) · [Head](https://cdn.example.com/ds/feat-a/button?v=headsha12345) |
+
+To approve these visual changes, add the `morphix-approved` label.
+''';
+
+const _emptyCommentSnapshot = r'''<!-- morphix-pr-compare -->
+<!-- morphix-state {"sha":"headsha1234567","studioUrl":""} -->
+## Morphix Visual Review
+
+ℹ️ **No visual diff in this run.** The Base has no published build yet, or the diff is disabled.
+
+**Base** main → **Head** feat/a
+
+Previews were saved as the `morphix-site` artifact of this run. Download it and open `index.html` with any static server.
+
+No component changed in this pull request.
+
+<sub>Published by [this run](https://github.com/o/r/actions/runs/1).</sub>
+''';

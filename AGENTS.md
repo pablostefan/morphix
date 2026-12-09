@@ -12,6 +12,7 @@ Morphix: SDK Flutter (`@Morphix`, `@Story`, knobs, CLI `generate | init | doctor
 | --- | --- |
 | `packages/morphix/` | SDK e CLI. `lib/src/generator/` (scanner de texto, catálogo escondido), `lib/src/ci/` (pipeline de PR), `lib/src/ui/` (app de catálogo) |
 | `packages/morphix_annotations/` | Anotações `@Morphix`, `@Story`, `@MorphixTheme` |
+| `packages/morphix_mcp/` | Servidor MCP só leitura (stdio) e `report`; isolado, não é dependência de `packages/morphix` |
 | `studio/` | Morphix Studio (Vite + React + TypeScript) |
 | `tools/visual-diff/` | Runner Node (Playwright + pixelmatch) que gera `morphix-diff/report.json` |
 | `morphix_design_system/` | DS de exemplo usado para dogfooding |
@@ -26,16 +27,18 @@ cd packages/morphix && flutter pub get && flutter analyze && flutter test
 cd morphix_design_system && flutter pub get && flutter test && dart run morphix generate
 cd studio && npm ci && npm test && npm run build
 cd tools/visual-diff && npm ci && npm test
+cd packages/morphix_mcp && dart pub get && dart analyze && dart test
 ```
 
 O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `morphix` faz dogfooding da action (`uses: ./`).
 
 ## Regras
 
-- Código, identificadores e UI do Studio em inglês; documentação em português.
+- Código e identificadores em inglês. A UI do Studio é bilíngue: o texto-fonte fica em inglês e o dicionário PT-BR (padrão) está em `studio/src/lib/pt.ts`, usado via `useT()`; todo texto novo precisa de entrada no dicionário. Documentação em português.
 - `morphix.yaml` é lido por um parser próprio (`packages/morphix/lib/src/ci/ci_yaml.dart`): mapas aninhados e listas de escalares, **sem lista de mapas**.
 - Não adicionar dependências pesadas a `packages/morphix` (é dev_dependency do app de quem usa). Ferramentas com `package:analyzer` rodam isoladas (ver `docs/plans/impact-graph.md`).
 - O Studio aceita só `schemaVersion: 1` no manifest e no relatório: mudanças de formato são aditivas.
 - Erros do pipeline usam `MorphixCiError` com código `MX-xxx` (`ci_errors.dart`) e não derrubam o diff visual quando são de um eixo opcional.
 - Ferramenta ainda não lançada: sem preocupação com versionamento ou tags; documentação usa `ref: main`.
 - Subagentes do Claude Code para os planos: `.claude/agents/` (architect e reviewer em Opus, implementer em Sonnet, scout em Haiku).
+- Antigravity: regra em `.agents/rules/`, skills em `.agents/skills/` (implementar tarefa, revisar fase, batedor). Este `AGENTS.md` já é carregado sempre.
