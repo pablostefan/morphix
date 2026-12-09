@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/knob-fuzz",
     "branchSlug": "claude-knob-fuzz",
-    "sha": "608f2af22f13c274e0471c9cd7af588c166e6b78",
-    "shortSha": "608f2af22f13",
-    "builtAt": "2026-12-09T16:16:21Z"
+    "sha": "faf16b9768d6591963f5dfb13a223e5bb144e201",
+    "shortSha": "faf16b9768d6",
+    "builtAt": "2026-12-09T16:23:45Z"
   }
 }
