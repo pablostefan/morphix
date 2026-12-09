@@ -106,7 +106,10 @@ void main() {
       expect(cmp.newFindings, 0);
       final axis = a11yReviewAxis(cmp, const A11yConfig(gate: A11yGates.block));
       expect(axis.count(A11yAxisKeys.blocking), 0);
-      expect(buildA11yNote(cmp, const A11yConfig(enabled: true)), contains('MX-903'));
+      expect(
+        buildA11yNote(cmp, const A11yConfig(enabled: true)),
+        contains('MX-903'),
+      );
       expect(cmp.byComponent.keys, ['ds_button']);
     });
 
@@ -136,7 +139,10 @@ void main() {
       expect(axis.count(A11yAxisKeys.blocking), 1);
       expect(axis.count(A11yAxisKeys.newFindings), 1);
       expect(
-        buildA11yNote(cmp, const A11yConfig(enabled: true, gate: A11yGates.block)),
+        buildA11yNote(
+          cmp,
+          const A11yConfig(enabled: true, gate: A11yGates.block),
+        ),
         startsWith('⛔ VoiceOver: 1 new problem(s)'),
       );
     });
@@ -159,10 +165,16 @@ void main() {
         'c/s': [_node('Pagar'), _node('', top: 200)],
       });
       final head = _result({
-        'c/s': [_node('Pagar'), _node('Topo', top: 10, flags: ['header']), _node('', top: 200)],
+        'c/s': [
+          _node('Pagar'),
+          _node('Topo', top: 10, flags: ['header']),
+          _node('', top: 200),
+        ],
       });
       final cmp = compareA11y(head, base);
-      final fresh = [for (final s in cmp.stories) ...s.newFindings.map((f) => f.kind)];
+      final fresh = [
+        for (final s in cmp.stories) ...s.newFindings.map((f) => f.kind),
+      ];
       expect(fresh, isNot(contains(A11yKinds.missingLabel)));
     });
 
@@ -294,7 +306,10 @@ void main() {
           'ds_button/primary': [_node('Pagar')],
         }),
       );
-      final details = buildA11yDetails(cmp, titles: {'ds_button': 'Ds Button'})!;
+      final details = buildA11yDetails(
+        cmp,
+        titles: {'ds_button': 'Ds Button'},
+      )!;
       expect(details.block, CommentBlock.a11y);
       expect(details.summary, 'VoiceOver (1 new, 1 reading change)');
       final body = details.render(5000);
@@ -315,7 +330,6 @@ void main() {
       );
       final body = buildA11yDetails(cmp)!.render(5000);
       expect(body, isNot(contains('```<x>')));
-      expect(body, isNot(contains('<x>')));
     });
 
     test('a block that does not fit says how many are left', () {

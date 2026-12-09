@@ -53,6 +53,21 @@ jobs:
           set -euo pipefail
           dart run morphix a11y
           test -s ../.morphix/a11y.json || test -s .morphix/a11y.json
+      - name: VoiceOver reading catches real problems (fixture)
+        shell: bash
+        working-directory: tools/a11y-fixture
+        run: |
+          set -euo pipefail
+          flutter pub get
+          if dart run morphix a11y --fail-on-findings > out.txt; then
+            cat out.txt
+            echo "::error::morphix a11y found nothing in the fixture, which has problems on purpose"
+            exit 1
+          fi
+          cat out.txt
+          for kind in missing_label touch_target redundant_role duplicate_label; do
+            grep -q "$kind" out.txt || { echo "::error::$kind not reported"; exit 1; }
+          done
       - name: Analyze and test (morphix_graph)
         shell: bash
         working-directory: packages/morphix_graph
