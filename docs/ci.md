@@ -472,6 +472,83 @@ ai:
 **Limites conhecidos.** Tokens calculados (`sm * 2`), `ThemeExtension` com cores em construtor não-`const`, `Colors.*` do Material (sem tabela de valores) e tipografia (tamanho de fonte) ficam de fora. O DS de exemplo hoje só tem `DsSpacing`, então os casos de raio, cor e duração são cobertos por fixtures.
 
 
+### Explicação com IA (BYOK)
+
+A IA opcional reescreve, em linguagem clara, a explicação que o Morphix já calculou. Ela **nunca aprova nem bloqueia a PR**: o veredito (`intentional`, `review`, `unknown`) e a confiança vêm da triagem determinística, o gate não lê nada disso, e o modelo não decide o que mudou.
+
+Para ligar, o bloco `ai` precisa de `enabled: true` e de `model`. Sem `enabled: true`, o bloco inteiro (inclusive `model`) é ignorado. Sem `model`, fica só a explicação determinística, e nada sai da CI.
+
+```yaml
+ai:
+  enabled: true              # sem isto, o bloco ai é ignorado
+  model: claude-haiku-5-5    # o Morphix não fixa modelo; vazio = só determinística
+  mode: auto                 # auto (toda PR) | on_demand (só /morphix explain)
+  provider: anthropic        # único provedor no A1
+  api_key_env: MORPHIX_AI_KEY  # nome da variável de ambiente, nunca a chave
+  language: pt-BR
+  max_components: 8
+  max_input_tokens: 40000
+  min_diff_percent: 0.5
+  include_pr_description: true
+```
+
+**Chaves e padrões** (todas sob `ai`):
+
+| Chave | Padrão | Uso |
+| --- | --- | --- |
+| `enabled` | `false` | Liga o eixo `explain` (determinístico e, com `model`, a IA). |
+| `mode` | `on_demand` | `auto`: a IA narra toda PR. `on_demand`: só `/morphix explain`. |
+| `provider` | `anthropic` | Único provedor no A1. `compatible` (API estilo OpenAI) vem no A2 e hoje é erro MX-102. |
+| `model` | `""` | Nome do modelo enviado ao provedor. Vazio = sem IA. |
+| `api_key_env` | `MORPHIX_AI_KEY` | Só o **nome** da variável. Um valor que não parece nome de variável é erro MX-102, e a mensagem não repete o valor. |
+| `base_url` | `""` | Proxy da empresa ou modelo local. Precisa ser `https` sem credenciais; `http` só para `localhost`. |
+| `language` | `pt-BR` | Idioma do texto narrado (a estrutura do comentário continua em inglês). |
+| `images` | `false` | Ainda não usado: o A1 envia só texto, e o `doctor` avisa. |
+| `max_components` | `8` | Componentes narrados por PR, do maior diff visual para o menor. |
+| `max_input_tokens` | `40000` | Orçamento de entrada por PR (mínimo `2000`). Estimativa de 4 caracteres por token; o que passa é cortado. |
+| `min_diff_percent` | `0.5` | Só narra componentes com diff visual igual ou acima disso. |
+| `include_pr_description` | `true` | Envia título e descrição da PR, como dado não confiável. |
+| `redact` | `["**/*.env", "lib/**/secrets/**"]` | Globs que nunca saem da CI (além da lista fixa abaixo). |
+| `effort` | `""` | `low`, `medium`, `high`, `xhigh` ou `max`. Vazio = padrão do provedor. |
+
+Recomendação de modelo: veja [execution.md](plans/execution.md), "Modelo usado pelo próprio Morphix" (Haiku em `auto`, Sonnet em `on_demand`). O custo real por PR ainda não foi medido.
+
+**O que liga o quê.**
+
+- `enabled: true` sem `model`: explicação determinística (A0, A0.5 e A0.6). Nada sai da CI.
+- `enabled: true` com `model`, `mode: auto`: a IA reescreve a explicação em toda PR. `/morphix explain` também responde.
+- `enabled: true` com `model`, `mode: on_demand`: a IA só responde ao comando `/morphix explain [Componente]` no GitHub.
+- Sem chave (ou com a variável vazia), o comentário e os arquivos ficam byte a byte iguais aos do A0 (MX-701 aparece como nota).
+
+**O que é enviado ao provedor.** Anthropic Messages API (`POST /v1/messages`, `anthropic-version: 2026-10-21`, saída estruturada por `output_config.format` com JSON schema).
+
+- Para cada componente com mudança visual de pelo menos `min_diff_percent` (até `max_components`): os fatos do `explain.json` (veredito, confiança, headline determinístico, stories com %, caminho do grafo, motivos da triagem, valores Base → Head) e o diff dos arquivos de evidência, com número de linha, cortado pelo `max_input_tokens`.
+- Título e descrição da PR, como dado, com `include_pr_description`.
+- **Não vão:** arquivos de `ai.redact`; a lista fixa `.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `key.properties`, `google-services.json`, `GoogleService-Info.plist` e `**/secrets/**`; imagens.
+- Toda linha enviada passa pela redação de segredos (chaves conhecidas e strings atribuídas a nomes como `apiKey` ou `password`).
+
+**O que a IA devolve.** Por componente: `headline`, `causes` (cada um com `file`, `line`, `baseLine`, `before` e `after`), `affects` e `note`. Não há `verdict` nem `confidence`. Cada citação é validada contra o que foi enviado: `file` e `line` (Head) ou `baseLine` (Base) precisam ser uma linha alterada que entrou no prompt; `after` precisa estar na linha Head citada, e `before` na linha Base. Todo número do headline precisa existir nos fatos. Citação inválida descarta a narração do componente inteiro (MX-703, fica o texto determinístico). `affects` inválido é removido, e uma nota com número inventado é removida. O texto final não tem URL nem quebra de linha, e Markdown e `@` são escapados no comentário.
+
+**Saídas.** Veja [Saídas do job](#saídas-do-job). Com IA, `explain.json` ganha `mode: ai`, `provider`, `model`, `usage` (`inputTokens`, `outputTokens`) e `ai` (`narrated`, e `discarded` ou `cut` quando houver), e cada componente narrado traz `headline`, `causes`, `affects`, `note`, `narration: ai` e `deterministic.headline` com o texto determinístico. O comentário ganha a linha `**AI reading** (suggestion, never approves or blocks)` acima da tabela, a coluna `Reading`, uma linha `- AI reading:` por componente narrado e um rodapé com provedor, modelo, tokens e o número de descartados.
+
+**`/morphix explain [Componente]` (só GitHub).** Exige permissão de escrita, como `/morphix approve`, e reage com `eyes`. **Não faz checkout nem build**: o evento `issue_comment` tem os secrets mesmo em PR de fork. O comando lê `morphix-explain/explain.json` publicado com o preview do Head (a URL vem do estado do comentário do Morphix) e o diff por `GET pulls/{n}/files`, e responde num comentário separado com o marcador `<!-- morphix-explain -->`, atualizado a cada pedido. Não funciona com `previews.target: artifact` (não há URL pública). Se o preview for de um commit diferente do Head da PR, responde pedindo para esperar a revisão.
+
+**Chave na CI.** A chave entra só por variável de ambiente ou secret. Ela nunca vai para arquivo nem para log. No GitHub, passe o secret ao passo do Morphix:
+
+```yaml
+      - uses: pablostefan/morphix@main
+        with:
+          ai-api-key: ${{ secrets.MORPHIX_AI_KEY }}
+```
+
+O input `ai-api-key` vira `MORPHIX_AI_KEY` depois do `flutter pub get`. Se vier vazio, a action mantém um `MORPHIX_AI_KEY` já definido no job. Com outro `api_key_env`, defina essa variável no `env` do job. Em Azure e GitLab, defina a variável secreta `MORPHIX_AI_KEY` no pipeline (veja os templates). Em `auto` a chave é usada em toda PR; `/morphix explain` é só GitHub.
+
+**Erros.** `MX-701`: chave ausente (nota; segue determinístico). `MX-702`: o provedor falhou (timeout de 90 s; 2 novas tentativas com backoff em 408, 409, 429 e 5xx, respeitando `retry-after` de até 30 s; recusa do modelo também é MX-702). `MX-703`: saída inválida ou narração descartada. Nenhum deles muda o gate.
+
+**`doctor`.** O check `ai` é `ok` sem modelo. Com modelo, mostra provedor, modelo, modo, idioma, limites e se a variável existe (sem mostrar o valor). Avisa MX-701 quando a variável falta.
+
+**Pendências desta versão.** `ci explain --dry-run` e cache por hash (briefing S3); testes S1 e S2; aceite com os cinco cenários do A0 no `morphix-ds-playground` com uma chave real; custo real por PR, a medir antes de recomendar um modelo padrão.
+
 ## Aprovação
 
 A aprovação é a label `diff.approval_label` (padrão `morphix-approved`) na PR. Ela funciona igual nas três plataformas:
@@ -560,6 +637,8 @@ No preview do Head é publicado o `morphix-review.json`, ao lado do `morphix_man
 
 Todo campo novo é opcional. O Studio trata ausência como eixo desligado.
 
+Com `ai.enabled: true`, o preview do Head também publica `morphix-explain/explain.json`. Nele, `mode` é `deterministic` ou `ai`; com IA, o arquivo traz `provider`, `model`, `usage` (tokens de entrada e saída) e `ai` (quantos componentes foram narrados, quantos foram descartados e o que foi cortado). Em `morphix-review.json`, a IA só troca o `headline` do componente, e `axes.explain.mode` vira `ai`.
+
 Com o grafo ligado, o preview do Head também publica `morphix-graph/graph.json`. Ele tem nós `widget`, `token`, `theme`, `story`, `symbol` e `file`, e arestas `uses`, `extends`, `token` e `theme`. Arestas com `uncertain: true` são de widget escolhido em runtime. O arquivo tem `schemaVersion: 1`, e as mudanças nele são só aditivas. Exemplo:
 
 ```json
@@ -585,6 +664,11 @@ No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em
 - O `/morphix approve` confere a permissão de quem comentou.
 - Cada job recebe só as permissões listadas acima.
 - No modo determinístico da explicação, nada é enviado para fora da CI.
+- Com IA, só vão para o provedor os fatos e o diff descritos em [Explicação com IA (BYOK)](#explicação-com-ia-byok). Arquivos de `ai.redact` e a lista fixa de arquivos com segredo nunca saem, e toda linha passa pela redação.
+- `/morphix explain` não executa código da PR. Roda em `issue_comment`, que tem os secrets mesmo em PR de fork, então não faz checkout nem build: lê só o `explain.json` publicado e o diff pela API do GitHub. Quem comenta precisa de permissão de escrita.
+- A chave da IA vive só em variável de ambiente ou secret. Ela nunca vai para arquivo nem para log; mensagens de erro do provedor passam pela redação e trocam a própria chave por `[redacted]`.
+- O CLI esconde a variável de `ai.api_key_env` de todo processo filho (`flutter build`, git, runner), passando-a vazia. Com outro nome de variável, defina-a só no `env` do job.
+- A IA nunca aprova nem bloqueia a PR.
 - A tabela da checagem de tokens é lida como texto do código do Head: nenhum código da PR é executado. Caminhos do `graph.json` fora do repositório e links simbólicos são ignorados. As notas mostram só valores dos literais, já com a redação abaixo aplicada.
 - Valores com cara de segredo (prefixos de chave de provedor, chave privada, JWT, URL com usuário e senha) e strings de nomes como `apiKey`, `password`, `clientSecret` ou `refreshToken` (nomes que só começam com a palavra, como `passwordLabel` ou `colorToken`, não contam) aparecem como `[redacted]` no comentário e no `explain.json`. O `explain.json` é público quando o preview é público.
 
@@ -595,4 +679,6 @@ No `morphix-review.json`, o grafo aparece em `axes.impact` (resumo do eixo) e em
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.
 - A explicação do código é determinística e cobre só o que está no diff. Mudanças de fonte, asset ou pacote externo aparecem como "no cause found". Sem grafo, a evidência é parcial.
 - O leitor de literais lê o diff linha a linha, então três casos dão resultado impreciso: string `'''` de várias linhas (o corpo vira falsos literais numéricos), hunk que começa dentro de um `/* */` aberto antes dele (o texto do comentário é lido como código) e valor reescrito em várias linhas (`line` aponta a linha da chamada inteira, não a do argumento alterado).
-- O `morphix_mcp` ainda não lê `explain.json` (fase A1.5). A IA (A1) vem depois e só reescreve este texto.
+- A IA (A1) só reescreve o texto determinístico, sem imagens (`ai.images` ainda não é usado). O `/morphix explain` é só GitHub; no Azure e no GitLab a IA roda só com `mode: auto`.
+- O modelo padrão não está fixado: o custo real por PR ainda não foi medido. O aceite do A1 com chave real ainda não foi feito.
+- O `morphix_mcp` já lê o `explain.json` (A1.5).

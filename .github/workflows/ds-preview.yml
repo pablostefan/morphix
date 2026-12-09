@@ -82,3 +82,5 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./
+        with:
+          ai-api-key: ${{ secrets.MORPHIX_AI_KEY }}

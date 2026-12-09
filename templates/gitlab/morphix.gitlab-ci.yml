@@ -12,6 +12,12 @@
 # GitLab has no "MR closed" trigger. Create a Pipeline schedule (CI/CD >
 # Schedules, daily, default branch): on a schedule Morphix only removes the
 # previews of branches without an open merge request.
+#
+# Optional AI explanation (ai.mode: auto, with ai.model in morphix.yaml): add a
+# masked CI/CD variable MORPHIX_AI_KEY (the provider key). GitLab exposes project
+# variables to the jobs by itself, so nothing else is needed here. Without the
+# variable the explanation stays deterministic (MX-701 note). /morphix explain
+# is GitHub only.
 variables:
   MORPHIX_CONFIG: morphix.yaml
   MORPHIX_STUDIO_REF: ''

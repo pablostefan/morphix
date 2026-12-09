@@ -1,6 +1,6 @@
 # Contexto de IA nas PRs
 
-**Estado:** M1 (MCP somente leitura, `packages/morphix_mcp`) implementado, pendente de validação em PR; A1.5 (leitura do `explain.json` e `morphix_explain`) implementado no M1; A0 com núcleo implementado e revisado (explicação determinística); o aceite do A0 (cinco PRs de teste no `morphix-ds-playground`) ainda não foi feito; A0.5 (triagem "intencional ou regressão?") e A0.6 (checagem de tokens) com núcleo implementado (Opus, 08/12/2026), faltando ligação na CI, config, docs e cenários (briefings S-A, S-B, H); A1 em diante planejado. Auditado contra o código em 08/12/2026.
+**Estado:** M1 (MCP somente leitura, `packages/morphix_mcp`) implementado, pendente de validação em PR; A1.5 (leitura do `explain.json` e `morphix_explain`) implementado no M1; A0 com núcleo implementado e revisado (explicação determinística); o aceite do A0 (cinco PRs de teste no `morphix-ds-playground`) ainda não foi feito; A0.5 (triagem "intencional ou regressão?") e A0.6 (checagem de tokens) com núcleo implementado (Opus, 08/12/2026), faltando ligação na CI, config, docs e cenários (briefings S-A, S-B, H); A1 (IA BYOK) com núcleo implementado (Opus, 09/12/2026), pendente de validação em PR, faltam S1, S2 e S3; A2 em diante planejado. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Fica bem melhor com o G1 de [impact-graph.md](impact-graph.md), mas a fase A0 funciona sem ele.
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo).
 
@@ -103,21 +103,19 @@ Isso já é o "o que mudou" sem custo, e é o esqueleto que a IA só reescreve.
 
 ### Saída do modelo (A1)
 
-JSON validado por esquema, nunca Markdown livre:
+JSON validado por esquema (`output_config.format`), nunca Markdown livre. O modelo **não devolve `verdict` nem `confidence`**: esses dois vêm da triagem determinística (A0.5), e a IA nunca aprova nem bloqueia.
 
 ```json
 {
   "component": "ds_button",
-  "verdict": "intentional | review | unknown",
-  "confidence": "low | medium | high",
   "headline": "Raio 12 → 28",
-  "causes": [{ "file": "lib/src/widgets/actions/ds_button.dart", "line": 41, "before": "DsRadius.md", "after": "DsRadius.pill" }],
+  "causes": [{ "file": "lib/src/widgets/actions/ds_button.dart", "line": 41, "baseLine": 41, "before": "DsRadius.md", "after": "DsRadius.pill" }],
   "affects": ["primary", "danger"],
   "note": "Se a intenção era só o Primary, revise o Danger."
 }
 ```
 
-Regras de validação: `file`/`line` precisam existir no diff enviado; `affects` precisa estar no relatório; `before`/`after` precisam aparecer nas linhas citadas. Afirmação que falha é removida; se sobrar nada, `verdict: unknown` e o texto determinístico. O Morphix renderiza o texto final.
+`line` é a linha do Head e `baseLine` a da Base (0 quando ausente). Regras de validação: `file` e `line` (ou `baseLine`) precisam ser uma linha alterada que foi enviada no prompt; `after` precisa aparecer na linha Head citada e `before` na linha Base citada (ou numa linha do outro lado no mesmo hunk); todo número do headline precisa estar nos fatos do componente. Citação inválida descarta a narração inteira do componente (MX-703, fica o texto determinístico); `affects` inválido é removido; nota com número inventado é removida. O Morphix renderiza o texto final.
 
 ### Ferramentas do MCP
 
@@ -334,6 +332,18 @@ Detalhes fixados na implementação do M1:
 - `/morphix explain [Componente]` (GitHub): checa permissão de escrita como o `approve`, não faz build, responde em comentário separado.
 - **Aceite:** os cinco cenários do A0 com `ai.enabled: true` produzem veredito coerente; uma citação inventada (teste com provedor falso) é descartada; PR sem chave fica idêntica ao A0; custo registrado no rodapé do bloco.
 - **Testes:** provedor falso (`FakeAiProvider`) em teste, sem rede; teste de redação; teste de que `issue_comment` não chama `flutter build`.
+- **Estado:** núcleo implementado (Opus, 09/12/2026), pendente de validação em PR. Faltam os testes S1 e S2, `ci explain --dry-run` e cache por hash (briefing S3), e o aceite com chave real no playground.
+- **Detalhes fixados (09/12/2026):**
+  - Chaves de `ai` e padrões, validação e erros estão documentados em [docs/ci.md](../ci.md), seção "Explicação com IA (BYOK)". Resumo: `mode: on_demand` (ou `auto`), `provider: anthropic` (único no A1; `compatible` no A2 é MX-102 hoje), `model: ""`, `api_key_env: MORPHIX_AI_KEY` (só o nome; valor que não parece nome é MX-102 e a mensagem não ecoa o valor), `base_url: ""` (https sem credenciais; http só para localhost), `language: pt-BR`, `images: false` (não usado; o `doctor` avisa), `max_components: 8`, `max_input_tokens: 40000` (mínimo 2000), `min_diff_percent: 0.5`, `include_pr_description: true`, `redact` (padrão `["**/*.env", "lib/**/secrets/**"]`), `effort: ""`.
+  - O que liga o quê: `ai.enabled: true` é obrigatório (sem ele o bloco inteiro é ignorado). Com `enabled: true` e sem `model`, fica a explicação determinística. Com `model`, a IA reescreve: em toda PR com `mode: auto`; com `mode: on_demand`, só em `/morphix explain`. Sem chave, o comentário e os arquivos ficam byte a byte iguais aos do A0.
+  - Envio ao provedor: Anthropic Messages API (`POST /v1/messages`, `anthropic-version: 2026-10-21`). Por componente com mudança visual ≥ `min_diff_percent` (até `max_components`, maior % primeiro): fatos do `explain.json` e diff dos arquivos de evidência com número de linha, cortado por `max_input_tokens` (4 caracteres por token). Título e descrição da PR como dado. Não vão: arquivos de `ai.redact`, lista fixa (`.env*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `key.properties`, `google-services.json`, `GoogleService-Info.plist`, `**/secrets/**`) e imagens. Toda linha passa por `redactSecretsInText`.
+  - O modelo só narra: `headline`, `causes`, `affects`, `note` (ver "Saída do modelo (A1)"). Validação em `ai/validate.dart`.
+  - Saídas: `explain.json` ganha `mode: ai`, `provider`, `model`, `usage` e `ai {narrated, discarded?, cut?}`; no componente narrado, `narration: "ai"` e `deterministic.headline` com o texto determinístico. `morphix-review.json` só troca o `headline`; `axes.explain.mode: ai`. Comentário: linha `**AI reading** (suggestion, never approves or blocks)`, coluna `Reading`, linha `- AI reading:` por componente e rodapé com provedor, modelo, tokens e descartados.
+  - `/morphix explain [Componente]` (GitHub): exige escrita, reage com `eyes`, não faz checkout nem build, lê `morphix-explain/explain.json` do preview do Head e o diff por `GET pulls/{n}/files`, responde com o marcador `<!-- morphix-explain -->`. Não funciona com `previews.target: artifact`. Commit do preview diferente do Head responde pedindo para esperar a revisão.
+  - Chave: só por env ou secret; nunca em arquivo nem em log; erros do provedor passam pela redação (`[redacted]`). O CLI esconde a variável de `api_key_env` dos processos filhos passando-a vazia. Na action: input `ai-api-key` (vira `MORPHIX_AI_KEY` depois do `flutter pub get`; vazio mantém um `MORPHIX_AI_KEY` já definido).
+  - Erros: MX-701 chave ausente (nota); MX-702 provedor falhou (timeout 90 s, 2 novas tentativas com backoff em 408/409/429/5xx, `retry-after` até 30 s; recusa do modelo também é MX-702); MX-703 saída inválida ou narração descartada. Nenhum muda o gate.
+  - `doctor`: check `ai` (ok sem modelo; com modelo mostra provedor, modelo, modo, idioma, limites e se a variável existe, sem o valor; aviso MX-701 quando falta).
+  - Arquivos: `packages/morphix/lib/src/ci/ai/{provider,anthropic,redact,prompt,validate,narrate,on_demand,cache}.dart`, mais `ci_config.dart` (`AiConfig`) e `ci_command.dart` (`_narrate`, `_explainCommand`).
 
 ### A1.5. MCP: explicações no M1 (2 dias)
 
