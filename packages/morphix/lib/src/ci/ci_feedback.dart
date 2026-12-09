@@ -577,8 +577,10 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
             if (ref != null) branches.add('$ref');
           }
         }
-        if (items.length < 100) break;
+        if (items.length < 100) return branches;
       }
+      // Every page was full up to the cap: the list may be partial.
+      return null;
     case CiProvider.azure:
       for (var skip = 0; skip < 2000; skip += 100) {
         final r = await _send(
@@ -598,8 +600,10 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
             );
           }
         }
-        if (items.length < 100) break;
+        if (items.length < 100) return branches;
       }
+      // Every page was full up to the cap: the list may be partial.
+      return null;
     case CiProvider.gitlab:
       for (var page = 1; page <= 20; page++) {
         final r = await _send(
@@ -617,10 +621,11 @@ Future<Set<String>?> openPullRequestBranches(CiContext ctx) async {
             branches.add('${mr['source_branch']}');
           }
         }
-        if (items.length < 100) break;
+        if (items.length < 100) return branches;
       }
+      // Every page was full up to the cap: the list may be partial.
+      return null;
     case CiProvider.local:
       return null;
   }
-  return branches;
 }

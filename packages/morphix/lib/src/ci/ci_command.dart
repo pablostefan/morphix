@@ -708,6 +708,9 @@ class CiRunner {
   /// default branch, nor the branch and base of this run (a branch pushed
   /// before its PR is opened keeps its preview while it runs).
   Future<List<String>> _stalePreviews() async {
+    // Slugs first: a preview published by a PR run in the meantime has its
+    // PR open before it is published, so the PR list below still has it.
+    final published = await target.listSlugs();
     final open = await openPullRequestBranches(ctx);
     if (open == null) {
       throw MorphixCiError.of(
@@ -724,7 +727,7 @@ class CiRunner {
       if (ctx.baseBranch.isNotEmpty) ctx.baseSlug,
     };
     return [
-      for (final slug in await target.listSlugs())
+      for (final slug in published)
         if (!keep.contains(slug)) slug,
     ];
   }
