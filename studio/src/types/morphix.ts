@@ -233,6 +233,20 @@ export interface FigmaAxisSummary extends ReviewAxisSummary {
   warnings?: number;
 }
 
+/** `axes.fuzz` of morphix-review.json (docs/plans/knob-fuzz.md); every counter is optional. */
+export interface FuzzAxisSummary extends ReviewAxisSummary {
+  components?: number;
+  findings?: number;
+  overflow?: number;
+  layout?: number;
+  exception?: number;
+  storiesRun?: number;
+  casesRun?: number;
+  truncated?: boolean;
+  failed?: boolean;
+  blocking?: number;
+}
+
 /** `axes.impact` of morphix-review.json; the G2 counters exist only when the visual diff ran. */
 export interface ImpactAxisSummary extends ReviewAxisSummary {
   changed?: number;
@@ -250,11 +264,18 @@ export interface ReviewAxes {
   impact?: ImpactAxisSummary;
   explain?: ReviewAxisSummary;
   figma?: FigmaAxisSummary;
+  fuzz?: FuzzAxisSummary;
 }
 
 export interface ComponentVisualReview {
   status: VisualDiffStatus;
   maxContentDiffPercent?: number;
+}
+
+export interface ComponentFuzzReview {
+  findings: number;
+  kinds: string[];
+  headline: string;
 }
 
 export interface ComponentReview {
@@ -263,6 +284,7 @@ export interface ComponentReview {
   impact?: ComponentImpact | null;
   explain?: Record<string, unknown> | null;
   figma?: Record<string, unknown> | null;
+  fuzz?: ComponentFuzzReview | null;
 }
 
 export interface MorphixReview {

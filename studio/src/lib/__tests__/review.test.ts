@@ -62,6 +62,25 @@ describe('fetchReview', () => {
     const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
     expect(url.endsWith('feat-a/morphix-review.json?v=abc123')).toBe(true);
   });
+
+  it('keeps axes.fuzz and components.x.fuzz and accepts a review without them', async () => {
+    const withFuzz = {
+      ...validReview,
+      axes: { ...validReview.axes, fuzz: { enabled: true, findings: 2, overflow: 2, truncated: false } },
+      components: {
+        x: { change: 'modified', fuzz: { findings: 2, kinds: ['overflow'], headline: 'overflow at 2x text' } },
+      },
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => respond(JSON.stringify(withFuzz))));
+    const review = await fetchReview('feat-a', 'latest');
+    expect(review?.axes.fuzz?.findings).toBe(2);
+    expect(review?.components.x.fuzz?.kinds).toEqual(['overflow']);
+
+    vi.stubGlobal('fetch', vi.fn(async () => respond(JSON.stringify(validReview))));
+    const old = await fetchReview('feat-a', 'latest');
+    expect(old?.axes.fuzz).toBeUndefined();
+    expect(old?.components['ui-button'].fuzz).toBeUndefined();
+  });
 });
 
 describe('loadStudioData review', () => {
