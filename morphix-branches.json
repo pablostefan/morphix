@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-09T01:19:55Z",
+  "generatedAt": "2026-12-09T03:56:00Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,6 +14,13 @@
       "branch": "claude/a0-explain-det",
       "shortSha": "3caf41540b93",
       "builtAt": "2026-12-08T23:38:17Z",
+      "componentCount": 3
+    },
+    {
+      "slug": "claude-ai-triage-tokens",
+      "branch": "claude/ai-triage-tokens",
+      "shortSha": "81b42c431e9e",
+      "builtAt": "2026-12-09T03:55:34Z",
       "componentCount": 3
     },
     {
