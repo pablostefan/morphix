@@ -184,12 +184,11 @@ class MorphixStageCanvas extends StatelessWidget {
                     child: Transform.scale(
                       scale: stageState.zoom,
                       alignment: Alignment.center,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: (constraints.maxWidth - 48).clamp(
-                            120.0,
-                            double.infinity,
-                          ),
+                      child: _framed(
+                        component!.viewport,
+                        maxWidth: (constraints.maxWidth - 48).clamp(
+                          120.0,
+                          double.infinity,
                         ),
                         child: _SizeReporter(
                           onSize: onContentSize,
@@ -209,6 +208,33 @@ class MorphixStageCanvas extends StatelessWidget {
                 );
               },
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Pages are drawn on a device-sized surface (with the matching
+  /// `MediaQuery.size`); components keep the size of their content.
+  Widget _framed(
+    Size? viewport, {
+    required double maxWidth,
+    required Widget child,
+  }) {
+    if (viewport == null) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      );
+    }
+    return Builder(
+      builder: (context) => ClipRect(
+        child: SizedBox(
+          width: viewport.width,
+          height: viewport.height,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(size: viewport),
+            child: child,
           ),
         ),
       ),
@@ -429,8 +455,10 @@ class _CheckerboardPainter extends CustomPainter {
 
 /// Reports that the story could not be built with the current knobs.
 /// [revertTo] holds the last knob values that built fine, or null.
-typedef MorphixInvalidCallback =
-    void Function(String? message, Map<String, dynamic>? revertTo);
+typedef MorphixInvalidCallback = void Function(
+  String? message,
+  Map<String, dynamic>? revertTo,
+);
 
 /// A readable message for an error thrown while building a story, e.g. the
 /// message of a failed `assert` in a widget constructor.
@@ -504,7 +532,10 @@ class _MorphixSafeStoryState extends State<MorphixSafeStory> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        MorphixInvalidNotice(message: error, showingLastValid: fallback != null),
+        MorphixInvalidNotice(
+          message: error,
+          showingLastValid: fallback != null,
+        ),
         if (fallback != null) ...[const SizedBox(height: 12), fallback],
       ],
     );
