@@ -522,6 +522,7 @@ void main() {
                         // assert, like the Studio does: not a layout
                         // problem.
                         if (e is AssertionError && e is! FlutterError) {
+                          discovered ??= knobs.descriptors;
                           invalid++;
                           return const SizedBox();
                         }
