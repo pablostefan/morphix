@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'morphix_generator.dart';
+import 'morphix_mocks_step.dart';
 
 /// Where the generated catalog app lives, relative to the repository root.
 ///
@@ -42,6 +43,7 @@ HiddenCatalog materializeHiddenCatalog({
   required List<String> widgetsDirs,
   String title = 'Design System Catalog',
   String? morphixPackageRoot,
+  bool generateMocks = true,
 }) {
   final root = rootDir.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
   final dir = Directory(hiddenCatalogPath(root));
@@ -96,7 +98,9 @@ HiddenCatalog materializeHiddenCatalog({
     ..writeAsStringSync(renderStoriesCheckTest());
   File('${dir.path}/web/index.html').writeAsStringSync(_indexHtml(title));
   File('${dir.path}/web/manifest.json').writeAsStringSync(_manifestJson(title));
-  return HiddenCatalog(dir: dir, result: result);
+  final catalog = HiddenCatalog(dir: dir, result: result);
+  if (generateMocks) writeHiddenMocks(catalog: catalog, rootDir: root);
+  return catalog;
 }
 
 /// Folders scanned when `widgets_dirs` is not set.

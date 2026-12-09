@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/generator/morphix_generator.dart';
+import 'package:morphix/src/generator/morphix_mocks_step.dart';
 
 const _pageSource = '''
 import 'package:flutter/material.dart';
@@ -217,6 +218,105 @@ import 'package:morphix/morphix.dart';
 Widget otherHarness(BuildContext context, Widget child) => child;
 ''');
       expect(run, throwsA(isA<MorphixGeneratorException>()));
+    });
+  });
+
+  group('provides (generated fakes)', () {
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('morphix_provides_test_');
+      File('${tempDir.path}/pubspec.yaml').writeAsStringSync('name: app\n');
+      Directory('${tempDir.path}/lib/src').createSync(recursive: true);
+      File('${tempDir.path}/lib/src/cart.dart').writeAsStringSync('''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+abstract class CartApi {}
+
+/// Carrinho.
+@MorphixPage(provides: ['CartApi'])
+class CartPage extends StatelessWidget {
+  const CartPage({required this.api, this.compact = false, super.key});
+  final CartApi api;
+  final bool compact;
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+
+@MorphixHarness()
+Widget appHarness(BuildContext context, Widget child) => child;
+''');
+    });
+
+    tearDown(() => tempDir.deleteSync(recursive: true));
+
+    test('a page gets one story per scenario, with the fake as argument', () {
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final page = result.components.single;
+      expect(page.provides, ['CartApi']);
+      final byId = {for (final s in page.stories) s.id: s};
+      expect(
+        byId.keys,
+        containsAll(['ok', 'empty', 'error', 'loading', 'playground']),
+      );
+      expect(byId.containsKey('default'), isFalse);
+      expect(byId['empty']!.scenario, 'empty');
+      expect(byId['empty']!.name, 'Vazio');
+
+      final dart = result.catalogDartContent;
+      expect(dart, contains("import 'morphix_mocks.g.dart' as _mocks;"));
+      expect(
+        dart,
+        contains('api: _mocks.morphixMockCartApi(MorphixScenario.empty)'),
+      );
+      expect(
+        dart,
+        contains('api: _mocks.morphixMockCartApi(MorphixScenario.loading)'),
+      );
+      // The scope sits above the harness so the harness can read the fake.
+      expect(
+        dart,
+        contains(
+          'MorphixScenarioScope(scenario: MorphixScenario.error, '
+          'factories: _mocks.morphixMockFactories, '
+          'child: Builder(builder: (context) => _m0.appHarness(context, ',
+        ),
+      );
+      expect(dart, isNot(contains(morphixMockMarkerStart)));
+    });
+
+    test('a page without provides has no scope and no mocks import', () {
+      File('${tempDir.path}/lib/src/cart.dart').writeAsStringSync('''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+
+@MorphixPage()
+class PlainPage extends StatelessWidget {
+  const PlainPage({super.key});
+  @override
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+      final dart = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      ).catalogDartContent;
+      expect(dart, isNot(contains('_mocks')));
+      expect(dart, isNot(contains('MorphixScenarioScope')));
+    });
+
+    test('mocksRequest names the package of the page and the types', () {
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final request = mocksRequest(result, tempDir.path)!;
+      expect(request.types, ['CartApi']);
+      expect(request.package.name, 'app');
     });
   });
 }

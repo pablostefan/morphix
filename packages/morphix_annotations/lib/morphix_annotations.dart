@@ -39,7 +39,12 @@ class Morphix {
     this.kind = 'component',
     this.viewport,
     this.harness,
+    this.provides = const <String>[],
   });
+
+  /// Class names of the dependencies (repositories, APIs) Morphix writes fakes
+  /// for. See [MorphixPage.provides].
+  final List<String> provides;
 
   /// `'component'` (default) or `'page'`. Prefer [MorphixPage] for pages.
   final String kind;
@@ -183,7 +188,17 @@ class MorphixPage {
     this.defaultDark = false,
     this.viewport = 'phone',
     this.harness,
+    this.provides = const <String>[],
   });
+
+  /// Class names (strings, the generator does not evaluate expressions) of
+  /// the dependencies of this page that Morphix writes fakes for, e.g.
+  /// `provides: ['CartApi']`. Each fake answers by return type and the page
+  /// gets one story per scenario: `ok`, `empty`, `error` and `loading`.
+  ///
+  /// A constructor parameter of a provided type is filled with the fake; for
+  /// anything else, read it in a [MorphixHarness] with `morphixMock<T>(context)`.
+  final List<String> provides;
 
   final String? id;
   final String? title;

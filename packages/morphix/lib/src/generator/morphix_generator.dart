@@ -57,7 +57,11 @@ class ParsedMorphixAnnotation {
     this.kind = morphixKindComponent,
     this.viewport,
     this.harness,
+    this.provides = const <String>[],
   });
+
+  /// Class names the page gets generated fakes for.
+  final List<String> provides;
 
   final String? id;
   final String? title;
@@ -183,11 +187,16 @@ class GeneratedStory {
     this.builderExpression,
     this.knobsBuilderExpression,
     this.args = const {},
+    this.scenario,
   });
 
   final String id;
   final String name;
   final bool defaultDark;
+
+  /// `ok`, `empty`, `error` or `loading` for the stories generated from the
+  /// `provides` of a page; null for the others.
+  final String? scenario;
 
   /// Literal scalar arguments of the story, for the manifest (Figma variant,
   /// AI props).
@@ -214,7 +223,11 @@ class GeneratedComponent {
     this.kind = morphixKindComponent,
     this.viewport,
     this.harnessCall,
+    this.provides = const <String>[],
   });
+
+  /// Types the stories get generated fakes of (`provides`).
+  final List<String> provides;
 
   final String id;
   final String title;
@@ -889,9 +902,32 @@ _BuildOutput _buildComponents({
       final skipped = {
         for (final name in ann.skipStories) slugifyIdentifier(name),
       };
-      for (final story in _autoStories(c, classAlias, qualifiedEnum, enums)) {
+      final auto = _autoStories(c, classAlias, qualifiedEnum, enums);
+      for (final story in auto) {
         if (skipped.contains(story.id)) continue;
+        if (ann.provides.isNotEmpty && story.id == 'default') continue;
         addStory(story, 'gerada a partir do construtor');
+      }
+      if (ann.provides.isNotEmpty && auto.isNotEmpty) {
+        // One story per scenario of the fakes, from the default story.
+        final base = auto.firstWhere(
+          (s) => s.id == 'default',
+          orElse: () => auto.first,
+        );
+        for (final scenario in morphixScenarios) {
+          if (skipped.contains(scenario)) continue;
+          addStory(
+            GeneratedStory(
+              id: scenario,
+              name: _scenarioLabels[scenario]!,
+              defaultDark: base.defaultDark,
+              builderExpression: base.builderExpression,
+              args: base.args,
+              scenario: scenario,
+            ),
+            'cenario dos mocks',
+          );
+        }
       }
     }
 
@@ -961,6 +997,7 @@ _BuildOutput _buildComponents({
         previewFiles: previewFiles,
         stories: generated,
         kind: ann.kind,
+        provides: ann.provides,
         viewport: viewport,
         harnessCall: harness == null
             ? null
@@ -1120,6 +1157,23 @@ String? placeholderForType(String type, String paramName) {
   return null;
 }
 
+/// File the fakes of `provides` are written to, next to the generated catalog.
+const String morphixMocksFileName = 'morphix_mocks.g.dart';
+
+/// Placeholder of a generated fake inside a story expression; the renderer
+/// swaps it for the accessor of the story's scenario.
+const String morphixMockMarkerStart = '@@MOCK:';
+const String morphixMockMarkerEnd = '@@';
+
+/// The scenarios of a page with `provides`, in the order of its stories.
+const List<String> morphixScenarios = ['ok', 'empty', 'error', 'loading'];
+const Map<String, String> _scenarioLabels = {
+  'ok': 'Ok',
+  'empty': 'Vazio',
+  'error': 'Erro',
+  'loading': 'Carregando',
+};
+
 /// The value passed for [p] in static stories, or `null` to omit it.
 String? _baseValue(
   MorphixConstructorParam p,
@@ -1130,6 +1184,9 @@ String? _baseValue(
   final arg = c.annotation.args[p.name];
   if (arg != null) {
     return arg;
+  }
+  if (c.annotation.provides.contains(p.type)) {
+    return '$morphixMockMarkerStart${p.type}$morphixMockMarkerEnd';
   }
   switch (p.kind) {
     case MorphixParamKind.callback0:
@@ -1395,6 +1452,9 @@ GeneratedStory? _playgroundStory(
       case MorphixParamKind.other:
         if (arg != null) {
           values[p.name] = arg;
+        } else if (c.annotation.provides.contains(p.type)) {
+          values[p.name] =
+              '$morphixMockMarkerStart${p.type}$morphixMockMarkerEnd';
         } else if (p.isRequired &&
             !p.isNullable &&
             placeholderForType(p.type, p.name) != null) {
@@ -1452,6 +1512,11 @@ String _renderCatalogDart(_BuildOutput build) {
     ..writeln("import 'package:flutter/material.dart';")
     ..writeln("import 'package:morphix/morphix.dart';");
 
+  final hasMocks = build.components.any((c) => c.provides.isNotEmpty);
+  if (hasMocks) {
+    buffer.writeln("import '$morphixMocksFileName' as _mocks;");
+  }
+
   final uris = build.aliases.keys.toList()..sort();
   if (uris.isNotEmpty) {
     buffer.writeln();
@@ -1503,10 +1568,26 @@ String _renderCatalogDart(_BuildOutput build) {
         ..writeln('    viewportHeight: ${component.viewport!.$2},');
     }
     final harnessCall = component.harnessCall;
-    String wrap(String expr) =>
-        harnessCall == null ? expr : '$harnessCall(context, $expr)';
     buffer.writeln('    stories: <MorphixStory>[');
     for (final story in component.stories) {
+      // Fakes of `provides`: the scope sits above the harness, so the harness
+      // can read them with `morphixMock<T>(context)`.
+      final scenario = story.scenario ?? 'ok';
+      String mocks(String expr) => expr.replaceAllMapped(
+        RegExp('$morphixMockMarkerStart(\\w+)$morphixMockMarkerEnd'),
+        (m) => '_mocks.morphixMock${m.group(1)}(MorphixScenario.$scenario)',
+      );
+      String wrap(String expr) {
+        final inner = harnessCall == null
+            ? mocks(expr)
+            : '$harnessCall(context, ${mocks(expr)})';
+        if (component.provides.isEmpty) return inner;
+        return 'MorphixScenarioScope(scenario: MorphixScenario.$scenario, '
+            'factories: _mocks.morphixMockFactories, '
+            'child: Builder(builder: (context) => $inner))';
+      }
+
+
       buffer
         ..writeln('      MorphixStory(')
         ..writeln("        id: '${_escapeDartSingleQuoted(story.id)}',")
@@ -2174,6 +2255,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
   var kind = isPage ? morphixKindPage : morphixKindComponent;
   String? viewport;
   String? harness;
+  var provides = const <String>[];
 
   for (final arg in _splitTopLevel(rawArgs)) {
     final colon = _findTopLevelColon(arg);
@@ -2187,6 +2269,8 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
         viewport = _parseSingleStringExpression(value);
       case 'harness':
         harness = _parseSingleStringExpression(value);
+      case 'provides':
+        provides = _parseStringListExpression(value);
       case 'id':
         id = _parseSingleStringExpression(value);
       case 'title':
@@ -2230,6 +2314,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
     kind: kind,
     viewport: viewport,
     harness: harness,
+    provides: provides,
   );
 }
 
