@@ -2950,3 +2950,139 @@ select:focus:not(:focus-visible) {
 .impact-dependent:hover {
   background: var(--bg-hover);
 }
+
+/* VoiceOver tab */
+.a11y-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.a11y-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.a11y-select {
+  background: var(--bg-elevated, transparent);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+.a11y-scales {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.a11y-scale {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 0;
+  padding: 3px 9px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.a11y-scale.active {
+  background: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.a11y-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  padding: 4px 0;
+}
+
+.a11y-kind {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: var(--text-primary);
+}
+
+.a11y-reading {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.a11y-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  color: var(--text-primary);
+}
+
+.a11y-line.is-new {
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.a11y-line.has-problem .a11y-pos {
+  background: #ef4444;
+  color: #fff;
+}
+
+.a11y-line.is-removed .a11y-text {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.a11y-pos {
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 11px;
+  background: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.a11y-map {
+  width: 100%;
+  max-width: 220px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.06);
+}
+
+.a11y-box {
+  fill: rgba(99, 102, 241, 0.15);
+  stroke: #6366f1;
+  stroke-width: 0.4;
+}
+
+.a11y-box.problem {
+  fill: rgba(239, 68, 68, 0.18);
+  stroke: #ef4444;
+}
+
+.a11y-box.hover {
+  fill: rgba(99, 102, 241, 0.4);
+}
+
+.a11y-box-num {
+  font-size: 3.5px;
+  fill: var(--text-primary);
+}

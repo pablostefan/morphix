@@ -843,6 +843,8 @@ export const App: React.FC = () => {
               baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
               review={studioData?.review ?? null}
+              a11yHead={studioData?.a11yHead ?? null}
+              a11yBase={studioData?.a11yBase ?? null}
               titles={componentTitles}
               onSelectComponent={handleSelectComponent}
               onChangeTab={setInspectorTab}

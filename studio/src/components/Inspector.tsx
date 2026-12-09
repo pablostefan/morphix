@@ -8,6 +8,7 @@ import {
   type KnobDescriptor,
   type KnobValue,
   type KnobValues,
+  type A11yReport,
   type MorphixReview,
   type StageTheme,
   type StudioView,
@@ -16,11 +17,13 @@ import {
 } from '../types/morphix';
 import { formatPercent } from '../lib/format';
 import { FigmaSpecPanel } from './FigmaSpecPanel';
+import { A11yPanel } from './A11yPanel';
 import { ImpactPanel } from './ImpactPanel';
 import { KnobsPanel } from './KnobsPanel';
 import { impactPanelModel } from '../lib/impactView';
+import { a11yFindingCount, a11yPanelModel } from '../lib/a11yView';
 
-export type InspectorTab = 'props' | 'changes' | 'impact' | 'figma';
+export type InspectorTab = 'props' | 'changes' | 'impact' | 'a11y' | 'figma';
 
 interface InspectorProps {
   view: StudioView;
@@ -33,6 +36,8 @@ interface InspectorProps {
   baseKnobIds?: string[] | null;
   knobValues: KnobValues;
   review: MorphixReview | null;
+  a11yHead?: A11yReport | null;
+  a11yBase?: A11yReport | null;
   titles: Record<string, string>;
   onSelectComponent?: (id: string) => void;
   onChangeTab: (tab: InspectorTab) => void;
@@ -64,6 +69,8 @@ export const Inspector: React.FC<InspectorProps> = ({
   baseKnobIds,
   knobValues,
   review,
+  a11yHead = null,
+  a11yBase = null,
   titles,
   onSelectComponent,
   onChangeTab,
@@ -72,15 +79,22 @@ export const Inspector: React.FC<InspectorProps> = ({
   onClose,
 }) => {
   const t = useT();
+  const [a11yScale, setA11yScale] = React.useState<number | undefined>(undefined);
+  const [a11yStory, setA11yStory] = React.useState<string | undefined>(undefined);
   const component = entry?.component ?? null;
   const hasFigma = isSafeFigmaUrl(component?.figmaUrl);
   const impactModel = component ? impactPanelModel(review, component.id, titles) : null;
+  const a11yModel = component
+    ? a11yPanelModel(a11yHead, a11yBase, component.id, a11yStory ?? storyId, a11yScale)
+    : null;
+  const a11yCount = component ? a11yFindingCount(a11yHead, component.id) : 0;
   const tabs: Array<{ id: InspectorTab; label: string }> = [
     { id: 'props', label: t('Props') },
     ...(view === 'compare'
       ? [{ id: 'changes' as const, label: t('Changes') }]
       : []),
     ...(impactModel ? [{ id: 'impact' as const, label: t('Impact') }] : []),
+    ...(a11yModel ? [{ id: 'a11y' as const, label: t('VoiceOver') }] : []),
     { id: 'figma', label: t('Figma') },
   ];
   const activeTab = tabs.some((x) => x.id === tab) ? tab : 'props';
@@ -113,6 +127,9 @@ export const Inspector: React.FC<InspectorProps> = ({
             {t(tab.label)}
             {tab.id === 'props' && knobs.length > 0 && (
               <span className="tab-count">{knobs.length}</span>
+            )}
+            {tab.id === 'a11y' && a11yCount > 0 && (
+              <span className="tab-count">{a11yCount}</span>
             )}
           </button>
         ))}
@@ -252,6 +269,14 @@ export const Inspector: React.FC<InspectorProps> = ({
 
         {activeTab === 'impact' && impactModel && (
           <ImpactPanel model={impactModel} onSelectComponent={onSelectComponent} />
+        )}
+
+        {activeTab === 'a11y' && a11yModel && (
+          <A11yPanel
+            model={a11yModel}
+            onChangeStory={setA11yStory}
+            onChangeScale={setA11yScale}
+          />
         )}
 
         {activeTab === 'figma' &&

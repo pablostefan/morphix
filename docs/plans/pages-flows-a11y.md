@@ -1,6 +1,6 @@
 # Páginas, fluxos, componentes novos e acessibilidade
 
-**Estado:** planejado; **VO-1 e VO-2 implementados** (09/12/2026): comando `dart run morphix a11y` e eixo `a11y` na PR (diff de leitura Base × Head, gate só por regressão; ver [ci.md](../ci.md#acessibilidade-leitura-de-voiceover-morphix-a11y)), pendentes de validação numa PR real. Próximo: VO-3 (aba VoiceOver no Studio). O resto não. Pedido do Pablo em 09/12/2026. Escrito contra o código de `main` em 09/12/2026.
+**Estado:** planejado; **VO-1, VO-2 e VO-3 implementados** (09/12/2026; VO-3 = aba VoiceOver no Studio): comando `dart run morphix a11y` e eixo `a11y` na PR (diff de leitura Base × Head, gate só por regressão; ver [ci.md](../ci.md#acessibilidade-leitura-de-voiceover-morphix-a11y)), pendentes de validação numa PR real. Próximo: P2 (páginas e harness). O resto não. Pedido do Pablo em 09/12/2026. Escrito contra o código de `main` em 09/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0, já em `main`). Aproveita o G1 ([impact-graph.md](impact-graph.md)) e o A0/M1 ([ai-pr-context.md](ai-pr-context.md)), mas as fases P0 a P2 funcionam sem eles.
 **Esforço total:** cerca de 8 a 10 semanas até P4; P5 é opcional.
 

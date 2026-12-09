@@ -1,4 +1,5 @@
 import type {
+  A11yReport,
   BranchesIndex,
   ComponentDiffStatus,
   ManifestComponent,
@@ -25,6 +26,8 @@ export interface StudioLoadResult {
   headManifest: MorphixManifest | null;
   diffReport: VisualDiffReport | null;
   review: MorphixReview | null;
+  a11yHead: A11yReport | null;
+  a11yBase: A11yReport | null;
   resolvedBaseBranch: string;
   resolvedHeadBranch: string;
 }
@@ -169,6 +172,23 @@ export async function fetchReview(
   return parsed;
 }
 
+export async function fetchA11yReport(
+  branchSlug: string,
+  version: string,
+  overrideUrl?: string,
+): Promise<A11yReport | null> {
+  const baseUrl = resolveBranchBaseUrl(branchSlug, overrideUrl);
+  const url = new URL('morphix-a11y/a11y.json', new URL(baseUrl, window.location.href));
+  if (version && version !== 'latest') {
+    url.searchParams.set('v', version);
+  }
+  const parsed = await fetchJsonSafe<A11yReport>(url.toString());
+  if (!parsed || parsed.schemaVersion !== 1 || !Array.isArray(parsed.stories)) {
+    return null;
+  }
+  return parsed;
+}
+
 export async function loadStudioData(
   state: Pick<
     UrlState,
@@ -205,7 +225,7 @@ export async function loadStudioData(
 
   const headOverride = state.headUrlOverride || state.localUrlOverride;
 
-  const [baseManifest, headManifest, diffReport, review] = await Promise.all([
+  const [baseManifest, headManifest, diffReport, review, a11yHead, a11yBase] = await Promise.all([
     fetchManifest(resolvedBaseBranch, state.baseVersion, state.baseUrlOverride),
     fetchManifest(resolvedHeadBranch, state.headVersion, headOverride),
     fetchVisualDiffReport(
@@ -215,6 +235,8 @@ export async function loadStudioData(
       headOverride,
     ),
     fetchReview(resolvedHeadBranch, state.headVersion, headOverride),
+    fetchA11yReport(resolvedHeadBranch, state.headVersion, headOverride),
+    fetchA11yReport(resolvedBaseBranch, state.baseVersion, state.baseUrlOverride),
   ]);
 
   if (!baseManifest && !headManifest && !hasExplicitOverrides) {
@@ -247,6 +269,8 @@ export async function loadStudioData(
       headManifest: DEMO_HEAD_MANIFEST,
       diffReport: null,
       review: null,
+      a11yHead: null,
+      a11yBase: null,
       resolvedBaseBranch: demoBase,
       resolvedHeadBranch: demoHead,
     };
@@ -281,6 +305,8 @@ export async function loadStudioData(
     headManifest,
     diffReport,
     review,
+    a11yHead,
+    a11yBase,
     resolvedBaseBranch,
     resolvedHeadBranch,
   };
