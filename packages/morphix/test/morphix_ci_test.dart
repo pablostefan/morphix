@@ -649,7 +649,8 @@ previews:
           maxLength: 5000,
           details: [
             for (final block in CommentBlock.values.reversed)
-              CommentDetails(
+              if (bodies.containsKey(block))
+                CommentDetails(
                 block: block,
                 summary: block.name,
                 items: 7,
