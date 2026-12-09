@@ -204,6 +204,21 @@ enum MorphixCiCode {
     'Check the log of the test step. The same test runs locally with '
         '"flutter test test/morphix_a11y_test.dart" in '
         '.dart_tool/morphix/catalog.',
+  ),
+  a11yFindings(
+    'MX-902',
+    'The pull request introduces VoiceOver problems.',
+    'Fix the problem named above, or approve with the label named in '
+        'diff.approval_label (GitHub also accepts "/morphix approve"). The '
+        'approval also accepts the visual changes of the pull request. Set '
+        'a11y.gate: warn to only report them.',
+  ),
+  a11yBaseUnavailable(
+    'MX-903',
+    'The Base VoiceOver reading is not available; every finding of the Head '
+        'is shown and none blocks.',
+    'Run Morphix with a11y enabled on the default branch so its reading is '
+        'published.',
   );
 
   const MorphixCiCode(this.code, this.title, this.fix);

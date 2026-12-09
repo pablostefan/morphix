@@ -12,6 +12,8 @@ import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_explain.dart';
 import 'ci_feedback.dart';
+import '../a11y/a11y_runner.dart';
+import 'ci_a11y.dart';
 import 'ci_fuzz.dart';
 import 'ci_graph.dart';
 import 'ci_cross.dart';
@@ -658,6 +660,18 @@ class CiRunner {
         logWarn('${MorphixCiCode.graphFailed.code}: $e');
       }
     }
+    if (config.a11y.enabled) {
+      // The reading of the default branch is what pull requests compare to.
+      try {
+        logStep('VoiceOver reading (all components)');
+        writeA11yReport(
+          head.path,
+          await runA11y(catalogPath: hiddenCatalogPath(config.rootDir)),
+        );
+      } on Object catch (e) {
+        logWarn('${MorphixCiCode.a11yFailed.code}: $e');
+      }
+    }
     logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
     await target.publish(
       site: head,
@@ -943,6 +957,19 @@ class CiRunner {
           )
         : null;
 
+    // VoiceOver reading (docs/plans/pages-flows-a11y.md, VO-2): the Head
+    // stories read like VoiceOver would, against the published Base reading.
+    final a11y = config.a11y.enabled
+        ? await _a11y(
+            changes: changes,
+            headComps: headComps,
+            headDir: headDir,
+            baseDir: baseDir,
+            hasBase: hasBase,
+            notes: notes,
+          )
+        : null;
+
     // Aggregate review, published next to the manifest. Each axis step
     // (graph, Figma, explanation) adds its part before this point, in its
     // own try, and never stops the visual diff or the publish.
@@ -991,6 +1018,14 @@ class CiRunner {
         components: result == null ? const {} : fuzzReviewComponents(result),
       );
     }
+    if (a11y != null) {
+      final cmp = a11y.comparison;
+      review = review.withAxis(
+        'a11y',
+        a11yReviewAxis(cmp, config.a11y),
+        components: cmp == null ? const {} : a11yReviewComponents(cmp),
+      );
+    }
     try {
       writeReview(headDir.path, review);
     } on FileSystemException catch (e) {
@@ -1029,6 +1064,10 @@ class CiRunner {
         ? null
         : buildFuzzNote(fuzz.result, config.fuzz, titles: titles);
     if (fuzzNote != null) notes.add(fuzzNote);
+    final a11yNote = a11y == null
+        ? null
+        : buildA11yNote(a11y.comparison, config.a11y, titles: titles);
+    if (a11yNote != null) notes.add(a11yNote);
     final impactDetails = buildImpactDetails(
       impact,
       titles: titles,
@@ -1052,6 +1091,7 @@ class CiRunner {
         ?impactDetails,
         ?buildExplainDetails(explain),
         ?buildFuzzDetails(fuzz?.result, titles: titles),
+        ?buildA11yDetails(a11y?.comparison, titles: titles),
       ],
     );
     _writeOutputs(comment, verdict, report, review, explain);
@@ -1134,6 +1174,68 @@ class CiRunner {
       logWarn(err.toString());
       notes.add('${err.message} ${err.code.fix}');
       return const _FuzzRun(null);
+    }
+  }
+
+  /// Reads the Head stories like VoiceOver (still resolved from the Head
+  /// build), writes `morphix-a11y/a11y.json` into [headDir] and compares it
+  /// with the Base reading published next to the Base preview. A failure
+  /// becomes an MX-901 note and a `failed` axis.
+  Future<_A11yRun> _a11y({
+    required Map<String, ComponentChange> changes,
+    required List<Map<String, Object?>> headComps,
+    required Directory headDir,
+    required Directory baseDir,
+    required bool hasBase,
+    required List<String> notes,
+  }) async {
+    final targets = a11yTargets(
+      a11y: config.a11y,
+      changed: [
+        for (final e in changes.entries)
+          if (e.value != ComponentChange.removed) e.key,
+      ],
+      headIds: {for (final c in headComps) '${c['id']}'},
+    );
+    if (targets != null && targets.isEmpty) {
+      logInfo('VoiceOver reading: no changed component to read.');
+      return _A11yRun(const A11yComparison(stories: [], baseAvailable: true));
+    }
+    logStep(
+      'VoiceOver reading (${targets == null ? 'all components' : '${targets.length} component(s)'})',
+    );
+    try {
+      final result = await runA11y(
+        catalogPath: hiddenCatalogPath(config.rootDir),
+        components: targets,
+      );
+      try {
+        writeA11yReport(headDir.path, result);
+      } on FileSystemException catch (e) {
+        logWarn('Could not write $a11yDirName/$a11yFileName: ${e.message}');
+      }
+      final base = hasBase
+          ? readA11yReport('${baseDir.path}/$a11yDirName/$a11yFileName')
+          : null;
+      final comparison = compareA11y(result, base);
+      logInfo(
+        '${comparison.findings} problem(s), ${comparison.newFindings} new, '
+        '${comparison.readingChanges} reading change(s) in '
+        '${result.stories.length} reading(s).',
+      );
+      return _A11yRun(comparison);
+    } on MorphixCiError catch (e) {
+      final err = e.code == MorphixCiCode.a11yFailed
+          ? e
+          : MorphixCiError.of(MorphixCiCode.a11yFailed, detail: e.message);
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return const _A11yRun(null);
+    } on Object catch (e) {
+      final err = MorphixCiError.of(MorphixCiCode.a11yFailed, detail: '$e');
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return const _A11yRun(null);
     }
   }
 
@@ -1505,6 +1607,14 @@ Map<String, Object?> _emptyReport() => {
   },
   'components': <String, Object?>{},
 };
+
+/// Outcome of the VoiceOver reading step; [comparison] is null when it
+/// failed.
+class _A11yRun {
+  const _A11yRun(this.comparison);
+
+  final A11yComparison? comparison;
+}
 
 /// Outcome of the knob fuzz step; [result] is null when it failed.
 class _FuzzRun {
