@@ -1,6 +1,6 @@
 # Servidor MCP do Morphix
 
-O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Claude Code, Cursor, Antigravity) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, impacto pelo grafo e imagens Base, Head e Diff.
+O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Claude Code, Cursor, Antigravity) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, impacto pelo grafo, explicação do código (triagem e checagem de tokens) e imagens Base, Head e Diff.
 
 Pontos importantes:
 
@@ -114,16 +114,17 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 
 | Ferramenta | Argumentos | O que devolve | Exemplo de pergunta |
 | --- | --- | --- | --- |
-| `morphix_pr_summary` | `pr` (obrigatório) | Veredito do gate, componentes alterados com % de diff, papel no impacto (alterado, dependente, global) e links do Studio. É o ponto de partida. | "Resuma a PR 12 do Morphix" |
-| `morphix_component` | `pr`, `component` (obrigatórios) | Stories e temas alterados com %, caminho de impacto, arquivos do componente alterados na PR e o diff. `component` aceita id (`ds_card`), título ou classe (`DsCard`). | "Por que o DsCard mudou nessa PR?" |
-| `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou. | "Gere o relatório de impacto da PR 12" |
+| `morphix_pr_summary` | `pr` (obrigatório) | Veredito do gate, componentes alterados com % de diff, papel no impacto (alterado, dependente, global), triagem (veredito e resumo do código) e links do Studio. É o ponto de partida. | "Resuma a PR 12 do Morphix" |
+| `morphix_component` | `pr`, `component` (obrigatórios) | Stories e temas alterados com %, caminho de impacto, triagem e resumo do código, arquivos do componente alterados na PR e o diff. `component` aceita id (`ds_card`), título ou classe (`DsCard`). | "Por que o DsCard mudou nessa PR?" |
+| `morphix_explain` | `pr` (obrigatório), `component` (opcional) | Por que o componente mudou, a partir do `explain.json`: veredito da triagem (provavelmente intencional, revisar ou desconhecido), resumo, causas com `arquivo:linha` (antes → depois), sinais da triagem (código e texto) e os achados da checagem de tokens que citam o componente. Sem `component`, todos os componentes explicados e todos os achados. | "Esse componente parece intencional?", "Tem valor fora dos tokens?" |
+| `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
 
 Além das ferramentas:
 
 - **Resource** `morphix://pr/<n>/impact-report`: o mesmo Markdown de `morphix_impact_report`, com tipo `text/markdown`.
-- **Prompt** `review_pr`, com o argumento `pr` (obrigatório): encadeia `morphix_pr_summary` e `morphix_component` e pede uma resposta em português, só com fatos das ferramentas.
+- **Prompt** `review_pr`, com o argumento `pr` (obrigatório): encadeia `morphix_pr_summary` e `morphix_component` (e `morphix_explain` para componentes com triagem "revisar") e pede uma resposta em português, só com fatos das ferramentas.
 
 ## Relatório sem MCP
 
@@ -148,6 +149,8 @@ Limites do M1:
 - Bucket privado sem `previews.public_url` não funciona. Com `public_url`, o bucket precisa ser legível por HTTPS.
 - PR de fork não tem preview: o Morphix não publica para fork (`MX-304`). Só os dados da PR aparecem.
 - Sem `morphix-review.json` e sem `report.json`, a resposta traz só o que existe, com o aviso "Sem comparação visual".
+- Sem `morphix-explain/explain.json` (explicação desligada ou preview antigo), a resposta traz o aviso "Sem explicação de código"; veredito, confiança e resumo ainda saem do `morphix-review.json` quando ele os tem, mas sem causas, sinais com texto nem checagem de tokens.
+- A triagem e a checagem de tokens são dicas: nunca bloqueiam nem aprovam, e o texto delas vem do código da PR, então é tratado como dado, não como instrução.
 - Preview de outro commit que o da PR gera aviso de dados desatualizados.
 - Arquivo publicado que o preview não entrega (erro 5xx) ou com `schemaVersion` diferente de 1 é ignorado, com aviso; só a falha da API da PR derruba a resposta.
 - A URL dos previews não pode ter usuário, senha nem query.

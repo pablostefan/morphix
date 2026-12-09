@@ -83,6 +83,10 @@ String renderNotices(PrSnapshot s) {
       '> Nenhum preview publicado para a branch ${mdCode(s.slug)}: o job do '
           'Morphix ainda não rodou, falhou ou não publica esta branch.',
     if (gaps.contains(Gap.noVisual)) '> $noVisualNotice',
+    if (gaps.contains(Gap.noExplain))
+      '> Sem explicação de código: este preview não tem '
+          '`morphix-explain/explain.json` (explicação desligada ou preview '
+          'antigo). Triagem e checagem de tokens indisponíveis.',
     if (gaps.contains(Gap.previewError))
       '> Arquivos publicados deixados de fora: '
           '${[for (final e in s.problems.entries) '${mdCode(e.key)} (${mdInline(e.value, max: 100)})'].join(', ')}. '
@@ -140,6 +144,93 @@ String impactCell(PrSnapshot s, String id) {
   };
 }
 
+/// Label of a triage verdict (`intentional`, `review`, `unknown`).
+String verdictLabel(Object? v) {
+  final s = '${v ?? ''}';
+  return switch (s) {
+    'intentional' => 'provavelmente intencional',
+    'review' => 'revisar',
+    'unknown' => 'desconhecido',
+    '' => '—',
+    _ => mdInline(s, max: 40),
+  };
+}
+
+/// `**revisar**: headline`, or `—` when [id] has no explanation.
+String explainCell(PrSnapshot s, String id) {
+  final e = s.explainOf(id);
+  final headline = '${e['headline'] ?? ''}';
+  if (e['verdict'] == null && headline.isEmpty) return '—';
+  return '**${verdictLabel(e['verdict'])}**'
+      '${headline.isEmpty ? '' : ': ${mdInline(headline, max: 120)}'}';
+}
+
+/// Signals of a component explanation: reason codes (the review only has
+/// the codes; `explain.json` has the full reasons).
+List<String> _reasonCodes(Map<String, Object?> explain) => [
+  for (final r in _list(explain['reasons']))
+    if (r is Map) mdCode(r['code']) else if (r is String) mdCode(r),
+];
+
+/// `file:line` of published JSON as code; a value only removed has no Head
+/// line and cites its Base line.
+String _where(Object? file, Object? line, {Object? baseLine}) {
+  final path = '${file ?? ''}';
+  if (path.isEmpty) return '';
+  if (line is num) return mdCode('$path:${line.toInt()}');
+  final base = baseLine is num ? ' (Base, linha ${baseLine.toInt()})' : '';
+  return '${mdCode(path)}$base';
+}
+
+int _verdictOrder(Object? v) => switch (v) {
+  'review' => 0,
+  'unknown' => 1,
+  'intentional' => 2,
+  _ => 3,
+};
+
+/// Explained ids, the ones to review first.
+List<String> _byVerdict(PrSnapshot s, List<String> ids) =>
+    [...ids]..sort((a, b) {
+      final d = _verdictOrder(
+        s.explainOf(a)['verdict'],
+      ).compareTo(_verdictOrder(s.explainOf(b)['verdict']));
+      return d != 0 ? d : a.compareTo(b);
+    });
+
+String _tokenStatus(Object? v) => switch (v) {
+  'off_scale' => 'fora da escala',
+  'matches_token' => 'igual a um token',
+  'no_close_token' => 'sem token próximo',
+  _ => mdInline(v, max: 40),
+};
+
+/// Table of token check findings (published JSON: every cell sanitized).
+String _tokenTable(List<Map<String, Object?>> findings) {
+  final out = StringBuffer()
+    ..writeln(
+      '| Local | Valor | Situação | Token mais próximo | Componentes | Nota |',
+    )
+    ..writeln('| --- | --- | --- | --- | --- | --- |');
+  for (final f in findings.take(maxRows)) {
+    final nearest = _map(f['nearest']);
+    final comps = _strings(f['components']);
+    final label = '${f['label'] ?? ''}';
+    out.writeln(
+      '| ${_where(f['file'], f['line'])} '
+      '| ${mdCode(f['value'])}${label.isEmpty ? '' : ' em ${mdCode(label)}'} '
+      '| ${_tokenStatus(f['status'])} '
+      '| ${nearest.isEmpty ? '—' : '${mdCode(nearest['ref'])} (${mdInline(nearest['value'], max: 40)})'} '
+      '| ${comps.isEmpty ? '—' : comps.map(mdCode).join(', ')} '
+      '| ${mdInline(f['message'], max: 200)} |',
+    );
+  }
+  if (findings.length > maxRows) {
+    out.writeln('\n${findings.length - maxRows} achado(s) a mais.');
+  }
+  return out.toString();
+}
+
 /// `morphix_pr_summary`.
 String renderSummary(PrSnapshot s) {
   final out = StringBuffer(renderHeader(s, 'Resumo Morphix'))
@@ -180,16 +271,23 @@ String renderSummary(PrSnapshot s) {
           : 'Sem dados por componente.',
     );
   } else {
+    final explained = ids.take(maxRows).any((id) => explainCell(s, id) != '—');
     out
-      ..writeln('| Componente | Mudança | Visual | Impacto | Studio |')
-      ..writeln('| --- | :---: | :---: | --- | --- |');
+      ..writeln(
+        '| Componente | Mudança | Visual | Impacto | Studio '
+        '${explained ? '| Triagem ' : ''}|',
+      )
+      ..writeln(
+        '| --- | :---: | :---: | --- | --- ${explained ? '| --- ' : ''}|',
+      );
     for (final id in ids.take(maxRows)) {
       final link = s.studioUrl(component: id);
       out.writeln(
         '| ${mdInline(s.title(id), max: 80)} (${mdCode(id)}) '
         '| ${mdInline(s.reviewOf(id)['change'] ?? '—')} '
         '| ${visualCell(s, id)} | ${impactCell(s, id)} '
-        '| ${link.isEmpty ? '—' : '[comparar]($link)'} |',
+        '| ${link.isEmpty ? '—' : '[comparar]($link)'} '
+        '${explained ? '| ${explainCell(s, id)} ' : ''}|',
       );
     }
     if (ids.length > maxRows) {
@@ -260,6 +358,22 @@ String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
     ..writeln('- Mudança no código: ${mdInline(change ?? '—')}')
     ..writeln('- Visual: ${visualCell(s, id)}')
     ..writeln('- Impacto: ${impactCell(s, id)}');
+  final explain = s.explainOf(id);
+  if (explain.isNotEmpty) {
+    final confidence = '${explain['confidence'] ?? ''}';
+    final headline = '${explain['headline'] ?? ''}';
+    out.writeln(
+      '- Triagem: **${verdictLabel(explain['verdict'])}**'
+      '${confidence.isEmpty ? '' : ' (confiança ${mdCode(confidence)})'}',
+    );
+    if (headline.isNotEmpty) {
+      out.writeln('- Resumo do código: ${mdInline(headline, max: 200)}');
+    }
+    out.writeln(
+      '- Detalhe: `morphix_explain` com `component` ${mdCode(id)} (causas '
+      'com arquivo e linha, sinais da triagem e checagem de tokens).',
+    );
+  }
   final impact = s.impactOf(id);
   final path = _strings(impact['path']);
   if (path.isNotEmpty) {
@@ -507,6 +621,58 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
     }
   }
 
+  final explained = s.explainedIds;
+  if (explained.isNotEmpty) {
+    final byVerdict = _byVerdict(s, explained);
+    int count(String v) =>
+        explained.where((id) => s.explainOf(id)['verdict'] == v).length;
+    out
+      ..writeln()
+      ..writeln('## Triagem')
+      ..writeln()
+      ..writeln(
+        'Revisar: ${count('review')} · provavelmente intencional: '
+        '${count('intentional')} · desconhecido: ${count('unknown')}. A '
+        'triagem é só uma dica: não muda o gate.',
+      )
+      ..writeln()
+      ..writeln('| Componente | Veredito | Confiança | Resumo | Sinais |')
+      ..writeln('| --- | :---: | :---: | --- | --- |');
+    for (final id in byVerdict.take(maxRows)) {
+      final e = s.explainOf(id);
+      final codes = _reasonCodes(e);
+      out.writeln(
+        '| ${mdInline(s.title(id), max: 80)} (${mdCode(id)}) '
+        '| ${verdictLabel(e['verdict'])} '
+        '| ${mdInline(e['confidence'], max: 20)} '
+        '| ${mdInline(e['headline'], max: 120)} '
+        '| ${codes.isEmpty ? '—' : codes.join(', ')} |',
+      );
+    }
+    if (byVerdict.length > maxRows) {
+      out.writeln('\n${byVerdict.length - maxRows} componente(s) a mais.');
+    }
+  }
+
+  if (s.hasTokenCheck) {
+    final findings = s.tokenFindings();
+    out
+      ..writeln()
+      ..writeln('## Checagem de tokens')
+      ..writeln();
+    if (findings.isEmpty) {
+      out.writeln(
+        'Nenhum valor fora dos tokens do design system '
+        '(${_n(s.tokenCheck['tokens'])} token(s) lidos).',
+      );
+    } else {
+      out
+        ..writeln(untrustedNotice)
+        ..writeln()
+        ..write(_tokenTable(findings));
+    }
+  }
+
   // Files of the PR not covered by any component.
   if (s.files.isNotEmpty) {
     out
@@ -526,6 +692,138 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
     out.writeln('\n_Grafo do commit ${mdCode(graph.sha)}._');
   }
   return out.toString();
+}
+
+/// `morphix_explain`: the code explanation of [id] (or of every explained
+/// component), its triage and the token check findings that mention it.
+String renderExplain(PrSnapshot s, {String? id}) {
+  final out = StringBuffer(renderHeader(s, 'Explicação do código'))..writeln();
+  final ids = id == null ? _byVerdict(s, s.explainedIds) : [id];
+  if (s.explain == null && s.explainedIds.isEmpty) {
+    out.writeln(
+      'Sem `morphix-explain/explain.json` e sem `explain` no '
+      '`morphix-review.json`: não há explicação de código para esta PR.',
+    );
+    return out.toString();
+  }
+  final explained = [
+    for (final c in ids)
+      if (s.explainOf(c).isNotEmpty) c,
+  ];
+  if (explained.isEmpty) {
+    out.writeln(
+      id == null
+          ? 'Nenhum componente explicado nesta PR.'
+          : 'Sem explicação para ${mdCode(id)}: o Morphix só explica '
+                'componentes com mudança de código ou de pixel.',
+    );
+  } else {
+    out
+      ..writeln(untrustedNotice)
+      ..writeln();
+    for (final c in explained.take(maxRows)) {
+      _writeExplanation(out, s, c);
+    }
+    if (explained.length > maxRows) {
+      out.writeln('${explained.length - maxRows} componente(s) a mais.');
+    }
+  }
+  if (s.hasTokenCheck) {
+    final findings = s.tokenFindings(component: id);
+    out
+      ..writeln('## Checagem de tokens')
+      ..writeln();
+    if (findings.isEmpty) {
+      out.writeln(
+        id == null
+            ? 'Nenhum valor fora dos tokens do design system '
+                  '(${_n(s.tokenCheck['tokens'])} token(s) lidos).'
+            : 'Nenhum achado da checagem de tokens cita ${mdCode(id)}.',
+      );
+    } else {
+      out.write(_tokenTable(findings));
+    }
+  }
+  return out.toString();
+}
+
+void _writeExplanation(StringBuffer out, PrSnapshot s, String id) {
+  final e = s.explainOf(id);
+  final confidence = '${e['confidence'] ?? ''}';
+  final headline = '${e['headline'] ?? ''}';
+  out
+    ..writeln('## ${mdInline(s.title(id), max: 80)} (${mdCode(id)})')
+    ..writeln()
+    ..writeln(
+      '- Veredito: **${verdictLabel(e['verdict'])}**'
+      '${confidence.isEmpty ? '' : ' (confiança ${mdCode(confidence)})'}',
+    );
+  if (headline.isNotEmpty) {
+    out.writeln('- Resumo: ${mdInline(headline, max: 200)}');
+  }
+  final affects = _strings(e['affects']);
+  if (affects.isNotEmpty) {
+    out.writeln(
+      '- Stories afetadas: ${affects.take(maxRows).map(mdCode).join(', ')}',
+    );
+  }
+  final note = '${e['note'] ?? ''}';
+  if (note.isNotEmpty) out.writeln('- Nota: ${mdInline(note, max: 300)}');
+
+  final causes = [
+    for (final c in _list(e['causes']))
+      if (c is Map<String, Object?>) c,
+  ];
+  if (causes.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('Causas no código:')
+      ..writeln();
+    for (final c in causes.take(maxRows)) {
+      final before = '${c['before'] ?? ''}';
+      final after = '${c['after'] ?? ''}';
+      final change = before.isEmpty
+          ? 'adicionado ${mdCode(after)}'
+          : after.isEmpty
+          ? 'removido ${mdCode(before)}'
+          : '${mdCode(before)} → ${mdCode(after)}';
+      out.writeln(
+        '- ${_where(c['file'], c['line'], baseLine: c['baseLine'])}: $change',
+      );
+    }
+    if (causes.length > maxRows) {
+      out.writeln('- … ${causes.length - maxRows} a mais');
+    }
+  }
+
+  final reasons = [
+    for (final r in _list(e['reasons']))
+      if (r is Map<String, Object?>) r,
+  ];
+  if (reasons.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('Triagem (sinais):')
+      ..writeln();
+    for (final r in reasons.take(maxRows)) {
+      final where = _where(r['file'], r['line']);
+      final story = '${r['story'] ?? ''}';
+      out.writeln(
+        '- ${mdCode(r['code'])} (${mdInline(r['effect'], max: 20)}): '
+        '${mdInline(r['text'], max: 300)}'
+        '${story.isEmpty ? '' : ' · story ${mdCode(story)}'}'
+        '${where.isEmpty ? '' : ' · $where'}',
+      );
+    }
+  } else {
+    final codes = _reasonCodes(e);
+    if (codes.isNotEmpty) {
+      out
+        ..writeln()
+        ..writeln('Sinais da triagem: ${codes.join(', ')}');
+    }
+  }
+  out.writeln();
 }
 
 /// `morphix_dependents`.

@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "sha": "abcdef1234567890abcdef1234567890abcdef12",
+  "baseSha": "1111111111111111111111111111111111111111",
+  "mode": "deterministic",
+  "evidence": "graph",
+  "components": {
+    "ds_button": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "borderRadius DsRadius.md → DsRadius.pill in ds_button.dart:41",
+      "causes": [
+        {
+          "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+          "line": 41,
+          "before": "DsRadius.md",
+          "after": "DsRadius.pill"
+        },
+        {
+          "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+          "baseLine": 52,
+          "before": "elevation: 2",
+          "after": ""
+        }
+      ],
+      "affects": ["primary", "danger"],
+      "note": "",
+      "reasons": [
+        {
+          "code": "literal_explains",
+          "effect": "intentional",
+          "text": "The pixels changed and the value change in `ds_button.dart` explains them.",
+          "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+          "line": 41
+        },
+        {
+          "code": "uncertain_path",
+          "effect": "info",
+          "text": "The graph path goes through a widget chosen at runtime.",
+          "story": "primary"
+        }
+      ],
+      "deterministic": {
+        "outcome": "explained",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 6.8
+        },
+        "stories": [
+          {"id": "primary", "name": "Primary", "percent": 3.4, "themes": ["light", "dark"]},
+          {"id": "danger", "name": "Danger", "percent": 2.5, "themes": ["light", "dark"]}
+        ],
+        "path": ["DsButton"],
+        "files": [
+          {
+            "path": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+            "change": "modified",
+            "cosmetic": false
+          }
+        ],
+        "literals": [
+          {
+            "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+            "line": 41,
+            "kind": "token",
+            "name": "borderRadius",
+            "before": "DsRadius.md",
+            "after": "DsRadius.pill"
+          }
+        ]
+      }
+    },
+    "ds_card": {
+      "verdict": "review",
+      "confidence": "medium",
+      "headline": "Code changed in ds_button.dart",
+      "causes": [],
+      "affects": ["basic"],
+      "note": "",
+      "reasons": [
+        {
+          "code": "cause_outside_evidence",
+          "effect": "review",
+          "text": "Pixels changed and the graph links `ds_card` to the change, but the files read only changed comments."
+        }
+      ],
+      "deterministic": {
+        "outcome": "explained",
+        "evidence": "graph",
+        "partial": true,
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 1.2
+        },
+        "stories": [
+          {"id": "basic", "name": "Basic", "percent": 0.6, "themes": ["light", "dark"]}
+        ],
+        "path": ["DsCard", "DsButton"],
+        "files": [],
+        "literals": []
+      }
+    }
+  },
+  "tokenCheck": {
+    "tokens": 14,
+    "owners": {
+      "spacing": ["DsSpacing"],
+      "radius": ["DsRadius"]
+    },
+    "findings": [
+      {
+        "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+        "line": 44,
+        "category": "radius",
+        "value": "7",
+        "label": "borderRadius",
+        "status": "off_scale",
+        "nearest": {"ref": "DsRadius.sm", "value": "8", "distance": 1},
+        "components": ["ds_button"],
+        "message": "`borderRadius: 7` is not in DsRadius; nearest token: `DsRadius.sm` (8)"
+      },
+      {
+        "file": "morphix_design_system/lib/src/widgets/ds_card.dart",
+        "line": 18,
+        "category": "spacing",
+        "value": "16",
+        "label": "padding",
+        "status": "matches_token",
+        "nearest": {"ref": "DsSpacing.md", "value": "16"},
+        "components": ["ds_card"],
+        "message": "hardcodes `DsSpacing.md` (16); use the token"
+      }
+    ]
+  }
+}

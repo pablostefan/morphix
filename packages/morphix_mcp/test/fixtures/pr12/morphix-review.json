@@ -21,7 +21,9 @@
       "enabled": false
     },
     "explain": {
-      "enabled": false
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 2
     }
   },
   "components": {
@@ -42,7 +44,15 @@
           "ds_card"
         ]
       },
-      "explain": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "borderRadius DsRadius.md → DsRadius.pill in ds_button.dart:41",
+        "reasons": [
+          "literal_explains",
+          "uncertain_path"
+        ]
+      },
       "figma": null
     },
     "ds_card": {
@@ -61,7 +71,14 @@
         ],
         "depth": 1
       },
-      "explain": null,
+      "explain": {
+        "verdict": "review",
+        "confidence": "medium",
+        "headline": "Code changed in ds_button.dart",
+        "reasons": [
+          "cause_outside_evidence"
+        ]
+      },
       "figma": null
     }
   }
