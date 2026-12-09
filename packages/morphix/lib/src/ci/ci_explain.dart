@@ -1378,6 +1378,8 @@ class ExplainResult {
           'narrated': a.narrations.length,
           if (a.discarded.isNotEmpty) 'discarded': a.discarded,
           if (a.cut.isNotEmpty) 'cut': a.cut,
+          'hash': ?a.hash,
+          if (a.cached) 'cached': true,
         },
       },
       'evidence': evidence,

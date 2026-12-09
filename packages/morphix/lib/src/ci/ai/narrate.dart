@@ -12,10 +12,12 @@ import 'dart:io';
 import '../ci_config.dart';
 import '../ci_errors.dart';
 import '../ci_explain.dart';
+import 'cache.dart';
 import 'prompt.dart';
 import 'provider.dart';
 import 'validate.dart';
 
+export 'cache.dart' show AiCache, FileAiCache, aiRequestHash;
 export 'prompt.dart' show AiPrompt, buildAiPrompt;
 export 'provider.dart' show AiProvider, AiRequest, AiCompletion, createAiProvider;
 export 'validate.dart' show AiNarration, AiCause;
@@ -31,6 +33,8 @@ class AiExplainResult {
     this.cut = const [],
     this.inputTokens = 0,
     this.outputTokens = 0,
+    this.hash,
+    this.cached = false,
   });
 
   final String provider;
@@ -48,6 +52,13 @@ class AiExplainResult {
   final int inputTokens;
   final int outputTokens;
 
+  /// Hash of the request (provider, model, rules and evidence), the key of
+  /// the cache. Null when nothing was sent.
+  final String? hash;
+
+  /// The answer came from the cache: the provider was not called.
+  final bool cached;
+
   bool get hasNarrations => narrations.isNotEmpty;
 
   /// The provider was called (false when no component qualified).
@@ -62,6 +73,8 @@ class AiExplainResult {
     'narrated': narrations.length,
     if (discarded.isNotEmpty) 'discarded': discarded,
     if (cut.isNotEmpty) 'cut': cut,
+    'hash': ?hash,
+    if (cached) 'cached': true,
   };
 }
 
@@ -79,6 +92,10 @@ String? aiApiKey(AiConfig config, [Map<String, String>? env]) {
 /// [MorphixCiCode.aiProviderFailed] or [MorphixCiCode.aiOutputInvalid];
 /// a partly valid answer returns the valid narrations and lists the rest in
 /// [AiExplainResult.discarded].
+///
+/// With a [cache], an answer already stored for the same request is
+/// validated again against the current facts and the provider is not
+/// called; only an answer that passed validation is stored.
 Future<AiExplainResult> narrateExplain({
   required Map<String, Object?> explain,
   required List<FileDiff> diffs,
@@ -86,6 +103,7 @@ Future<AiExplainResult> narrateExplain({
   required AiProvider provider,
   String prTitle = '',
   String prBody = '',
+  AiCache? cache,
 }) async {
   final prompt = buildAiPrompt(
     explain: explain,
@@ -100,6 +118,25 @@ Future<AiExplainResult> narrateExplain({
       model: provider.model,
       cut: prompt.cut,
     );
+  }
+  final hash = aiRequestHash(provider.name, provider.model, prompt.request);
+  final stored = cache?.read(hash);
+  final storedText = stored?['text'];
+  if (storedText is String) {
+    try {
+      final valid = validateAiOutput(storedText, prompt.facts);
+      return AiExplainResult(
+        provider: provider.name,
+        model: provider.model,
+        narrations: valid.narrations,
+        discarded: valid.discarded,
+        cut: prompt.cut,
+        hash: hash,
+        cached: true,
+      );
+    } on AiOutputException {
+      // A stale or damaged entry: ask the provider again.
+    }
   }
   final AiCompletion answer;
   try {
@@ -118,6 +155,12 @@ Future<AiExplainResult> narrateExplain({
           '${answer.stopReason == 'max_tokens' ? ' (cut by max_tokens)' : ''}.',
     );
   }
+  cache?.write(hash, {
+    'text': answer.text,
+    'inputTokens': answer.inputTokens,
+    'outputTokens': answer.outputTokens,
+    'stopReason': answer.stopReason,
+  });
   return AiExplainResult(
     provider: provider.name,
     model: provider.model,
@@ -126,6 +169,7 @@ Future<AiExplainResult> narrateExplain({
     cut: prompt.cut,
     inputTokens: answer.inputTokens,
     outputTokens: answer.outputTokens,
+    hash: hash,
   );
 }
 

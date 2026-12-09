@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'ai/anthropic.dart';
 import 'ai/narrate.dart';
 import 'ai/on_demand.dart';
 import 'ci_assets.dart';
@@ -23,7 +24,7 @@ import 'ci_triage.dart';
 
 const _usage =
     '''
-Usage: dart run morphix ci [run|prune|context] [options]
+Usage: dart run morphix ci [run|prune|context|explain] [options]
 
   run (default)   Does what the CI event needs:
                     push            build and publish the branch preview
@@ -37,12 +38,19 @@ Usage: dart run morphix ci [run|prune|context] [options]
                   GitLab, which have no "PR closed" trigger.
                   Add --dry-run to only list them.
   context         Prints what Morphix detected about this CI run.
+  explain         With --dry-run, prints the request the AI narration would
+                  send (no key is read, nothing leaves the machine). The
+                  narration itself runs in `ci run` (mode auto) or with
+                  /morphix explain.
 
 Options:
   --config <path>     morphix.yaml (default: ./morphix.yaml, then parents)
   --work-dir <path>   scratch folder (default: <root>/.morphix/work)
   --studio-ref <ref>  release tag or branch of the Studio and diff runner
                       (default: release v$morphixAssetsVersion, else main)
+  --explain <file>    explain: explain.json to read
+                      (default: <root>/.morphix/explain.json)
+  --base <ref>        explain: base of the diff (default: baseSha of explain.json)
 ''';
 
 /// Entry point of `morphix ci`. Returns the process exit code.
@@ -52,6 +60,8 @@ Future<int> runCiCommand(List<String> args) async {
   String? workDir;
   String? studioRef;
   var dryRun = false;
+  String? explainPath;
+  String? baseRef;
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String next() {
@@ -63,7 +73,7 @@ Future<int> runCiCommand(List<String> args) async {
     }
 
     switch (a) {
-      case 'run' || 'context' || 'prune':
+      case 'run' || 'context' || 'prune' || 'explain':
         sub = a;
       case '--config':
         configPath = next();
@@ -71,6 +81,10 @@ Future<int> runCiCommand(List<String> args) async {
         workDir = next();
       case '--studio-ref':
         studioRef = next();
+      case '--explain':
+        explainPath = next();
+      case '--base':
+        baseRef = next();
       case '--dry-run':
         dryRun = true;
       case '-h' || '--help':
@@ -90,6 +104,16 @@ Future<int> runCiCommand(List<String> args) async {
   } on MorphixCiError catch (e) {
     stderr.writeln(e);
     return 1;
+  }
+  if (sub == 'explain') {
+    if (!dryRun) {
+      stderr.writeln(
+        'only --dry-run is supported; the narration runs in `ci run` '
+        '(mode auto) or with /morphix explain',
+      );
+      return 64;
+    }
+    return explainDryRun(config, explainPath: explainPath, base: baseRef);
   }
   final ctx = CiContext.detect(defaultBranch: config.defaultBranch);
 
@@ -129,6 +153,85 @@ Future<int> runCiCommand(List<String> args) async {
     return runner.prune(dryRun: dryRun);
   }
   return runner.run();
+}
+
+/// The JSON printed by `ci explain --dry-run`: the request the narration
+/// would send (without any key), the component ids in it, the ones cut by
+/// the limits and the estimated input size. Pure: no environment, no network.
+Map<String, Object?> aiDryRunPayload({
+  required Map<String, Object?> explain,
+  required List<FileDiff> diffs,
+  required AiConfig config,
+}) {
+  final prompt = buildAiPrompt(explain: explain, diffs: diffs, config: config);
+  return {
+    'request': AnthropicProvider(
+      apiKey: '',
+      model: config.model,
+    ).requestBody(prompt.request),
+    'components': prompt.facts.components.keys.toList(),
+    'cut': prompt.cut,
+    'estimatedInputTokens': prompt.request.estimatedInputTokens,
+  };
+}
+
+/// `ci explain --dry-run`: prints [aiDryRunPayload] of the `explain.json`
+/// at [explainPath] with the diff of its evidence files from git. Never
+/// reads `ai.api_key_env` and never touches the network.
+int explainDryRun(
+  MorphixCiConfig config, {
+  String? explainPath,
+  String? base,
+}) {
+  final path = explainPath ?? '${config.rootDir}/.morphix/$explainFileName';
+  final Map<String, Object?> explain;
+  try {
+    final decoded = jsonDecode(File(path).readAsStringSync());
+    if (decoded is! Map) throw const FormatException('not a JSON object');
+    explain = decoded.cast<String, Object?>();
+  } on Object catch (e) {
+    stderr.writeln(
+      'Could not read $path ($e). Run `ci run` on a pull request first or '
+      'pass --explain <file>.',
+    );
+    return 1;
+  }
+  if (config.ai.model.isEmpty) {
+    stderr.writeln(
+      'ai.model is empty: the CI would not call the provider. '
+      'Printing the payload anyway.',
+    );
+  }
+  final paths = <String>{
+    for (final c in ((explain['components'] as Map?) ?? const {}).values)
+      if (c is Map && c['deterministic'] is Map)
+        for (final f in ((c['deterministic'] as Map)['files'] as List?) ?? [])
+          if (f is Map && f['path'] is String) f['path'] as String,
+  };
+  final baseRef = base ?? '${explain['baseSha'] ?? ''}';
+  final repoRoot =
+      runCapture('git', [
+        'rev-parse',
+        '--show-toplevel',
+      ], workingDirectory: config.rootDir) ??
+      config.rootDir;
+  final text = gitUnifiedDiff(repoRoot, baseRef, 'HEAD', paths.toList());
+  if (text == null) {
+    stderr.writeln(
+      'No diff for the evidence files (base "$baseRef"): the payload has no '
+      'code evidence. Pass --base <ref>.',
+    );
+  }
+  stdout.writeln(
+    const JsonEncoder.withIndent('  ').convert(
+      aiDryRunPayload(
+        explain: explain,
+        diffs: text == null ? const [] : parseUnifiedDiff(text),
+        config: config.ai,
+      ),
+    ),
+  );
+  return 0;
 }
 
 String _findConfig() {
@@ -414,6 +517,7 @@ class CiRunner {
         provider: createAiProvider(config.ai, apiKey: key),
         prTitle: pr.$1,
         prBody: pr.$2,
+        cache: FileAiCache('$_outDir/ai-cache'),
       );
       if (!ai.called) {
         logInfo(
@@ -423,7 +527,8 @@ class CiRunner {
       }
       logInfo(
         '${ai.narrations.length} narrated, ${ai.discarded.length} discarded, '
-        '${ai.inputTokens} input / ${ai.outputTokens} output tokens.',
+        '${ai.inputTokens} input / ${ai.outputTokens} output tokens'
+        '${ai.cached ? ' (cached)' : ''}.',
       );
       if (ai.discarded.isNotEmpty) {
         note(
@@ -846,7 +951,7 @@ class CiRunner {
       readingColumn: buildReadingColumn(explain),
       details: [?impactDetails, ?buildExplainDetails(explain)],
     );
-    _writeOutputs(comment, verdict, report, review);
+    _writeOutputs(comment, verdict, report, review, explain);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
 
     if (fb == null) {
@@ -1176,9 +1281,15 @@ class CiRunner {
     GateVerdict verdict,
     Map<String, Object?>? report,
     MorphixReview review,
+    ExplainResult? explain,
   ) {
     Directory(_outDir).createSync(recursive: true);
     File('$_outDir/comment.md').writeAsStringSync(comment);
+    if (explain != null) {
+      File('$_outDir/$explainFileName').writeAsStringSync(
+        const JsonEncoder.withIndent('  ').convert(explain.toJson()),
+      );
+    }
     File('$_outDir/report.json').writeAsStringSync(
       const JsonEncoder.withIndent('  ').convert({
         'verdict': verdict.state.name,
