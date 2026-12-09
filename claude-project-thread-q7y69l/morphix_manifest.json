@@ -19,22 +19,38 @@
         {
           "id": "neutral",
           "name": "Neutral",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "neutral"
+          }
         },
         {
           "id": "success",
           "name": "Success",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "success"
+          }
         },
         {
           "id": "warning",
           "name": "Warning",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "warning"
+          }
         },
         {
           "id": "error",
           "name": "Error",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Novo",
+            "tone": "error"
+          }
         },
         {
           "id": "playground",
@@ -63,27 +79,53 @@
         {
           "id": "primary",
           "name": "Primary",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "isLoading": false
+          }
         },
         {
           "id": "secondary",
           "name": "Secondary",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "secondary",
+            "isLoading": false
+          }
         },
         {
           "id": "danger",
           "name": "Danger",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "danger",
+            "isLoading": false
+          }
         },
         {
           "id": "loading",
           "name": "Loading",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "isLoading": true
+          }
         },
         {
           "id": "disabled",
           "name": "Disabled",
-          "defaultDark": false
+          "defaultDark": false,
+          "args": {
+            "label": "Continuar",
+            "onPressed": null,
+            "variant": "primary",
+            "isLoading": false
+          }
         },
         {
           "id": "texto_longo",
@@ -96,13 +138,53 @@
           "defaultDark": false
         }
       ]
+    },
+    {
+      "id": "ds_card",
+      "title": "Ds Card",
+      "description": "Card com título e uma ação principal.",
+      "category": "Surfaces",
+      "tags": [
+        "card",
+        "surface"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/surfaces/ds_card.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "args": {
+            "title": "Resumo do pedido",
+            "actionLabel": "Continuar"
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "args": {
+            "title": "Resumo do pedido",
+            "actionLabel": "Continuar",
+            "onAction": null
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
     }
   ],
   "build": {
     "branch": "claude/project-thread-q7y69l",
     "branchSlug": "claude-project-thread-q7y69l",
-    "sha": "8ec79f5b7b8d305121fac8ab0374a17c2a7ec9af",
-    "shortSha": "8ec79f5b7b8d",
-    "builtAt": "2026-12-08T14:05:41Z"
+    "sha": "339d81ab2b650658197ba3969d6bc7e2b898babd",
+    "shortSha": "339d81ab2b65",
+    "builtAt": "2026-12-09T19:37:43Z"
   }
 }
