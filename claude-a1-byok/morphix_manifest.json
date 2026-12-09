@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/a1-byok",
     "branchSlug": "claude-a1-byok",
-    "sha": "3b5791cca3e5b7863cb595122d6f5b02b369ff60",
-    "shortSha": "3b5791cca3e5",
-    "builtAt": "2026-12-09T12:16:33Z"
+    "sha": "1bd0261c2497b648979fa00bed124b23b585a175",
+    "shortSha": "1bd0261c2497",
+    "builtAt": "2026-12-09T14:55:53Z"
   }
 }
