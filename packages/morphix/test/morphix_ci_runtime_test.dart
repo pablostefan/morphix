@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/ci/ci_context.dart';
 import 'package:morphix/src/ci/ci_runtime.dart';
 
 const _rev = 'abcdef1234';
@@ -117,6 +118,26 @@ void main() {
       );
     });
 
+    test('is null for a minified one-line bootstrap', () {
+      const minified =
+          'var a=1;_flutter.buildConfig={"engineRevision":"$_rev"};'
+          '_flutter.loader.load();';
+      expect(
+        pointToSharedRuntime(minified, revision: _rev, baseUrl: _baseUrl),
+        isNull,
+      );
+    });
+
+    test('accepts an awaited load call', () {
+      final out = pointToSharedRuntime(
+        'async function f() {\n  await _flutter.loader.load();\n}\n',
+        revision: _rev,
+        baseUrl: _baseUrl,
+      );
+      expect(out, isNotNull);
+      expect(sharedRevisionOf(out!), _rev);
+    });
+
     test('adds the trailing slash to baseUrl', () {
       final out = pointToSharedRuntime(
         _bootstrap,
@@ -201,19 +222,82 @@ void main() {
       expect(exists('$sharedRuntimeDir/$_rev'), isFalse);
     });
 
+    test('keeps a minified bootstrap and its own canvaskit', () {
+      const minified =
+          '_flutter.buildConfig={"engineRevision":"$_rev"};'
+          '_flutter.loader.load();';
+      preview('min', bootstrap: minified);
+
+      expect(shareRuntimes(root), isEmpty);
+      expect(read('min/flutter_bootstrap.js'), minified);
+      expect(exists('min/canvaskit/canvaskit.js'), isTrue);
+    });
+
+    test('drops the script when the shared revision folder is missing', () {
+      preview('main');
+      shareRuntimes(root);
+      Directory(
+        '${root.path}/$sharedRuntimeDir/$_rev',
+      ).deleteSync(recursive: true);
+
+      final slugs = shareRuntimes(root);
+
+      expect(slugs, isEmpty);
+      expect(read('main/flutter_bootstrap.js'), _bootstrap);
+    });
+
     test('collects unused revisions and is stable on rerun', () {
       preview('main');
       write('$sharedRuntimeDir/0000000old/canvaskit.js', 'old');
 
       final first = shareRuntimes(root);
+      pruneSharedRuntimes(root);
       expect(exists('$sharedRuntimeDir/0000000old'), isFalse);
       expect(exists('$sharedRuntimeDir/$_rev/canvaskit.js'), isTrue);
       final before = {for (final f in filesUnder('.')) f: read(f)};
 
       final second = shareRuntimes(root);
+      pruneSharedRuntimes(root);
 
       expect(second, first);
       expect({for (final f in filesUnder('.')) f: read(f)}, before);
+    });
+  });
+
+  group('pruneSharedRuntimes', () {
+    test('removes orphan revisions without sharing anything', () {
+      preview('main');
+      write('$sharedRuntimeDir/0000000old/canvaskit.js', 'old');
+      write('$sharedRuntimeDir/$_rev/canvaskit.js', 'js');
+      File('${root.path}/main/flutter_bootstrap.js').writeAsStringSync(
+        pointToSharedRuntime(_bootstrap, revision: _rev, baseUrl: _baseUrl)!,
+      );
+
+      pruneSharedRuntimes(root);
+
+      expect(exists('$sharedRuntimeDir/0000000old'), isFalse);
+      expect(exists('$sharedRuntimeDir/$_rev/canvaskit.js'), isTrue);
+      expect(exists('main/canvaskit/canvaskit.js'), isTrue);
+    });
+
+    test('removes every revision when no preview uses one', () {
+      preview('main');
+      write('$sharedRuntimeDir/0000000old/canvaskit.js', 'old');
+
+      pruneSharedRuntimes(root);
+
+      expect(exists('$sharedRuntimeDir/0000000old'), isFalse);
+    });
+  });
+
+  group('slugify', () {
+    test('prefixes names that collide with site folders', () {
+      expect(slugify('_morphix'), 'b-_morphix');
+      expect(slugify('.git'), 'b-.git');
+      expect(slugify('assets'), 'b-assets');
+      expect(slugify('Assets'), 'b-assets');
+      expect(slugify('feat/a'), 'feat-a');
+      expect(slugify('assets-v2'), 'assets-v2');
     });
   });
 

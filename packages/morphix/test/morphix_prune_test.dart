@@ -144,6 +144,28 @@ void main() {
       );
     });
 
+    test('GitHub: null when every page is full up to the cap', () async {
+      final full = (
+        200,
+        [
+          for (var i = 0; i < 100; i++)
+            {
+              'head': {'ref': 'branch-$i'},
+            },
+        ],
+      );
+      final server = await _servePages({
+        for (var page = 1; page <= 20; page++) page: full,
+      });
+      addTearDown(() => server.close(force: true));
+      expect(
+        await openPullRequestBranches(
+          _ctx(CiProvider.github, 'http://localhost:${server.port}'),
+        ),
+        isNull,
+      );
+    });
+
     test('is null without a token or on a local run', () async {
       expect(
         await openPullRequestBranches(

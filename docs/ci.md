@@ -141,7 +141,7 @@ gh-pages/
 └── feat-x/                     preview de uma branch (sem canvaskit/)
 ```
 
-Ao publicar, o `canvaskit/` de cada preview vai para `_morphix/canvaskit/<rev>/` (a revisão vem do `engineRevision` do `flutter_bootstrap.js`), e o `flutter_bootstrap.js` do preview ganha um trecho marcado com `morphix:shared-runtime` que passa `config.canvasKitBaseUrl: "../_morphix/canvaskit/<rev>/"` ao `_flutter.loader.load()` (a opção documentada do Flutter web para carregar o CanvasKit de outro lugar). O caminho é relativo ao `<base href>` do preview, então vale para o Studio, para o iframe "Ao vivo" e para o link direto de componente. Previews publicados antes da opção são migrados no próximo commit do Morphix no `gh-pages`, e revisões que nenhum preview usa mais são apagadas. Um preview cujo bootstrap não tem `engineRevision` ou a chamada `_flutter.loader.load(` (template próprio ou Flutter antigo) fica como está, com o próprio `canvaskit/`.
+Ao publicar, o `canvaskit/` de cada preview vai para `_morphix/canvaskit/<rev>/` (a revisão vem do `engineRevision` do `flutter_bootstrap.js`), e o `flutter_bootstrap.js` do preview ganha um trecho marcado com `morphix:shared-runtime` que passa `config.canvasKitBaseUrl: "../_morphix/canvaskit/<rev>/"` ao `_flutter.loader.load()` (a opção documentada do Flutter web para carregar o CanvasKit de outro lugar). O caminho é relativo ao `<base href>` do preview, então vale para o Studio, para o iframe "Ao vivo" e para o link direto de componente. Previews publicados antes da opção são migrados no próximo commit do Morphix no `gh-pages`, e revisões que nenhum preview usa mais são apagadas. Um preview cujo bootstrap não tem `engineRevision` ou a chamada `_flutter.loader.load(` no início de uma linha (template próprio ou Flutter antigo) fica como está, com o próprio `canvaskit/`.
 
 O build não muda: o Head e a Base são comparados com o build original, e a Base baixada do `gh-pages` volta a ter o `canvaskit/` e o bootstrap sem o trecho antes de ir para o runner de diff. Para voltar a uma cópia por preview:
 
@@ -149,6 +149,10 @@ O build não muda: o Head e a Base são comparados com o build original, e a Bas
 previews:
   share_runtime: false
 ```
+
+Com a opção desligada, as previews já compartilhadas mantêm a cópia compartilhada (e o trecho no bootstrap) até serem publicadas de novo; só então voltam a ter o próprio `canvaskit/`. As revisões de `_morphix/canvaskit/` que nenhuma preview usa são apagadas nos dois casos. Se a pasta compartilhada de uma revisão sumir, o Morphix tira o trecho do bootstrap e o loader volta ao `canvaskit` padrão.
+
+Nomes de branch que colidem com pastas do site (começam com `_` ou `.`, ou são `assets`) são publicados como `b-<nome>`, por exemplo `_morphix` vira `b-_morphix`.
 
 Depois de cada publicação no `gh-pages`, o Morphix mede o site (sem o `.git`) e escreve o tamanho no log. Passando de `previews.size_warn_mb` (padrão `800`; `0` desliga), a execução adiciona a nota `MX-306` no comentário da PR (ou no resumo do job, em push e PR fechada). A nota não muda o status da PR.
 

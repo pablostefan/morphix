@@ -285,6 +285,9 @@ class GhPagesTarget implements PreviewTarget {
           logInfo('Shared Flutter runtime: ${shared.length} preview(s).');
         }
       }
+      // Also with share_runtime off: previews published while it was on keep
+      // pointing at their copy, and revisions nobody uses must not pile up.
+      pruneSharedRuntimes(root);
       writeBranchesIndex(root, config.defaultBranch);
       publishedBytes = siteSizeBytes(root);
       final git = [

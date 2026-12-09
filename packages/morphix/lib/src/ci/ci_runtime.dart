@@ -30,8 +30,9 @@ String? sharedRevisionOf(String bootstrap) =>
 /// [baseUrl] (relative to the `<base href>` of the preview). The script
 /// wraps `_flutter.loader.load` so `config.canvasKitBaseUrl` defaults to
 /// [baseUrl]; a `canvasKitBaseUrl` set by the page itself still wins.
-/// Returns null when the bootstrap has no `_flutter.loader.load(` call
-/// (custom or older template): the preview then keeps its own runtime.
+/// Returns null when the bootstrap has no `_flutter.loader.load(` call, or
+/// the last one shares its line with other code (custom, minified or older
+/// template): the preview then keeps its own runtime.
 String? pointToSharedRuntime(
   String bootstrap, {
   required String revision,
@@ -41,6 +42,11 @@ String? pointToSharedRuntime(
   final call = clean.lastIndexOf(_loadCall);
   if (call < 0) return null;
   final lineStart = clean.lastIndexOf('\n', call) + 1;
+  // Only a call that starts its own line (or follows `await`) can be
+  // preceded by the script; a minified one-liner would be broken by it.
+  if (!RegExp(r'^\s*(await\s+)?$').hasMatch(clean.substring(lineStart, call))) {
+    return null;
+  }
   final url = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/';
   final script =
       '$_beginMarker'
@@ -76,7 +82,16 @@ bool shareRuntime(Directory root, String slug) {
   if (!bootstrapFile.existsSync()) return false;
   final text = bootstrapFile.readAsStringSync();
   final already = sharedRevisionOf(text);
-  if (already != null && !local.existsSync()) return true;
+  if (already != null && !local.existsSync()) {
+    if (File(
+      '${root.path}/$sharedRuntimeDir/$already/canvaskit.js',
+    ).existsSync()) {
+      return true;
+    }
+    // The shared copy is gone: let the loader fall back to its default.
+    bootstrapFile.writeAsStringSync(removeSharedRuntime(text));
+    return false;
+  }
   if (!local.existsSync()) return false;
   final revision = engineRevisionOf(text);
   if (revision == null) return false;
@@ -98,36 +113,46 @@ bool shareRuntime(Directory root, String slug) {
   return true;
 }
 
-/// Shares the runtime of every branch preview in [root] and removes the
-/// shared revisions no preview points to any more. Returns the slugs that
-/// use the shared runtime.
-List<String> shareRuntimes(Directory root) {
-  final shared = <String>[];
-  if (!root.existsSync()) return shared;
-  final used = <String>{};
+/// Directory names under [root] that hold a branch preview.
+Iterable<Directory> _previewDirs(Directory root) sync* {
   for (final entry in root.listSync()) {
     if (entry is! Directory) continue;
     final slug = entry.uri.pathSegments.where((s) => s.isNotEmpty).last;
     if (slug.startsWith('.') || slug.startsWith('_') || slug == 'assets') {
       continue;
     }
-    if (!File('${entry.path}/index.html').existsSync()) continue;
-    if (shareRuntime(root, slug)) shared.add(slug);
-    final bootstrap = File('${entry.path}/flutter_bootstrap.js');
-    if (bootstrap.existsSync()) {
-      final rev = sharedRevisionOf(bootstrap.readAsStringSync());
-      if (rev != null) used.add(rev);
-    }
+    if (File('${entry.path}/index.html').existsSync()) yield entry;
   }
-  final sharedRoot = Directory('${root.path}/$sharedRuntimeDir');
-  if (sharedRoot.existsSync()) {
-    for (final entry in sharedRoot.listSync()) {
-      final name = entry.uri.pathSegments.where((s) => s.isNotEmpty).last;
-      if (!used.contains(name)) entry.deleteSync(recursive: true);
-    }
+}
+
+/// Shares the runtime of every branch preview in [root]. Returns the slugs
+/// that use the shared runtime.
+List<String> shareRuntimes(Directory root) {
+  final shared = <String>[];
+  if (!root.existsSync()) return shared;
+  for (final entry in _previewDirs(root)) {
+    final slug = entry.uri.pathSegments.where((s) => s.isNotEmpty).last;
+    if (shareRuntime(root, slug)) shared.add(slug);
   }
   shared.sort();
   return shared;
+}
+
+/// Removes the shared revisions in [root] that no preview points to.
+void pruneSharedRuntimes(Directory root) {
+  final sharedRoot = Directory('${root.path}/$sharedRuntimeDir');
+  if (!root.existsSync() || !sharedRoot.existsSync()) return;
+  final used = <String>{};
+  for (final entry in _previewDirs(root)) {
+    final bootstrap = File('${entry.path}/flutter_bootstrap.js');
+    if (!bootstrap.existsSync()) continue;
+    final rev = sharedRevisionOf(bootstrap.readAsStringSync());
+    if (rev != null) used.add(rev);
+  }
+  for (final entry in sharedRoot.listSync()) {
+    final name = entry.uri.pathSegments.where((s) => s.isNotEmpty).last;
+    if (!used.contains(name)) entry.deleteSync(recursive: true);
+  }
 }
 
 /// Turns a preview copied from a published site ([preview], fetched from
