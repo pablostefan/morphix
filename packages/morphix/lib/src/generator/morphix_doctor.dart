@@ -298,6 +298,7 @@ List<MorphixDoctorCheck> _checkCatalog(
       widgetsDirs: config.widgetsDirs,
       title: config.title,
       morphixPackageRoot: morphixPackageRoot,
+      generateMocks: false,
     );
     final stories = catalog.result.components.fold<int>(
       0,

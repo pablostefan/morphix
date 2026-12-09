@@ -69,4 +69,36 @@ Regras:
 
 ## O que ainda não existe
 
-`doctor --mocks` (listar dependências difíceis de mockar) e a geração de fakes a partir de `provides:` (P2b), o roteador falso pronto no pacote e a geração automática de stories a partir de uma `sealed class` de estado. Estão no plano.
+`doctor --mocks` (listar dependências difíceis de mockar), o roteador falso pronto no pacote e a geração automática de stories a partir de uma `sealed class` de estado. Estão no plano.
+
+## Mocks gerados: `provides`
+
+Declare as dependências da página (strings, porque o scanner não avalia expressões) e o Morphix escreve um fake de cada uma, no catálogo escondido, nunca no seu repositório:
+
+```dart
+@MorphixPage(provides: ['CartApi'])
+class CartPage extends StatelessWidget {
+  const CartPage({required this.api, super.key});
+  final CartApi api;
+}
+```
+
+- A página ganha as stories **Ok**, **Vazio**, **Erro** e **Carregando** (`ok`, `empty`, `error`, `loading`), sem escrever fake nenhum.
+- O fake implementa a interface e responde pelo **tipo de retorno**: `String` vira texto de exemplo, `List<T>` vira 3 itens (vazia no cenário Vazio), `Future<T>` completa com `T` (falha no Erro, nunca completa no Carregando), `Stream<T>` emite um valor, modelos são montados pelo construtor com valores de exemplo, `T?` vira `null` no Vazio.
+- **Construtor:** um parâmetro cujo tipo está em `provides` recebe o fake sozinho, sem harness.
+- **Provider, Bloc, GetIt, Riverpod:** no `@MorphixHarness`, leia o fake com `morphixMock<CartApi>(context)` e injete do jeito do app:
+
+```dart
+@MorphixHarness()
+Widget appHarness(BuildContext context, Widget child) =>
+    RepositoryProvider<CartApi>.value(value: morphixMock<CartApi>(context), child: child);
+```
+
+Quem escreve o fake é a ferramenta `morphix_graph mocks` (analyzer), isolada em `.dart_tool/morphix/graph/`, a mesma do grafo de impacto. Ela roda quando o catálogo é gerado.
+
+Limites:
+
+- A classe de `provides` precisa estar **no pacote da página** (é lá que a ferramenta procura) e o pacote precisa de `pub get` feito.
+- Setters, operadores e métodos genéricos não são gerados: chamar um deles lança `UnimplementedError`, e a ferramenta avisa quais.
+- Os fakes servem para **aparência**, não para comportamento.
+- Ainda não existem: cliente HTTP com fixtures, injeção automática por Provider/GetIt/Riverpod e `doctor --mocks` (continuam no plano, P2b).

@@ -19,6 +19,7 @@ import 'package:args/args.dart';
 
 import 'extract.dart';
 import 'impact.dart';
+import 'mocks.dart';
 import 'model.dart';
 
 /// Success.
@@ -67,12 +68,21 @@ ArgParser _impactParser() => ArgParser()
   )
   ..addOption('out', help: 'Output file (default: stdout).');
 
+ArgParser _mocksParser() => ArgParser()
+  ..addOption('root', help: 'Package root (with pubspec.yaml).')
+  ..addMultiOption('include', defaultsTo: const ['lib'])
+  ..addMultiOption('type', help: 'Class to write a fake for (repeatable).')
+  ..addOption('sdk', help: 'Dart SDK path (default: the running SDK).')
+  ..addOption('out', help: 'Output .dart file (default: stdout).');
+
 String get _usage =>
     'Usage:\n'
     '  morphix_graph build --root <pkg> [options]\n'
     '${_buildParser().usage}\n\n'
     '  morphix_graph impact --head <graph.json> [options]\n'
-    '${_impactParser().usage}';
+    '${_impactParser().usage}\n\n'
+    '  morphix_graph mocks --root <pkg> --type <Class> [options]\n'
+    '${_mocksParser().usage}';
 
 /// Runs the CLI and returns the exit code.
 Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
@@ -140,6 +150,36 @@ Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
         );
         _write(result.toJson(), a.option('out'), stdoutSink);
         return exitOk;
+      case 'mocks':
+        final a = _mocksParser().parse(rest);
+        final root = a.option('root');
+        final types = a.multiOption('type');
+        if (root == null || root.isEmpty || types.isEmpty) {
+          throw const _UsageError(
+            'mocks needs --root and at least one --type.',
+          );
+        }
+        final result = await generateMocks(
+          rootDir: root,
+          types: types,
+          include: a.multiOption('include'),
+          sdkPath: a.option('sdk'),
+        );
+        for (final name in result.missing) {
+          log.writeln('morphix_graph: no class named $name in $root.');
+        }
+        for (final entry in result.unsupported) {
+          log.writeln('morphix_graph: $entry is not generated (it throws).');
+        }
+        final outPath = a.option('out');
+        if (outPath == null || outPath.isEmpty) {
+          stdoutSink.write(result.source);
+        } else {
+          File(outPath)
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync(result.source);
+        }
+        return result.missing.isEmpty ? exitOk : exitInput;
       default:
         log.writeln('Unknown command "$command".\n\n$_usage');
         return exitUsage;

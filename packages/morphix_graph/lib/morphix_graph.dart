@@ -16,3 +16,4 @@ export 'src/extract.dart'
         slugifyIdentifier;
 export 'src/impact.dart';
 export 'src/model.dart';
+export 'src/mocks.dart' show MocksResult, generateMocks, renderMocks;
