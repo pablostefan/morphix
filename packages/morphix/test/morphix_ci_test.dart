@@ -50,6 +50,45 @@ previews:
       expect(c.diff.approvalLabel, 'morphix-approved');
     });
 
+    test('previews defaults: shared runtime, prune on run, 800 MB', () {
+      final c = MorphixCiConfig.fromYaml(
+        'previews:\n  target: artifact\n',
+        rootDir: '/repo',
+      );
+      expect(c.previews.shareRuntime, isTrue);
+      expect(c.previews.pruneOnRun, isTrue);
+      expect(c.previews.sizeWarnMb, 800);
+    });
+
+    test('previews reads share_runtime, prune_on_run and size_warn_mb', () {
+      final c = MorphixCiConfig.fromYaml(
+        'previews:\n  share_runtime: false\n  prune_on_run: false\n'
+        '  size_warn_mb: 0\n',
+        rootDir: '/repo',
+      );
+      expect(c.previews.shareRuntime, isFalse);
+      expect(c.previews.pruneOnRun, isFalse);
+      expect(c.previews.sizeWarnMb, 0);
+    });
+
+    test('invalid size_warn_mb is MX-102', () {
+      for (final value in ['-1', 'abc']) {
+        expect(
+          () => MorphixCiConfig.fromYaml(
+            'previews:\n  size_warn_mb: $value\n',
+            rootDir: '/repo',
+          ),
+          throwsA(
+            isA<MorphixCiError>().having(
+              (e) => e.code,
+              'code',
+              MorphixCiCode.configInvalid,
+            ),
+          ),
+        );
+      }
+    });
+
     test('bucket target needs a name and a public_url (MX-102)', () {
       expect(
         () => MorphixCiConfig.fromYaml(

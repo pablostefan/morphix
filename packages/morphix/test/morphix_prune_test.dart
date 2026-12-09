@@ -26,17 +26,37 @@ Future<(HttpServer, List<Uri>)> _serve(Map<String, Object> responses) async {
   return (server, seen);
 }
 
-CiContext _ctx(CiProvider provider, String api, {String project = '7'}) =>
-    CiContext(
-      provider: provider,
-      event: CiEvent.push,
-      branch: 'main',
-      sha: 'abc123',
-      token: 'secret',
-      apiUrl: api,
-      projectId: project,
-      repoSlug: 'acme/ds',
-    );
+/// Serves one `(status, body)` per value of the `page` query parameter
+/// (500 with an empty body when the page has no entry).
+Future<HttpServer> _servePages(Map<int, (int, Object)> pages) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((req) async {
+    final page = int.tryParse(req.uri.queryParameters['page'] ?? '') ?? 1;
+    final (status, body) = pages[page] ?? (500, <Object>[]);
+    req.response
+      ..statusCode = status
+      ..headers.contentType = ContentType.json
+      ..write(jsonEncode(body));
+    await req.response.close();
+  });
+  return server;
+}
+
+CiContext _ctx(
+  CiProvider provider,
+  String api, {
+  String project = '7',
+  String branch = 'main',
+}) => CiContext(
+  provider: provider,
+  event: CiEvent.push,
+  branch: branch,
+  sha: 'abc123',
+  token: 'secret',
+  apiUrl: api,
+  projectId: project,
+  repoSlug: 'acme/ds',
+);
 
 void main() {
   group('openPullRequestBranches', () {
@@ -89,6 +109,39 @@ void main() {
       );
       expect(branches, {'feature/login', 'main-fix'});
       expect(seen.single.queryParameters['searchCriteria.status'], 'active');
+    });
+
+    test('GitHub: null when the API answers 500', () async {
+      final server = await _servePages({1: (500, <Object>[])});
+      addTearDown(() => server.close(force: true));
+      expect(
+        await openPullRequestBranches(
+          _ctx(CiProvider.github, 'http://localhost:${server.port}'),
+        ),
+        isNull,
+      );
+    });
+
+    test('GitHub: null, not a partial set, when page 2 fails', () async {
+      final server = await _servePages({
+        1: (
+          200,
+          [
+            for (var i = 0; i < 100; i++)
+              {
+                'head': {'ref': 'branch-$i'},
+              },
+          ],
+        ),
+        2: (500, <Object>[]),
+      });
+      addTearDown(() => server.close(force: true));
+      expect(
+        await openPullRequestBranches(
+          _ctx(CiProvider.github, 'http://localhost:${server.port}'),
+        ),
+        isNull,
+      );
     });
 
     test('is null without a token or on a local run', () async {
@@ -155,6 +208,38 @@ void main() {
           .map((e) => e.uri.pathSegments.where((s) => s.isNotEmpty).last)
           .toSet();
       expect(left, {'main', 'feature-x'});
+    });
+
+    test('keeps the preview of the branch of this run', () async {
+      final (server, _) = await _serve({'/merge_requests': <Object>[]});
+      addTearDown(() => server.close(force: true));
+      final config = MorphixCiConfig.load('${root.path}/morphix.yaml');
+      final run = CiRunner(
+        config: config,
+        ctx: _ctx(
+          CiProvider.gitlab,
+          'http://localhost:${server.port}',
+          branch: 'old-branch',
+        ),
+        workDir: '${root.path}/.morphix/work',
+      );
+
+      expect(await run.prune(), 0);
+      expect(slugifiedKept(root), {'main', 'old-branch'});
+    });
+
+    test('API failure returns 1 and removes nothing', () async {
+      final server = await _servePages({1: (500, <Object>[])});
+      addTearDown(() => server.close(force: true));
+      final config = MorphixCiConfig.load('${root.path}/morphix.yaml');
+      final run = CiRunner(
+        config: config,
+        ctx: _ctx(CiProvider.github, 'http://localhost:${server.port}'),
+        workDir: '${root.path}/.morphix/work',
+      );
+
+      expect(await run.prune(), 1);
+      expect(slugifiedKept(root), {'main', 'feature-x', 'old-branch'});
     });
 
     test('--dry-run only lists', () async {
