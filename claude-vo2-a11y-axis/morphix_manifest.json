@@ -183,8 +183,8 @@
   "build": {
     "branch": "claude/vo2-a11y-axis",
     "branchSlug": "claude-vo2-a11y-axis",
-    "sha": "ea19b698777e154130d5d0ea1904a3a64f79fee9",
-    "shortSha": "ea19b698777e",
-    "builtAt": "2026-12-09T19:35:31Z"
+    "sha": "eb551d16db21bfd4df2959d21783f562da1c006b",
+    "shortSha": "eb551d16db21",
+    "builtAt": "2026-12-09T19:41:40Z"
   }
 }
