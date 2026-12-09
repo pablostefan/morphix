@@ -10,123 +10,11 @@
       "componentCount": 3
     },
     {
-      "slug": "claude-a0-explain-det",
-      "branch": "claude/a0-explain-det",
-      "shortSha": "3caf41540b93",
-      "builtAt": "2026-12-08T23:38:17Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-a1-byok",
-      "branch": "claude/a1-byok",
-      "shortSha": "306b1f8c701a",
-      "builtAt": "2026-12-09T15:14:03Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-ai-triage-tokens",
-      "branch": "claude/ai-triage-tokens",
-      "shortSha": "cf6cf58f58b7",
-      "builtAt": "2026-12-09T04:06:29Z",
-      "componentCount": 3
-    },
-    {
       "slug": "claude-demo-spacing-lg",
       "branch": "claude/demo-spacing-lg",
       "shortSha": "2b41a06a6f04",
       "builtAt": "2026-12-09T16:36:57Z",
       "componentCount": 3
-    },
-    {
-      "slug": "claude-ds-playground-fixes",
-      "branch": "claude/ds-playground-fixes",
-      "shortSha": "47a474831141",
-      "builtAt": "2026-12-08T02:23:05Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-f0-foundation",
-      "branch": "claude/f0-foundation",
-      "shortSha": "8c7de98a2b0c",
-      "builtAt": "2026-12-08T14:13:28Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-flutter-preview",
-      "branch": "claude/flutter-preview",
-      "shortSha": "ccac4dd6c6b2",
-      "builtAt": "2026-12-08T01:42:00Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-g0-prototype",
-      "branch": "claude/g0-prototype",
-      "shortSha": "c242851d9d0d",
-      "builtAt": "2026-12-08T14:41:22Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-g1-graph",
-      "branch": "claude/g1-graph",
-      "shortSha": "937090032c68",
-      "builtAt": "2026-12-08T18:14:50Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-g1-impact-fix",
-      "branch": "claude/g1-impact-fix",
-      "shortSha": "66853e7865a0",
-      "builtAt": "2026-12-08T18:32:50Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-g15-graph-page",
-      "branch": "claude/g15-graph-page",
-      "shortSha": "79f567058ec1",
-      "builtAt": "2026-12-09T10:47:58Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-g2-affected",
-      "branch": "claude/g2-affected",
-      "shortSha": "a051affdd4ab",
-      "builtAt": "2026-12-09T11:52:20Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-hidden-catalog",
-      "branch": "claude/hidden-catalog",
-      "shortSha": "8cf8f98660ac",
-      "builtAt": "2026-12-08T01:19:51Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-knob-fuzz",
-      "branch": "claude/knob-fuzz",
-      "shortSha": "faf16b9768d6",
-      "builtAt": "2026-12-09T16:23:45Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-m1-mcp",
-      "branch": "claude/m1-mcp",
-      "shortSha": "62f9053b7dda",
-      "builtAt": "2026-12-08T23:16:20Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-mcp-explain",
-      "branch": "claude/mcp-explain",
-      "shortSha": "671dd07be222",
-      "builtAt": "2026-12-09T10:07:19Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-project-thread-5bd1gt",
-      "branch": "claude/project-thread-5bd1gt",
-      "shortSha": "33eb5f1efbdc",
-      "builtAt": "2026-12-08T01:38:18Z",
-      "componentCount": 2
     },
     {
       "slug": "claude-project-thread-epum1w",
@@ -147,41 +35,6 @@
       "branch": "claude/project-thread-q7y69l",
       "shortSha": "8ec79f5b7b8d",
       "builtAt": "2026-12-08T14:05:41Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-project-thread-vl00if",
-      "branch": "claude/project-thread-vl00if",
-      "shortSha": "04ed0dce599b",
-      "builtAt": "2026-12-08T01:17:50Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-studio-tests",
-      "branch": "claude/studio-tests",
-      "shortSha": "66911debd259",
-      "builtAt": "2026-12-08T01:25:06Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-studio-tests2",
-      "branch": "claude/studio-tests2",
-      "shortSha": "82e7dc1b1d24",
-      "builtAt": "2026-12-08T01:27:32Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "claude-studio-tests3",
-      "branch": "claude/studio-tests3",
-      "shortSha": "cfbda245832c",
-      "builtAt": "2026-12-08T01:29:53Z",
-      "componentCount": 2
-    },
-    {
-      "slug": "feat-demo-ds-button-refresh",
-      "branch": "feat/demo-ds-button-refresh",
-      "shortSha": "5832a709b749",
-      "builtAt": "2026-12-07T18:37:06Z",
       "componentCount": 2
     },
     {
