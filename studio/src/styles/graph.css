@@ -67,7 +67,6 @@
 .graph-chip:focus-visible,
 .graph-btn:focus-visible,
 .graph-legend-toggle:focus-visible,
-.graph-search input:focus-visible,
 .graph-list button:focus-visible,
 .graph-search-results button:focus-visible {
   outline: 2px solid var(--accent-primary);
@@ -75,6 +74,11 @@
 }
 
 /* Search */
+.graph-search:focus-within {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+
 .graph-search {
   position: relative;
   display: flex;
@@ -97,6 +101,10 @@
   color: var(--text-primary);
   font: inherit;
   font-size: 12px;
+}
+
+.graph-search input:focus {
+  outline: none;
 }
 
 .graph-search-results {
@@ -163,7 +171,7 @@
   cursor: grabbing;
 }
 
-.graph-canvas svg {
+.graph-canvas > svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -392,7 +400,7 @@
 .graph-node-label {
   fill: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 13px;
   dominant-baseline: central;
   pointer-events: none;
 }

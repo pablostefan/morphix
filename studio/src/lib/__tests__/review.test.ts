@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  fetchGraph,
-  fetchImpact,
-  fetchReview,
-  loadStudioData,
-  normalizeGraph,
-} from '../manifestLoader';
+import { fetchGraph, fetchImpact, normalizeGraph } from '../graphLoader';
+import { fetchReview, loadStudioData } from '../manifestLoader';
 
 const validReview = {
   schemaVersion: 1,
@@ -157,5 +152,29 @@ describe('fetchImpact', () => {
     expect(result?.components?.a.role).toBe('changed');
     const url = String((fetchMock.mock.calls[0] as unknown[])[0]);
     expect(url.endsWith('feat-a/morphix-graph/impact.json')).toBe(true);
+  });
+
+  it('normalizes malformed globals, dependents and changed items', async () => {
+    const body = {
+      schemaVersion: 1,
+      changed: [{ id: 'a', name: 'A', kind: 'token', change: 'bogus' }, { name: 'NoId' }],
+      globals: [{ id: 'g', name: 'Theme' }, { id: 7, name: 'Bad' }, { id: 'h', components: 'x', feeders: [1, 'f'] }],
+      dependents: [
+        { id: 'd', via: 'a', path: ['a', 3, 'd'] },
+        { id: 'e', name: 'E', depth: 'deep', uncertain: true },
+        null,
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => respond(JSON.stringify(body))));
+    const result = await fetchImpact('feat-a', 'latest');
+    expect(result?.changed).toEqual([{ id: 'a', name: 'A', kind: 'token', change: 'modified' }]);
+    expect(result?.globals).toEqual([
+      { id: 'g', name: 'Theme', reason: 'dependent', path: [], components: [] },
+      { id: 'h', name: 'h', reason: 'dependent', path: [], components: [], feeders: ['f'] },
+    ]);
+    expect(result?.dependents).toEqual([
+      { id: 'd', name: 'd', kind: 'symbol', depth: 1, path: ['a', 'd'], via: [] },
+      { id: 'e', name: 'E', kind: 'symbol', depth: 1, path: [], via: [], uncertain: true },
+    ]);
   });
 });

@@ -295,6 +295,9 @@ Detalhes fixados na implementação do G1.5:
 - Caminho incerto só aparece quando não há caminho certo.
 - No overlay da PR, `global` vence `changed`, que vence `dependent`, que vence `uncertain`.
 - O dado por símbolo do `impact.json` vence o resumo por componente do `morphix-review.json`.
+- O `impact.json` é normalizado ao carregar (listas ausentes viram vazias, itens sem `id` são descartados), então um arquivo malformado nunca derruba a página.
+- O painel de saúde também lista componentes sem stories e componentes que só stories usam.
+- O "Ajustar" nunca reduz abaixo de 0,7 de zoom (grafo largo fica alinhado à esquerda); focar um nó leva o zoom a pelo menos 1.
 
 ### G2. Cruzamento visual e `scope: affected` (cerca de 1 semana)
 

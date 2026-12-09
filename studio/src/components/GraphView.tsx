@@ -16,7 +16,7 @@ import {
   type PrStatus,
   type Reach,
 } from '../lib/graphLayout';
-import { fetchGraph, fetchImpact } from '../lib/manifestLoader';
+import { fetchGraph, fetchImpact } from '../lib/graphLoader';
 import type {
   GraphNode,
   ManifestComponent,
@@ -60,6 +60,8 @@ export type GraphPanelProps = {
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
+const FIT_MIN_ZOOM = 0.7;
+const FOCUS_ZOOM = 1;
 const LIST_LIMIT = 200;
 const NAME_LIMIT = 22;
 const KINDS = ['token', 'theme', 'widget', 'symbol', 'story', 'file'] as const;
@@ -100,7 +102,7 @@ function kindLabel(t: TFn, kind: string): string {
 function statusLabel(t: TFn, status: PrStatus): string {
   switch (status) {
     case 'changed':
-      return t('Changed');
+      return t('Changed node');
     case 'dependent':
       return t('Dependent');
     case 'global':
@@ -109,6 +111,8 @@ function statusLabel(t: TFn, status: PrStatus): string {
       return t('Uncertain');
   }
 }
+
+const plural = (t: TFn, n: number, one: string, other: string) => t(n === 1 ? one : other, { n });
 
 /** Text with `{name}` placeholders replaced by elements. */
 function withElements(
@@ -215,6 +219,13 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
     [index],
   );
   const clear = useCallback(() => onFocusRef.current({ componentId: '', symbol: '' }), []);
+  // A `symbol=` deep link carries no `component=`: sync it so the sidebar highlights the component.
+  useEffect(() => {
+    const node = selectedId ? index?.nodes.get(selectedId) : undefined;
+    if (node && (node.component ?? '') !== focusComponentId) {
+      onFocusRef.current({ componentId: node.component ?? '', symbol: focusSymbol });
+    }
+  }, [index, selectedId, focusComponentId, focusSymbol]);
 
   // Pan / zoom ------------------------------------------------------------
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -223,13 +234,15 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   useEffect(() => {
     sizeRef.current = size;
   }, [size]);
-  const fittedFor = useRef<unknown>(null);
+  const fittedFor = useRef<GraphIndex | null>(null);
 
   const fit = useCallback(() => {
     if (!layout || layout.width === 0) return;
     const { w, h } = sizeRef.current;
-    const k = Math.min(1, w / layout.width, h / layout.height);
-    setView({ k, tx: (w - layout.width * k) / 2, ty: (h - layout.height * k) / 2 });
+    const fitK = Math.min(1, w / layout.width, h / layout.height);
+    // Never shrink below a legible size: wide graphs are aligned left and can be panned.
+    const k = Math.max(FIT_MIN_ZOOM, fitK);
+    setView({ k, tx: k === fitK ? (w - layout.width * k) / 2 : 0, ty: (h - layout.height * k) / 2 });
   }, [layout]);
 
   useEffect(() => {
@@ -243,20 +256,23 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   }, [graph, loading]);
 
   useEffect(() => {
-    if (!layout || size.w === 0 || fittedFor.current === layout) return;
-    fittedFor.current = layout;
+    if (!index || !layout || size.w === 0 || fittedFor.current === index) return;
+    fittedFor.current = index;
     fit();
-  }, [layout, size.w, fit]);
+  }, [index, layout, size.w, fit]);
 
   const centerOn = useCallback(
     (id: string) => {
       const target = layout?.byId.get(id);
       if (!target) return;
-      setView((v) => ({
-        k: v.k,
-        tx: sizeRef.current.w / 2 - (target.x + target.width / 2) * v.k,
-        ty: sizeRef.current.h / 2 - (target.y + target.height / 2) * v.k,
-      }));
+      setView((v) => {
+        const k = Math.max(v.k, FOCUS_ZOOM);
+        return {
+          k,
+          tx: sizeRef.current.w / 2 - (target.x + target.width / 2) * k,
+          ty: sizeRef.current.h / 2 - (target.y + target.height / 2) * k,
+        };
+      });
     },
     [layout],
   );
@@ -371,6 +387,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           data-node-id={node.id}
           role="button"
           tabIndex={0}
+          aria-pressed={isSelected}
           aria-label={`${node.name}, ${kindLabel(t, node.kind)}`}
           transform={`translate(${ln.x},${ln.y})`}
           onClick={() => select(node)}
@@ -469,6 +486,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             role="combobox"
             aria-expanded={results.length > 0}
             aria-controls="graph-search-results"
+            aria-activedescendant={results.length > 0 ? `graph-search-option-${Math.min(active, results.length - 1)}` : undefined}
             aria-label={t('Search the graph')}
             placeholder={t('Search the graph')}
             value={query}
@@ -481,7 +499,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           {results.length > 0 && (
             <ul className="graph-search-results" id="graph-search-results" role="listbox">
               {results.map((hit, i) => (
-                <li key={hit.id} role="option" aria-selected={i === active}>
+                <li key={hit.id} id={`graph-search-option-${i}`} role="option" aria-selected={i === active}>
                   <button
                     type="button"
                     className={i === active ? 'active' : ''}
@@ -573,13 +591,13 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
         <div className="graph-canvas" ref={canvasRef}>
           {layout.nodes.length === 0 ? (
             <div className="graph-empty">
-              <h2>{t('The graph is empty')}</h2>
+              <h2>{index.nodes.size === 0 ? t('The graph is empty') : t('No node types selected')}</h2>
             </div>
           ) : (
             <svg
               ref={svgRef}
               role="group"
-              aria-label={t('Dependency graph (G)')}
+              aria-label={t('Dependency graph')}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -639,6 +657,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               health={health}
               overlay={overlay}
               prOn={prOn}
+              components={components}
               onSelect={(node) => {
                 setCenterRequest({ id: node.id });
                 select(node);
@@ -708,9 +727,11 @@ const GraphOverview: React.FC<{
   health: ReturnType<typeof graphHealth>;
   overlay: Overlay;
   prOn: boolean;
+  components: ManifestComponent[];
   onSelect: (node: GraphNode) => void;
-}> = ({ t, index, graph, health, overlay, prOn, onSelect }) => {
+}> = ({ t, index, graph, health, overlay, prOn, components, onSelect }) => {
   const name = (id: string) => index.nodes.get(id)?.name ?? id;
+  const title = (id: string) => components.find((c) => c.id === id)?.title ?? id;
   const pick = (id: string) => {
     const node = index.nodes.get(id);
     if (node) onSelect(node);
@@ -732,7 +753,12 @@ const GraphOverview: React.FC<{
       </ul>
       {health.errors > 0 && (
         <p className="graph-note">
-          {t('{n} files failed to analyse; some edges may be missing', { n: health.errors })}
+          {plural(
+            t,
+            health.errors,
+            '{n} file failed to analyse; some edges may be missing',
+            '{n} files failed to analyse; some edges may be missing',
+          )}
         </p>
       )}
       {prOn && (
@@ -749,7 +775,7 @@ const GraphOverview: React.FC<{
           </ul>
           {overlay.globals.map((g) => (
             <p key={g.id} className="graph-note">
-              <strong>{g.name}</strong> · {t('{n} components', { n: g.components.length })}
+              <strong>{g.name}</strong> · {plural(t, g.components.length, '{n} component', '{n} components')}
               {g.feeders && g.feeders.length > 0 && (
                 <> · {t('fed by {names}', { names: g.feeders.map(name).join(', ') })}</>
               )}
@@ -771,8 +797,10 @@ const GraphOverview: React.FC<{
               {health.topTokens.map((token) => (
                 <li key={token.id}>
                   <button type="button" onClick={() => pick(token.id)}>
-                    <span className="graph-row-name">{name(token.id)}</span>
-                    <span className="graph-muted">{token.dependents}</span>
+                    <span className="graph-row-main">
+                      <span className="graph-row-name">{name(token.id)}</span>
+                      <span className="graph-muted">{token.dependents}</span>
+                    </span>
                   </button>
                 </li>
               ))}
@@ -780,9 +808,32 @@ const GraphOverview: React.FC<{
           </>
         )}
         <p className="graph-muted">
-          {t('{n} unused tokens', { n: health.unusedTokens.length })}
+          {plural(t, health.unusedTokens.length, '{n} unused token', '{n} unused tokens')}
           {' · '}
-          {t('{n} widgets outside the catalog', { n: health.uncatalogedWidgets.length })}
+          {plural(
+            t,
+            health.uncatalogedWidgets.length,
+            '{n} widget outside the catalog',
+            '{n} widgets outside the catalog',
+          )}
+        </p>
+        <p className="graph-muted">
+          {plural(
+            t,
+            health.uncoveredComponents.length,
+            '{n} component without stories',
+            '{n} components without stories',
+          )}
+          {health.uncoveredComponents.length > 0 && `: ${health.uncoveredComponents.map(title).join(', ')}`}
+        </p>
+        <p className="graph-muted">
+          {plural(
+            t,
+            health.unusedComponents.length,
+            '{n} component used only by stories',
+            '{n} components used only by stories',
+          )}
+          {health.unusedComponents.length > 0 && `: ${health.unusedComponents.map(title).join(', ')}`}
         </p>
       </section>
     </div>
@@ -831,24 +882,25 @@ const GraphSelection: React.FC<{
       <section>
         <h3>{`${title} (${all.length})`}</h3>
         <ul className="graph-list">
-          {all.slice(0, LIST_LIMIT).map(({ id, reach, node: other }) => (
-            <li key={id}>
-              <button type="button" onClick={() => onSelect(other)}>
-                <span className="graph-row-main">
-                  <span className={`graph-dot kind-${other.kind}`} aria-hidden="true" />
-                  <span className="graph-row-name">{other.name}</span>
-                  <span className="graph-muted">{kindLabel(t, other.kind)}</span>
-                  <span className="graph-badge">{`d${reach.depth}`}</span>
-                  {reach.uncertain && <span className="graph-badge uncertain">{t('uncertain')}</span>}
-                </span>
-                {reach.via.length > 0 && (
-                  <span className="graph-muted">
-                    {t('via {names}', { names: reach.via.map(name).join(', ') })}
+          {all.slice(0, LIST_LIMIT).map(({ id, reach, node: other }) => {
+            const via = reach.via.filter((v) => v !== radius.selected);
+            return (
+              <li key={id}>
+                <button type="button" onClick={() => onSelect(other)}>
+                  <span className="graph-row-main">
+                    <span className={`graph-dot kind-${other.kind}`} aria-hidden="true" />
+                    <span className="graph-row-name">{other.name}</span>
+                    <span className="graph-muted">{kindLabel(t, other.kind)}</span>
+                    <span className="graph-badge">{`d${reach.depth}`}</span>
+                    {reach.uncertain && <span className="graph-badge uncertain">{t('uncertain')}</span>}
                   </span>
-                )}
-              </button>
-            </li>
-          ))}
+                  {via.length > 0 && (
+                    <span className="graph-muted">{t('via {names}', { names: via.map(name).join(', ') })}</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
         {all.length > LIST_LIMIT && (
           <p className="graph-muted">{t('and {n} more', { n: all.length - LIST_LIMIT })}</p>

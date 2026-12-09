@@ -6,11 +6,11 @@ import {
   graphHealth,
   indexGraph,
   layoutGraph,
-  pathToSelected,
   prOverlay,
   resolveFocus,
   searchNodes,
 } from '../graphLayout';
+import { dsGraph, edge, id, node } from './dsGraph';
 import type {
   GraphEdge,
   GraphNode,
@@ -18,52 +18,6 @@ import type {
   MorphixImpact,
   MorphixReview,
 } from '../../types/morphix';
-
-const P = 'package:ds/src';
-
-function node(name: string, kind: string, extra: Partial<GraphNode> = {}): GraphNode {
-  return { id: `${P}#${name}`, kind, name, ...extra };
-}
-
-function edge(from: string, to: string, kind = 'uses', uncertain = false): GraphEdge {
-  const id = (n: string) => (n.includes(':') ? n : `${P}#${n}`);
-  return { from: id(from), to: id(to), kind, uncertain };
-}
-
-const id = (name: string) => `${P}#${name}`;
-
-/** Same shape as the dogfooding DS: tokens, theme, ambient theme, widgets, stories. */
-function dsGraph(): MorphixGraph {
-  return {
-    schemaVersion: 1,
-    nodes: [
-      node('DsSpacing', 'token'),
-      node('DsRadius', 'token'),
-      node('DsTheme', 'theme', { global: true }),
-      { id: 'morphix:theme', kind: 'theme', name: 'Theme.of(context)', global: true },
-      node('DsButton', 'widget', { component: 'ds_button' }),
-      node('_DsButtonState', 'symbol', { component: 'ds_button' }),
-      node('DsBadge', 'widget', { component: 'ds_badge' }),
-      node('DsCard', 'widget', { component: 'ds_card' }),
-      node('dsButtonLongLabel', 'story', { component: 'ds_button' }),
-      { id: 'package:ds/src/ds_card.dart', kind: 'file', name: 'ds_card.dart', file: 'lib/ds_card.dart' },
-    ],
-    edges: [
-      edge('DsTheme', 'DsSpacing', 'token'),
-      edge('DsTheme', 'DsRadius', 'token'),
-      edge('morphix:theme', 'DsTheme', 'theme'),
-      edge('DsButton', '_DsButtonState'),
-      edge('_DsButtonState', 'DsSpacing', 'token'),
-      edge('_DsButtonState', 'morphix:theme', 'theme'),
-      edge('DsBadge', 'morphix:theme', 'theme'),
-      edge('DsCard', 'DsButton'),
-      edge('DsCard', 'DsSpacing', 'token'),
-      edge('DsCard', 'morphix:theme', 'theme'),
-      edge('dsButtonLongLabel', 'DsButton'),
-      edge('dsButtonLongLabel', 'DsButton', 'uses', true),
-    ],
-  };
-}
 
 describe('indexGraph', () => {
   it('drops edges to unknown nodes and keeps the certain duplicate', () => {
@@ -95,7 +49,7 @@ describe('layoutGraph', () => {
     expect(layer('DsButton')).toBe(4);
     expect(layer('DsCard')).toBe(5);
     expect(layer('dsButtonLongLabel')).toBe(6);
-    expect(layout.layerCount).toBe(7);
+    expect(new Set(layout.nodes.map((n) => n.layer)).size).toBe(7);
     // Every edge flows left to right: dependency left of the dependent.
     expect(layout.edges.every((e) => !e.back)).toBe(true);
     for (const e of layout.edges) {
@@ -140,8 +94,6 @@ describe('layoutGraph', () => {
     expect(layout.edges).toEqual([]);
     expect(layout.width).toBe(0);
     expect(layout.height).toBe(0);
-    expect(layout.layerCount).toBe(0);
-    expect(layout.cycles).toEqual([]);
   });
 
   it('collapses cycles into one layer and flags back edges', () => {
@@ -157,7 +109,7 @@ describe('layoutGraph', () => {
     expect(l('T').layer).toBeLessThan(l('A').layer);
     expect(l('A').inCycle && l('B').inCycle && l('S').inCycle).toBe(true);
     expect(l('C').inCycle).toBe(false);
-    expect(layout.cycles.map((c) => c.length).sort()).toEqual([1, 2]);
+    expect(findCycles(graph).map((c) => c.length).sort()).toEqual([1, 2]);
     const back = layout.edges.filter((e) => e.back).map((e) => `${e.edge.from}>${e.edge.to}`);
     expect(back).toContain(`${id('A')}>${id('B')}`);
     expect(back).toContain(`${id('S')}>${id('S')}`);
@@ -222,12 +174,6 @@ describe('blastRadius', () => {
     expect(deps.has('morphix:theme')).toBe(false);
     expect(deps.has(id('DsBadge'))).toBe(false);
     expect(radius.dependencies.size).toBe(0);
-    expect(pathToSelected(radius, id('dsButtonLongLabel'))).toEqual([
-      id('dsButtonLongLabel'),
-      id('DsButton'),
-      id('_DsButtonState'),
-      id('DsSpacing'),
-    ]);
   });
 
   it('walks through globals when asked', () => {
@@ -287,7 +233,6 @@ describe('blastRadius', () => {
     expect(radius.dependents.get(id('C'))!.depth).toBe(1);
     expect(radius.dependents.get(id('B'))!.depth).toBe(2);
     expect(radius.dependents.has(id('A'))).toBe(false);
-    expect(pathToSelected(radius, id('B'))).toEqual([id('B'), id('C'), id('A')]);
   });
 
   it('returns null for an unknown node', () => {
@@ -313,8 +258,6 @@ describe('prOverlay', () => {
     expect(overlay.status.get(id('DsCard'))).toBe('dependent');
     expect(overlay.status.get(id('dsButtonLongLabel'))).toBe('uncertain');
     expect(overlay.status.get(id('DsTheme'))).toBe('global');
-    expect(overlay.components.get('ds_button')).toBe('changed');
-    expect(overlay.components.get('ds_card')).toBe('dependent');
     expect(overlay.counts).toEqual({ changed: 1, dependent: 1, global: 1, uncertain: 1 });
     expect(overlay.globals).toHaveLength(1);
   });
@@ -350,7 +293,6 @@ describe('prOverlay', () => {
     expect(overlay.status.get(id('DsCard'))).toBe('uncertain');
     expect(overlay.status.get(id('DsBadge'))).toBe('global');
     expect(overlay.visual.get(id('DsButton'))).toBe('changed');
-    expect(overlay.components.get('ds_ghost')).toBe('dependent');
   });
 
   it('keeps symbol-level data over the component summary', () => {
@@ -360,7 +302,6 @@ describe('prOverlay', () => {
     };
     const overlay = prOverlay(dsGraph(), withComponents, null);
     expect(overlay.status.get(id('DsCard'))).toBe('dependent');
-    expect(overlay.components.get('ds_card')).toBe('changed');
   });
 
   it('is empty without data', () => {
@@ -404,6 +345,18 @@ describe('graphHealth and findCycles', () => {
     expect(health.uncatalogedWidgets).toEqual([id('_Helper')]);
     expect(health.cycles).toEqual([]);
     expect(health.errors).toBe(0);
+  });
+
+  it('reports components without stories and components only stories use', () => {
+    const health = graphHealth(dsGraph());
+    expect(health.uncoveredComponents).toEqual(['ds_badge', 'ds_card']);
+    expect(health.unusedComponents).toEqual(['ds_badge', 'ds_card']);
+    const used: MorphixGraph = {
+      ...dsGraph(),
+      nodes: [...dsGraph().nodes, node('DsScreen', 'widget', { component: 'ds_screen' })],
+      edges: [...dsGraph().edges, edge('DsScreen', 'DsCard')],
+    };
+    expect(graphHealth(used).unusedComponents).toEqual(['ds_badge', 'ds_screen']);
   });
 
   it('lists cycles sorted by name', () => {

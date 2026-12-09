@@ -3,49 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { GraphPanel, type GraphPanelProps } from '../GraphView';
 import { PT } from '../../lib/pt';
-import type { GraphEdge, GraphNode, MorphixGraph, MorphixImpact } from '../../types/morphix';
-
-const P = 'package:ds/src';
-const id = (name: string) => (name.includes(':') ? name : `${P}#${name}`);
-
-function node(name: string, kind: string, extra: Partial<GraphNode> = {}): GraphNode {
-  return { id: id(name), kind, name, ...extra };
-}
-
-function edge(from: string, to: string, kind = 'uses'): GraphEdge {
-  return { from: id(from), to: id(to), kind };
-}
-
-function dsGraph(): MorphixGraph {
-  return {
-    schemaVersion: 1,
-    nodes: [
-      node('DsSpacing', 'token'),
-      node('DsRadius', 'token'),
-      node('DsTheme', 'theme', { global: true }),
-      { id: 'morphix:theme', kind: 'theme', name: 'Theme.of(context)', global: true },
-      node('DsButton', 'widget', { component: 'ds_button' }),
-      node('_DsButtonState', 'symbol', { component: 'ds_button' }),
-      node('DsBadge', 'widget', { component: 'ds_badge' }),
-      node('DsCard', 'widget', { component: 'ds_card' }),
-      node('dsButtonLongLabel', 'story', { component: 'ds_button' }),
-      { id: 'package:ds/src/ds_card.dart', kind: 'file', name: 'ds_card.dart', file: 'lib/ds_card.dart' },
-    ],
-    edges: [
-      edge('DsTheme', 'DsSpacing', 'token'),
-      edge('DsTheme', 'DsRadius', 'token'),
-      edge('morphix:theme', 'DsTheme', 'theme'),
-      edge('DsButton', '_DsButtonState'),
-      edge('_DsButtonState', 'DsSpacing', 'token'),
-      edge('_DsButtonState', 'morphix:theme', 'theme'),
-      edge('DsBadge', 'morphix:theme', 'theme'),
-      edge('DsCard', 'DsButton'),
-      edge('DsCard', 'DsSpacing', 'token'),
-      edge('DsCard', 'morphix:theme', 'theme'),
-      edge('dsButtonLongLabel', 'DsButton'),
-    ],
-  };
-}
+import { dsGraph, id } from '../../lib/__tests__/dsGraph';
+import type { MorphixImpact } from '../../types/morphix';
 
 function render(overrides: Partial<GraphPanelProps> = {}): string {
   return renderToStaticMarkup(
@@ -117,5 +76,16 @@ describe('GraphPanel', () => {
     const html = render({ focusSymbol: 'Nope' });
     expect(html).toContain(PT['“{name}” is not in this graph'].replace('{name}', 'Nope'));
     expect(html).not.toContain('selected');
+  });
+
+  it('lists components without stories and uses singular labels', () => {
+    const html = render();
+    expect(html).toContain('2 componentes sem stories: ds_badge, ds_card');
+    expect(html).toContain('0 tokens sem uso');
+    expect(render({ focusSymbol: 'DsSpacing' })).toContain('aria-pressed="true"');
+  });
+
+  it('says so when every node type is switched off, not that the graph is empty', () => {
+    expect(render({ graph: { schemaVersion: 1, nodes: [], edges: [] } })).toContain(PT['The graph is empty']);
   });
 });

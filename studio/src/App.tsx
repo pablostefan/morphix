@@ -431,6 +431,11 @@ export const App: React.FC = () => {
 
   const selectedComponentId = selectedComponent?.id;
   const viewBeforeGraphRef = useRef<StudioView>('catalog');
+  useEffect(() => {
+    if (urlState.view !== 'graph') viewBeforeGraphRef.current = urlState.view;
+  }, [urlState.view]);
+  // A graph URL without head= shows the default branch, until a head is picked.
+  const implicitHeadRef = useRef(!window.location.search.includes('head='));
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -508,7 +513,6 @@ export const App: React.FC = () => {
           const back = viewBeforeGraphRef.current;
           setUrlState((prev) => ({ ...prev, view: back }));
         } else {
-          viewBeforeGraphRef.current = urlState.view;
           setUrlState((prev) => ({ ...prev, view: 'graph' }));
         }
       } else if (lower === 'i') {
@@ -549,6 +553,17 @@ export const App: React.FC = () => {
   ];
 
   const isNarrow = () => window.innerWidth < NARROW_BREAKPOINT;
+  const defaultBranch = studioData?.branchesIndex.defaultBranch ?? 'main';
+  const graphBranch =
+    implicitHeadRef.current && studioData
+      ? defaultBranch
+      : (studioData?.resolvedHeadBranch ?? urlState.headBranch);
+  const graphManifest =
+    graphBranch === studioData?.resolvedHeadBranch
+      ? (studioData?.headManifest ?? null)
+      : graphBranch === studioData?.resolvedBaseBranch
+        ? (studioData?.baseManifest ?? null)
+        : null;
   const isCompare = urlState.view === 'compare';
   const isGraph = urlState.view === 'graph';
 
@@ -586,15 +601,17 @@ export const App: React.FC = () => {
               branches.find((b) => b.slug === slug)?.shortSha ?? 'latest',
           }))
         }
-        onChangeHeadBranch={(slug) =>
+        onChangeHeadBranch={(slug) => {
+          implicitHeadRef.current = false;
           setUrlState((prev) => ({
             ...prev,
             headBranch: slug,
             headVersion:
               branches.find((b) => b.slug === slug)?.shortSha ?? 'latest',
-          }))
-        }
-        onSwapBranches={() =>
+          }));
+        }}
+        onSwapBranches={() => {
+          implicitHeadRef.current = false;
           setUrlState((prev) => ({
             ...prev,
             baseBranch: prev.headBranch,
@@ -603,8 +620,8 @@ export const App: React.FC = () => {
             headVersion: prev.baseVersion,
             baseUrlOverride: prev.headUrlOverride,
             headUrlOverride: prev.baseUrlOverride,
-          }))
-        }
+          }));
+        }}
         onCopyShareLink={handleCopyShareLink}
         onReloadFrames={reloadFrames}
         onToggleStudioTheme={() =>
@@ -619,7 +636,7 @@ export const App: React.FC = () => {
           open={sidebarOpen}
           view={urlState.view}
           items={diffItems}
-          selectedComponentId={selectedComponent?.id ?? ''}
+          selectedComponentId={isGraph ? urlState.componentId : (selectedComponent?.id ?? '')}
           selectedStoryId={selectedStoryId}
           reviewedIds={reviewedIds}
           onSelectComponent={(componentId, storyId) => {
@@ -643,38 +660,38 @@ export const App: React.FC = () => {
 
         <main className="stage-column">
           {!isGraph && (
-          <CompareToolbar
-            view={urlState.view}
-            urlState={urlState}
-            availableBrands={availableBrands}
-            effectiveZoom={effectiveZoom}
-            inspectorOpen={inspectorOpen}
-            onToggleInspector={() => setInspectorOpen((prev) => !prev)}
-            onChangeMode={(mode) => setUrlState((prev) => ({ ...prev, mode }))}
-            onChangeViewport={(viewport) =>
-              setUrlState((prev) => ({ ...prev, viewport, rotated: false }))
-            }
-            onToggleRotate={() =>
-              setUrlState((prev) => ({ ...prev, rotated: !prev.rotated }))
-            }
-            onChangeStageTheme={(stageTheme) =>
-              setUrlState((prev) => ({ ...prev, stageTheme }))
-            }
-            onChangeBrand={(brand) =>
-              setUrlState((prev) => ({
-                ...prev,
-                brand:
-                  availableBrands[0]?.id === brand ? undefined : brand,
-              }))
-            }
-            onChangeTextScale={(textScale) =>
-              setUrlState((prev) => ({ ...prev, textScale }))
-            }
-            onChangeBackground={(background) =>
-              setUrlState((prev) => ({ ...prev, background }))
-            }
-            onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
-          />
+            <CompareToolbar
+              view={urlState.view}
+              urlState={urlState}
+              availableBrands={availableBrands}
+              effectiveZoom={effectiveZoom}
+              inspectorOpen={inspectorOpen}
+              onToggleInspector={() => setInspectorOpen((prev) => !prev)}
+              onChangeMode={(mode) => setUrlState((prev) => ({ ...prev, mode }))}
+              onChangeViewport={(viewport) =>
+                setUrlState((prev) => ({ ...prev, viewport, rotated: false }))
+              }
+              onToggleRotate={() =>
+                setUrlState((prev) => ({ ...prev, rotated: !prev.rotated }))
+              }
+              onChangeStageTheme={(stageTheme) =>
+                setUrlState((prev) => ({ ...prev, stageTheme }))
+              }
+              onChangeBrand={(brand) =>
+                setUrlState((prev) => ({
+                  ...prev,
+                  brand:
+                    availableBrands[0]?.id === brand ? undefined : brand,
+                }))
+              }
+              onChangeTextScale={(textScale) =>
+                setUrlState((prev) => ({ ...prev, textScale }))
+              }
+              onChangeBackground={(background) =>
+                setUrlState((prev) => ({ ...prev, background }))
+              }
+              onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
+            />
           )}
 
           <div className="stage-with-knobs">
@@ -685,13 +702,13 @@ export const App: React.FC = () => {
                 }
               >
                 <GraphView
-                  branchSlug={studioData?.resolvedHeadBranch ?? urlState.headBranch}
+                  branchSlug={graphBranch}
                   version={urlState.headVersion}
                   urlOverride={
                     urlState.headUrlOverride || urlState.localUrlOverride
                   }
-                  manifest={studioData?.headManifest ?? null}
-                  review={studioData?.review ?? null}
+                  manifest={graphManifest}
+                  review={graphBranch === studioData?.resolvedHeadBranch ? (studioData?.review ?? null) : null}
                   focusComponentId={urlState.componentId}
                   focusSymbol={urlState.symbol ?? ''}
                   onFocusChange={({ componentId, symbol }) =>

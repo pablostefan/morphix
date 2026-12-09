@@ -250,8 +250,6 @@ export interface GraphLayout {
   edges: LayoutEdge[];
   width: number;
   height: number;
-  layerCount: number;
-  cycles: string[][];
 }
 
 const DEFAULTS = {
@@ -412,12 +410,7 @@ export function layoutGraph(
     edges.push({ index: i, edge, back, path: edgePath(dependency, dependent, back) });
   });
 
-  const name = (id: string) => index.nodes.get(id)?.name ?? id;
-  const cycles = sccs
-    .filter((scc) => scc.length > 1 || inCycle.has(scc[0]))
-    .map((scc) => [...scc].sort((a, b) => name(a).localeCompare(name(b))));
-
-  return { index, nodes, byId, edges, width, height, layerCount, cycles };
+  return { index, nodes, byId, edges, width, height };
 }
 
 function stripUndefined<T extends object>(value: T): Partial<T> {
@@ -579,24 +572,6 @@ function walk(
   return result;
 }
 
-/** One shortest chain of node ids from `id` back to the selected node (inclusive), following `via`. */
-export function pathToSelected(
-  radius: BlastRadius,
-  id: string,
-  direction: 'dependents' | 'dependencies' = 'dependents',
-): string[] {
-  const reachMap = direction === 'dependents' ? radius.dependents : radius.dependencies;
-  const path = [id];
-  let current = id;
-  for (let guard = 0; current !== radius.selected && guard <= reachMap.size; guard++) {
-    const reach = reachMap.get(current);
-    if (!reach || reach.via.length === 0) return [];
-    current = reach.via[0];
-    path.push(current);
-  }
-  return current === radius.selected ? path : [];
-}
-
 // ---------------------------------------------------------------------------
 // PR overlay (impact.json, or components.<id>.impact of morphix-review.json)
 // ---------------------------------------------------------------------------
@@ -612,8 +587,6 @@ export interface PrOverlay {
   status: Map<string, PrStatus>;
   /** G2 visual cross-check by node, when the review has it. */
   visual: Map<string, ImpactVisual>;
-  /** Component-level status (manifest ids), for the sidebar and the compare link. */
-  components: Map<string, PrStatus>;
   globals: ImpactGlobal[];
   counts: Record<PrStatus, number>;
 }
@@ -626,7 +599,6 @@ export function prOverlay(
   const index = asIndex(input);
   const status = new Map<string, PrStatus>();
   const visual = new Map<string, ImpactVisual>();
-  const components = new Map<string, PrStatus>();
   const set = (map: Map<string, PrStatus>, id: string, value: PrStatus) => {
     const current = map.get(id);
     if (!current || PR_RANK[value] > PR_RANK[current]) map.set(id, value);
@@ -655,22 +627,16 @@ export function prOverlay(
   const fromSymbols = new Set(status.keys());
   for (const [componentId, value] of componentEntries) {
     const s = componentStatus(value);
-    set(components, componentId, s);
     for (const nodeId of primaryNodes.get(componentId) ?? []) {
       // Symbol-level data from impact.json is more precise than the component summary.
       if (!fromSymbols.has(nodeId)) set(status, nodeId, s);
       if (value.visual) visual.set(nodeId, value.visual);
     }
   }
-  // Components reached by symbol-level data (impact.json without `components`).
-  for (const [nodeId, s] of status) {
-    const component = index.nodes.get(nodeId)?.component;
-    if (component && index.nodes.get(nodeId)?.kind !== 'story') set(components, component, s);
-  }
 
   const counts: Record<PrStatus, number> = { changed: 0, dependent: 0, global: 0, uncertain: 0 };
   for (const s of status.values()) counts[s] += 1;
-  return { source, status, visual, components, globals: impact?.globals ?? [], counts };
+  return { source, status, visual, globals: impact?.globals ?? [], counts };
 }
 
 function isImpact(value: unknown): value is ComponentImpact {
@@ -781,6 +747,10 @@ export interface GraphHealth {
   unusedTokens: string[];
   /** Widgets that are not a manifest component (no `component`): helpers or missing `@Morphix`. */
   uncatalogedWidgets: string[];
+  /** Manifest components with no story (by `component` or by an edge from a story to one of its nodes). */
+  uncoveredComponents: string[];
+  /** Manifest components whose nodes nothing but stories uses. */
+  unusedComponents: string[];
   /** Files with resolution errors reported by the extractor (edges may be missing). */
   errors: number;
 }
@@ -805,6 +775,23 @@ export function graphHealth(input: MorphixGraph | GraphIndex, topN = 5): GraphHe
   }
   const name = (id: string) => index.nodes.get(id)?.name ?? id;
   const byName = (a: string, b: string) => name(a).localeCompare(name(b));
+
+  const withStories = new Set<string>();
+  for (const node of index.nodes.values()) {
+    if (node.kind === 'story' && node.component) withStories.add(node.component);
+  }
+  const uncoveredComponents: string[] = [];
+  const unusedComponents: string[] = [];
+  for (const [component, ids] of componentNodes(index)) {
+    const incoming = ids.flatMap((id) => (index.incoming.get(id) ?? []).map((i) => index.edges[i].from));
+    const kindOf = (id: string) => index.nodes.get(id)?.kind;
+    if (!withStories.has(component) && !incoming.some((from) => kindOf(from) === 'story')) {
+      uncoveredComponents.push(component);
+    }
+    if (!incoming.some((from) => kindOf(from) !== 'story' && !ids.includes(from))) {
+      unusedComponents.push(component);
+    }
+  }
   return {
     counts,
     cycles: findCycles(index, DEFAULT_VISIBLE_KINDS),
@@ -814,6 +801,8 @@ export function graphHealth(input: MorphixGraph | GraphIndex, topN = 5): GraphHe
       .slice(0, topN),
     unusedTokens: tokens.filter((t) => t.dependents === 0).map((t) => t.id).sort(byName),
     uncatalogedWidgets: uncatalogedWidgets.sort(byName),
+    uncoveredComponents: uncoveredComponents.sort(),
+    unusedComponents: unusedComponents.sort(),
     errors: index.graph.errors ?? 0,
   };
 }
