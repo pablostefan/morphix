@@ -24,6 +24,9 @@ void main() {
       expect(MorphixCiCode.graphFailed.code, 'MX-801');
       expect(MorphixCiCode.graphBaseUnavailable.code, 'MX-802');
       expect(MorphixCiCode.affectedScopeFallback.code, 'MX-803');
+      expect(MorphixCiCode.fuzzFailed.code, 'MX-251');
+      expect(MorphixCiCode.fuzzFindings.code, 'MX-252');
+      expect(MorphixCiCode.fuzzTruncated.code, 'MX-253');
     });
 
     test('error message starts with the code', () {
