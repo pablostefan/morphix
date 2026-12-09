@@ -149,11 +149,11 @@ Future<void> _handleA11y(List<String> args) async {
     await runStreaming(
       'flutter',
       ['pub', 'get'],
-      workingDirectory: catalog.path,
+      workingDirectory: catalog.dir.path,
       failCode: MorphixCiCode.a11yFailed,
     );
     final result = await runA11y(
-      catalogPath: catalog.path,
+      catalogPath: catalog.dir.path,
       components: components.isEmpty ? null : components,
       textScales: scales.isEmpty ? a11yDefaultTextScales : scales,
     );
