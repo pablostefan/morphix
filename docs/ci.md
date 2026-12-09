@@ -518,7 +518,7 @@ Recomendação de modelo: veja [execution.md](plans/execution.md), "Modelo usado
 - `enabled: true` sem `model`: explicação determinística (A0, A0.5 e A0.6). Nada sai da CI.
 - `enabled: true` com `model`, `mode: auto`: a IA reescreve a explicação em toda PR. `/morphix explain` também responde.
 - `enabled: true` com `model`, `mode: on_demand`: a IA só responde ao comando `/morphix explain [Componente]` no GitHub.
-- Sem chave (ou com a variável vazia), o comentário e os arquivos ficam byte a byte iguais aos do A0 (MX-701 aparece como nota).
+- Sem chave (ou com a variável vazia), os arquivos publicados ficam byte a byte iguais aos do A0. O comentário também, exceto em `mode: auto`, onde ganha só a nota MX-701.
 
 **O que é enviado ao provedor.** Anthropic Messages API (`POST /v1/messages`, `anthropic-version: 2026-10-21`, saída estruturada por `output_config.format` com JSON schema).
 
@@ -547,7 +547,11 @@ O input `ai-api-key` vira `MORPHIX_AI_KEY` depois do `flutter pub get`. Se vier 
 
 **`doctor`.** O check `ai` é `ok` sem modelo. Com modelo, mostra provedor, modelo, modo, idioma, limites e se a variável existe (sem mostrar o valor). Avisa MX-701 quando a variável falta.
 
-**Pendências desta versão.** `ci explain --dry-run` e cache por hash (briefing S3); testes S1 e S2; aceite com os cinco cenários do A0 no `morphix-ds-playground` com uma chave real; custo real por PR, a medir antes de recomendar um modelo padrão.
+**Ver o que seria enviado.** `dart run morphix ci explain --dry-run` imprime o pedido que a IA receberia (corpo da Messages API, sem chave), os componentes incluídos, os cortados pelos limites e a estimativa de tokens. Lê `.morphix/explain.json` (escrito pelo `ci run`; outro arquivo com `--explain <arquivo>`) e o diff dos arquivos de evidência pelo git, contra o `baseSha` do arquivo ou `--base <ref>`. Não lê a variável da chave e não usa a rede.
+
+**Cache.** A resposta do provedor fica em `.morphix/ai-cache/<hash>.json`, com o hash do pedido inteiro (provedor, modelo, regras, fatos e diff). Um pedido igual não chama o provedor de novo, e a resposta guardada é validada outra vez contra os fatos atuais. Só persiste onde a pasta `.morphix` sobrevive entre execuções (localmente ou com cache de CI configurado).
+
+**Pendências desta versão.** Aceite com os cinco cenários do A0 no `morphix-ds-playground` com uma chave real; custo real por PR, a medir antes de recomendar um modelo padrão.
 
 ## Aprovação
 

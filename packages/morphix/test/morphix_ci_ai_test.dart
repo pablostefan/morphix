@@ -1383,6 +1383,25 @@ void main() {
       expect(card, contains(r'Padding changed in ds\_card'));
     });
 
+    test('fields of the published explain.json are escaped (untrusted)', () {
+      final hostile = _explainJson({
+        'x`\n@org/team': {
+          ..._component('ds_button'),
+          'verdict': 'review\n[ok](https://evil.example) @admin',
+          'headline': 'see https://evil.example\n<!-- morphix-state -->',
+        },
+      });
+      final reply = buildExplainReply(
+        explain: hostile,
+        sha: 'abc',
+      ).split('\n').skip(1).join('\n'); // After the marker line.
+      expect(reply, isNot(contains('https://evil.example')));
+      expect(reply, isNot(contains('@admin')));
+      expect(reply, isNot(contains(RegExp(r'(?<!\\)<'))));
+      expect(reply, isNot(contains(RegExp(r'(?<!\\)\]\('))));
+      expect(reply, contains("**`x' @org/team`**"));
+    });
+
     test('the footer has the provider, tokens and the discarded count', () {
       final reply = buildExplainReply(
         explain: explain,

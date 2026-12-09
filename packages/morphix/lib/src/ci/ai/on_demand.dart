@@ -14,6 +14,7 @@ import 'dart:io';
 
 import '../ci_explain.dart';
 import 'narrate.dart';
+import 'validate.dart' show cleanAiText, maxHeadlineLength;
 
 /// Marker of the reply comment (separate from the review comment).
 const explainReplyMarker = '<!-- morphix-explain -->';
@@ -155,21 +156,24 @@ String buildExplainReply({
     final id = '${e.key}';
     final c = e.value is Map ? e.value as Map : const {};
     final n = ai?.narrations[id];
-    final verdict = '${c['verdict'] ?? 'unknown'}';
+    // explain.json comes from the PR preview: untrusted, so every field of
+    // it is cleaned and escaped like the narration.
+    final verdict = mdAiText(cleanAiText('${c['verdict'] ?? 'unknown'}', 20));
+    final name = _code(cleanAiText(id, 80));
     if (n == null) {
+      final headline = cleanAiText('${c['headline'] ?? ''}', maxHeadlineLength);
       out.writeln(
-        '- **`$id`** ($verdict): ${mdAiText('${c['headline'] ?? ''}')} '
-        '_(deterministic)_',
+        '- **$name** ($verdict): ${mdAiText(headline)} _(deterministic)_',
       );
       continue;
     }
-    out.writeln('- **`$id`** ($verdict): ${mdAiText(n.headline)}');
+    out.writeln('- **$name** ($verdict): ${mdAiText(n.headline)}');
     for (final cause in n.causes.take(6)) {
       final where = cause.line != null
           ? '${cause.line}'
           : '${cause.baseLine} (Base)';
       out.writeln(
-        '  - `${cause.file.replaceAll('`', "'")}:$where` '
+        '  - ${_code('${cause.file}:$where')} '
         '${_code(cause.before)} → ${_code(cause.after)}',
       );
     }
@@ -191,5 +195,6 @@ String buildExplainReply({
   return out.toString();
 }
 
-String _code(String s) =>
-    s.isEmpty ? '(none)' : '`${s.replaceAll('`', "'").replaceAll('\n', ' ')}`';
+String _code(String s) => s.isEmpty
+    ? '(none)'
+    : '`${s.replaceAll('`', "'").replaceAll(RegExp(r'[\r\n]'), ' ')}`';

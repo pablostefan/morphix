@@ -20,7 +20,10 @@ void hideFromChildProcesses(String name) {
   if (name.isNotEmpty) _hiddenFromChildren.add(name);
 }
 
-Map<String, String>? _childEnvironment(Map<String, String>? environment) {
+/// [environment] with the variables of [hideFromChildProcesses] blanked.
+Map<String, String>? childProcessEnvironment(
+  Map<String, String>? environment,
+) {
   if (_hiddenFromChildren.isEmpty) return environment;
   return {...?environment, for (final n in _hiddenFromChildren) n: ''};
 }
@@ -45,7 +48,7 @@ Future<void> runStreaming(
       executable,
       args,
       workingDirectory: workingDirectory,
-      environment: _childEnvironment(environment),
+      environment: childProcessEnvironment(environment),
       mode: ProcessStartMode.inheritStdio,
       runInShell: Platform.isWindows,
     );
@@ -77,7 +80,7 @@ String? runCapture(
       executable,
       args,
       workingDirectory: workingDirectory,
-      environment: _childEnvironment(environment),
+      environment: childProcessEnvironment(environment),
       runInShell: Platform.isWindows,
     );
     if (r.exitCode != 0) return null;
