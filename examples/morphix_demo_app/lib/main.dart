@@ -303,7 +303,10 @@ class _CatalogScreenState extends State<CatalogScreen> {
       ),
       _ => ('Reserve', null, 'catalog.submit'),
     };
+    // The key forces a new semantics node when the identifier changes;
+    // Flutter Web does not always refresh `flt-semantics-identifier` in place.
     final button = Semantics(
+      key: ValueKey(id),
       identifier: id,
       child: DsButton(label: label, onPressed: action),
     );
