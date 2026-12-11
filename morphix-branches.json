@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T11:44:36Z",
+  "generatedAt": "2026-12-11T11:48:34Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -21,13 +21,6 @@
       "branch": "claude/project-thread-i5z0bi",
       "shortSha": "838a6120de48",
       "builtAt": "2026-12-09T01:18:28Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "feat-agent-platform-and-screen-probe",
-      "branch": "feat/agent-platform-and-screen-probe",
-      "shortSha": "7964bc371726",
-      "builtAt": "2026-12-11T11:43:10Z",
       "componentCount": 3
     },
     {
