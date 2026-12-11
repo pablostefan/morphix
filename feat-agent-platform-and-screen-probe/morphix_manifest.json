@@ -183,8 +183,8 @@
   "build": {
     "branch": "feat/agent-platform-and-screen-probe",
     "branchSlug": "feat-agent-platform-and-screen-probe",
-    "sha": "91558c956e6ff9b26d0219ec0e2b23ffa40778d2",
-    "shortSha": "91558c956e6f",
-    "builtAt": "2026-12-11T11:23:30Z"
+    "sha": "7964bc3717263a5415d375c0f0a7bc69e798ca61",
+    "shortSha": "7964bc371726",
+    "builtAt": "2026-12-11T11:43:10Z"
   }
 }
