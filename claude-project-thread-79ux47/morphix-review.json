@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "sha": "51e8977a8eea353524ecf756e20079a9c53c953b",
-  "baseSha": "7282b7ec87b8a9c37e68beb6d350141be337edf2",
+  "sha": "adde3f115e6652ec28ec98159f121b45e3ee8fb2",
+  "baseSha": "c6fd50efb01f983315bbd98cf387ab34df462d05",
   "axes": {
     "visual": {
       "enabled": true,
       "changedComponents": 3,
-      "changedStories": 13,
+      "changedStories": 12,
       "totalStories": 20,
       "maxPercent": 100.0
     },
@@ -27,7 +27,7 @@
     "explain": {
       "enabled": true,
       "mode": "deterministic",
-      "components": 3
+      "components": 4
     },
     "a11y": {
       "enabled": true,
@@ -40,6 +40,23 @@
     }
   },
   "components": {
+    "ds_badge": {
+      "change": "modified",
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "unknown",
+        "confidence": "high",
+        "headline": "No visual change: only comments or formatting changed",
+        "reasons": [
+          "cosmetic_only"
+        ]
+      },
+      "figma": null
+    },
     "ds_button": {
       "change": "modified",
       "visual": {
@@ -64,6 +81,34 @@
         "headline": "borderRadius BorderRadius.circular(10) → BorderRadius.circular(18) in ds_button.dart:71",
         "reasons": [
           "literal_explains"
+        ]
+      },
+      "figma": null
+    },
+    "ds_card": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 0.61
+      },
+      "impact": {
+        "role": "dependent",
+        "via": [
+          "ds_button"
+        ],
+        "path": [
+          "DsCard",
+          "DsButton"
+        ],
+        "depth": 1,
+        "visual": "changed"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "cause_outside_evidence"
         ]
       },
       "figma": null
@@ -99,43 +144,6 @@
         "readingChanges": 0,
         "headline": "\"Entrega em 2 dias\" leaves the screen with text at 2x (Larger Text)."
       }
-    },
-    "ds_card": {
-      "change": "modified",
-      "visual": {
-        "status": "changed",
-        "maxContentDiffPercent": 0.61
-      },
-      "impact": {
-        "role": "dependent",
-        "via": [
-          "ds_button"
-        ],
-        "path": [
-          "DsCard",
-          "DsButton"
-        ],
-        "depth": 1,
-        "visual": "changed"
-      },
-      "explain": {
-        "verdict": "review",
-        "confidence": "low",
-        "headline": "No cause found in the code",
-        "reasons": [
-          "cause_outside_evidence"
-        ]
-      },
-      "figma": null
-    },
-    "ds_badge": {
-      "visual": {
-        "status": "unchanged",
-        "maxContentDiffPercent": 0
-      },
-      "impact": null,
-      "explain": null,
-      "figma": null
     }
   }
 }

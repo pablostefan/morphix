@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sha": "51e8977a8eea353524ecf756e20079a9c53c953b",
-  "baseSha": "7282b7ec87b8a9c37e68beb6d350141be337edf2",
+  "sha": "adde3f115e6652ec28ec98159f121b45e3ee8fb2",
+  "baseSha": "c6fd50efb01f983315bbd98cf387ab34df462d05",
   "mode": "deterministic",
   "evidence": "graph",
   "components": {
@@ -67,8 +67,7 @@
         "danger",
         "playground",
         "secondary",
-        "texto_longo",
-        "loading"
+        "texto_longo"
       ],
       "note": "",
       "deterministic": {
@@ -123,14 +122,6 @@
             "percent": 1.22,
             "themes": [
               "light",
-              "dark"
-            ]
-          },
-          {
-            "id": "loading",
-            "name": "Loading",
-            "percent": 0.7,
-            "themes": [
               "dark"
             ]
           }
@@ -206,6 +197,35 @@
           "DsCard",
           "DsButton"
         ],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_badge": {
+      "verdict": "unknown",
+      "confidence": "high",
+      "headline": "No visual change: only comments or formatting changed",
+      "reasons": [
+        {
+          "code": "cosmetic_only",
+          "effect": "info",
+          "text": "only comments or formatting changed"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_visual_change",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "unchanged",
+          "maxContentDiffPercent": 0.0
+        },
+        "stories": [],
+        "path": [],
         "files": [],
         "literals": []
       }

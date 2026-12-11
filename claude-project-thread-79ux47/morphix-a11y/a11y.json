@@ -2,6 +2,206 @@
   "schemaVersion": 1,
   "stories": [
     {
+      "component": "ds_badge",
+      "story": "neutral",
+      "textScale": 1.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            48.79999923706055,
+            17.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "neutral",
+      "textScale": 2.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            96.80000305175781,
+            34.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "success",
+      "textScale": 1.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            48.79999923706055,
+            17.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "success",
+      "textScale": 2.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            96.80000305175781,
+            34.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "warning",
+      "textScale": 1.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            48.79999923706055,
+            17.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "warning",
+      "textScale": 2.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            96.80000305175781,
+            34.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "error",
+      "textScale": 1.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            48.79999923706055,
+            17.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "error",
+      "textScale": 2.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            96.80000305175781,
+            34.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "playground",
+      "textScale": 1.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            48.79999923706055,
+            17.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_badge",
+      "story": "playground",
+      "textScale": 2.0,
+      "reading": [
+        "1. Novo"
+      ],
+      "nodes": [
+        {
+          "label": "Novo",
+          "rect": [
+            13.0,
+            6.0,
+            96.80000305175781,
+            34.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
       "component": "ds_button",
       "story": "primary",
       "textScale": 1.0,
@@ -1527,7 +1727,7 @@
     }
   ],
   "summary": {
-    "stories": 30,
+    "stories": 40,
     "findings": 2,
     "byKind": {
       "offscreen": 2
