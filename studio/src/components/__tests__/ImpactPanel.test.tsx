@@ -61,7 +61,7 @@ describe('ImpactPanel', () => {
 describe('Inspector impact tab', () => {
   const entry = {
     status: 'unchanged',
-    component: { id: 'card', title: 'DsCard', stories: [], tags: [], category: 'x' },
+    component: { id: 'card', title: 'DsCard', description: 'Card description', stories: [{ id: 'primary', name: 'Primary' }, { id: 'playground', name: 'Playground' }], tags: [], category: 'x' },
   } as unknown as ComponentWithDiff;
 
   function inspector(r: MorphixReview | null): string {
@@ -70,7 +70,7 @@ describe('Inspector impact tab', () => {
         view="compare"
         tab="props"
         entry={entry}
-        storyId=""
+        storyId="primary"
         stageTheme="light"
         diffReport={null}
         knobs={[]}
@@ -78,12 +78,58 @@ describe('Inspector impact tab', () => {
         review={r}
         titles={{}}
         onChangeTab={() => undefined}
+        onSelectStory={() => undefined}
         onKnobChange={() => undefined}
         onKnobsReset={() => undefined}
         onClose={() => undefined}
       />,
     );
   }
+
+  it('shows the component description and scenarios in Props', () => {
+    const html = inspector(null);
+    expect(html).toContain('Card description');
+    expect(html).toContain('Primary');
+    expect(html).toContain('Playground');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-pressed="false"');
+  });
+
+  it('separates identified variations from examples while keeping legacy stories visible', () => {
+    const original = entry.component.stories;
+    entry.component.stories = [
+      { id: 'primary', name: 'Primary', kind: 'variant' },
+      { id: 'long', name: 'Long text', kind: 'example' },
+      { id: 'legacy', name: 'Legacy' },
+      { id: 'playground', name: 'Playground', kind: 'playground' },
+    ];
+    try {
+      const html = inspector(null);
+      expect(html).toContain(PT['Variations and states']);
+      expect(html).toContain(PT.Examples);
+      expect(html).toContain('Long text');
+      expect(html).toContain('Legacy');
+      expect(html).toContain(PT.Customize);
+    } finally {
+      entry.component.stories = original;
+    }
+  });
+
+  it('does not show an examples section for the playground alone', () => {
+    const original = entry.component.stories;
+    entry.component.stories = [
+      { id: 'primary', name: 'Primary', kind: 'variant' },
+      { id: 'playground', name: 'Playground', kind: 'playground' },
+    ];
+    try {
+      const html = inspector(null);
+      expect(html).toContain(PT['Variations and states']);
+      expect(html).toContain(PT.Customize);
+      expect(html).not.toContain(PT.Examples);
+    } finally {
+      entry.component.stories = original;
+    }
+  });
 
   it('has no Impact tab when the review has no impact', () => {
     expect(inspector(null)).not.toContain('inspector-tab-impact');

@@ -41,6 +41,7 @@ interface InspectorProps {
   titles: Record<string, string>;
   onSelectComponent?: (id: string) => void;
   onChangeTab: (tab: InspectorTab) => void;
+  onSelectStory: (storyId: string) => void;
   onKnobChange: (id: string, value: KnobValue) => void;
   onKnobsReset: () => void;
   onClose: () => void;
@@ -49,6 +50,13 @@ interface InspectorProps {
 function primaryPercent(report?: VisualDiffVariantReport): number {
   if (!report) return 0;
   return report.contentDiffPercent ?? report.diffPercent ?? 0;
+}
+
+function formatDiffBadge(value: number): string {
+  if (!Number.isFinite(value) || value === 0) return '0%';
+  if (value >= 10) return `${value.toFixed(0)}%`;
+  if (value >= 1) return `${value.toFixed(1)}%`;
+  return `${value.toFixed(2)}%`;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -74,6 +82,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   titles,
   onSelectComponent,
   onChangeTab,
+  onSelectStory,
   onKnobChange,
   onKnobsReset,
   onClose,
@@ -82,6 +91,13 @@ export const Inspector: React.FC<InspectorProps> = ({
   const [a11yScale, setA11yScale] = React.useState<number | undefined>(undefined);
   const [a11yStory, setA11yStory] = React.useState<string | undefined>(undefined);
   const component = entry?.component ?? null;
+  const hasStoryKinds = component?.stories.some((story) => story.kind) ?? false;
+  const storyGroups = hasStoryKinds
+    ? [
+        { label: 'Variations and states', stories: component!.stories.filter((story) => story.kind === 'variant' || story.kind === 'playground') },
+        { label: 'Examples', stories: component!.stories.filter((story) => story.kind !== 'variant' && story.kind !== 'playground') },
+      ]
+    : [{ label: 'Variations and examples', stories: component?.stories ?? [] }];
   const hasFigma = isSafeFigmaUrl(component?.figmaUrl);
   const impactModel = component ? impactPanelModel(review, component.id, titles) : null;
   const a11yModel = component
@@ -146,8 +162,50 @@ export const Inspector: React.FC<InspectorProps> = ({
       </div>
 
       <div className="inspector-body">
-        {activeTab === 'props' &&
-          (knobs.length > 0 ? (
+        {activeTab === 'props' && <>
+          {component && (
+            <div className="inspector-scenarios">
+              <div className="stage-comp-title">{component.title}</div>
+              {component.description && <p>{component.description}</p>}
+              {component.stories.length > 0 && (
+                <>
+                  {storyGroups.filter((group) => group.stories.length > 0).map((group) => (
+                  <React.Fragment key={group.label}>
+                  <div className="inspector-scenarios-label">{t(group.label)}</div>
+                  <div className="inspector-scenario-list" role="group" aria-label={t(group.label)}>
+                    {group.stories.map((story) => {
+                      const diff = componentDiff?.stories?.[story.id];
+                      const variant = diff?.variants?.[stageTheme];
+                      const percent = variant?.contentDiffPercent ?? diff?.contentDiffPercent ?? variant?.diffPercent ?? diff?.diffPercent ?? 0;
+                      const viewportPercent = variant?.diffPercent ?? diff?.diffPercent ?? 0;
+                      const showDiff = view === 'compare' && (variant?.status ?? diff?.status) === 'changed' && percent > 0;
+                      return (
+                        <button key={story.id} type="button" aria-pressed={story.id === storyId}
+                          className={`story-chip-btn ${story.id === storyId ? 'active' : ''}`}
+                          title={showDiff && diff?.contentDiffPercent !== undefined ? t('Component: {c}% · Screen: {s}%', { c: percent.toFixed(1), s: viewportPercent.toFixed(2) }) : undefined}
+                          onClick={() => onSelectStory(story.id)}>
+                          <span>{story.kind === 'playground' ? t('Customize') : story.name}</span>
+                          {showDiff && <span className="story-diff-chip-pct">{formatDiffBadge(percent)}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  </React.Fragment>
+                  ))}
+                  {component.stories.length > 1 && (
+                    <div className="inspector-scenario-list">
+                      <button type="button" aria-pressed={storyId === ALL_STORIES_ID}
+                        className={`story-chip-btn ${storyId === ALL_STORIES_ID ? 'active' : ''}`}
+                        onClick={() => onSelectStory(ALL_STORIES_ID)}>
+                        {t('All ({count})', { count: component.stories.length })}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {knobs.length > 0 ? (
             <KnobsPanel
               knobs={knobs}
               baseKnobIds={baseKnobIds}
@@ -158,10 +216,11 @@ export const Inspector: React.FC<InspectorProps> = ({
           ) : (
             <div className="inspector-empty">
               {storyId === ALL_STORIES_ID
-                ? t('Pick a single story to edit its props.')
-                : t('This story has no editable props. Open the Playground story to tweak them.')}
+                ? t('Choose one variation or example to edit its properties.')
+                : t('This variation or example has no editable properties.')}
             </div>
-          ))}
+          )}
+        </>}
 
         {activeTab === 'changes' && component && (
           <div className="changes-panel">

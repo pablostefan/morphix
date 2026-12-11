@@ -232,7 +232,20 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
         const disabled = Boolean(knobValues.disabled ?? false);
         return renderButton(variant, { label, loading, disabled });
       }
-      return renderButton(storyId);
+      const labels: Record<string, string> = {
+        primary: 'Continue',
+        secondary: 'Cancel',
+        danger: 'Delete account',
+        disabled: 'Unavailable',
+        loading: 'Saving...',
+      };
+      const defaultVariant =
+        storyId === 'secondary' || storyId === 'danger' ? storyId : 'primary';
+      return renderButton(String(knobValues.variant ?? defaultVariant), {
+        label: String(knobValues.label ?? labels[storyId] ?? 'Continue'),
+        loading: Boolean(knobValues.loading ?? storyId === 'loading'),
+        disabled: Boolean(knobValues.disabled ?? storyId === 'disabled'),
+      });
     }
 
     if (componentId === 'ds_badge') {
@@ -241,7 +254,16 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
         const label = String(knobValues.label ?? 'Beta');
         return renderBadge(tone, label);
       }
-      return renderBadge(storyId);
+      const labels: Record<string, string> = {
+        neutral: 'Novo',
+        success: 'Aprovado',
+        warning: 'Em revisao',
+        error: 'Bloqueado',
+      };
+      return renderBadge(
+        String(knobValues.tone ?? storyId),
+        String(knobValues.label ?? labels[storyId] ?? 'Novo'),
+      );
     }
 
     return (
