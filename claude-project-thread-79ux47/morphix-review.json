@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "sha": "20da8dc2400824b72cb8a7ec9691b27fa1336279",
+  "baseSha": "7282b7ec87b8a9c37e68beb6d350141be337edf2",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 2,
+      "changedStories": 8,
+      "totalStories": 15,
+      "maxPercent": 3.64
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 1,
+      "dependents": 1,
+      "global": false,
+      "baseAvailable": true,
+      "visuallyConfirmed": 2,
+      "visuallySame": 0,
+      "unverified": 0,
+      "unexpected": 0
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 2
+    },
+    "a11y": {
+      "enabled": true,
+      "findings": 0,
+      "newFindings": 0,
+      "readingChanges": 0,
+      "components": 0,
+      "baseAvailable": true,
+      "blocking": 0
+    }
+  },
+  "components": {
+    "ds_button": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 3.64
+      },
+      "impact": {
+        "role": "changed",
+        "via": [],
+        "path": [
+          "DsButton"
+        ],
+        "depth": 0,
+        "dependents": [
+          "ds_card"
+        ],
+        "visual": "changed"
+      },
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "borderRadius BorderRadius.circular(10) → BorderRadius.circular(18) in ds_button.dart:71",
+        "reasons": [
+          "literal_explains"
+        ]
+      },
+      "figma": null
+    },
+    "ds_card": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 0.61
+      },
+      "impact": {
+        "role": "dependent",
+        "via": [
+          "ds_button"
+        ],
+        "path": [
+          "DsCard",
+          "DsButton"
+        ],
+        "depth": 1,
+        "visual": "changed"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "cause_outside_evidence"
+        ]
+      },
+      "figma": null
+    },
+    "ds_badge": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    }
+  }
+}

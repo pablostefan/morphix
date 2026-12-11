@@ -1,0 +1,188 @@
+{
+  "schemaVersion": 1,
+  "sha": "20da8dc2400824b72cb8a7ec9691b27fa1336279",
+  "baseSha": "7282b7ec87b8a9c37e68beb6d350141be337edf2",
+  "mode": "deterministic",
+  "evidence": "graph",
+  "components": {
+    "ds_button": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "borderRadius BorderRadius.circular(10) → BorderRadius.circular(18) in ds_button.dart:71",
+      "reasons": [
+        {
+          "code": "literal_explains",
+          "effect": "intentional",
+          "text": "borderRadius `BorderRadius.circular(10)` → `BorderRadius.circular(18)` in `ds_button.dart:71` explains the change",
+          "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+          "line": 71
+        }
+      ],
+      "causes": [
+        {
+          "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+          "line": 71,
+          "before": "BorderRadius.circular(10)",
+          "after": "BorderRadius.circular(18)"
+        }
+      ],
+      "affects": [
+        "primary",
+        "danger",
+        "playground",
+        "secondary",
+        "loading",
+        "texto_longo"
+      ],
+      "note": "",
+      "deterministic": {
+        "outcome": "explained",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 3.64
+        },
+        "stories": [
+          {
+            "id": "primary",
+            "name": "Primary",
+            "percent": 3.64,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "danger",
+            "name": "Danger",
+            "percent": 3.64,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "playground",
+            "name": "Playground",
+            "percent": 3.64,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "secondary",
+            "name": "Secondary",
+            "percent": 3.42,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "loading",
+            "name": "Loading",
+            "percent": 1.29,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "texto_longo",
+            "name": "Texto longo",
+            "percent": 1.22,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          }
+        ],
+        "path": [],
+        "files": [
+          {
+            "path": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+            "change": "modified",
+            "cosmetic": false
+          }
+        ],
+        "literals": [
+          {
+            "file": "morphix_design_system/lib/src/widgets/actions/ds_button.dart",
+            "line": 71,
+            "baseLine": 71,
+            "kind": "code",
+            "name": "borderRadius",
+            "before": "BorderRadius.circular(10)",
+            "after": "BorderRadius.circular(18)"
+          }
+        ]
+      }
+    },
+    "ds_card": {
+      "verdict": "review",
+      "confidence": "low",
+      "headline": "No cause found in the code",
+      "reasons": [
+        {
+          "code": "cause_outside_evidence",
+          "effect": "review",
+          "text": "pixels changed and the graph links it to the change, but no code change was found in the files read"
+        }
+      ],
+      "causes": [],
+      "affects": [
+        "default",
+        "playground"
+      ],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_cause",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 0.61
+        },
+        "stories": [
+          {
+            "id": "default",
+            "name": "Default",
+            "percent": 0.61,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "playground",
+            "name": "Playground",
+            "percent": 0.61,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          }
+        ],
+        "path": [
+          "DsCard",
+          "DsButton"
+        ],
+        "files": [],
+        "literals": []
+      }
+    }
+  },
+  "tokenCheck": {
+    "tokens": 3,
+    "owners": {
+      "spacing": [
+        "DsSpacing"
+      ]
+    },
+    "findings": []
+  }
+}

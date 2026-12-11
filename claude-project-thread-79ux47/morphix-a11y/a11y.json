@@ -1,0 +1,578 @@
+{
+  "schemaVersion": 1,
+  "stories": [
+    {
+      "component": "ds_button",
+      "story": "primary",
+      "textScale": 1.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "primary",
+      "textScale": 2.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "secondary",
+      "textScale": 1.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "secondary",
+      "textScale": 2.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "danger",
+      "textScale": 1.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "danger",
+      "textScale": 2.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "loading",
+      "textScale": 1.0,
+      "reading": [
+        "1. Continuar, esmaecido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button",
+            "disabled"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            185.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "loading",
+      "textScale": 2.0,
+      "reading": [
+        "1. Continuar, esmaecido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button",
+            "disabled"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            311.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "disabled",
+      "textScale": 1.0,
+      "reading": [
+        "1. Continuar, esmaecido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button",
+            "disabled"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "disabled",
+      "textScale": 2.0,
+      "reading": [
+        "1. Continuar, esmaecido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button",
+            "disabled"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "texto_longo",
+      "textScale": 1.0,
+      "reading": [
+        "1. Confirmar e continuar para o pagamento, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Confirmar e continuar para o pagamento",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            390.0,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "texto_longo",
+      "textScale": 2.0,
+      "reading": [
+        "1. Confirmar e continuar para o pagamento, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Confirmar e continuar para o pagamento",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            390.0,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "playground",
+      "textScale": 1.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_button",
+      "story": "playground",
+      "textScale": 2.0,
+      "reading": [
+        "1. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            0.0,
+            0.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_card",
+      "story": "default",
+      "textScale": 1.0,
+      "reading": [
+        "1. Resumo do pedido",
+        "2. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Resumo do pedido",
+          "rect": [
+            0.0,
+            0.0,
+            302.3999938964844,
+            128.0
+          ]
+        },
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            22.0,
+            58.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_card",
+      "story": "default",
+      "textScale": 2.0,
+      "reading": [
+        "1. Resumo do pedido",
+        "2. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Resumo do pedido",
+          "rect": [
+            0.0,
+            0.0,
+            390.0,
+            204.0
+          ]
+        },
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            22.0,
+            130.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_card",
+      "story": "disabled",
+      "textScale": 1.0,
+      "reading": [
+        "1. Resumo do pedido",
+        "2. Continuar, esmaecido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Resumo do pedido",
+          "rect": [
+            0.0,
+            0.0,
+            302.3999938964844,
+            128.0
+          ]
+        },
+        {
+          "label": "Continuar",
+          "flags": [
+            "button",
+            "disabled"
+          ],
+          "rect": [
+            22.0,
+            58.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_card",
+      "story": "disabled",
+      "textScale": 2.0,
+      "reading": [
+        "1. Resumo do pedido",
+        "2. Continuar, esmaecido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Resumo do pedido",
+          "rect": [
+            0.0,
+            0.0,
+            390.0,
+            204.0
+          ]
+        },
+        {
+          "label": "Continuar",
+          "flags": [
+            "button",
+            "disabled"
+          ],
+          "rect": [
+            22.0,
+            130.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_card",
+      "story": "playground",
+      "textScale": 1.0,
+      "reading": [
+        "1. Resumo do pedido",
+        "2. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Resumo do pedido",
+          "rect": [
+            0.0,
+            0.0,
+            302.3999938964844,
+            128.0
+          ]
+        },
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            22.0,
+            58.0,
+            162.9000015258789,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_card",
+      "story": "playground",
+      "textScale": 2.0,
+      "reading": [
+        "1. Resumo do pedido",
+        "2. Continuar, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Resumo do pedido",
+          "rect": [
+            0.0,
+            0.0,
+            390.0,
+            204.0
+          ]
+        },
+        {
+          "label": "Continuar",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            22.0,
+            130.0,
+            288.8999938964844,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    }
+  ],
+  "summary": {
+    "stories": 20,
+    "findings": 0,
+    "byKind": {}
+  }
+}
