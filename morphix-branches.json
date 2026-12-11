@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T17:12:17Z",
+  "generatedAt": "2026-12-11T17:17:01Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -15,13 +15,6 @@
       "shortSha": "51e8977a8eea",
       "builtAt": "2026-12-11T12:43:08Z",
       "componentCount": 4
-    },
-    {
-      "slug": "codex-flutter-dart-compatibility",
-      "branch": "codex/flutter-dart-compatibility",
-      "shortSha": "c69a4089ac5e",
-      "builtAt": "2026-12-11T17:10:49Z",
-      "componentCount": 3
     }
   ]
 }
