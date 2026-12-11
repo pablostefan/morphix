@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sha": "7a20ab8335305eab57f06b3417083402c00307ec",
+  "sha": "0fa5ce1493f61855fa4a94799e4671a19e5111f1",
   "baseSha": "c6fd50efb01f983315bbd98cf387ab34df462d05",
   "mode": "deterministic",
   "evidence": "graph",
@@ -28,15 +28,15 @@
         "change": "modified",
         "visual": {
           "status": "changed",
-          "maxContentDiffPercent": 1.09
+          "maxContentDiffPercent": 0.7
         },
         "stories": [
           {
             "id": "loading",
             "name": "Loading",
-            "percent": 1.09,
+            "percent": 0.7,
             "themes": [
-              "dark"
+              "light"
             ]
           }
         ],

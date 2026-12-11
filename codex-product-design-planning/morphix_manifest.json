@@ -198,8 +198,8 @@
   "build": {
     "branch": "codex/product-design-planning",
     "branchSlug": "codex-product-design-planning",
-    "sha": "7a20ab8335305eab57f06b3417083402c00307ec",
-    "shortSha": "7a20ab833530",
-    "builtAt": "2026-12-11T19:43:57Z"
+    "sha": "0fa5ce1493f61855fa4a94799e4671a19e5111f1",
+    "shortSha": "0fa5ce1493f6",
+    "builtAt": "2026-12-11T20:25:04Z"
   }
 }

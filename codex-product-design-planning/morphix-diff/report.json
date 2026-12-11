@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T19:45:12.331Z",
+  "generatedAt": "2026-12-11T20:26:18.665Z",
   "baseBranch": "main",
   "baseSlug": "main",
   "baseSha": "c6fd50efb01f983315bbd98cf387ab34df462d05",
   "headBranch": "codex/product-design-planning",
   "headSlug": "codex-product-design-planning",
-  "headSha": "7a20ab8335305eab57f06b3417083402c00307ec",
+  "headSha": "0fa5ce1493f61855fa4a94799e4671a19e5111f1",
   "scope": "auto",
   "viewport": {
     "width": 600,
@@ -24,8 +24,8 @@
     "changedComponents": 1,
     "totalStories": 15,
     "changedStories": 1,
-    "maxDiffPercent": 0.018,
-    "maxContentDiffPercent": 1.09
+    "maxDiffPercent": 0.012,
+    "maxContentDiffPercent": 0.7
   },
   "components": {
     "ds_badge": {
@@ -344,8 +344,8 @@
     },
     "ds_button": {
       "status": "changed",
-      "maxDiffPercent": 0.018,
-      "maxContentDiffPercent": 1.09,
+      "maxDiffPercent": 0.012,
+      "maxContentDiffPercent": 0.7,
       "changedStories": 1,
       "totalStories": 7,
       "stories": {
@@ -534,10 +534,10 @@
         },
         "loading": {
           "status": "changed",
-          "diffPixels": 672,
+          "diffPixels": 431,
           "totalPixels": 3648000,
-          "diffPercent": 0.018,
-          "contentDiffPercent": 1.09,
+          "diffPercent": 0.012,
+          "contentDiffPercent": 0.7,
           "contentAreaPixels": 61696,
           "bbox": {
             "x": 959,
@@ -552,39 +552,11 @@
           "diffImage": "morphix-diff/ds_button/loading/diff.png",
           "variants": {
             "light": {
-              "status": "unchanged",
-              "diffPixels": 86,
-              "totalPixels": 3648000,
-              "diffPercent": 0.002,
-              "contentDiffPercent": 0.14,
-              "contentAreaPixels": 61696,
-              "bbox": {
-                "x": 959,
-                "y": 696,
-                "width": 482,
-                "height": 128
-              },
-              "regions": [
-                {
-                  "x": 1037,
-                  "y": 730,
-                  "width": 53,
-                  "height": 48,
-                  "pixels": 86
-                }
-              ],
-              "width": 2400,
-              "height": 1520,
-              "baseImage": "morphix-diff/ds_button/loading/base.png",
-              "headImage": "morphix-diff/ds_button/loading/head.png",
-              "diffImage": "morphix-diff/ds_button/loading/diff.png"
-            },
-            "dark": {
               "status": "changed",
-              "diffPixels": 672,
+              "diffPixels": 431,
               "totalPixels": 3648000,
-              "diffPercent": 0.018,
-              "contentDiffPercent": 1.09,
+              "diffPercent": 0.012,
+              "contentDiffPercent": 0.7,
               "contentAreaPixels": 61696,
               "bbox": {
                 "x": 959,
@@ -595,10 +567,38 @@
               "regions": [
                 {
                   "x": 1027,
-                  "y": 726,
-                  "width": 63,
-                  "height": 65,
-                  "pixels": 672
+                  "y": 760,
+                  "width": 67,
+                  "height": 34,
+                  "pixels": 431
+                }
+              ],
+              "width": 2400,
+              "height": 1520,
+              "baseImage": "morphix-diff/ds_button/loading/base.png",
+              "headImage": "morphix-diff/ds_button/loading/head.png",
+              "diffImage": "morphix-diff/ds_button/loading/diff.png"
+            },
+            "dark": {
+              "status": "unchanged",
+              "diffPixels": 20,
+              "totalPixels": 3648000,
+              "diffPercent": 0.001,
+              "contentDiffPercent": 0.03,
+              "contentAreaPixels": 61696,
+              "bbox": {
+                "x": 959,
+                "y": 696,
+                "width": 482,
+                "height": 128
+              },
+              "regions": [
+                {
+                  "x": 1082,
+                  "y": 740,
+                  "width": 11,
+                  "height": 12,
+                  "pixels": 20
                 }
               ],
               "width": 2400,
