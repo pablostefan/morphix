@@ -48,6 +48,28 @@ previews:
       expect(c.diff.approvalLabel, 'morphix-approved');
     });
 
+    test('deterministic explanation is opt-in and independent of AI', () {
+      MorphixCiConfig config(String yaml) =>
+          MorphixCiConfig.fromYaml(yaml, rootDir: '/repo');
+      expect(config('title: DS').explain.enabled, isFalse);
+      expect(config('ai:\n  enabled: true').explain.enabled, isFalse);
+      final enabled = config(
+        'explain:\n  enabled: true\nai:\n  enabled: false',
+      );
+      expect(enabled.explain.enabled, isTrue);
+      expect(enabled.ai.enabled, isFalse);
+      expect(
+        () => config('explain:\n  enabled: maybe'),
+        throwsA(
+          isA<MorphixCiError>().having(
+            (error) => error.code,
+            'code',
+            MorphixCiCode.configInvalid,
+          ),
+        ),
+      );
+    });
+
     test('bucket target needs a name and a public_url (MX-102)', () {
       expect(
         () => MorphixCiConfig.fromYaml(
@@ -748,7 +770,10 @@ previews:
                 const ReviewAxes(),
                 const ReviewAxes(
                   impact: ReviewAxis(enabled: true, data: {'dependents': 9}),
-                  explain: ReviewAxis(enabled: true),
+                  explain: ReviewAxis(
+                    enabled: true,
+                    data: {'mode': 'deterministic', 'blocking': 99},
+                  ),
                   figma: ReviewAxis(data: {'blocking': 3}),
                 ),
                 figma(),

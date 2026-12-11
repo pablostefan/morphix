@@ -131,6 +131,11 @@ enum MorphixCiCode {
     'Nothing to do, the deterministic explanation is shown; report it if it '
         'repeats.',
   ),
+  explainFailed(
+    'MX-704',
+    'Deterministic explanation could not be prepared.',
+    'Check revision availability and evidence; the visual review is unaffected.',
+  ),
   graphFailed(
     'MX-801',
     'The impact analysis failed.',

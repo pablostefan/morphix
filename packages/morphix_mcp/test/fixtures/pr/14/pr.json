@@ -1,0 +1,20 @@
+{
+  "number": 14,
+  "title": "No preview",
+  "state": "open",
+  "changed_files": 1,
+  "base": {
+    "repo": {
+      "full_name": "example/design"
+    },
+    "ref": "main",
+    "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "head": {
+    "repo": {
+      "full_name": "example/design"
+    },
+    "ref": "feat/radius",
+    "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }
+}

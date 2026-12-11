@@ -47,6 +47,12 @@ void main() {
       expect(yaml, contains('target: gh-pages'));
       expect(workflow, contains('uses: pablostefan/morphix@v1'));
       expect(workflow, contains('fetch-depth: 0'));
+      expect(
+        workflow,
+        contains(
+          r'ref: ${{ github.event.pull_request.head.sha || github.sha }}',
+        ),
+      );
       expect(workflow, contains('labeled'));
       expect(
         workflow,

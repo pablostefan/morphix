@@ -1,0 +1,20 @@
+name: morphix_mcp
+description: Isolated, read-only Morphix PR and local catalog context server for MCP clients.
+version: 0.1.0
+publish_to: none
+environment:
+  sdk: ^3.11.0
+dependencies:
+  morphix_catalog:
+    path: ../morphix_catalog
+  dart_mcp: ^0.5.2
+  morphix_graph:
+    path: ../morphix_graph
+  path: ^1.9.0
+  yaml: ^3.1.3
+  args: ^2.7.0
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0
+executables:
+  morphix_mcp: morphix_mcp

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 1,
+      "changedStories": 1,
+      "totalStories": 2,
+      "maxPercent": 8.1
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 1,
+      "dependents": 1,
+      "global": false,
+      "baseAvailable": true
+    }
+  },
+  "components": {
+    "ds_button": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 8.1
+      },
+      "impact": {
+        "role": "changed",
+        "path": [
+          "DsButton"
+        ],
+        "via": [],
+        "dependents": [
+          "ds_card"
+        ]
+      }
+    },
+    "ds_card": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": {
+        "role": "dependent",
+        "via": [
+          "ds_button"
+        ],
+        "path": [
+          "DsCard",
+          "DsButton"
+        ]
+      }
+    }
+  }
+}

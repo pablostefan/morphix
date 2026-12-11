@@ -1,0 +1,52 @@
+name: Screen & Flow Probe (S0)
+
+# Experimental dogfooding: intentionally separate from the Morphix PR gate.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - examples/morphix_demo_app/**
+      - morphix_design_system/**
+      - tools/visual-diff/**
+      - .github/workflows/screen-flow-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the existing visual runner and Chromium
+        working-directory: tools/visual-diff
+        run: |
+          npm ci
+          node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Build the deterministic demo
+        working-directory: examples/morphix_demo_app
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+          flutter build web --no-web-resources-cdn
+      - name: Run S0 and collect measured evidence
+        run: node examples/morphix_demo_app/tool/probe.mjs
+      - name: Retain the probe report and checkpoints (including failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: morphix-s0-probe
+          path: examples/morphix_demo_app/build/probe/**
+          if-no-files-found: warn
+          retention-days: 7

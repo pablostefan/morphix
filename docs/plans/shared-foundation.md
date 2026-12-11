@@ -1,6 +1,6 @@
 # Base comum dos planos (fase F0)
 
-**Estado:** implementado (F0), pendente de validação em PR. Pré-requisito de [impact-graph.md](impact-graph.md), [ai-pr-context.md](ai-pr-context.md) e [figma-comparison.md](figma-comparison.md).
+**Estado:** implementado (F0); comentário e estado conferidos nas PRs #12/#15, artefatos e re-gate em PR nova pendentes (ver [evidências](README.md#evidências-de-validação-10122026)). Pré-requisito de [impact-graph.md](impact-graph.md), [ai-pr-context.md](ai-pr-context.md) e [figma-comparison.md](figma-comparison.md).
 **Esforço:** 2 a 3 dias.
 
 ## Objetivo
@@ -31,6 +31,8 @@ Sem esta fase, o risco concreto é: três formatos de relatório, três blocos s
 ```yaml
 graph:        # impact-graph.md
   enabled: false
+explain:      # A0, publicação determinística (independente de IA)
+  enabled: false
 ai:           # ai-pr-context.md
   enabled: false
 figma:        # figma-comparison.md
@@ -42,7 +44,7 @@ Regras para todos os blocos:
 - Ausente ou `enabled: false` = comportamento idêntico ao de hoje. Nenhum teste existente pode mudar de resultado.
 - Só mapas e listas de strings (o subconjunto do `ci_yaml.dart`). Onde um plano precisar de lista de objetos, use um mapa com chave (ex.: `consumers: { app_checkout: { repo: ..., path: ... } }`).
 - Segredos nunca no arquivo: só o **nome** da variável de ambiente (`token_env`, `api_key_env`).
-- Cada bloco vira uma classe em `ci_config.dart` (`GraphConfig`, `AiConfig`, `FigmaConfig`) com valores padrão no construtor, como `DiffConfig`. Valor inválido lança `MorphixCiError.of(MorphixCiCode.configInvalid, detail: '<chave> ...')`.
+- Cada bloco vira uma classe em `ci_config.dart` (`GraphConfig`, `ExplainConfig`, `AiConfig`, `FigmaConfig`) com valores padrão no construtor, como `DiffConfig`. Valor inválido lança `MorphixCiError.of(MorphixCiCode.configInvalid, detail: '<chave> ...')`.
 - `morphix doctor` (`morphix_doctor.dart`) valida os blocos e avisa quando o segredo nomeado não está no ambiente.
 
 ### 2. Relatório agregado: `morphix-review.json`
@@ -55,7 +57,7 @@ O runner continua gravando `morphix-diff/report.json` como hoje (o Studio já pu
   morphix-diff/report.json       # existe (eixo visual)
   morphix-review.json            # NOVO: agregado por componente
   morphix-graph/graph.json       # impact-graph.md
-  morphix-explain/explain.json   # ai-pr-context.md (modo auto)
+  morphix-explain/explain.json   # ai-pr-context.md (A0 opt-in ou A1)
   morphix-figma/report.json      # figma-comparison.md
   morphix-figma/<componente>/<story>/{figma,head,diff}.png
 ```
@@ -196,6 +198,20 @@ Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/
 | Um eixo derruba a PR | `try` isolado por etapa; só `MX-604` (Figma em `block`) bloqueia |
 | Comentário passa de 60.000 caracteres com centenas de componentes alterados (nota de follow-up da F0) | A parte fixa do comentário inclui os links do Studio, que levam `changed=<ids>`. Follow-up: o Studio lê a lista de alterados de `morphix-review.json` e o comentário limita ou omite `changed=` |
 | Parser de YAML limitado | Schemas pensados para o subconjunto; se for estender, testes de regressão para todos os exemplos de `docs/ci.md` |
+
+## Addendum proposto: agentes, telas e fluxos (10/12/2026)
+
+Esta seção é **planejada**, não descreve a F0 já implementada. As fases AG e S seguem [agent-platform.md](agent-platform.md) e [screens-and-flows.md](screens-and-flows.md). Não alterar contratos efetivos até iniciar a respectiva fase.
+
+- O manifest mantém `schemaVersion: 1` e `components` existentes. `screens` será uma coleção opcional de entradas com stories, paths e IDs estáveis; IDs únicos entre as duas coleções. O Studio/runner antigos ignoram screens, sem tratá-las como componentes.
+- O bloco `scenarios:` (opt-in, mapas e listas escalares) configura perfis, diretório de specs JSON, seleção, timeout e orçamento. Sem bloco, componentes e CI funcionam como antes.
+- Detalhes em `morphix-scenarios/report.json`, com SHA Base/Head, digest da spec, perfil, status por lado, assertions, checkpoints, cobertura e links. O manifest/agregado/report atuais não mudam de versão.
+- Proposta de agregado: `axes.scenarios` opcional com contadores separados de screens, flows, regressões funcionais/visuais, unavailable e coverage; `screens` e `flows` opcionais no nível superior para resumo por ID. Não colocar jornadas no mapa `components` nem somar seus percentuais aos de componentes. O código atual aceita quatro eixos; adaptar apenas na fase S correspondente, com testes de leitura de previews antigos e novos.
+- Rodar cenários em etapa isolada após o diff de componentes e antes de explicações/publicação. Compartilhar build e comparação PNG quando seguro, não o estado do browser entre cenários.
+- MVP informativo: detalhes e nota compacta no comentário seguindo o orçamento F0; não mudar regras de gate por default. Reservar faixa `MX-9xx` para cenários (validação de specs, readiness, execução, regressão funcional e cobertura, a detalhar na implementação).
+- Gate funcional futuro requer nova decisão: não permitir que a aprovação visual ou o modelo mascare assertion funcional. Antes, vincular aprovação ao SHA. Preservar `CommentState` e re-gate compatíveis; nunca build do Head em issue_comment.
+- Catálogo enriquecido opt-in em `morphix-agent/catalog.json` e detalhes por ID; formato estruturado e evidência reutilizados por CLI/MCP. Mantém o manifest mínimo e não publica segredos, snippets ou dados sensíveis automaticamente.
+- Validar cada artefato por schema/commit/perfil; ausência é parcial/unavailable, não pass. Readiness e automação são extensões aditivas do bridge, com origem e identidade de execução verificadas.
 
 ## Referências
 

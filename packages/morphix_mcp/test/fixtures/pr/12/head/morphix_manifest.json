@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "build": {
+    "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "components": [
+    {
+      "id": "ds_button",
+      "sourcePaths": [
+        "lib/widgets/button.dart"
+      ]
+    },
+    {
+      "id": "ds_card",
+      "sourcePaths": [
+        "lib/widgets/card.dart"
+      ]
+    }
+  ]
+}

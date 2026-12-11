@@ -1,0 +1,16 @@
+{
+  "check_runs": [
+    {
+      "name": "Morphix Visual Review",
+      "head_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "conclusion": "failure",
+      "status": "completed",
+      "app": {
+        "slug": "github-actions"
+      },
+      "output": {
+        "title": "Visual changes detected"
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "user": {
+      "login": "github-actions[bot]"
+    },
+    "body": "<!-- morphix-pr-compare -->\n## Morphix Visual Review\n<!-- morphix-state {\"sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"studioUrl\": \"https://example.github.io/design/?compare=1&component=ds_button&base=main&head=feat-radius&vbase=aaaaaaaaaaaa&vhead=bbbbbbbbbbbb&pr=12&repo=example%2Fdesign&mode=diff\", \"summary\": {\"changedComponents\": 1, \"changedStories\": 1, \"totalStories\": 2, \"maxContentDiffPercent\": 8.1}, \"axes\": {\"impact\": {\"enabled\": true, \"changed\": 1, \"dependents\": 1, \"global\": false, \"baseAvailable\": true}}} -->"
+  },
+  {
+    "id": 2,
+    "user": {
+      "login": "attacker"
+    },
+    "body": "<!-- morphix-state {\"sha\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"studioUrl\": \"https://evil.example/\", \"summary\": {\"changedComponents\": 1, \"changedStories\": 1, \"totalStories\": 2, \"maxContentDiffPercent\": 8.1}, \"axes\": {\"impact\": {\"enabled\": true, \"changed\": 1, \"dependents\": 1, \"global\": false, \"baseAvailable\": true}}} -->"
+  }
+]

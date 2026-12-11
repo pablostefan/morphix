@@ -1,0 +1,7 @@
+[
+  {
+    "filename": "lib/widgets/button.dart",
+    "status": "modified",
+    "patch": "@@ -12 +12 @@\n- radius: 12\n+ radius: 24\n+ // ghp_REDACT_ME"
+  }
+]

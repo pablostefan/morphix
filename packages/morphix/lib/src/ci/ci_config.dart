@@ -114,6 +114,13 @@ class GraphConfig {
   final String commentMermaid;
 }
 
+/// Opt-in publication of deterministic PR evidence, independent of AI.
+class ExplainConfig {
+  const ExplainConfig({this.enabled = false});
+
+  final bool enabled;
+}
+
 /// AI PR context axis. Only the on/off switch is read in this phase; the
 /// remaining keys belong to `docs/plans/ai-pr-context.md`.
 class AiConfig {
@@ -141,6 +148,7 @@ class MorphixCiConfig {
     this.previews = const PreviewsConfig(),
     this.graph = const GraphConfig(),
     this.ai = const AiConfig(),
+    this.explain = const ExplainConfig(),
     this.figma = const FigmaConfig(),
   });
 
@@ -160,6 +168,7 @@ class MorphixCiConfig {
   final PreviewsConfig previews;
   final GraphConfig graph;
   final AiConfig ai;
+  final ExplainConfig explain;
   final FigmaConfig figma;
 
   /// Folder where the CI runs `flutter pub get` and `dart run morphix`.
@@ -283,6 +292,7 @@ class MorphixCiConfig {
       ),
       graph: _graphConfig(map['graph']),
       ai: AiConfig(enabled: _axisEnabled(map['ai'], 'ai')),
+      explain: ExplainConfig(enabled: _axisEnabled(map['explain'], 'explain')),
       figma: FigmaConfig(enabled: _axisEnabled(map['figma'], 'figma')),
     );
   }

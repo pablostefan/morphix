@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "headSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "baseSlug": "main",
+  "headSlug": "feat-radius",
+  "theme": "light",
+  "summary": {
+    "changedComponents": 1,
+    "changedStories": 1,
+    "totalStories": 2,
+    "maxContentDiffPercent": 8.1
+  },
+  "components": {
+    "ds_button": {
+      "status": "changed",
+      "maxContentDiffPercent": 8.1,
+      "stories": {
+        "primary": {
+          "status": "changed",
+          "diffPercent": 2,
+          "contentDiffPercent": 8.1,
+          "baseImage": "morphix-diff/ds_button/primary/base.png",
+          "headImage": "morphix-diff/ds_button/primary/head.png",
+          "diffImage": "morphix-diff/ds_button/primary/diff.png",
+          "variants": {
+            "light": {
+              "status": "changed",
+              "diffPercent": 2,
+              "contentDiffPercent": 8.1,
+              "baseImage": "morphix-diff/ds_button/primary/base.png",
+              "headImage": "morphix-diff/ds_button/primary/head.png",
+              "diffImage": "morphix-diff/ds_button/primary/diff.png"
+            },
+            "dark": {
+              "status": "changed",
+              "diffPercent": 2,
+              "contentDiffPercent": 8.1,
+              "baseImage": "morphix-diff/ds_button/primary/dark/base.png",
+              "headImage": "morphix-diff/ds_button/primary/dark/head.png",
+              "diffImage": "morphix-diff/ds_button/primary/dark/diff.png"
+            }
+          }
+        }
+      }
+    },
+    "ds_card": {
+      "status": "unchanged",
+      "maxContentDiffPercent": 0,
+      "stories": {}
+    }
+  }
+}

@@ -15,6 +15,37 @@ Fonte dos preços: tabela de modelos da skill `claude-api` (cache de 03/11/2026)
 
 Regra prática: **Opus decide e revisa, Sonnet escreve, Haiku procura e documenta.** Uma tarefa só vai para Opus quando um erro nela é caro de descobrir depois: contrato usado pelos três planos, segurança (secrets, escrita no GitHub), ou algoritmo cujo bug é silencioso (análise do AST, validação de citações).
 
+## Execução no Codex: prioridade para qualidade
+
+Use a skill global `orchestrate` quando disponível para coordenar tarefas independentes, preservar ownership de arquivos, selecionar modelos conforme o risco e integrar evidências. A qualidade é o critério primário, com meta experimental de reduzir cerca de 20% do consumo de tokens em relação à execução anterior, sem comprometer segurança, precisão ou critérios de aceite. A meta é uma direção de otimização, não uma garantia nem um limite rígido. Não marque uma fase como concluída sem verificar seus critérios de aceite.
+
+Quando o trabalho for orquestrado pelo Codex com acesso a vários modelos, use os papéis abaixo como aliases de função. Se os nomes ou IDs disponíveis no ambiente forem diferentes, associe cada papel ao modelo adequado; a escolha deve priorizar qualidade e adequação da tarefa, não custo por token.
+
+| Papel | Responsabilidade | Entrega esperada |
+| --- | --- | --- |
+| **Astra — arquitetura** | Entender o plano e os contratos relacionados, definir limites, critérios de aceite e divisão segura do trabalho. Resolver decisões de arquitetura e segurança. | Briefing fechado antes da implementação; revisão final quando houver contrato, segurança ou algoritmo de alto risco. |
+| **Sol — implementação** | Executar as tarefas com escopo e arquivos definidos, mantendo compatibilidade com os contratos e cobrindo os critérios de aceite. | Alterações e resumo do diff; registrar verificações executadas e lacunas conhecidas. |
+| **Terra — visual** | Revisar telas, fluxos, capturas e diffs visuais; conferir consistência com os critérios visuais e apontar regressões com evidências. | Resultado da inspeção visual, referências às telas/estados e problemas reproduzíveis. |
+| **Luna — documentação simples** | Atualizar documentação direta, exemplos, notas de adoção e textos explicativos com base no comportamento já implementado. | Texto alinhado ao código e aos planos, sem definir contratos ou comportamento por conta própria. |
+
+Fluxo padrão: Sol em reasoning `medium` orquestra e implementa; Astra entra quando contrato, segurança, algoritmo ou revisão crítica justificarem. Terra valida o eixo visual quando necessário; Luna pode cuidar de pesquisa e documentação simples. Pule etapas sem relação com a tarefa; para mudanças de documentação isoladas, Luna pode trabalhar diretamente a partir do briefing. Em tarefas visuais, Terra complementa a revisão técnica, não substitui a validação de código ou os testes previstos. A execução em paralelo só é apropriada depois que o orquestrador delimitar tarefas sem arquivos compartilhados.
+
+### Política de reasoning e consumo (11/12/2026)
+
+| Tipo de tarefa | Configuração padrão | Quando elevar |
+| --- | --- | --- |
+| Orquestração, implementação e testes | Sol 6.2 / medium | high se houver complexidade, regressão difícil ou contrato incerto |
+| Arquitetura e revisão | Sol 6.2 / medium; Astra 6.2 / medium quando necessário | Astra / high em segurança, contratos amplos e problemas difíceis; xhigh excepcional |
+| Inspeção visual | Terra 6.1 / medium | high apenas se a análise exigir |
+| Documentação mecânica e investigação delimitada | Luna 6 / high, ou Sol / medium quando houver decisão técnica | manter Sol se a economia puder reduzir a qualidade |
+
+- Usar a geração mais recente disponível de cada família (Sol 6.2, Astra 6.2, Terra 6.1 e Luna 6 na data deste registro); conferir a disponibilidade antes de delegar e evitar versões legadas quando houver sucessora.
+- Começar com `medium` em vez de `high`, exceto Luna, que usa sempre `high` por preferência de custo-benefício; elevar os demais com justificativa concreta.
+- Preferir um agente principal e delegar apenas resultados independentes com ganho claro; reaproveitar agentes em vez de repetir contexto. Não criar agente de revisão para toda mudança trivial.
+- Usar testes direcionados durante implementação e uma suíte agregada no fechamento; não repetir buscas, logs e leitura integral desnecessariamente.
+- Concentrar a economia em tarefas rotineiras, contexto repetido e delegações redundantes. Em arquitetura, segurança, contratos públicos, regressões difíceis e decisões de alto impacto, escolher o modelo e reasoning mais adequados à qualidade exigida, inclusive high ou superior quando necessário, sem impor a meta de 20% a essas tarefas.
+- Medir redução por consumo real quando disponível. Não trocar modelo por um muito mais fraco só para atingir 20%; preservar critérios de aceite e revisão crítica.
+
 ## Como orquestrar (economia de tokens)
 
 ```mermaid
@@ -83,6 +114,31 @@ Legenda: **O** Opus 5.5, **S** Sonnet 5.5, **H** Haiku 5.5. "‖" = pode rodar e
 | A2 escrita no GitHub com `draft_id` + confirmação | **O** desenha, **S** implementa | Segurança |
 | A4 MCP para o autor (`fix_context`, `verify`) | **O** desenha, **S** implementa | |
 | Conjunto de avaliação (cenários do playground) | **H** monta os casos, **O** define os critérios | |
+
+### Plataforma para agentes ([agent-platform.md](agent-platform.md))
+
+| Fase / tarefa | Modelo | Por quê |
+| --- | --- | --- |
+| AG0: contrato do catálogo/evidências e saída CLI JSON | **O** | API para múltiplos clientes, proveniência e privacidade |
+| AG0: índice, busca lexical, show/search e fixtures | **S** | Implementação delimitada pelo schema |
+| M1: MCP de leitura de PR (especificado no plano de IA) | **O** desenha, **S** implementa | Contrato e transporte isolado |
+| AG1: busca/detalhe MCP, skills de consumo, paridade com CLI | **S** ‖ | Não duplicar núcleo |
+| AG2: verify local, browser/cenários, controle de execução | **O** desenha, **S** implementa | Segurança e evitar falso sucesso; depende de S1/S2 |
+| AG3: POC catálogo publicado/remote MCP | **O** | ACL, autenticação e isolamento; só após demanda |
+| Eval e documentação | **H** prepara casos, **O** define critérios | Medir reuso, sucesso verificável, tokens e tempo |
+
+### Telas e fluxos ([screens-and-flows.md](screens-and-flows.md))
+
+| Fase / tarefa | Modelo | Por quê |
+| --- | --- | --- |
+| S0: app de POC, Semantics, capturas repetidas e regressões plantadas | **S** | Medir antes de escolher automação |
+| S1: contrato de registro/manifest, screen harness e navegação | **O** | Não alterar semântica de componente existente |
+| S1: generator, perfis, captura full viewport, tela no Studio | **S** ‖ | Escopos independentes após contrato |
+| S2: spec restrita, readiness/reset, comparação e taxonomia | **O** | Falso passe e execução de ações são riscos |
+| S2: runner Playwright, relatório e timeline no Studio | **S** ‖ | Implementação e testes de fixture |
+| S3: seleção G2, cobertura e CI/gate informativo | **O** desenha, **S** implementa | Segurança, orçamento e re-gate |
+| S4: POC Maestro/Patrol e import/adapter | **S** | Escolher uma integração por evidência |
+| Testes E2E e documentação de adoção | **S** testes, **H** docs | Fluxo crítico real, sem simular aprovação |
 
 ### Figma ([figma-comparison.md](figma-comparison.md)), só quando o Pablo retomar
 

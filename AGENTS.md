@@ -32,6 +32,8 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `
 
 ## Regras
 
+- Orquestração Codex: use `orchestrate` com a geração mais recente de cada família, Sol/medium por padrão e Luna/high sempre; busque ~20% menos tokens sem sacrificar qualidade. Priorize qualidade nas decisões críticas: escolha o melhor modelo e reasoning adequado ao risco, sem limitar o esforço pela meta de economia. Veja [política de execução](docs/plans/execution.md).
+
 - Código e identificadores em inglês. A UI do Studio é bilíngue: o texto-fonte fica em inglês e o dicionário PT-BR (padrão) está em `studio/src/lib/pt.ts`, usado via `useT()`; todo texto novo precisa de entrada no dicionário. Documentação em português.
 - `morphix.yaml` é lido por um parser próprio (`packages/morphix/lib/src/ci/ci_yaml.dart`): mapas aninhados e listas de escalares, **sem lista de mapas**.
 - Não adicionar dependências pesadas a `packages/morphix` (é dev_dependency do app de quem usa). Ferramentas com `package:analyzer` rodam isoladas (ver `docs/plans/impact-graph.md`).

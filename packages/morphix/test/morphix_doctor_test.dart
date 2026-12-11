@@ -110,6 +110,14 @@ dev_dependencies:
       expect(axes.detail, 'graph: desligado, ai: desligado, figma: ligado');
     });
 
+    test('shows deterministic publication warning separately from AI', () {
+      final report = doctorFor('explain:\n  enabled: true\n');
+      final explain = report.checks.firstWhere((c) => c.id == 'explain');
+      expect(explain.severity, MorphixCheckSeverity.warning);
+      expect(explain.detail, contains('sem modelo ou chave de IA'));
+      expect(report.checks.map((c) => c.id), isNot(contains('axes')));
+    });
+
     test('reports MX-102 for an invalid enabled value', () {
       final report = doctorFor('graph:\n  enabled: maybe\n');
       expect(report.checks.single.id, 'config');

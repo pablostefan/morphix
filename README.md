@@ -59,6 +59,17 @@ Revisar mudanças de UI em Flutter costuma exigir rodar duas branches localmente
 
 ---
 
+## Integração com agentes de IA (em evolução)
+
+- [Skills e workflows para agentes](docs/agent-tools.md): instruções portáteis para reutilizar o DS e revisar PRs.
+- [Catálogo local para agentes](docs/agent-catalog.md): descoberta de componentes via CLI e JSON, sem renderização.
+- [MCP de leitura de PR](docs/mcp.md): resumo, impacto, componentes e links de comparação para clientes como Codex, OpenCode e GitHub Copilot. Consulte o estado de validação antes de usar em produção.
+- [Roadmap de telas e fluxos](docs/plans/screens-and-flows.md): validação de telas completas, estados e jornadas.
+
+Não é necessária uma chave de IA para consultar essas evidências.
+
+---
+
 ## Como funciona na prática
 
 ### 1. Pixel Diff automático por componente (Light + Dark)
@@ -278,6 +289,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: pablostefan/morphix@main
 ```

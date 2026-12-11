@@ -26,8 +26,12 @@ jobs:
   checks:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled' && github.event.action != 'unlabeled')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -39,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for dir in packages/morphix_annotations packages/morphix morphix_design_system; do
+          for dir in packages/morphix_annotations packages/morphix morphix_design_system examples/morphix_demo_app; do
             echo "::group::$dir"
             (cd "$dir" && flutter pub get && flutter analyze)
             if [[ -d "$dir/test" ]]; then (cd "$dir" && flutter test); fi
@@ -55,6 +59,26 @@ jobs:
           dart analyze
           dart format --output=none --set-exit-if-changed .
           dart test
+      - name: Analyze and test (morphix_catalog)
+        shell: bash
+        working-directory: packages/morphix_catalog
+        run: |
+          set -euo pipefail
+          dart pub get
+          dart analyze
+          dart format --output=none --set-exit-if-changed .
+          dart test
+      - name: Analyze and test (morphix_mcp)
+        shell: bash
+        working-directory: packages/morphix_mcp
+        run: |
+          set -euo pipefail
+          dart pub get
+          dart analyze
+          dart format --output=none --set-exit-if-changed .
+          dart test
+      - name: Smoke test (agent CLI and MCP parity)
+        run: bash tools/ci/check-agent-cli.sh
       - name: Lint and test (Studio, visual diff)
         shell: bash
         run: |
@@ -71,5 +95,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: ./

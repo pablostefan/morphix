@@ -1,7 +1,8 @@
 # Contexto de IA nas PRs
 
-**Estado:** planejado, não implementado. Auditado contra o código em 08/12/2026.
+**Estado:** M1 implementado localmente, com validação por fixtures; conexão stdio conferida no Claude Code, registro no Codex CLI; chamadas de tools em clientes, consulta de PR real e bytes de imagem ainda pendentes. A0 implementado localmente e validado por testes; fallback de imports diretos implementado; aceite nas cinco PRs de teste pendente. A1 e demais fases planejadas. Veja [instalação e limites](../mcp.md).
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Fica bem melhor com o G1 de [impact-graph.md](impact-graph.md), mas a fase A0 funciona sem ele.
+**Complemento para agentes de código (10/12/2026):** [agent-platform.md](agent-platform.md). O M1 continua a primeira entrega do MCP de PR; AG0/AG1 adicionam catálogo, CLI JSON e skills sem exigir chave de IA. AG2 pode entregar a capacidade local de verificação do A4 antes de A2, sem antecipar escrita no GitHub. [screens-and-flows.md](screens-and-flows.md) define evidências de telas e fluxos.
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/2zC99Y7L5yNB6WRE8fY8Qo).
 
 ## Objetivo
@@ -45,7 +46,7 @@ Ligar o que o Morphix sabe que **mudou visualmente** (Base/Head/Diff, % por stor
 
 ### Correções ao plano original
 
-1. **"Diff de código do arquivo do componente" não basta.** `sourcePaths` só tem a classe. Uma mudança em `ds_spacing.dart` não entraria nas evidências do `DsCard`. Com o grafo (G1), as evidências usam os arquivos do símbolo alterado no caminho de impacto; sem grafo, o CLI cai para os imports diretos do arquivo do componente (regex simples) e avisa "evidência parcial".
+1. **"Diff de código do arquivo do componente" não basta.** `sourcePaths` só tem a classe. Uma mudança em `ds_spacing.dart` não entraria nas evidências do `DsCard`. Com o grafo (G1), as evidências usam os arquivos do símbolo alterado no caminho de impacto; sem grafo, o CLI cai para os imports locais diretos do arquivo do componente (scanner conservador dos commits exatos) e avisa "evidência parcial".
 2. **Não guardar a explicação no `<!-- morphix-state -->`.** O comentário do GitHub corta em 65.536 caracteres. A explicação completa vai para `morphix-explain/explain.json` (publicado com o preview) e no estado fica só o resumo por componente (`verdict`, `confidence`, `headline`).
 3. **`/morphix explain` não pode fazer build do código da PR.** O evento `issue_comment` roda com os secrets do repositório mesmo quando a PR vem de fork. Se o job fizer checkout e `flutter build` do Head, executa código não confiável com a chave de IA. O job de explain lê o `report.json` e o `morphix-review.json` publicados e busca o diff pela API do GitHub (`GET /repos/{o}/{r}/pulls/{n}/files`), sem executar nada do repositório.
 4. **"Fork usa cache" é desnecessário.** O Morphix já não roda diff em fork; a explicação simplesmente não roda e o comentário já diz isso.
@@ -143,6 +144,8 @@ Segurança do MCP:
 ### `morphix.yaml`
 
 ```yaml
+explain:
+  enabled: false              # A0, opt-in independente de AI
 ai:
   enabled: false              # padrão
   mode: on_demand             # on_demand (/morphix explain) | auto
@@ -161,9 +164,13 @@ ai:
     - "lib/**/secrets/**"
 ```
 
-Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinística. A fase A0 não precisa do bloco `ai` (liga com `ai.enabled: false` e o determinístico roda sempre que houver mudança).
+Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinística. A fase A0 não precisa do bloco `ai`. Para reconciliar o padrão desligado da F0 com a privacidade de publicação, A0 usa um opt-in independente `explain.enabled: true` (padrão `false`); `ai.enabled` continua reservado ao provedor. A extração não envia código para um LLM.
 
 ### `morphix-explain/explain.json`
+
+O A0 registra `schemaVersion: 1`, `sha`, `baseSha`, `mode: deterministic`, `components` e `omittedComponents`. Cada componente tem `headline`, `visual` (status e stories/variantes medidas), `manifest` (quais metadados mudaram, não valores), `impact` quando verificável, `deterministic` (arquivos e literais selecionados, linhas Base e Head, cobertura/status/truncamento) e `hypotheses` (incerteza explícita). Não produz julgamento de intenção ou confiança por IA. O agregado leva apenas modo, headline e estados de evidência. Sem associação de grafo válida, consulta os caminhos de source/preview declarados no manifest e imports locais diretos dos sources do componente, em Base e Head (sem transitividade). A cobertura é `directSourcesAndImports` quando há imports verificados, `directSourcesOnly` caso contrário, ou `graph` quando há associação válida. O fallback enriquece candidatos já identificados, não descobre todos os componentes consumidores de um token; diretivas ambíguas e limites de leitura sinalizam evidência parcial.
+
+O exemplo abaixo descreve o formato futuro do A1, não os campos obrigatórios do A0.
 
 ```json
 {
@@ -179,7 +186,7 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 
 ### `morphix-review.json` (sub-objeto `explain`, contrato da F0)
 
-`{ "verdict", "confidence", "headline" }` por componente.
+A0: `{ "mode", "headline", "status", "visualStatus" }` por componente. A1 poderá acrescentar `verdict` e `confidence` com validação.
 
 ## Arquivos a criar e alterar
 
@@ -210,7 +217,7 @@ Sem `model` preenchido, `doctor` avisa e o CI só faz a explicação determinís
 
 ### M1. MCP simples de leitura (primeira entrega do MCP, 3 a 4 dias)
 
-Pedido do Pablo (08/12/2026): um MCP para tirar dúvidas sobre uma PR, gerar relatório de impacto e puxar informações da PR. **Não precisa de IA nem de chave no Morphix**: quem responde é o modelo do próprio cliente (Claude Code, Cursor, Antigravity); o MCP só entrega fatos que o Morphix já calculou. Por isso entra **antes do A1** e depende só de F0 e G1 (já na main). O A0 e o A1 enriquecem as respostas depois, sem mudar as ferramentas.
+Pedido do Pablo (08/12/2026): um MCP para tirar dúvidas sobre uma PR, gerar relatório de impacto e puxar informações da PR. **Não precisa de IA nem de chave no Morphix**: quem responde é o modelo do próprio cliente (Codex, Claude Code, OpenCode, GitHub Copilot, Cursor, Antigravity); o MCP só entrega fatos que o Morphix já calculou. Por isso entra **antes do A1** e depende só de F0 e G1 (já na main). O A0 e o A1 enriquecem as respostas depois, sem mudar as ferramentas.
 
 **Como roda.** Pacote novo `packages/morphix_mcp` (isolado como o `morphix_graph`, para `dart_mcp` não entrar no `pubspec` de `packages/morphix`), servidor MCP local por stdio, iniciado pelo cliente. Lê os arquivos já publicados com o preview (`morphix-review.json`, `report.json`, `morphix-graph/graph.json`) por HTTPS e a PR pela API do GitHub com o `GITHUB_TOKEN` do ambiente do cliente. Nenhum servidor hospedado. Repositório e destino dos previews vêm do `morphix.yaml` da pasta aberta. Limite: preview privado (bucket ou artifact) precisa de URL ou credencial de leitura; fica para depois.
 
@@ -226,10 +233,13 @@ Também publica o relatório como **resource** (`morphix://pr/<n>/impact-report`
 
 **Uso nos clientes** (registrar o servidor uma vez; os comandos exatos dos arquivos de configuração entram no `docs/mcp.md`, conferindo a documentação de cada cliente):
 - Claude Code: `claude mcp add morphix -- dart run morphix_mcp` na pasta do projeto.
+- OpenCode: MCP stdio em `opencode.jsonc` ou via `opencode mcp add` (conferir [docs](https://opencode.ai/docs/mcp-servers/)).
+- GitHub Copilot: suporte a MCP na CLI e nos IDEs, com setup por cliente; cloud agent é configuração e ambiente próprios (conferir [docs](https://docs.github.com/en/copilot/concepts/customizations/mcp)).
+- Codex: configurar MCP local conforme documentação do cliente.
 - Cursor: entrada `morphix` em `.cursor/mcp.json` com o mesmo comando.
 - Antigravity: entrada no arquivo de servidores MCP do editor com o mesmo comando (verificar o caminho na documentação atual antes de escrever o `docs/mcp.md`).
 
-**Aceite:** num cliente MCP, perguntar "resuma a PR N" e "gere o relatório de impacto" para uma PR com o grafo ligado devolve os componentes e dependentes certos (conferidos contra o comentário da PR); PR sem `morphix-review.json` devolve só o que existe, com o aviso "sem comparação visual"; nenhuma ferramenta escreve no GitHub.
+**Aceite:** em OpenCode, GitHub Copilot CLI e pelo menos mais um cliente MCP local, perguntar "resuma a PR N" e "gere o relatório de impacto" para uma PR com o grafo ligado devolve os componentes e dependentes certos (conferidos contra o comentário da PR); PR sem `morphix-review.json` devolve só o que existe, com o aviso "sem comparação visual"; nenhuma ferramenta escreve no GitHub.
 **Testes:** servidor com um cliente MCP falso em teste; fixtures de `morphix-review.json` e `graph.json`; teste de que o pacote não adiciona dependência a `packages/morphix`.
 **Modelos (execution.md):** Opus desenha o contrato das ferramentas; Sonnet implementa; Haiku escreve `docs/mcp.md`.
 
@@ -246,7 +256,7 @@ O M1 já entrega a leitura. Aqui as ferramentas passam a devolver também `expla
 
 - `dart run morphix mcp` com `morphix_pr_summary`, `morphix_explain`, `morphix_get_images`, `morphix_get_dependents`.
 - Lê `morphix-review.json`, `explain.json`, `report.json` e `graph.json` publicados; diff pela API com o token do revisor (`GITHUB_TOKEN` do ambiente do cliente MCP).
-- **Aceite:** no Claude Desktop ou Claude Code, colar o link de uma PR do playground e receber o resumo com arquivo e linha; PR sem relatório recebe só a parte determinística com o aviso "sem comparação visual".
+- **Aceite:** em clientes MCP do M1 e, quando compatível, Claude Desktop, colar o link de uma PR do playground e receber o resumo com arquivo e linha; PR sem relatório recebe só a parte determinística com o aviso "sem comparação visual".
 
 ### A2. Pedido de mudança e qualidade (cerca de 1 semana)
 
@@ -256,7 +266,7 @@ O M1 já entrega a leitura. Aqui as ferramentas passam a devolver também `expla
 
 ### A4. MCP para o autor da PR: ajudar a corrigir (futuro, depois do A2)
 
-Direção pedida pelo Pablo: o MCP deixa de servir só ao revisor e passa a ajudar quem escreveu a PR a resolver o que o Morphix apontou. O princípio continua o mesmo: **o Morphix não escreve código**. Ele entrega ao agente de código do desenvolvedor (Claude Code, Cursor, Antigravity) o contexto exato e um jeito de verificar o resultado; quem edita o arquivo é o agente, na máquina do dev, com a revisão dele.
+Direção pedida pelo Pablo: o MCP deixa de servir só ao revisor e passa a ajudar quem escreveu a PR a resolver o que o Morphix apontou. O princípio continua o mesmo: **o Morphix não escreve código**. Ele entrega ao agente de código do desenvolvedor (Codex, Claude Code, OpenCode, GitHub Copilot, Cursor, Antigravity) o contexto exato e um jeito de verificar o resultado; quem edita o arquivo é o agente, na máquina do dev, com a revisão dele.
 
 | Ferramenta | O que faz |
 | --- | --- |

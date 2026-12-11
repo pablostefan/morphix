@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +56,22 @@ GraphImpact _impact() => GraphImpact.fromJson({
 });
 
 void main() {
+  test('explanation accepts only a graph from the exact revision', () {
+    final dir = Directory.systemTemp.createTempSync('morphix_graph_revision_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final sha = 'a' * 40;
+    final file = File('${dir.path}/graph.json');
+    expect(graphMatchesRevision(file.path, sha), isFalse);
+    file.writeAsStringSync(jsonEncode({'schemaVersion': 1, 'sha': sha}));
+    expect(graphMatchesRevision(file.path, sha), isTrue);
+    expect(graphMatchesRevision(file.path, 'b' * 40), isFalse);
+    expect(graphMatchesRevision(file.path, sha.substring(0, 12)), isFalse);
+    file.writeAsStringSync(jsonEncode({'schemaVersion': 2, 'sha': sha}));
+    expect(graphMatchesRevision(file.path, sha), isFalse);
+    file.writeAsStringSync('malformed');
+    expect(graphMatchesRevision(file.path, sha), isFalse);
+  });
+
   group('GraphConfig', () {
     test('defaults without a block', () {
       final g = _parse('title: X\n').graph;

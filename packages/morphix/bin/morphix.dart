@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:morphix/src/agent/agent_command.dart';
+import 'package:morphix/src/agent/agent_report_command.dart';
 import 'package:morphix/src/ci/ci_command.dart';
 import 'package:morphix/src/ci/ci_config.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
@@ -29,6 +31,10 @@ Future<void> main(List<String> args) async {
       _handleServe(rest);
     case 'ci':
       exit(await runCiCommand(rest));
+    case 'catalog':
+      exit(runAgentCatalogCommand(rest));
+    case 'report':
+      exit(await runAgentReportCommand(rest));
     default:
       stderr.writeln('Comando desconhecido: "$command".');
       _printUsage();
@@ -248,6 +254,18 @@ Uso:
       @Preview do Flutter nos widgets_dirs do morphix.yaml (padrao: lib/) e
       gera o app de catalogo em .dart_tool/morphix/catalog, fora do Git.
       Falha se alguma anotacao for invalida.
+
+  dart run morphix catalog build [--dir <caminho>] [--output <pasta>] [--json]
+      Materializa o catalogo legivel por agentes (opt-in, sem build Flutter).
+      Padrao: .dart_tool/morphix/agent. --output morphix-agent para exportar.
+  dart run morphix catalog search <consulta> [--kind <component|preview>]
+      [--limit <1..100>] [--cursor <offset>] [--dir <caminho>] [--catalog <pasta>] [--json]
+  dart run morphix catalog show <id> [--dir <caminho>] [--catalog <pasta>] [--json]
+      Consulta somente o snapshot existente; sem build implicito.
+
+  dart run morphix report --pr <numero> [--dir <caminho>] [--json]
+      Le evidencias da PR pelo executavel morphix-mcp instalado separadamente.
+      Grava impact-report.md quando ha relatorio disponivel.
 
   dart run morphix init [opcoes]
       Cria morphix.yaml e o pipeline da CI do time na raiz do repositorio.

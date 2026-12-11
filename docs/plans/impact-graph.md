@@ -1,6 +1,6 @@
 # Grafo de impacto
 
-**Estado:** G0 feito (dartograph no-go). G1 implementado, pendente de validação em PR (próximo: G1.5/G2; para a IA, o próximo é A0). Auditado contra o código em 08/12/2026.
+**Estado:** G0 feito (dartograph no-go). G1 implementado, bloco de impacto conferido na PR #12; artefatos em PR nova ainda pendentes (próximo: G1.5/G2 e M1/AG0). Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0).
 **Alimenta:** [ai-pr-context.md](ai-pr-context.md) (causa da mudança e arquivos do diff).
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/BUUoMqns7ChzVrNq6NAhmw).

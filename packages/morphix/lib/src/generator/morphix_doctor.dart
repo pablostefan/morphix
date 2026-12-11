@@ -147,6 +147,20 @@ MorphixDoctorReport runMorphixDoctor({
     ),
   );
 
+  if (config.explain.enabled) {
+    checks.add(
+      const MorphixDoctorCheck(
+        id: 'explain',
+        title: 'Explicacao deterministica',
+        severity: MorphixCheckSeverity.warning,
+        detail: 'explain.enabled: true (sem modelo ou chave de IA)',
+        hint:
+            'Os fatos de codigo selecionados serao publicados junto ao preview. '
+            'Revise o acesso ao destino antes de habilitar.',
+      ),
+    );
+  }
+
   if (config.graph.enabled || config.ai.enabled || config.figma.enabled) {
     String axis(bool on) => on ? 'ligado' : 'desligado';
     checks.add(

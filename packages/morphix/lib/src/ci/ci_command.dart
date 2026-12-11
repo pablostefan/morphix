@@ -7,6 +7,7 @@ import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_diff.dart';
 import 'ci_errors.dart';
+import 'ci_explain.dart';
 import 'ci_feedback.dart';
 import 'ci_graph.dart';
 import 'ci_impact.dart';
@@ -522,6 +523,49 @@ class CiRunner {
         components: impactReviewComponents(impact),
       );
     }
+    CommentDetails? explanationDetails;
+    if (config.explain.enabled) {
+      try {
+        final matchingGraph =
+            impact != null &&
+            graphMatchesRevision(
+              '${headDir.path}/$graphDirName/$graphFileName',
+              ctx.sha,
+            ) &&
+            graphMatchesRevision(
+              '${baseDir.path}/$graphDirName/$graphFileName',
+              ctx.baseSha,
+            );
+        final explanation = await buildDeterministicExplanation(
+          rootDir: config.rootDir,
+          sha: ctx.sha,
+          baseSha: ctx.baseSha,
+          headManifestSha: _manifestSha(headDir),
+          baseManifestSha: hasBase ? _manifestSha(baseDir) : '',
+          head: headComps,
+          base: baseComps,
+          changes: changes,
+          report: report,
+          impact: matchingGraph ? impact : null,
+          changedFiles: files,
+          packageDir: config.packageDir,
+        );
+        if (explanation != null) {
+          writeExplanation(headDir.path, explanation);
+          review = review.withAxis(
+            'explain',
+            explanation.axis,
+            components: explanation.components,
+          );
+          explanationDetails = explanation.details;
+        }
+      } on Object {
+        // Optional axis: never leak patch content or block the visual review.
+        final error = MorphixCiError.of(MorphixCiCode.explainFailed);
+        logWarn(error.toString());
+        notes.add('${error.message} ${error.code.fix}');
+      }
+    }
     try {
       writeReview(headDir.path, review);
     } on FileSystemException catch (e) {
@@ -568,7 +612,7 @@ class CiRunner {
       links: links,
       notes: notes,
       axes: review.axes,
-      details: [?impactDetails],
+      details: [?impactDetails, ?explanationDetails],
     );
     _writeOutputs(comment, verdict, report, review);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));

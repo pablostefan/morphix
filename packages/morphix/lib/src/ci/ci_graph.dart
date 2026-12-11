@@ -25,6 +25,33 @@ const graphDirName = 'morphix-graph';
 /// File name of the published graph.
 const graphFileName = 'graph.json';
 
+/// True only when the published graph has the exact expected revision.
+/// Optional explanation enrichment must not trust an older Base graph merely
+/// because its sibling manifest claims the intended commit.
+bool graphMatchesRevision(String path, String sha) {
+  if (!RegExp(r'^(?:[a-f0-9]{40}|[a-f0-9]{64})$').hasMatch(sha)) return false;
+  try {
+    if (FileSystemEntity.typeSync(path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      return false;
+    }
+    final file = File(path).openSync();
+    try {
+      const maxBytes = 16 * 1024 * 1024;
+      final length = file.lengthSync();
+      if (length > maxBytes) return false;
+      final bytes = file.readSync(length + 1);
+      if (bytes.length != length || file.lengthSync() != length) return false;
+      final graph = jsonDecode(utf8.decode(bytes));
+      return graph is Map && graph['schemaVersion'] == 1 && graph['sha'] == sha;
+    } finally {
+      file.closeSync();
+    }
+  } on Object {
+    return false;
+  }
+}
+
 const _maxCacheFiles = 10;
 
 /// `pubspec.yaml` of the isolated tool package. With [localPath] the tool

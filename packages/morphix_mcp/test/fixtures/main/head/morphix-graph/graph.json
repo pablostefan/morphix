@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "package": "design",
+  "nodes": [
+    {
+      "id": "package:design/widgets/button.dart#DsButton",
+      "name": "DsButton",
+      "kind": "widget",
+      "file": "lib/widgets/button.dart",
+      "component": "ds_button",
+      "hash": "new"
+    },
+    {
+      "id": "package:design/widgets/card.dart#DsCard",
+      "name": "DsCard",
+      "kind": "widget",
+      "file": "lib/widgets/card.dart",
+      "component": "ds_card",
+      "hash": "same"
+    }
+  ],
+  "edges": [
+    {
+      "from": "package:design/widgets/card.dart#DsCard",
+      "to": "package:design/widgets/button.dart#DsButton",
+      "kind": "uses",
+      "uncertain": false
+    }
+  ]
+}

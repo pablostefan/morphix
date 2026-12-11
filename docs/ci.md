@@ -41,6 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: pablostefan/morphix@main
 ```
@@ -148,10 +149,12 @@ O bucket precisa servir arquivos estáticos em `public_url`. O Studio fica na ra
 
 ## Eixos opcionais
 
-Os eixos de grafo de impacto, IA e Figma vêm desligados por padrão:
+Os eixos de grafo de impacto, explicação determinística, IA e Figma vêm desligados por padrão:
 
 ```yaml
 graph:
+  enabled: false
+explain:
   enabled: false
 ai:
   enabled: false
@@ -190,6 +193,21 @@ O Base vem do `morphix-graph/graph.json` publicado com o preview da branch padr�
 O grafo e o bloco "Impact" do comentário nunca bloqueiam a PR. O gate continua sendo o diff visual.
 
 A primeira análise resolve o SDK do Flutter, o que leva cerca de 20 s. O grafo fica em cache em `.dart_tool/morphix/graph/cache/` (chave: fontes do pacote, locks, fontes do `morphix_graph` quando local e versão do Dart). O cache só persiste onde o `.dart_tool` sobrevive, ou seja, em execuções locais; os caches de CI não o incluem, então lá cada execução refaz a análise.
+
+### Explicação determinística (A0)
+
+Para publicar evidências estruturadas de mudanças de código junto da revisão visual, habilite explicitamente:
+
+```yaml
+explain:
+  enabled: true
+```
+
+O eixo funciona sem modelo, chave ou requisição a um provedor de IA. É independente de `ai.enabled`. No Head do preview, grava `morphix-explain/explain.json` (schema 1), acrescenta um resumo ao `morphix-review.json` e um bloco de explicações ao comentário da PR. Compara os commits exatos, e apresenta alterações de literais visuais reconhecidas, stories/temas medidos e associações estruturais quando disponíveis. Sem associação de grafo válida, o A0 também verifica imports locais diretos nos arquivos-fonte dos componentes já identificados, nos dois commits (sem transitividade, resolução de símbolos ou discovery global de consumidores). Imports ambíguos e limites de leitura sinalizam cobertura parcial. Um arquivo alterado não comprova causa visual; ausência de comparação não equivale a zero diferença.
+
+A publicação é opt-in: mesmo evidências filtradas podem revelar informações do código. Revise o destino dos previews e não use o recurso em projetos que não permitam publicar esse conteúdo. Não são enviados diffs brutos, strings livres de código, chaves ou prompts a provedores de IA. A extração é conservadora e parcial; não é um scanner de segredos nem um analisador completo de Dart.
+
+O checkout deve corresponder ao Head real da PR. No GitHub Actions, `actions/checkout` usa um merge sintético por padrão em `pull_request`; para obter o Head exato, configure o checkout da etapa de review com `ref: ${{ github.event.pull_request.head.sha || github.sha }}`. Se os SHAs verificados não corresponderem, a explicação é omitida com `MX-704`. O erro nunca altera o gate nem impede o diff visual. A1 (IA BYOK) continua planejada.
 
 ## Aprovação
 
@@ -231,6 +249,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-701 | Chave do provedor de IA ausente | Defina a variável citada em `ai.api_key_env`, ou `ai.enabled: false` |
 | MX-702 | O provedor de IA falhou ou estourou o limite | A explicação determinística é usada; rode de novo ou confira a cota |
 | MX-703 | Saída da IA inválida, descartada | Nada a fazer; a explicação determinística aparece |
+| MX-704 | Explicação determinística indisponível | Verifique revisões e evidências; a revisão visual continua |
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 
