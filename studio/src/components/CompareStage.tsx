@@ -414,10 +414,10 @@ export const CompareStage: React.FC<CompareStageProps> = ({
 
       {isSplitGridMode ? (
         <div className={`panes-grid ${urlState.mode}`}>
-          <section className="compare-pane" aria-label={t('Base pane')}>
+          <section className="compare-pane" aria-label={t('Before pane')}>
             <div className="pane-header">
               <div className="pane-header-left">
-                <span className="pane-role-tag base">{t('Base')}</span>
+                <span className="pane-role-tag base">{t('Before')}</span>
                 <span className="pane-branch-name">{urlState.baseBranch}</span>
                 {urlState.baseVersion !== 'latest' && (
                   <span className="sha-chip">
@@ -432,17 +432,17 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   href={baseDirectUrl}
                   target="_blank"
                   rel="noreferrer"
-                  title={t('Open Base in a new tab')}
-                  aria-label={t('Open Base in a new tab')}
+                  title={t('Open Before in a new tab')}
+                  aria-label={t('Open Before in a new tab')}
                 >
                   <ExternalLink size={13} />
                 </a>
                 <button
                   type="button"
                   className="icon-btn ghost"
-                  title={t('Copy Base URL')}
-                  aria-label={t('Copy Base URL')}
-                  onClick={() => onCopyText(baseDirectUrl, 'Base URL copied')}
+                  title={t('Copy Before URL')}
+                  aria-label={t('Copy Before URL')}
+                  onClick={() => onCopyText(baseDirectUrl, 'Before URL copied')}
                 >
                   <Copy size={13} />
                 </button>
@@ -461,10 +461,10 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             </div>
           </section>
 
-          <section className="compare-pane" aria-label={t('Head pane')}>
+          <section className="compare-pane" aria-label={t('After pane')}>
             <div className="pane-header">
               <div className="pane-header-left">
-                <span className="pane-role-tag head">{t('Head')}</span>
+                <span className="pane-role-tag head">{t('After')}</span>
                 <span className="pane-branch-name">{urlState.headBranch}</span>
                 {urlState.headVersion !== 'latest' && (
                   <span className="sha-chip">
@@ -479,17 +479,17 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   href={headDirectUrl}
                   target="_blank"
                   rel="noreferrer"
-                  title={t('Open Head in a new tab')}
-                  aria-label={t('Open Head in a new tab')}
+                  title={t('Open After in a new tab')}
+                  aria-label={t('Open After in a new tab')}
                 >
                   <ExternalLink size={13} />
                 </a>
                 <button
                   type="button"
                   className="icon-btn ghost"
-                  title={t('Copy Head URL')}
-                  aria-label={t('Copy Head URL')}
-                  onClick={() => onCopyText(headDirectUrl, 'Head URL copied')}
+                  title={t('Copy After URL')}
+                  aria-label={t('Copy After URL')}
+                  onClick={() => onCopyText(headDirectUrl, 'After URL copied')}
                 >
                   <Copy size={13} />
                 </button>
@@ -514,7 +514,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             {urlState.mode === 'curtain' && (
               <>
                 <div className="overlay-slider-group">
-                  <span className="pane-role-tag base">{t('Base')}</span>
+                  <span className="pane-role-tag base">{t('Before')}</span>
                   <input
                     id="curtain-slider"
                     type="range"
@@ -525,7 +525,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     className="overlay-range"
                     onChange={(e) => setCurtainPercent(Number(e.target.value))}
                   />
-                  <span className="pane-role-tag head">{t('Head')}</span>
+                  <span className="pane-role-tag head">{t('After')}</span>
                   <span className="vp-readout">{curtainPercent}%</span>
                 </div>
                 <div className="toolbar-group">
@@ -546,7 +546,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             {urlState.mode === 'onion' && (
               <>
                 <div className="overlay-slider-group">
-                  <span className="pane-role-tag base">{t('Base')}</span>
+                  <span className="pane-role-tag base">{t('Before')}</span>
                   <input
                     id="onion-slider"
                     type="range"
@@ -557,7 +557,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     className="overlay-range"
                     onChange={(e) => setOnionOpacity(Number(e.target.value))}
                   />
-                  <span className="pane-role-tag head">{t('Head')}</span>
+                  <span className="pane-role-tag head">{t('After')}</span>
                   <span className="vp-readout">{onionOpacity}%</span>
                 </div>
                 <div className="toolbar-group">
@@ -566,7 +566,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     className="story-chip-btn"
                     onClick={() => setOnionOpacity(0)}
                   >
-                    Base 0%
+                    {t('Before 0%')}
                   </button>
                   <button
                     type="button"
@@ -580,7 +580,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     className="story-chip-btn"
                     onClick={() => setOnionOpacity(100)}
                   >
-                    Head 100%
+                    {t('After 100%')}
                   </button>
                 </div>
               </>
@@ -592,7 +592,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   <span
                     className={`pane-role-tag ${blinkShowHead ? 'head' : 'base'}`}
                   >
-                    {t('Showing {x}', { x: blinkShowHead ? t('Head') : t('Base') })}
+                    {t('Showing {x}', { x: blinkShowHead ? t('After') : t('Before') })}
                   </span>
                   <button
                     id="blink-toggle-btn"
