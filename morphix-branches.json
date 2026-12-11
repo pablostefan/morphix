@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T12:00:50Z",
+  "generatedAt": "2026-12-11T12:00:56Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "7282b7ec87b8",
       "builtAt": "2026-12-11T11:49:17Z",
-      "componentCount": 3
-    },
-    {
-      "slug": "claude-demo-spacing-lg",
-      "branch": "claude/demo-spacing-lg",
-      "shortSha": "2b41a06a6f04",
-      "builtAt": "2026-12-09T16:36:57Z",
       "componentCount": 3
     }
   ]
