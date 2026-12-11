@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T20:27:15Z",
+  "generatedAt": "2026-12-11T21:58:04Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -15,13 +15,6 @@
       "shortSha": "b09446c6611f",
       "builtAt": "2026-12-11T20:25:30Z",
       "componentCount": 4
-    },
-    {
-      "slug": "codex-product-design-planning",
-      "branch": "codex/product-design-planning",
-      "shortSha": "0fa5ce1493f6",
-      "builtAt": "2026-12-11T20:25:04Z",
-      "componentCount": 3
     }
   ]
 }
