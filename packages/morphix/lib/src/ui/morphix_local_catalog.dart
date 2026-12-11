@@ -1,6 +1,8 @@
+// Flutter 3.24 requires APIs deprecated by newer Flutter versions.
+// ignore_for_file: deprecated_member_use
+
 import 'dart:convert';
 
-// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import '../bridge/morphix_bridge.dart';
@@ -590,7 +592,7 @@ class _LocalKnobsPanel extends StatelessWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(14),
               itemCount: knobs.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 14),
+              separatorBuilder: (_, __) => const SizedBox(height: 14),
               itemBuilder: (context, index) {
                 final knob = knobs[index];
                 switch (knob.type) {
@@ -667,7 +669,7 @@ class _LocalKnobsPanel extends StatelessWidget {
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
                           key: Key('local-knob-${knob.id}'),
-                          initialValue: knob.value.toString(),
+                          value: knob.value.toString(),
                           isDense: true,
                           decoration: const InputDecoration(
                             isDense: true,
@@ -712,7 +714,7 @@ class _ComponentNavTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
         color: isSelected
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
+            ? theme.colorScheme.primaryContainer.withOpacity(0.55)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(

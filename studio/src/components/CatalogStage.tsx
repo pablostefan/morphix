@@ -33,7 +33,6 @@ interface CatalogStageProps {
   ) => void;
   onBrandsDiscovered?: (brands: BrandPresetOption[]) => void;
   onEffectiveZoomChange: (zoom: number) => void;
-  onSelectStory: (storyId: string) => void;
   onInvalidKnobs?: (message: string, revertKnobs?: KnobValues) => void;
   onCompareWithOtherBranch: () => void;
   onCopyText: (text: string, label: string) => void;
@@ -51,7 +50,6 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   onInvalidKnobs,
   onBrandsDiscovered,
   onEffectiveZoomChange,
-  onSelectStory,
   onCompareWithOtherBranch,
   onCopyText,
   onRetryFrames,
@@ -112,47 +110,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   return (
     <div className="stage-canvas-area">
       <div className="stage-context-bar">
-        <div className="stage-context-left">
-          <span className="stage-comp-title">{component.title}</span>
-          {component.description && (
-            <span className="stage-comp-desc">{component.description}</span>
-          )}
-        </div>
-
         <div className="toolbar-group">
-          {component.stories.length > 0 && (
-            <div className="story-chips-inline" role="tablist" aria-label={t('Stories')}>
-              {component.stories.map((story) => {
-                const active = story.id === effectiveStoryId;
-                return (
-                  <button
-                    key={story.id}
-                    id={`catalog-story-${story.id}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    className={`story-chip-btn ${active ? 'active' : ''}`}
-                    onClick={() => onSelectStory(story.id)}
-                  >
-                    {story.name}
-                  </button>
-                );
-              })}
-              {component.stories.length > 1 && (
-                <button
-                  id="catalog-story-__all__"
-                  type="button"
-                  role="tab"
-                  aria-selected={effectiveStoryId === ALL_STORIES_ID}
-                  className={`story-chip-btn ${effectiveStoryId === ALL_STORIES_ID ? 'active' : ''}`}
-                  onClick={() => onSelectStory(ALL_STORIES_ID)}
-                >
-                  All ({component.stories.length})
-                </button>
-              )}
-            </div>
-          )}
-
           <button
             id="open-compare-from-catalog-btn"
             type="button"

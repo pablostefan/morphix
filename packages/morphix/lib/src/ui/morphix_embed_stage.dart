@@ -246,13 +246,13 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
           : (story?.id ?? _state.storyId),
       'found': component != null,
       'theme': _state.isDark ? 'dark' : 'light',
-      'brand': ?resolvedBrand,
+      if (resolvedBrand != null) 'brand': resolvedBrand,
       'brands': widget.themePresets.map((p) => p.toJson()).toList(),
       'knobs': _discoveredKnobs.map((k) => k.toJson()).toList(),
       if (_invalidMessage != null)
         'invalid': <String, dynamic>{
           'message': _invalidMessage,
-          'revertKnobs': ?_lastInvalidRevert,
+          if (_lastInvalidRevert != null) 'revertKnobs': _lastInvalidRevert,
         },
       if (_contentSize != null && !isAllStories) ...<String, dynamic>{
         'contentWidth': _contentSize!.width,

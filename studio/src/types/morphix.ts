@@ -51,6 +51,7 @@ export interface KnobDescriptor {
 export interface ManifestStory {
   id: string;
   name: string;
+  kind?: 'variant' | 'example' | 'playground';
   defaultDark?: boolean;
   args?: Record<string, string | number | boolean | null>;
 }

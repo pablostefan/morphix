@@ -43,8 +43,8 @@ class MorphixScenarioScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<MorphixScenarioScope>();
 
   @override
-  bool updateShouldNotify(MorphixScenarioScope old) =>
-      scenario != old.scenario || factories != old.factories;
+  bool updateShouldNotify(MorphixScenarioScope oldWidget) =>
+      scenario != oldWidget.scenario || factories != oldWidget.factories;
 }
 
 /// The generated fake of [T] for the scenario of the current story.

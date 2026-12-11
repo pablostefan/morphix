@@ -1,6 +1,8 @@
 import 'dart:io';
 
-import '../ci/ci_graph.dart' show graphToolRelativePath, renderGraphToolPubspec;
+import '../ci/ci_errors.dart';
+import '../ci/ci_graph.dart';
+import '../ci/ci_process.dart' show childProcessEnvironment;
 import 'morphix_generator.dart';
 import 'morphix_hidden_catalog.dart';
 
@@ -45,6 +47,12 @@ void writeHiddenMocks({
 }) {
   final request = mocksRequest(catalog.result, rootDir);
   if (request == null) return;
+  final GraphDart dart;
+  try {
+    dart = resolveGraphDart();
+  } on MorphixCiError catch (error) {
+    throw MorphixGeneratorException(error.detail);
+  }
 
   final root = rootDir.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
   final toolDir = Directory('$root/$graphToolRelativePath')
@@ -62,13 +70,18 @@ void writeHiddenMocks({
   final file = File('${toolDir.path}/pubspec.yaml');
   final changed = !file.existsSync() || file.readAsStringSync() != pubspec;
   if (changed) file.writeAsStringSync(pubspec);
-  if (changed ||
-      !File('${toolDir.path}/.dart_tool/package_config.json').existsSync()) {
-    _run(['pub', 'get'], toolDir.path, 'resolver a ferramenta de mocks');
+  if (changed || graphToolNeedsPubGet(toolDir.path, dart)) {
+    _run(
+      dart.executable,
+      ['pub', 'get'],
+      toolDir.path,
+      'resolver a ferramenta de mocks',
+    );
   }
 
   final out = '${catalog.dir.path}/lib/$morphixMocksFileName';
   _run(
+    dart.executable,
     [
       'run',
       'morphix_graph:morphix_graph',
@@ -84,18 +97,24 @@ void writeHiddenMocks({
   );
 }
 
-void _run(List<String> args, String workingDirectory, String what) {
+void _run(
+  String executable,
+  List<String> args,
+  String workingDirectory,
+  String what,
+) {
   final ProcessResult result;
   try {
     result = Process.runSync(
-      'dart',
+      executable,
       args,
       workingDirectory: workingDirectory,
+      environment: childProcessEnvironment(null),
       runInShell: Platform.isWindows,
     );
   } on ProcessException {
     throw MorphixGeneratorException(
-      'O comando "dart" nao esta no PATH, entao nao foi possivel $what.',
+      'Nao foi possivel executar "$executable" para $what.',
     );
   }
   if (result.exitCode != 0) {
@@ -103,7 +122,7 @@ void _run(List<String> args, String workingDirectory, String what) {
         ? '${result.stdout}'.trim()
         : '${result.stderr}'.trim();
     throw MorphixGeneratorException(
-      'Falha ao $what (dart ${args.join(' ')}):\n$detail\n'
+      'Falha ao $what ("$executable" ${args.join(' ')}):\n$detail\n'
       'Os tipos de provides precisam ser classes do pacote da pagina, com '
       '"pub get" ja rodado nele.',
     );

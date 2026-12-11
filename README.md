@@ -163,6 +163,10 @@ Depois que Base e Head inicializam CanvasKit uma única vez no navegador, todas 
 
 ## Adoção rápida em qualquer repositório Flutter
 
+O SDK e a CLI exigem Flutter 3.24.0 ou superior, com Dart 3.5.0 ou superior. O servidor MCP e as ferramentas auxiliares podem exigir versões mais recentes; confira os respectivos `pubspec.yaml`.
+
+O grafo de impacto e a geração de mocks para páginas com `provides` exigem Dart 3.11 ou superior. Se o Flutter do projeto usa um Dart mais antigo, instale um SDK Dart separado e defina `MORPHIX_TOOL_DART` com o caminho absoluto para o executável `dart`. O Flutter do projeto continua usando sua própria versão. Para configurar o MCP com esse SDK separado, consulte [o guia do MCP](docs/mcp.md).
+
 ### 1. Adicionar as dependências
 
 No `pubspec.yaml` do **design system** (o pacote com os widgets): as anotações (Dart puro, sem Flutter) em `dependencies` e a CLI em `dev_dependencies`. Não existe app de catálogo para criar: o Morphix gera um em `.dart_tool`.
@@ -354,7 +358,7 @@ morphix/
 
 ## Execução Local
 
-Requer **Flutter (`stable`)**, **Dart `^3.11.4`** e **Node.js `22`**.
+Para executar todos os exemplos e ferramentas deste repositório, use **Flutter (`stable`)**, **Dart `^3.11.4`** e **Node.js `22`**.
 
 ### Catálogo Flutter para desenvolvimento diário
 

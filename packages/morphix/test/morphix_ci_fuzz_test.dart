@@ -329,7 +329,10 @@ fuzz:
     });
 
     test('a null target list means every component', () async {
-      await run((_, _) async => writeResult({'done': true}), components: null);
+      await run(
+        (pathIgnored, timeoutIgnored) async => writeResult({'done': true}),
+        components: null,
+      );
       final input =
           jsonDecode(
                 File('${catalog.path}/$knobFuzzInputPath').readAsStringSync(),
@@ -340,7 +343,7 @@ fuzz:
     });
 
     test('a failed test that left a partial result returns it', () async {
-      final result = await run((_, _) async {
+      final result = await run((pathIgnored, timeoutIgnored) async {
         writeResult({
           'done': false,
           'storiesRun': 1,
@@ -357,13 +360,16 @@ fuzz:
     });
 
     test('throws MX-251 when the test wrote no result', () {
-      expect(run((_, _) async {}), _throwsCode(MorphixCiCode.fuzzFailed));
+      expect(
+        run((pathIgnored, timeoutIgnored) async {}),
+        _throwsCode(MorphixCiCode.fuzzFailed),
+      );
     });
 
     test('throws MX-251 with the failure detail when the test failed', () {
       expect(
         run(
-          (_, _) async => throw MorphixCiError.of(
+          (pathIgnored, timeoutIgnored) async => throw MorphixCiError.of(
             MorphixCiCode.buildFailed,
             detail: 'compile error',
           ),
@@ -378,11 +384,11 @@ fuzz:
 
     test('throws MX-251 for an invalid result', () async {
       await expectLater(
-        run((_, _) async => writeResult('not json {')),
+        run((pathIgnored, timeoutIgnored) async => writeResult('not json {')),
         _throwsCode(MorphixCiCode.fuzzFailed),
       );
       await expectLater(
-        run((_, _) async => writeResult('[1, 2]')),
+        run((pathIgnored, timeoutIgnored) async => writeResult('[1, 2]')),
         _throwsCode(MorphixCiCode.fuzzFailed),
       );
     });
@@ -398,7 +404,7 @@ fuzz:
       });
       var existedDuringRun = true;
       await expectLater(
-        run((_, _) async {
+        run((pathIgnored, timeoutIgnored) async {
           existedDuringRun = resultFile().existsSync();
         }),
         _throwsCode(MorphixCiCode.fuzzFailed),

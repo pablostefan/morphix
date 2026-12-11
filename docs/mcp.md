@@ -12,21 +12,35 @@ Pacote: `packages/morphix_mcp`, isolado do `morphix` (o `dart_mcp` não entra no
 
 ## Pré-requisitos
 
-- **Dart SDK** no `PATH` (versão compatível com `sdk: ^3.11.0`, ver `packages/morphix_mcp/pubspec.yaml`).
+- Um **Dart SDK standalone compatível com `^3.11.0`**, instalado fora do projeto. O cliente MCP deve iniciar esse executável pelo caminho absoluto; não é preciso trocar o Dart do Flutter nem alterar o `PATH` do projeto. O requisito `sdk: ^3.11.0` vale só para o processo do servidor MCP.
 - **Preview publicado pelo job do Morphix** para a branch da PR. Sem preview, as ferramentas devolvem só o que existe, com aviso.
 - **`graph.enabled` ligado** no `morphix.yaml` para as respostas de impacto (dependentes, caminho e mudança global). Sem o grafo, o resto funciona.
 
 ## Instalação
 
+Instale o arquivo oficial do Dart SDK standalone em uma pasta do usuário, sem registrar esse SDK no `PATH` do projeto. Por exemplo, use `~/.local/share/morphix/dart-sdk` no macOS/Linux ou `%LOCALAPPDATA%\Morphix\dart-sdk` no Windows. Baixe no [dart.dev/get-dart](https://dart.dev/get-dart) uma versão 3.11 ou mais nova da linha 3.x e extraia o conteúdo nessa pasta. O executável ficará em `bin/dart` (macOS/Linux) ou `bin/dart.exe` (Windows).
+
+No macOS/Linux, use o caminho exato para ativar e conferir o pacote:
+
 ```bash
-dart pub global activate --source git https://github.com/pablostefan/morphix --git-path packages/morphix_mcp --git-ref main
+export MORPHIX_TOOL_DART="$HOME/.local/share/morphix/dart-sdk/bin/dart"
+"$MORPHIX_TOOL_DART" --version
+"$MORPHIX_TOOL_DART" pub global activate --source git https://github.com/pablostefan/morphix --git-path packages/morphix_mcp --git-ref main
+"$MORPHIX_TOOL_DART" pub global run morphix_mcp --help
 ```
 
-O executável é `dart pub global run morphix_mcp`. Se `~/.pub-cache/bin` estiver no `PATH`, também funciona `morphix_mcp`.
+No Windows, use o mesmo fluxo no PowerShell:
 
-Para atualizar, rode o mesmo comando de novo. Depois de atualizar o Dart SDK, reative o pacote se o cliente não conseguir subir o servidor.
+```powershell
+$env:MORPHIX_TOOL_DART = "$env:LOCALAPPDATA\Morphix\dart-sdk\bin\dart.exe"
+& $env:MORPHIX_TOOL_DART --version
+& $env:MORPHIX_TOOL_DART pub global activate --source git https://github.com/pablostefan/morphix --git-path packages/morphix_mcp --git-ref main
+& $env:MORPHIX_TOOL_DART pub global run morphix_mcp --help
+```
 
-Para conferir a instalação, rode `dart pub global run morphix_mcp --help` no terminal: ele imprime as opções e as variáveis de ambiente.
+Para atualizar, repita a ativação pelo mesmo executável. Em todos os arquivos de configuração MCP abaixo, substitua `/caminho/absoluto/para/dart` pelo executável standalone (por exemplo, `/Users/voce/.local/share/morphix/dart-sdk/bin/dart`). Use o caminho literal: clientes MCP não expandem de forma uniforme `$MORPHIX_TOOL_DART` em `command`.
+
+Quando o CLI do Morphix precisar rodar `graph` ou `mocks` com esse SDK e preservar o Dart escolhido pelo Flutter para `flutter`, defina `MORPHIX_TOOL_DART` no ambiente do terminal/IDE para o mesmo caminho absoluto.
 
 ## Token do GitHub
 
@@ -40,14 +54,14 @@ Nunca escreva o token literal em arquivo versionado, como `.mcp.json`, `.cursor/
 
 ## Configuração por cliente
 
-Em todos os exemplos, o servidor é o mesmo: `dart pub global run morphix_mcp`. Ele usa a pasta atual como projeto; quando o cliente não garante o diretório de trabalho, passe `--root` com a pasta do projeto.
+Nos exemplos dos clientes locais, o servidor usa o executável standalone: `/caminho/absoluto/para/dart pub global run morphix_mcp`. Ele usa a pasta atual como projeto; quando o cliente não garante o diretório de trabalho, passe `--root` com a pasta do projeto. O Copilot coding agent usa o SDK instalado no runner pelo workflow de preparo abaixo.
 
 ### Claude Code
 
 Registro pessoal, na pasta do projeto (escopo `local`, padrão, gravado em `~/.claude.json`):
 
 ```bash
-claude mcp add --transport stdio morphix -- dart pub global run morphix_mcp
+claude mcp add --transport stdio morphix -- /caminho/absoluto/para/dart pub global run morphix_mcp
 ```
 
 Para a equipe, use `--scope project`, que grava `.mcp.json` na raiz do projeto:
@@ -56,7 +70,7 @@ Para a equipe, use `--scope project`, que grava `.mcp.json` na raiz do projeto:
 {
   "mcpServers": {
     "morphix": {
-      "command": "dart",
+      "command": "/caminho/absoluto/para/dart",
       "args": ["pub", "global", "run", "morphix_mcp"],
       "env": {
         "GITHUB_TOKEN": "${GITHUB_TOKEN:-}"
@@ -76,7 +90,7 @@ Arquivo `.cursor/mcp.json` no projeto, ou `~/.cursor/mcp.json` para todos os pro
 {
   "mcpServers": {
     "morphix": {
-      "command": "dart",
+      "command": "/caminho/absoluto/para/dart",
       "args": ["pub", "global", "run", "morphix_mcp", "--root", "${workspaceFolder}"],
       "env": {
         "GITHUB_TOKEN": "${env:GITHUB_TOKEN}"
@@ -96,7 +110,7 @@ Arquivo `mcp_config.json`: global em `~/.gemini/config/mcp_config.json`, ou do w
 {
   "mcpServers": {
     "morphix": {
-      "command": "dart",
+      "command": "/caminho/absoluto/para/dart",
       "args": ["pub", "global", "run", "morphix_mcp", "--root", "/caminho/do/projeto"],
       "cwd": "/caminho/do/projeto"
     }
@@ -120,7 +134,7 @@ Arquivo `.vscode/mcp.json` no projeto, no formato `servers` do VS Code. O token 
   "servers": {
     "morphix": {
       "type": "stdio",
-      "command": "dart",
+      "command": "/caminho/absoluto/para/dart",
       "args": ["pub", "global", "run", "morphix_mcp", "--root", "${workspaceFolder}"],
       "env": { "GITHUB_TOKEN": "${input:github-token}" }
     }
@@ -204,8 +218,8 @@ Além das ferramentas:
 O mesmo relatório sai pelo CLI, sem cliente de IA:
 
 ```bash
-dart pub global run morphix_mcp report --pr 12
-dart pub global run morphix_mcp report --pr 12 --out impact-report.md
+"$MORPHIX_TOOL_DART" pub global run morphix_mcp report --pr 12
+"$MORPHIX_TOOL_DART" pub global run morphix_mcp report --pr 12 --out impact-report.md
 ```
 
 Sem `--out`, o Markdown vai para a saída padrão. Em GitHub Actions, por exemplo: `>> "$GITHUB_STEP_SUMMARY"`. Com `--out`, o arquivo é gravado e a confirmação vai para a saída de erro.
@@ -231,7 +245,7 @@ Limites do M1:
 
 ## Solução de problemas
 
-- **O servidor não sobe.** Rode `dart pub global run morphix_mcp --help` no terminal. Se o comando não existir, confira o `PATH` e reinstale com o comando de instalação.
+- **O servidor não sobe.** Execute `/caminho/absoluto/para/dart pub global run morphix_mcp --help` no terminal com o mesmo caminho configurado no cliente. Confira se esse executável é Dart 3.11+ e repita a ativação com ele.
 - **401 ou 403.** Token ausente, expirado ou sem permissão de leitura de pull requests e checks. Confira `GITHUB_TOKEN` no ambiente que o cliente usa.
 - **"Repositório do GitHub não encontrado".** Rode na pasta do projeto com o remote `origin` apontando para o GitHub, ou passe `--root` e `--repo dono/nome`.
 - **Tudo vazio.** O preview da branch não foi publicado, ou a URL dos previews está errada. Confira `--previews-url`, `MORPHIX_PREVIEWS_URL` e `previews.public_url`.

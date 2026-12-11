@@ -770,9 +770,6 @@ export const App: React.FC = () => {
                 onInvalidKnobs={handleInvalidKnobs}
                 onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
                 onEffectiveZoomChange={handleEffectiveZoomChange}
-                onSelectStory={(storyId) =>
-                  setUrlState((prev) => ({ ...prev, storyId }))
-                }
                 onResizeCustomViewport={(width, height) =>
                   setUrlState((prev) => ({
                     ...prev,
@@ -797,9 +794,6 @@ export const App: React.FC = () => {
                 onBrandsDiscovered={handleBrandsDiscovered}
                 onInvalidKnobs={handleInvalidKnobs}
                 onEffectiveZoomChange={handleEffectiveZoomChange}
-                onSelectStory={(storyId) =>
-                  setUrlState((prev) => ({ ...prev, storyId }))
-                }
                 onCompareWithOtherBranch={() =>
                   setUrlState((prev) => ({ ...prev, view: 'compare' }))
                 }
@@ -848,6 +842,9 @@ export const App: React.FC = () => {
               titles={componentTitles}
               onSelectComponent={handleSelectComponent}
               onChangeTab={setInspectorTab}
+              onSelectStory={(storyId) =>
+                setUrlState((prev) => ({ ...prev, storyId }))
+              }
               onKnobChange={handleKnobChange}
               onKnobsReset={handleKnobsReset}
               onClose={() => setInspectorOpen(false)}

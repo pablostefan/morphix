@@ -171,7 +171,7 @@ AiPrompt buildAiPrompt({
       entries.add(_componentFacts(id, c, f, byPath, policy, diffChars));
     }
     final user = const JsonEncoder.withIndent(' ').convert({
-      'pullRequest': ?pr,
+      if (pr != null) 'pullRequest': pr,
       'evidence': explain['evidence'],
       'components': entries,
     });
@@ -227,10 +227,10 @@ Map<String, Object?> _componentFacts(
       if (l is Map && !policy.excludes('${l['file']}'))
         {
           'file': '${l['file']}',
-          'line': ?l['line'],
-          'baseLine': ?l['baseLine'],
+          if (l['line'] != null) 'line': l['line'],
+          if (l['baseLine'] != null) 'baseLine': l['baseLine'],
           'kind': l['kind'],
-          'name': ?l['name'],
+          if (l['name'] != null) 'name': l['name'],
           'before': policy.line('${l['before'] ?? ''}'),
           'after': policy.line('${l['after'] ?? ''}'),
         },
@@ -302,8 +302,8 @@ Map<String, Object?> _componentFacts(
     'confidence': c['confidence'],
     'deterministicHeadline': det['headline'] ?? c['headline'],
     'outcome': det['outcome'],
-    'change': ?det['change'],
-    'maxDiffPercent': ?maxPct,
+    if (det['change'] != null) 'change': det['change'],
+    if (maxPct != null) 'maxDiffPercent': maxPct,
     'evidencePartial': det['partial'],
     'stories': stories,
     'path': det['path'] ?? const [],

@@ -123,7 +123,7 @@ Map<String, Object?> a11yInput({
   required List<double> textScales,
 }) => {
   'schemaVersion': 1,
-  'components': ?components,
+  if (components != null) 'components': components,
   'textScales': textScales,
   'width': a11ySurfaceWidth,
   'height': a11ySurfaceHeight,
