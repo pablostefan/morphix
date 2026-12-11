@@ -87,7 +87,10 @@ class InfoBanner extends StatelessWidget {
       final dart = result.catalogDartContent;
       final banner = result.components.single;
       expect(banner.stories.map((s) => s.id), contains('playground'));
-      expect(dart, contains("title: 'Title'"));
+      expect(
+        dart,
+        contains("title: knobs.text('title', initial: 'Title', label: 'Title')"),
+      );
       expect(dart, contains('color: const Color(0xFF6750A4)'));
       expect(dart, contains('icon: Icons.star'));
       expect(dart, contains("child: Text('Child')"));
