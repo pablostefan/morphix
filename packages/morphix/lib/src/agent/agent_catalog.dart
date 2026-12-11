@@ -238,7 +238,7 @@ AgentJson buildAgentCatalog({
       'tags': component.tags,
       'sourcePaths': component.sourcePaths,
       'previewFiles': component.previewFiles,
-      'import': ?import,
+      if (import != null) 'import': import,
       if (constructor != null) 'constructors': [constructor],
       'stories': [
         for (final story in component.stories)

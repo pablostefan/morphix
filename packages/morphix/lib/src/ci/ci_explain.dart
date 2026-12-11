@@ -323,10 +323,10 @@ class CodeLiteral {
 
   Map<String, Object?> toJson() => {
     'file': file,
-    'line': ?line,
-    'baseLine': ?baseLine,
+    if (line != null) 'line': line,
+    if (baseLine != null) 'baseLine': baseLine,
     'kind': kind,
-    'name': ?name,
+    if (name != null) 'name': name,
     'before': before,
     'after': after,
   };
@@ -1260,8 +1260,8 @@ class ComponentExplanation {
           'file': l.file,
           // Head line; a value that was only removed cites its Base line
           // (the "LEFT" side of a review comment), never as `line`.
-          'line': ?l.line,
-          if (l.line == null) 'baseLine': ?l.baseLine,
+          if (l.line != null) 'line': l.line,
+          if (l.line == null && l.baseLine != null) 'baseLine': l.baseLine,
           'before': l.before,
           'after': l.after,
         },
@@ -1274,11 +1274,11 @@ class ComponentExplanation {
       'outcome': outcome,
       'evidence': evidence,
       'partial': partial,
-      'change': ?change,
+      if (change != null) 'change': change,
       if (visualStatus != null)
         'visual': {
           'status': visualStatus,
-          'maxContentDiffPercent': ?maxPercent,
+          if (maxPercent != null) 'maxContentDiffPercent': maxPercent,
         },
       'stories': [for (final s in stories) s.toJson()],
       'path': path,
@@ -1378,7 +1378,7 @@ class ExplainResult {
           'narrated': a.narrations.length,
           if (a.discarded.isNotEmpty) 'discarded': a.discarded,
           if (a.cut.isNotEmpty) 'cut': a.cut,
-          'hash': ?a.hash,
+          if (a.hash != null) 'hash': a.hash,
           if (a.cached) 'cached': true,
         },
       },
@@ -1658,11 +1658,12 @@ Set<String> _graphFiles(String id, GraphImpact impact, String prefix) {
     for (final s in impact.changed)
       if (s.component == id) s,
     for (final v in impact.components[id]?.via ?? const <String>[])
-      ?(byId[v] ?? byName[v]),
+      if ((byId[v] ?? byName[v]) case final symbol?) symbol,
     for (final g in impact.globals)
       if (g.components.contains(id)) ...[
-        ?(byId[g.id] ?? byName[g.name]),
-        for (final f in g.feeders) ?byName[f],
+        if ((byId[g.id] ?? byName[g.name]) case final symbol?) symbol,
+        for (final f in g.feeders)
+          if (byName[f] case final symbol?) symbol,
       ],
   ];
   final p = prefix.isEmpty || prefix.endsWith('/') ? prefix : '$prefix/';
@@ -1723,7 +1724,7 @@ List<String> _resolveUri(String from, String uri, Set<String> changed) {
     return {
       for (final c in changed)
         if (c == rest || c.endsWith('/$rest')) c,
-      ?local,
+      if (local != null) local,
     }.toList();
   }
   final dir = from.contains('/')
@@ -1810,7 +1811,10 @@ CommentDetails? buildExplainDetails(ExplainResult? result) {
   final aiNote = _aiFooter(result.ai);
   final partial = partialNote == null && aiNote == null
       ? null
-      : [?partialNote, ?aiNote].join('\n\n');
+      : [
+          if (partialNote != null) partialNote,
+          if (aiNote != null) aiNote,
+        ].join('\n\n');
   return CommentDetails(
     block: CommentBlock.explain,
     summary: summary,
@@ -2023,8 +2027,8 @@ String _renderExplain(
     if (n < entries.length)
       '…and ${entries.length - n} more, see '
           '`$explainDirName/$explainFileName` in the preview.',
-    ?tokens,
-    ?partial,
+    if (tokens != null) tokens,
+    if (partial != null) partial,
   ].join('\n\n');
   // Components first: the token notes are dropped before any entry.
   for (var n = entries.length; n > 0; n--) {

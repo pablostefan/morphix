@@ -1,4 +1,6 @@
-// ignore: deprecated_member_use
+// Flutter 3.24 requires APIs deprecated by newer Flutter versions.
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -302,7 +304,7 @@ class _StoryGalleryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
+        color: theme.colorScheme.surfaceContainerLow.withOpacity(0.72),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
@@ -577,9 +579,9 @@ class MorphixInvalidNotice extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 420),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: scheme.errorContainer.withValues(alpha: 0.5),
+        color: scheme.errorContainer.withOpacity(0.5),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: scheme.error.withValues(alpha: 0.5)),
+        border: Border.all(color: scheme.error.withOpacity(0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -600,7 +602,7 @@ class MorphixInvalidNotice extends StatelessWidget {
               'Mostrando a última combinação válida.',
               style: TextStyle(
                 fontSize: 12,
-                color: scheme.onErrorContainer.withValues(alpha: 0.8),
+                color: scheme.onErrorContainer.withOpacity(0.8),
               ),
             ),
           ],

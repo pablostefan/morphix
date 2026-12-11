@@ -114,6 +114,38 @@ graph:
     });
   });
 
+  group('resolveGraphDart', () {
+    test('requires an absolute path for the SDK override', () {
+      expect(
+        () => resolveGraphDart(environment: {'MORPHIX_TOOL_DART': 'dart'}),
+        throwsA(
+          isA<MorphixCiError>()
+              .having((e) => e.code, 'code', MorphixCiCode.graphFailed)
+              .having(
+                (e) => e.detail,
+                'detail',
+                contains('MORPHIX_TOOL_DART is a relative path'),
+              ),
+        ),
+      );
+    });
+
+    test('names the configured SDK if it cannot be run', () {
+      final temp = Directory.systemTemp.createTempSync('morphix_dart_test_');
+      addTearDown(() => temp.deleteSync());
+      final missing = '${temp.path}/missing/dart';
+      expect(
+        () => resolveGraphDart(environment: {'MORPHIX_TOOL_DART': missing}),
+        throwsA(
+          isA<MorphixCiError>()
+              .having((e) => e.code, 'code', MorphixCiCode.graphFailed)
+              .having((e) => e.detail, 'detail', contains(missing))
+              .having((e) => e.detail, 'detail', contains('3.11.0')),
+        ),
+      );
+    });
+  });
+
   group('packageRelativePaths', () {
     test('keeps and rewrites the paths inside the package', () {
       expect(
@@ -147,8 +179,13 @@ graph:
     late String tool;
     late String pkg;
 
-    String key({List<String> globals = const []}) =>
-        graphCacheKey(toolDir: tool, packageRoot: pkg, globals: globals);
+    String key({List<String> globals = const [], String? dartVersion}) =>
+        graphCacheKey(
+          toolDir: tool,
+          packageRoot: pkg,
+          globals: globals,
+          toolDartVersion: dartVersion,
+        );
 
     setUp(() {
       tmp = Directory.systemTemp.createTempSync('morphix_graph_key_');
@@ -176,6 +213,10 @@ graph:
       Directory('$pkg/test').createSync();
       File('$pkg/test/a_test.dart').writeAsStringSync('void main() {}\n');
       expect(key(), before);
+    });
+
+    test('changes with the Dart SDK used by the isolated graph tool', () {
+      expect(key(dartVersion: '3.11.0'), isNot(key(dartVersion: '3.14.0')));
     });
   });
 

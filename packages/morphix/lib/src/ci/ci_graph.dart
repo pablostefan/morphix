@@ -36,6 +36,60 @@ String publishedImpactPath(String headDir) =>
     '$headDir/$graphDirName/$impactFileName';
 
 const _maxCacheFiles = 10;
+const _minGraphDartMinor = 11;
+const _graphDartEnvironment = 'MORPHIX_TOOL_DART';
+
+typedef GraphDart = ({String executable, String version});
+
+/// Selects the SDK for the isolated tool. The app still uses Flutter on PATH.
+GraphDart resolveGraphDart({Map<String, String>? environment}) {
+  final override = (environment ?? Platform.environment)[_graphDartEnvironment];
+  final executable = override == null || override.isEmpty ? 'dart' : override;
+  MorphixCiError unavailable(String reason) => MorphixCiError.of(
+    MorphixCiCode.graphFailed,
+    detail:
+        '$reason Set $_graphDartEnvironment to the absolute path of '
+        'a Dart SDK executable (3.$_minGraphDartMinor.0 or newer, below 4.0).',
+  );
+  if (override != null && override.isNotEmpty && !File(override).isAbsolute) {
+    throw unavailable('$_graphDartEnvironment is a relative path.');
+  }
+
+  final ProcessResult result;
+  try {
+    result = Process.runSync(
+      executable,
+      ['--version'],
+      environment: childProcessEnvironment(null),
+      runInShell: Platform.isWindows,
+    );
+  } on ProcessException {
+    throw unavailable('Could not run "$executable".');
+  }
+  final match = RegExp(
+    r'Dart SDK version: ((\d+)\.(\d+)\.\S+)',
+  ).firstMatch('${result.stdout}\n${result.stderr}');
+  if (result.exitCode != 0 || match == null) {
+    throw unavailable('Could not read the Dart SDK version of "$executable".');
+  }
+  final version = match[1]!;
+  if (match[2] != '3' || int.parse(match[3]!) < _minGraphDartMinor) {
+    throw unavailable('"$executable" reports Dart $version.');
+  }
+  return (executable: executable, version: version);
+}
+
+/// Re-resolve if the tool was last prepared by another Dart SDK.
+bool graphToolNeedsPubGet(String toolDir, GraphDart dart) {
+  final file = File('$toolDir/.dart_tool/package_config.json');
+  if (!file.existsSync()) return true;
+  try {
+    final config = jsonDecode(file.readAsStringSync());
+    return config is! Map || config['generatorVersion'] != dart.version;
+  } on FormatException {
+    return true;
+  }
+}
 
 /// `pubspec.yaml` of the isolated tool package. With [localPath] the tool
 /// comes from a checkout of the Morphix repository; otherwise from git at
@@ -48,7 +102,7 @@ String renderGraphToolPubspec({String? localPath, String ref = 'main'}) {
     ..writeln('version: 0.0.0')
     ..writeln()
     ..writeln('environment:')
-    ..writeln("  sdk: '>=3.11.0 <4.0.0'")
+    ..writeln("  sdk: '>=3.$_minGraphDartMinor.0 <4.0.0'")
     ..writeln()
     ..writeln('dependencies:')
     ..writeln('  morphix_graph:');
@@ -66,10 +120,11 @@ String renderGraphToolPubspec({String? localPath, String ref = 'main'}) {
 
 /// The prepared isolated tool package.
 class GraphTool {
-  const GraphTool(this.dir, {this.localPath});
+  const GraphTool(this.dir, {required this.dart, this.localPath});
 
   /// Absolute folder with the tool `pubspec.yaml`.
   final String dir;
+  final GraphDart dart;
 
   /// Checkout of `morphix_graph` the tool depends on by path, or null when
   /// it comes from git.
@@ -82,6 +137,7 @@ Future<GraphTool> prepareGraphTool({
   required String rootDir,
   String? ref,
 }) async {
+  final dart = resolveGraphDart();
   final dir = Directory('$rootDir/$graphToolRelativePath').absolute;
   String? localPath;
   final morphixRoot = resolveMorphixPackageRoot();
@@ -99,17 +155,15 @@ Future<GraphTool> prepareGraphTool({
   final changed = !file.existsSync() || file.readAsStringSync() != pubspec;
   dir.createSync(recursive: true);
   if (changed) file.writeAsStringSync(pubspec);
-  if (changed ||
-      !File('${dir.path}/.dart_tool/package_config.json').existsSync()) {
-    requireCommand('dart', why: 'needed by the impact graph');
+  if (changed || graphToolNeedsPubGet(dir.path, dart)) {
     await runStreaming(
-      'dart',
+      dart.executable,
       ['pub', 'get'],
       workingDirectory: dir.path,
       failCode: MorphixCiCode.graphFailed,
     );
   }
-  return GraphTool(dir.path, localPath: localPath);
+  return GraphTool(dir.path, dart: dart, localPath: localPath);
 }
 
 /// Builds the structural graph of the package at [packageRoot] into
@@ -141,6 +195,7 @@ Future<void> buildStructuralGraph(
     packageRoot: root,
     globals: globals,
     toolSourcesDir: tool.localPath,
+    toolDartVersion: tool.dart.version,
   );
   final cacheDir = Directory('${tool.dir}/cache');
   final cached = File('${cacheDir.path}/$key.json');
@@ -161,7 +216,7 @@ Future<void> buildStructuralGraph(
   }
 
   await runStreaming(
-    'dart',
+    tool.dart.executable,
     [
       'run',
       'morphix_graph:morphix_graph',
@@ -203,6 +258,7 @@ String graphCacheKey({
   required String packageRoot,
   required List<String> globals,
   String? toolSourcesDir,
+  String? toolDartVersion,
 }) {
   final hash = _Fnv64();
   void addFile(String path, String label) {
@@ -212,7 +268,7 @@ String graphCacheKey({
       ..addBytes(f.existsSync() ? f.readAsBytesSync() : const []);
   }
 
-  hash.addString('dart:${Platform.version}');
+  hash.addString('dart:${toolDartVersion ?? Platform.version}');
   addFile('$toolDir/pubspec.yaml', 'tool/pubspec.yaml');
   addFile('$toolDir/pubspec.lock', 'tool/pubspec.lock');
   addFile('$packageRoot/pubspec.lock', 'package/pubspec.lock');
@@ -279,7 +335,7 @@ Future<GraphImpact> computeGraphImpact(
   }
   try {
     await runStreaming(
-      'dart',
+      tool.dart.executable,
       [
         'run',
         'morphix_graph:morphix_graph',

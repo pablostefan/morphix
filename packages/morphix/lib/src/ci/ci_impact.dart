@@ -240,7 +240,7 @@ String _renderImpact(
     }
     return [
       ...l,
-      ?changed,
+      if (changed != null) changed,
       ...rendered,
       if (n < total) _impactTail(total - n),
     ].join('\n\n');
@@ -312,7 +312,10 @@ String? buildImpactMermaid(
       if (e.value.role == ImpactRoles.changed) e.key,
   ]..sort();
   for (final id in changedIds) {
-    add('c:$id', titles[id] ?? id, ['source', ?visualClass(id)]);
+    add('c:$id', titles[id] ?? id, [
+      'source',
+      if (visualClass(id) case final visual?) visual,
+    ]);
   }
   final causes = {
     for (final d in dependents) ...d.value.via,
@@ -336,7 +339,9 @@ String? buildImpactMermaid(
     );
   }
   for (final e in dependents.where((e) => !pixels(e))) {
-    add('c:${e.key}', titles[e.key] ?? e.key, [?visualClass(e.key)]);
+    add('c:${e.key}', titles[e.key] ?? e.key, [
+      if (visualClass(e.key) case final visual?) visual,
+    ]);
   }
 
   var keys = nodes.keys.toList();

@@ -319,7 +319,7 @@ void main() {
       axes: axes,
       aiSummary: slots ? buildAiSummary(explain) : '',
       readingColumn: slots ? buildReadingColumn(explain) : null,
-      details: [?buildExplainDetails(explain)],
+      details: [if (buildExplainDetails(explain) case final details?) details],
     );
 
     test('withAi(null) is the deterministic result', () {

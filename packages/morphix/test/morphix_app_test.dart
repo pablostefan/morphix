@@ -1,4 +1,6 @@
-// ignore: deprecated_member_use
+// Flutter 3.24 requires APIs deprecated by newer Flutter versions.
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/morphix.dart';
@@ -250,7 +252,7 @@ void main() {
               id: 'default',
               name: 'Default',
               builder: (context) => Text(
-                'primary=${Theme.of(context).colorScheme.primary.toARGB32()}',
+                'primary=${Theme.of(context).colorScheme.primary.value}',
               ),
             ),
           ],
@@ -270,9 +272,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final corePrimary = presets[0].lightTheme.colorScheme.primary.toARGB32();
+      final corePrimary = presets[0].lightTheme.colorScheme.primary.value;
       final emeraldPrimary = presets[1].lightTheme.colorScheme.primary
-          .toARGB32();
+          .value;
 
       expect(find.text('primary=$corePrimary'), findsOneWidget);
       await tester.tap(find.byKey(const Key('morphix-brand-selector')));

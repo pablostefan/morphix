@@ -122,8 +122,9 @@ void main() {
     test(
       'pages get a viewport, the unnamed harness and the manifest fields',
       () {
-        File('${tempDir.path}/lib/src/login.dart')
-            .writeAsStringSync(_pageSource);
+        File(
+          '${tempDir.path}/lib/src/login.dart',
+        ).writeAsStringSync(_pageSource);
         final result = run();
         final page = result.components.single;
         expect(page.kind, 'page');
@@ -232,7 +233,9 @@ Widget otherHarness(BuildContext context, Widget child) => child;
 import 'package:flutter/material.dart';
 import 'package:morphix/morphix.dart';
 
-abstract class CartApi {}
+abstract class CartApi {
+  Future<int> count();
+}
 
 /// Carrinho.
 @MorphixPage(provides: ['CartApi'])
@@ -318,5 +321,48 @@ class PlainPage extends StatelessWidget {
       expect(request.types, ['CartApi']);
       expect(request.package.name, 'app');
     });
+
+    test(
+      'materializes fakes through the isolated Dart tool',
+      () {
+        final root = tempDir.path;
+        final morphixRoot = Directory.current.absolute.path;
+        File('$root/pubspec.yaml').writeAsStringSync('''
+name: app
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  morphix:
+    path: ${jsonEncode(morphixRoot)}
+''');
+        final pub = Process.runSync(
+          'flutter',
+          ['pub', 'get', '--offline'],
+          workingDirectory: root,
+          runInShell: Platform.isWindows,
+        );
+        expect(pub.exitCode, 0, reason: '${pub.stdout}\n${pub.stderr}');
+
+        final generate = Process.runSync(
+          'dart',
+          ['run', 'morphix', 'generate'],
+          workingDirectory: root,
+          runInShell: Platform.isWindows,
+        );
+        expect(
+          generate.exitCode,
+          0,
+          reason: '${generate.stdout}\n${generate.stderr}',
+        );
+        final fakes = File(
+          '$root/.dart_tool/morphix/catalog/lib/morphix_mocks.g.dart',
+        ).readAsStringSync();
+        expect(fakes, contains('class MorphixFakeCartApi implements CartApi'));
+        expect(fakes, contains('Future<int> count()'));
+      },
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
   });
 }

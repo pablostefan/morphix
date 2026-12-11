@@ -64,7 +64,7 @@ class DsToken {
     'category': category,
     'value': valueText,
     'file': file,
-    'line': ?line,
+    if (line != null) 'line': line,
   };
 }
 
@@ -1014,7 +1014,7 @@ class TokenFinding {
       'nearest': {
         'ref': nearest!.ref,
         'value': nearest!.valueText,
-        'distance': ?distance,
+        if (distance != null) 'distance': distance,
       },
     'components': components,
     'message': message,

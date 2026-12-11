@@ -73,7 +73,7 @@ class AiExplainResult {
     'narrated': narrations.length,
     if (discarded.isNotEmpty) 'discarded': discarded,
     if (cut.isNotEmpty) 'cut': cut,
-    'hash': ?hash,
+    if (hash != null) 'hash': hash,
     if (cached) 'cached': true,
   };
 }

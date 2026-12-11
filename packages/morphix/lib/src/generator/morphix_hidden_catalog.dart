@@ -729,8 +729,8 @@ bool _flag(SemanticsData data, String name) {
       'image' => 'isImage',
       'slider' => 'isSlider',
       'selected' => 'isSelected',
-      'checked' => 'hasCheckedState',
-      'toggled' => 'hasToggledState',
+      'checked' => 'isChecked',
+      'toggled' => 'isToggled',
       _ => name,
     };
     return listed != null && listed.split(',').map((e) => e.trim()).contains(key);

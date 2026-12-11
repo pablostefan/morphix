@@ -1083,6 +1083,9 @@ class CiRunner {
       cross: cross,
       mermaid: impactMermaidEnabled(config.graph.commentMermaid, ctx.provider),
     );
+    final explainDetails = buildExplainDetails(explain);
+    final fuzzDetails = buildFuzzDetails(fuzz?.result, titles: titles);
+    final a11yDetails = buildA11yDetails(a11y?.comparison, titles: titles);
     final comment = buildPrComment(
       ctx: ctx,
       config: config,
@@ -1097,10 +1100,10 @@ class CiRunner {
       aiSummary: buildAiSummary(explain),
       readingColumn: buildReadingColumn(explain),
       details: [
-        ?impactDetails,
-        ?buildExplainDetails(explain),
-        ?buildFuzzDetails(fuzz?.result, titles: titles),
-        ?buildA11yDetails(a11y?.comparison, titles: titles),
+        if (impactDetails != null) impactDetails,
+        if (explainDetails != null) explainDetails,
+        if (fuzzDetails != null) fuzzDetails,
+        if (a11yDetails != null) a11yDetails,
       ],
     );
     _writeOutputs(comment, verdict, report, review, explain);
