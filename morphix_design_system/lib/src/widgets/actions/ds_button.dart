@@ -68,7 +68,7 @@ class DsButton extends StatelessWidget {
           vertical: DsSpacing.md,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(18),
           side: borderSide ?? BorderSide.none,
         ),
         textStyle: const TextStyle(
