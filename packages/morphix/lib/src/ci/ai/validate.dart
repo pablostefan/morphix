@@ -35,8 +35,8 @@ class AiCause {
 
   Map<String, Object?> toJson() => {
     'file': file,
-    'line': ?line,
-    'baseLine': ?baseLine,
+    if (line != null) 'line': line,
+    if (baseLine != null) 'baseLine': baseLine,
     'before': before,
     'after': after,
   };

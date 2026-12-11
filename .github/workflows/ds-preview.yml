@@ -21,6 +21,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  flutter-minimum:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled' && github.event.action != 'unlabeled')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.11.4'
+      - name: Save isolated Dart for Morphix tools
+        run: echo "MORPHIX_TOOL_DART=$(command -v dart)" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+      - name: Analyze minimum supported Flutter
+        working-directory: packages/morphix
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test test/morphix_ci_graph_test.dart test/morphix_hidden_catalog_test.dart
+          flutter test test/morphix_page_test.dart --plain-name 'materializes fakes through the isolated Dart tool'
+
   # Tests of this repository (the Morphix SDK, the example design system,
   # the Studio and the diff runner). Teams using Morphix keep their own.
   checks:

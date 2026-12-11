@@ -102,9 +102,9 @@ class TriageReason {
     'code': code,
     'effect': effect,
     'text': text,
-    'story': ?story,
-    'file': ?file,
-    'line': ?line,
+    if (story != null) 'story': story,
+    if (file != null) 'file': file,
+    if (line != null) 'line': line,
   };
 }
 

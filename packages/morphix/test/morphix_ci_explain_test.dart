@@ -484,11 +484,17 @@ rename to lib/d.dart
       expect(buildExplainDetails(null), isNull);
       expect(buildExplainDetails(empty), isNull);
       expect(
-        comment(details: [?buildExplainDetails(null)]),
+        comment(
+          details: [if (buildExplainDetails(null) case final details?) details],
+        ),
         comment(details: const []),
       );
       expect(
-        comment(details: [?buildExplainDetails(empty)]),
+        comment(
+          details: [
+            if (buildExplainDetails(empty) case final details?) details,
+          ],
+        ),
         comment(details: const []),
       );
       // Not vacuous: the block changes the comment when it is on.
