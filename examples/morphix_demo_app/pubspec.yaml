@@ -1,0 +1,30 @@
+name: morphix_demo_app
+description: Isolated proof of concept for deterministic screen and flow review.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  morphix_design_system:
+    path: ../../morphix_design_system
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/Roboto-Regular.ttf
+  fonts:
+    # CanvasKit downloads a default Roboto font unless the manifest declares
+    # a local family with this name. Keep fallback typography offline, too.
+    - family: Roboto
+      fonts:
+        - asset: assets/Roboto-Regular.ttf

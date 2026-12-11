@@ -86,6 +86,11 @@ jobs:
           dart analyze
           dart format --output=none --set-exit-if-changed .
           dart test
+      - name: Test agent catalog and compare CLI with MCP
+        shell: bash
+        run: |
+          (cd packages/morphix_catalog && dart pub get && dart analyze && dart test)
+          bash tools/ci/check-agent-catalog.sh
       - name: Lint and test (Studio, visual diff)
         shell: bash
         run: |

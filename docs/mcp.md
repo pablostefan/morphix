@@ -244,3 +244,7 @@ Consultadas em 08/12/2026:
 - Cursor, MCP: https://cursor.com/docs/context/mcp. Redirecionada em 08/12/2026 para a página abaixo (Grok Build), que foi o que se leu.
 - Grok Build: https://docs.grok.com/build/agents-window/mcp. Confirmou `.cursor/mcp.json` e `~/.cursor/mcp.json`, o formato `mcpServers` com `command`, `args`, `env`, a interpolação `${env:NOME}`, `${workspaceFolder}` e `${userHome}`, e que `envFile` é só para stdio.
 - Antigravity, MCP: https://antigravity.google/docs/mcp. Confirmou os caminhos de `mcp_config.json`, o formato `mcpServers` com `command`, `args`, `env`, `cwd`, os caminhos de menu, `/mcp` e `agy mcp add`. Não confirmou a expansão de variáveis em `env`.
+
+## Catálogo local para agentes
+
+Gere o snapshot com `dart run morphix catalog build --json`. Inicie o servidor com `--local-catalog --root <projeto>` para expor as duas consultas offline ou use `--catalog` para adicioná-las às seis ferramentas de PR. Veja [catálogo](agent-catalog.md) e [uso pelos agentes](agent-tools.md).

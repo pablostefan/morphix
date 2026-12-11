@@ -10,9 +10,13 @@ environment:
   flutter: ">=3.24.0"
 
 dependencies:
+  morphix_catalog:
+    path: ../morphix_catalog
   flutter:
     sdk: flutter
   web: ^1.1.0
+  crypto: ^3.0.6
+  path: ^1.9.0
   morphix_annotations:
     path: ../morphix_annotations
 
