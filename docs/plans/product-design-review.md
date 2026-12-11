@@ -48,7 +48,11 @@ O Studio já oferece comparação visual e o pipeline publica prévias; os desti
 
 - Implementado: rótulos **Antes** e **Depois** nos painéis e modos da comparação interativa, com traduções e nomes acessíveis; branch e SHA permanecem visíveis com menor destaque. A comparação por pixels ainda usa Base e Head.
 - Verificação: testes do Studio (104 testes) e build passaram.
-- Pendente: reorganizar descrição, cenários e propriedades; melhorar a apresentação das telas; validar a experiência com Produto e Design; definir e implementar a aprovação visual compartilhada. A melhoria inicial não implementa nem valida esse fluxo de aprovação.
+- Pendente: melhorar a apresentação das telas; validar a experiência com Produto e Design; definir e implementar a aprovação visual compartilhada. A melhoria inicial não implementa nem valida esse fluxo de aprovação.
+- Implementado localmente: descrição e seleção de variações e exemplos na aba Propriedades, liberando espaço para a comparação. Variações geradas expõem propriedades editáveis com seus próprios valores iniciais; exemplos personalizados mantêm apenas os controles que disponibilizam.
+- Direção acordada: apresentar primeiro o componente, suas **variações e estados** e as **propriedades** disponíveis. Ao selecionar uma variação, iniciar a prévia e os controles com os valores correspondentes; permitir editar e restaurar esses valores sem exigir que a pessoa encontre o Playground. Manter a comparação Antes × Depois coerente com os controles de cada versão.
+- Stories continuam como conceito interno. Na interface, tratar exemplos personalizados, como texto longo, como **exemplos** ou **cenários**, sem sugerir que todos são variações do componente. Quando um exemplo não permitir editar uma propriedade, explicar a limitação e não mostrar um controle que não funcione.
+- Pendente: validar o fluxo com Produto e Design, incluindo casos com versões diferentes na comparação e acessibilidade por teclado e leitor de tela.
 
 ## Etapas propostas
 

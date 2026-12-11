@@ -54,7 +54,6 @@ interface CompareStageProps {
   ) => void;
   onToggleBlink: () => void;
   onEffectiveZoomChange: (zoom: number) => void;
-  onSelectStory: (storyId: string) => void;
   onResizeCustomViewport: (width: number, height: number) => void;
   onCopyText: (text: string, label: string) => void;
   onRetryFrames: () => void;
@@ -73,13 +72,6 @@ function StatusPill({ info }: { info: FrameLoadInfo }) {
     return <span className="status-pill timeout">● {t('No response')}</span>;
   }
   return <span className="status-pill loading">● {t('Loading')}</span>;
-}
-
-function formatDiffBadge(value: number): string {
-  if (!Number.isFinite(value) || value === 0) return '0%';
-  if (value >= 10) return `${value.toFixed(0)}%`;
-  if (value >= 1) return `${value.toFixed(1)}%`;
-  return `${value.toFixed(2)}%`;
 }
 
 function formatMetricPercent(value: number): string {
@@ -116,7 +108,6 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   onBrandsDiscovered,
   onToggleBlink,
   onEffectiveZoomChange,
-  onSelectStory,
   onResizeCustomViewport,
   onCopyText,
   onRetryFrames,
@@ -346,71 +337,6 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   return (
     <div className="stage-canvas-area">
       {draggingKind && <div className="drag-shield" />}
-
-      <div className="stage-context-bar">
-        <div className="stage-context-left">
-          <span className="stage-comp-title">{component.title}</span>
-          {component.description && (
-            <span className="stage-comp-desc">{component.description}</span>
-          )}
-        </div>
-
-        {component.stories.length > 0 && (
-          <div className="story-chips-inline" role="tablist" aria-label={t('Stories')}>
-            {component.stories.map((story) => {
-              const active = story.id === effectiveStoryId;
-              const chipDiff = componentDiff?.stories?.[story.id];
-              const chipVariant = chipDiff?.variants?.[urlState.stageTheme];
-              const chipPrimaryPct =
-                chipVariant?.contentDiffPercent ??
-                chipDiff?.contentDiffPercent ??
-                chipVariant?.diffPercent ??
-                chipDiff?.diffPercent ??
-                0;
-              const chipViewportPct =
-                chipVariant?.diffPercent ?? chipDiff?.diffPercent ?? 0;
-              const showChipDiff =
-                (chipVariant?.status ?? chipDiff?.status) === 'changed' &&
-                chipPrimaryPct > 0;
-              return (
-                <button
-                  key={story.id}
-                  id={`story-chip-${story.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={`story-chip-btn ${active ? 'active' : ''}`}
-                  title={
-                    showChipDiff && chipDiff?.contentDiffPercent !== undefined
-                      ? t('Component: {c}% · Screen: {s}%', { c: chipPrimaryPct.toFixed(1), s: chipViewportPct.toFixed(2) })
-                      : undefined
-                  }
-                  onClick={() => onSelectStory(story.id)}
-                >
-                  <span>{story.name}</span>
-                  {showChipDiff && (
-                    <span className="story-diff-chip-pct">
-                      {formatDiffBadge(chipPrimaryPct)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-            {component.stories.length > 1 && (
-              <button
-                id="story-chip-__all__"
-                type="button"
-                role="tab"
-                aria-selected={effectiveStoryId === ALL_STORIES_ID}
-                className={`story-chip-btn ${effectiveStoryId === ALL_STORIES_ID ? 'active' : ''}`}
-                onClick={() => onSelectStory(ALL_STORIES_ID)}
-              >
-                All ({component.stories.length})
-              </button>
-            )}
-          </div>
-        )}
-      </div>
 
       {isSplitGridMode ? (
         <div className={`panes-grid ${urlState.mode}`}>
@@ -939,8 +865,8 @@ export const CompareStage: React.FC<CompareStageProps> = ({
 
                   {urlState.mode === 'curtain' && (
                     <>
-                      <span className="overlay-corner-tag base">BASE</span>
-                      <span className="overlay-corner-tag head">HEAD</span>
+                      <span className="overlay-corner-tag base">{t('Before')}</span>
+                      <span className="overlay-corner-tag head">{t('After')}</span>
                       <div
                         className="curtain-divider"
                         style={{ left: `${curtainPercent}%` }}
@@ -966,8 +892,8 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       }
                     >
                       {blinkShowHead
-                        ? `HEAD · ${urlState.headBranch}`
-                        : `BASE · ${urlState.baseBranch}`}
+                        ? `${t('After')} · ${urlState.headBranch}`
+                        : `${t('Before')} · ${urlState.baseBranch}`}
                     </span>
                   )}
                 </div>

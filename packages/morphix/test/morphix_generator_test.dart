@@ -94,24 +94,14 @@ void main() {
       expect(
         dart,
         contains(
-          "_m0.DsButton(label: 'Continuar', onPressed: () {}, "
-          'variant: _m0.DsButtonVariant.secondary)',
+          "knobs.options<_m0.DsButtonVariant>('variant', initial: "
+          "_m0.DsButtonVariant.secondary, options: _m0.DsButtonVariant.values",
         ),
-      );
-      expect(
-        dart,
-        contains(
-          "_m0.DsButton(label: 'Continuar', onPressed: () {}, isLoading: true)",
-        ),
-      );
-      expect(
-        dart,
-        contains("_m0.DsButton(label: 'Continuar', onPressed: null)"),
       );
       expect(dart, contains("knobs.text('label', initial: 'Continuar'"));
       expect(dart, contains('knobs.options<_m0.DsButtonVariant>'));
-      expect(dart, contains("knobs.boolean('isLoading', initial: false"));
       expect(dart, contains("knobs.boolean('onPressed', initial: true"));
+      expect(dart, contains("knobs.boolean('isLoading', initial: true"));
       expect(dart, isNot(contains('key:')));
 
       final manifest =
@@ -185,6 +175,41 @@ Widget dsButtonCustomKnobs(BuildContext context, MorphixKnobs knobs) =>
           'knobsBuilder: (context, knobs) => _m0.dsButtonCustomKnobs(context, knobs)',
         ),
       );
+      expect(button.stories[6].kind, 'example');
+      expect(button.stories.first.kind, 'variant');
+      expect(button.stories.last.kind, 'playground');
+    });
+
+    test('keeps configured callbacks as the initial generated variant value',
+        () {
+      File('${tempDir.path}/lib/src/widgets/callback_button.dart')
+          .writeAsStringSync('''
+@Morphix()
+class CallbackButton extends StatelessWidget {
+  const CallbackButton({this.onPressed = configuredCallback});
+  final VoidCallback? onPressed;
+}
+
+void configuredCallback() {}
+''');
+
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      expect(
+        result.catalogDartContent,
+        contains("knobs.boolean('onPressed', initial: true"),
+      );
+      expect(
+        result.catalogDartContent,
+        contains('? configuredCallback : null'),
+      );
+      expect(
+        result.catalogDartContent,
+        contains("knobs.boolean('onPressed', initial: false"),
+      );
+      expect(result.catalogDartContent, contains('? () {} : null'));
     });
 
     test('respects auto: false, playground: false and overrides', () {
@@ -282,7 +307,7 @@ class Chip2 extends StatelessWidget {
       expect(
         dart,
         contains(
-          "_m0.Chip2('Text', count: 0, size: _m0.Size.large, onChanged: (_) {})",
+          "knobs.options<_m0.Size>('size', initial: _m0.Size.large",
         ),
       );
       expect(dart, contains("knobs.number('count', initial: (0).toDouble()"));
@@ -471,7 +496,15 @@ class DsChip extends StatelessWidget {
       expect(stories['disabled']!['args'], containsPair('onPressed', null));
       expect(stories['disabled']!['args'], isNot(contains('note')));
       expect(stories['playground']!, isNot(contains('args')));
-      expect(stories['disabled']!.keys, ['id', 'name', 'defaultDark', 'args']);
+      expect(stories['disabled']!.keys, [
+        'id',
+        'name',
+        'defaultDark',
+        'kind',
+        'args',
+      ]);
+      expect(stories['secondary']!['kind'], 'variant');
+      expect(stories['playground']!['kind'], 'playground');
     });
 
     test('omits args from @Story stories', () {

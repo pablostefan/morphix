@@ -200,6 +200,7 @@ class GeneratedStory {
     this.knobsBuilderExpression,
     this.args = const {},
     this.scenario,
+    this.kind = 'example',
   });
 
   final String id;
@@ -209,6 +210,9 @@ class GeneratedStory {
   /// `ok`, `empty`, `error` or `loading` for the stories generated from the
   /// `provides` of a page; null for the others.
   final String? scenario;
+
+  /// Story source classification for the schema v1 manifest.
+  final String kind;
 
   /// Literal scalar arguments of the story, for the manifest (Figma variant,
   /// AI props).
@@ -344,9 +348,9 @@ String slugifyIdentifier(String input, {String fallback = 'default'}) {
 /// `DsButton` -> `ds_button`.
 String componentIdFromClassName(String className) {
   final snake = className.trim().replaceAllMapped(
-    RegExp(r'([a-z0-9])([A-Z])'),
-    (m) => '${m.group(1)}_${m.group(2)}',
-  );
+        RegExp(r'([a-z0-9])([A-Z])'),
+        (m) => '${m.group(1)}_${m.group(2)}',
+      );
   return slugifyIdentifier(snake, fallback: 'component');
 }
 
@@ -356,10 +360,8 @@ String humanizeIdentifier(String input) {
     RegExp(r'([a-z0-9])([A-Z])'),
     (m) => '${m.group(1)}_${m.group(2)}',
   );
-  final parts = snake
-      .split(RegExp(r'[_\s-]+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
+  final parts =
+      snake.split(RegExp(r'[_\s-]+')).where((p) => p.isNotEmpty).toList();
   if (parts.isEmpty) {
     return 'Component';
   }
@@ -563,8 +565,7 @@ MorphixGenerationResult runMorphixGenerator({
     if (includeSourceDigests) {
       sourceDigests[path] = sha256.convert(utf8.encode(content)).toString();
     }
-    final mentionsMorphix =
-        content.contains('@Morphix') ||
+    final mentionsMorphix = content.contains('@Morphix') ||
         content.contains('@Story') ||
         content.contains('@MorphixTheme') ||
         content.contains('@MorphixHarness') ||
@@ -676,9 +677,9 @@ MorphixGenerationResult runMorphixGenerator({
 
   final enumFiles = <String, MorphixSourceFile>{};
   MorphixSourceFile enumFile(String enumName) => enumFiles.putIfAbsent(
-    enumName,
-    () => sourceFileFor(enums[enumName]!.path),
-  );
+        enumName,
+        () => sourceFileFor(enums[enumName]!.path),
+      );
 
   final build = _buildComponents(
     classes: classes,
@@ -752,9 +753,8 @@ MorphixConstructorParam? _classifyParam(
   }
   final rawType = (type ?? '').trim();
   final isNullable = rawType.endsWith('?');
-  final base = isNullable
-      ? rawType.substring(0, rawType.length - 1).trim()
-      : rawType;
+  final base =
+      isNullable ? rawType.substring(0, rawType.length - 1).trim() : rawType;
 
   MorphixParamKind kind;
   String? enumName;
@@ -870,10 +870,10 @@ _BuildOutput _buildComponents({
       throw MorphixGeneratorException(
         h.name == null
             ? 'Ha mais de um @MorphixHarness sem name '
-                  '(${existing.file.repoPath} e ${h.file.repoPath}). Dê um name '
-                  'a um deles e use harness: na pagina.'
+                '(${existing.file.repoPath} e ${h.file.repoPath}). Dê um name '
+                'a um deles e use harness: na pagina.'
             : 'O harness "${h.name}" esta declarado duas vezes '
-                  '(${existing.file.repoPath} e ${h.file.repoPath}).',
+                '(${existing.file.repoPath} e ${h.file.repoPath}).',
       );
     }
     harnessByName[h.name] = h;
@@ -965,8 +965,10 @@ _BuildOutput _buildComponents({
               name: _scenarioLabels[scenario]!,
               defaultDark: base.defaultDark,
               builderExpression: base.builderExpression,
+              knobsBuilderExpression: base.knobsBuilderExpression,
               args: base.args,
               scenario: scenario,
+              kind: 'variant',
             ),
             'cenario dos mocks',
           );
@@ -974,9 +976,8 @@ _BuildOutput _buildComponents({
       }
     }
 
-    final classStories = stories
-        .where((s) => s.componentClass == c.className)
-        .toList();
+    final classStories =
+        stories.where((s) => s.componentClass == c.className).toList();
     for (final s in classStories) {
       final alias = aliases[s.file.importUri]!;
       final name = (s.name != null && s.name!.trim().isNotEmpty)
@@ -988,6 +989,7 @@ _BuildOutput _buildComponents({
           id: slugifyIdentifier(name),
           name: name,
           defaultDark: s.defaultDark,
+          kind: 'example',
           builderExpression: switch (s.callKind) {
             MorphixStoryCallKind.noArgs => '$call()',
             MorphixStoryCallKind.withContext => '$call(context)',
@@ -1029,13 +1031,12 @@ _BuildOutput _buildComponents({
         category: (ann.category != null && ann.category!.trim().isNotEmpty)
             ? ann.category!.trim()
             : _categoryFromPath(c.file.repoPath),
-        tags:
-            (ann.tags
-                .map((t) => t.trim())
-                .where((t) => t.isNotEmpty)
-                .toSet()
-                .toList()
-              ..sort()),
+        tags: (ann.tags
+            .map((t) => t.trim())
+            .where((t) => t.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort()),
         sourcePaths: <String>[c.file.repoPath],
         previewFiles: previewFiles,
         stories: generated,
@@ -1235,17 +1236,20 @@ String? _baseValue(
   }
   switch (p.kind) {
     case MorphixParamKind.callback0:
-      return '() {}';
+      return p.defaultValue ?? '() {}';
     case MorphixParamKind.callback1:
-      return '(_) {}';
+      return p.defaultValue ?? '(_) {}';
     default:
       break;
+  }
+  if (p.defaultValue != null) {
+    return p.defaultValue;
   }
   if (!p.isRequired) {
     if (p.isNamed) {
       return null;
     }
-    return p.defaultValue ?? 'null';
+    return 'null';
   }
   if (p.isNullable) {
     return 'null';
@@ -1323,12 +1327,24 @@ List<GeneratedStory> _autoStories(
       final value = _scalarArg(p, expr);
       if (!identical(value, _omitArg)) args[p.name] = value;
     }
+    final editable = _playgroundStory(
+      c,
+      classAlias,
+      qualifiedEnum,
+      enums,
+      id: slugifyIdentifier(name),
+      name: name,
+      initialValues: values,
+    );
     return GeneratedStory(
       id: slugifyIdentifier(name),
       name: name,
       defaultDark: dark,
-      builderExpression: _constructorCall(c, classAlias, values),
+      builderExpression:
+          editable == null ? _constructorCall(c, classAlias, values) : null,
+      knobsBuilderExpression: editable?.knobsBuilderExpression,
       args: args,
+      kind: 'variant',
     );
   }
 
@@ -1428,66 +1444,64 @@ GeneratedStory? _playgroundStory(
   DiscoveredMorphixClass c,
   String classAlias,
   String Function(String) qualifiedEnum,
-  Map<String, _EnumInfo> enums,
-) {
+  Map<String, _EnumInfo> enums, {
+  String id = 'playground',
+  String name = 'Playground',
+  Map<String, String?> initialValues = const {},
+}) {
   final values = <String, String?>{};
   var knobCount = 0;
   for (final p in c.params) {
-    final arg = c.annotation.args[p.name];
+    final initial = p.kind == MorphixParamKind.key
+        ? null
+        : initialValues.containsKey(p.name)
+            ? initialValues[p.name]
+            : _baseValue(p, c, qualifiedEnum, enums);
     final label = _dartString(humanizeIdentifier(p.name));
     final id = _dartString(p.name);
     String? knob;
+    if (initial?.startsWith(morphixMockMarkerStart) ?? false) {
+      values[p.name] = initial;
+      continue;
+    }
     switch (p.kind) {
       case MorphixParamKind.string:
-        final initial =
-            arg ??
-            p.defaultValue ??
-            (p.isRequired && !p.isNullable
-                ? _dartString(humanizeIdentifier(p.name))
-                : null);
         if (initial != null && initial.trim() != 'null') {
           knob = 'knobs.text($id, initial: $initial, label: $label)';
         }
       case MorphixParamKind.boolean:
-        if (!p.isNullable || arg != null || p.defaultValue != null) {
-          final initial = arg ?? p.defaultValue ?? 'false';
+        if (initial != null && initial.trim() != 'null') {
           knob = 'knobs.boolean($id, initial: $initial, label: $label)';
         }
       case MorphixParamKind.integer:
       case MorphixParamKind.decimal:
-        final initial = arg ?? p.defaultValue ?? (p.isNullable ? null : '0');
         if (initial != null && initial.trim() != 'null') {
           final literal = _numericLiteral(initial) ?? 0;
-          final isFraction =
-              p.kind == MorphixParamKind.decimal &&
+          final isFraction = p.kind == MorphixParamKind.decimal &&
               literal.abs() <= 1 &&
               literal != literal.roundToDouble();
           final max = isFraction ? 1 : (literal > 100 ? literal * 2 : 100);
           final min = literal < 0 ? literal * 2 : 0;
           final step = isFraction ? ', step: 0.01' : '';
-          final call =
-              'knobs.number($id, initial: ($initial).toDouble(), '
+          final call = 'knobs.number($id, initial: ($initial).toDouble(), '
               'min: $min, max: $max$step, label: $label)';
           knob = p.kind == MorphixParamKind.integer ? '$call.round()' : call;
         }
       case MorphixParamKind.enumeration:
         final q = qualifiedEnum(p.enumName!);
-        final initial =
-            arg ??
-            p.defaultValue ??
-            (p.isNullable ? null : '$q.${enums[p.enumName!]!.values.first}');
         if (initial != null && initial.trim() != 'null') {
-          knob =
-              'knobs.options<$q>($id, initial: $initial, '
+          knob = 'knobs.options<$q>($id, initial: $initial, '
               'options: $q.values, label: $label)';
         }
       case MorphixParamKind.callback0:
       case MorphixParamKind.callback1:
-        final fn = p.kind == MorphixParamKind.callback0 ? '() {}' : '(_) {}';
+        final fn = initial == null || initial.trim() == 'null'
+            ? (p.kind == MorphixParamKind.callback0 ? '() {}' : '(_) {}')
+            : initial;
         if (p.isNullable) {
           final enabledLabel = _dartString('Habilitado (${p.name})');
-          knob =
-              '(knobs.boolean($id, initial: true, label: $enabledLabel) '
+          final enabled = initial != 'null';
+          knob = '(knobs.boolean($id, initial: $enabled, label: $enabledLabel) '
               '? $fn : null)';
         } else {
           values[p.name] = fn;
@@ -1495,11 +1509,8 @@ GeneratedStory? _playgroundStory(
       case MorphixParamKind.key:
         break;
       case MorphixParamKind.other:
-        if (arg != null) {
-          values[p.name] = arg;
-        } else if (c.annotation.provides.contains(p.type)) {
-          values[p.name] =
-              '$morphixMockMarkerStart${p.type}$morphixMockMarkerEnd';
+        if (initial != null) {
+          values[p.name] = initial;
         } else if (p.isRequired &&
             !p.isNullable &&
             placeholderForType(p.type, p.name) != null) {
@@ -1525,9 +1536,10 @@ GeneratedStory? _playgroundStory(
     return null;
   }
   return GeneratedStory(
-    id: 'playground',
-    name: 'Playground',
+    id: id,
+    name: name,
     defaultDark: c.annotation.defaultDark,
+    kind: id == 'playground' ? 'playground' : 'variant',
     knobsBuilderExpression: _constructorCall(c, classAlias, values),
   );
 }
@@ -1619,9 +1631,9 @@ String _renderCatalogDart(_BuildOutput build) {
       // can read them with `morphixMock<T>(context)`.
       final scenario = story.scenario ?? 'ok';
       String mocks(String expr) => expr.replaceAllMapped(
-        RegExp('$morphixMockMarkerStart(\\w+)$morphixMockMarkerEnd'),
-        (m) => '_mocks.morphixMock${m.group(1)}(MorphixScenario.$scenario)',
-      );
+            RegExp('$morphixMockMarkerStart(\\w+)$morphixMockMarkerEnd'),
+            (m) => '_mocks.morphixMock${m.group(1)}(MorphixScenario.$scenario)',
+          );
       String wrap(String expr) {
         final inner = harnessCall == null
             ? mocks(expr)
@@ -1684,6 +1696,7 @@ String _renderManifestJson(List<GeneratedComponent> components) {
                 'id': story.id,
                 'name': story.name,
                 'defaultDark': story.defaultDark,
+                'kind': story.kind,
                 if (story.args.isNotEmpty) 'args': story.args,
               },
           ],
@@ -2070,8 +2083,7 @@ RawPreviewTarget? _parsePreviewTarget(
     if (ch == '(') {
       if (tokens.isEmpty) return null;
       final params = cursor.readBalancedGroup('(', ')').trim();
-      final needsArgs =
-          params.isNotEmpty &&
+      final needsArgs = params.isNotEmpty &&
           (params.contains('required ') ||
               !(params.startsWith('{') || params.startsWith('[')));
       if (needsArgs) return null;
@@ -2091,8 +2103,7 @@ RawPreviewTarget? _parsePreviewTarget(
           kind: RawPreviewKind.staticMethod,
           name: last,
           owner: owner,
-          returnsBuilder:
-              tokens.length >= 2 &&
+          returnsBuilder: tokens.length >= 2 &&
               tokens[tokens.length - 2] == 'WidgetBuilder',
           previews: previews,
         );
@@ -2832,8 +2843,8 @@ RawStoryFunction _parseStoryFunction(_DartSourceScanner cursor) {
         callKind: count >= 2
             ? MorphixStoryCallKind.withKnobs
             : count == 1
-            ? MorphixStoryCallKind.withContext
-            : MorphixStoryCallKind.noArgs,
+                ? MorphixStoryCallKind.withContext
+                : MorphixStoryCallKind.noArgs,
         name: name,
         defaultDark: defaultDark,
       );
