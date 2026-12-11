@@ -1,10 +1,46 @@
 {
   "schemaVersion": 1,
-  "sha": "20da8dc2400824b72cb8a7ec9691b27fa1336279",
+  "sha": "51e8977a8eea353524ecf756e20079a9c53c953b",
   "baseSha": "7282b7ec87b8a9c37e68beb6d350141be337edf2",
   "mode": "deterministic",
   "evidence": "graph",
   "components": {
+    "ds_order_page": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [
+          {
+            "path": "morphix_design_system/lib/src/widgets/pages/ds_order_page.dart",
+            "change": "added",
+            "cosmetic": false,
+            "otherChanges": true
+          }
+        ],
+        "literals": []
+      }
+    },
     "ds_button": {
       "verdict": "intentional",
       "confidence": "high",
@@ -31,8 +67,8 @@
         "danger",
         "playground",
         "secondary",
-        "loading",
-        "texto_longo"
+        "texto_longo",
+        "loading"
       ],
       "note": "",
       "deterministic": {
@@ -82,20 +118,19 @@
             ]
           },
           {
-            "id": "loading",
-            "name": "Loading",
-            "percent": 1.29,
+            "id": "texto_longo",
+            "name": "Texto longo",
+            "percent": 1.22,
             "themes": [
               "light",
               "dark"
             ]
           },
           {
-            "id": "texto_longo",
-            "name": "Texto longo",
-            "percent": 1.22,
+            "id": "loading",
+            "name": "Loading",
+            "percent": 0.7,
             "themes": [
-              "light",
               "dark"
             ]
           }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sha": "20da8dc2400824b72cb8a7ec9691b27fa1336279",
+  "sha": "51e8977a8eea353524ecf756e20079a9c53c953b",
   "analyzer": "14.7.0",
   "package": "morphix_design_system",
   "errors": 0,
@@ -17,7 +17,7 @@
       "kind": "file",
       "name": "lib/morphix_design_system.dart",
       "file": "lib/morphix_design_system.dart",
-      "hash": "ad747fa3b7a6f241"
+      "hash": "9566f624b320462a"
     },
     {
       "id": "package:morphix_design_system/src/theme/ds_theme.dart",
@@ -108,6 +108,42 @@
       "hash": "a8c26274bb53dd0e"
     },
     {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart",
+      "kind": "file",
+      "name": "lib/src/widgets/pages/ds_order_page.dart",
+      "file": "lib/src/widgets/pages/ds_order_page.dart",
+      "hash": "63a018af882b15d2"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderPage",
+      "kind": "widget",
+      "name": "DsOrderPage",
+      "file": "lib/src/widgets/pages/ds_order_page.dart",
+      "component": "ds_order_page",
+      "hash": "a47dd673605cddea"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderStatus",
+      "kind": "symbol",
+      "name": "DsOrderStatus",
+      "file": "lib/src/widgets/pages/ds_order_page.dart",
+      "hash": "b986d31aa958dfee"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "kind": "widget",
+      "name": "_OrderMessage",
+      "file": "lib/src/widgets/pages/ds_order_page.dart",
+      "hash": "5b95cb7530d8052b"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "kind": "widget",
+      "name": "_OrderReady",
+      "file": "lib/src/widgets/pages/ds_order_page.dart",
+      "hash": "f3557db03f3c15e4"
+    },
+    {
       "id": "package:morphix_design_system/src/widgets/surfaces/ds_card.dart",
       "kind": "file",
       "name": "lib/src/widgets/surfaces/ds_card.dart",
@@ -169,6 +205,96 @@
     {
       "from": "package:morphix_design_system/src/widgets/feedback/ds_badge.dart#DsBadge",
       "to": "package:morphix_design_system/src/widgets/feedback/ds_badge.dart#DsBadgeTone",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderPage",
+      "to": "package:morphix_design_system/src/tokens/ds_spacing.dart#DsSpacing",
+      "kind": "token",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderPage",
+      "to": "package:morphix_design_system/src/widgets/feedback/ds_badge.dart#DsBadgeTone",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderPage",
+      "to": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderStatus",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderPage",
+      "to": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderPage",
+      "to": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "to": "morphix:theme",
+      "kind": "theme",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "to": "package:morphix_design_system/src/tokens/ds_spacing.dart#DsSpacing",
+      "kind": "token",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "to": "package:morphix_design_system/src/widgets/actions/ds_button.dart#DsButton",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "to": "package:morphix_design_system/src/widgets/feedback/ds_badge.dart#DsBadge",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "to": "package:morphix_design_system/src/widgets/feedback/ds_badge.dart#DsBadgeTone",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "to": "morphix:theme",
+      "kind": "theme",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "to": "package:morphix_design_system/src/tokens/ds_spacing.dart#DsSpacing",
+      "kind": "token",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "to": "package:morphix_design_system/src/widgets/feedback/ds_badge.dart#DsBadge",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "to": "package:morphix_design_system/src/widgets/feedback/ds_badge.dart#DsBadgeTone",
+      "kind": "uses",
+      "uncertain": false
+    },
+    {
+      "from": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "to": "package:morphix_design_system/src/widgets/surfaces/ds_card.dart#DsCard",
       "kind": "uses",
       "uncertain": false
     },

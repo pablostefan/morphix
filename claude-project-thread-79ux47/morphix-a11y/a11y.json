@@ -568,11 +568,969 @@
         }
       ],
       "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "ready",
+      "textScale": 1.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Pago",
+        "3. Entrega em 2 dias",
+        "4. Notebook 14\"",
+        "5. R$ 4.299,00",
+        "6. Mouse sem fio",
+        "7. R$ 149,90",
+        "8. Capa de neoprene",
+        "9. R$ 89,90",
+        "10. Total",
+        "11. R$ 4.538,80",
+        "12. Pagamento no cartão final 4242",
+        "13. Confirmar pedido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            14.0,
+            220.0,
+            28.0
+          ]
+        },
+        {
+          "label": "Pago",
+          "rect": [
+            31.0,
+            80.0,
+            48.79999923706055,
+            17.0
+          ]
+        },
+        {
+          "label": "Entrega em 2 dias",
+          "rect": [
+            113.79999923706055,
+            80.0,
+            207.39999389648438,
+            17.0
+          ]
+        },
+        {
+          "label": "Notebook 14\"",
+          "rect": [
+            18.0,
+            121.0,
+            172.5,
+            48.0
+          ]
+        },
+        {
+          "label": "R$ 4.299,00",
+          "rect": [
+            190.5,
+            133.0,
+            181.5,
+            24.0
+          ]
+        },
+        {
+          "label": "Mouse sem fio",
+          "rect": [
+            18.0,
+            181.0,
+            205.5,
+            48.0
+          ]
+        },
+        {
+          "label": "R$ 149,90",
+          "rect": [
+            223.5,
+            193.0,
+            148.5,
+            24.0
+          ]
+        },
+        {
+          "label": "Capa de neoprene",
+          "rect": [
+            18.0,
+            241.0,
+            222.0,
+            48.0
+          ]
+        },
+        {
+          "label": "R$ 89,90",
+          "rect": [
+            240.0,
+            253.0,
+            132.0,
+            24.0
+          ]
+        },
+        {
+          "label": "Total",
+          "rect": [
+            18.0,
+            317.0,
+            176.35000610351562,
+            24.0
+          ]
+        },
+        {
+          "label": "R$ 4.538,80",
+          "rect": [
+            194.35000610351562,
+            317.0,
+            177.64999389648438,
+            24.0
+          ]
+        },
+        {
+          "label": "Pagamento no cartão final 4242",
+          "rect": [
+            18.0,
+            674.0,
+            354.0,
+            152.0
+          ]
+        },
+        {
+          "label": "Confirmar pedido",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            40.0,
+            756.0,
+            261.6000061035156,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "ready",
+      "textScale": 2.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Pago",
+        "3. Entrega em 2 dias",
+        "4. R$ 4.299,00",
+        "5. Mouse sem fio",
+        "6. R$ 149,90",
+        "7. Capa de neoprene",
+        "8. R$ 89,90",
+        "9. Total",
+        "10. R$ 4.538,80",
+        "11. Pagamento no cartão final 4242",
+        "12. Confirmar pedido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            9.5,
+            294.6875,
+            37.0
+          ]
+        },
+        {
+          "label": "Pago",
+          "rect": [
+            31.0,
+            80.0,
+            96.80000305175781,
+            34.0
+          ]
+        },
+        {
+          "label": "Entrega em 2 dias",
+          "rect": [
+            161.8000030517578,
+            80.0,
+            411.3999938964844,
+            34.0
+          ]
+        },
+        {
+          "label": "R$ 4.299,00",
+          "rect": [
+            18.0,
+            378.0,
+            357.5,
+            48.0
+          ]
+        },
+        {
+          "label": "Mouse sem fio",
+          "rect": [
+            18.0,
+            678.0,
+            61.5,
+            528.0
+          ]
+        },
+        {
+          "label": "R$ 149,90",
+          "rect": [
+            79.5,
+            918.0,
+            292.5,
+            48.0
+          ]
+        },
+        {
+          "label": "Capa de neoprene",
+          "rect": [
+            18.0,
+            1218.0,
+            94.0,
+            336.0
+          ]
+        },
+        {
+          "label": "R$ 89,90",
+          "rect": [
+            112.0,
+            1362.0,
+            260.0,
+            48.0
+          ]
+        },
+        {
+          "label": "Total",
+          "rect": [
+            18.0,
+            1582.0,
+            0.3499755859375,
+            240.0
+          ]
+        },
+        {
+          "label": "R$ 4.538,80",
+          "rect": [
+            18.3499755859375,
+            1678.0,
+            353.6500244140625,
+            48.0
+          ]
+        },
+        {
+          "label": "Pagamento no cartão final 4242",
+          "rect": [
+            18.0,
+            1822.0,
+            354.0,
+            300.0
+          ]
+        },
+        {
+          "label": "Confirmar pedido",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            40.0,
+            2048.0,
+            310.0,
+            52.0
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "kind": "offscreen",
+          "message": "\"Entrega em 2 dias\" leaves the screen with text at 2x (Larger Text).",
+          "positions": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "component": "ds_order_page",
+      "story": "loading",
+      "textScale": 1.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. 65",
+        "3. Carregando seu pedido",
+        "4. Isso leva só alguns segundos."
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            14.0,
+            220.0,
+            28.0
+          ]
+        },
+        {
+          "label": "",
+          "value": "65",
+          "rect": [
+            175.0,
+            369.0,
+            40.0,
+            40.0
+          ]
+        },
+        {
+          "label": "Carregando seu pedido",
+          "rect": [
+            18.0,
+            427.0,
+            354.0,
+            56.0
+          ]
+        },
+        {
+          "label": "Isso leva só alguns segundos.",
+          "rect": [
+            18.0,
+            491.0,
+            354.0,
+            40.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "loading",
+      "textScale": 2.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. 65",
+        "3. Carregando seu pedido",
+        "4. Isso leva só alguns segundos."
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            9.5,
+            294.6875,
+            37.0
+          ]
+        },
+        {
+          "label": "",
+          "value": "65",
+          "rect": [
+            175.0,
+            273.0,
+            40.0,
+            40.0
+          ]
+        },
+        {
+          "label": "Carregando seu pedido",
+          "rect": [
+            18.0,
+            331.0,
+            354.0,
+            168.0
+          ]
+        },
+        {
+          "label": "Isso leva só alguns segundos.",
+          "rect": [
+            18.0,
+            507.0,
+            354.0,
+            120.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "empty",
+      "textScale": 1.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Seu carrinho está vazio",
+        "3. Adicione um produto para continuar.",
+        "4. Ver produtos, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            14.0,
+            220.0,
+            28.0
+          ]
+        },
+        {
+          "label": "Seu carrinho está vazio",
+          "rect": [
+            18.0,
+            398.0,
+            354.0,
+            56.0
+          ]
+        },
+        {
+          "label": "Adicione um produto para continuar.",
+          "rect": [
+            18.0,
+            462.0,
+            354.0,
+            40.0
+          ]
+        },
+        {
+          "label": "Ver produtos",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            92.4000015258789,
+            520.0,
+            205.1999969482422,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "empty",
+      "textScale": 2.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Seu carrinho está vazio",
+        "3. Adicione um produto para continuar.",
+        "4. Ver produtos, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            9.5,
+            294.6875,
+            37.0
+          ]
+        },
+        {
+          "label": "Seu carrinho está vazio",
+          "rect": [
+            18.0,
+            272.0,
+            354.0,
+            224.0
+          ]
+        },
+        {
+          "label": "Adicione um produto para continuar.",
+          "rect": [
+            18.0,
+            504.0,
+            354.0,
+            120.0
+          ]
+        },
+        {
+          "label": "Ver produtos",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            18.0,
+            642.0,
+            354.0,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "error",
+      "textScale": 1.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Não foi possível carregar",
+        "3. Verifique a conexão e tente de novo.",
+        "4. Erro 503",
+        "5. Tentar de novo, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            14.0,
+            220.0,
+            28.0
+          ]
+        },
+        {
+          "label": "Não foi possível carregar",
+          "rect": [
+            18.0,
+            377.5,
+            354.0,
+            56.0
+          ]
+        },
+        {
+          "label": "Verifique a conexão e tente de novo.",
+          "rect": [
+            18.0,
+            441.5,
+            354.0,
+            40.0
+          ]
+        },
+        {
+          "label": "Erro 503",
+          "rect": [
+            146.20000076293945,
+            499.5,
+            97.5999984741211,
+            17.0
+          ]
+        },
+        {
+          "label": "Tentar de novo",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            78.30000305175781,
+            540.5,
+            233.39999389648438,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "error",
+      "textScale": 2.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Não foi possível carregar",
+        "3. Verifique a conexão e tente de novo.",
+        "4. Erro 503",
+        "5. Tentar de novo, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            9.5,
+            294.6875,
+            37.0
+          ]
+        },
+        {
+          "label": "Não foi possível carregar",
+          "rect": [
+            18.0,
+            251.0,
+            354.0,
+            168.0
+          ]
+        },
+        {
+          "label": "Verifique a conexão e tente de novo.",
+          "rect": [
+            18.0,
+            427.0,
+            354.0,
+            160.0
+          ]
+        },
+        {
+          "label": "Erro 503",
+          "rect": [
+            98.19999694824219,
+            605.0,
+            193.60000610351562,
+            34.0
+          ]
+        },
+        {
+          "label": "Tentar de novo",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            18.0,
+            663.0,
+            354.0,
+            52.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "playground",
+      "textScale": 1.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Pago",
+        "3. Entrega em 2 dias",
+        "4. Notebook 14\"",
+        "5. R$ 4.299,00",
+        "6. Mouse sem fio",
+        "7. R$ 149,90",
+        "8. Capa de neoprene",
+        "9. R$ 89,90",
+        "10. Total",
+        "11. R$ 4.538,80",
+        "12. Pagamento no cartão final 4242",
+        "13. Confirmar pedido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            14.0,
+            220.0,
+            28.0
+          ]
+        },
+        {
+          "label": "Pago",
+          "rect": [
+            31.0,
+            80.0,
+            48.79999923706055,
+            17.0
+          ]
+        },
+        {
+          "label": "Entrega em 2 dias",
+          "rect": [
+            113.79999923706055,
+            80.0,
+            207.39999389648438,
+            17.0
+          ]
+        },
+        {
+          "label": "Notebook 14\"",
+          "rect": [
+            18.0,
+            121.0,
+            172.5,
+            48.0
+          ]
+        },
+        {
+          "label": "R$ 4.299,00",
+          "rect": [
+            190.5,
+            133.0,
+            181.5,
+            24.0
+          ]
+        },
+        {
+          "label": "Mouse sem fio",
+          "rect": [
+            18.0,
+            181.0,
+            205.5,
+            48.0
+          ]
+        },
+        {
+          "label": "R$ 149,90",
+          "rect": [
+            223.5,
+            193.0,
+            148.5,
+            24.0
+          ]
+        },
+        {
+          "label": "Capa de neoprene",
+          "rect": [
+            18.0,
+            241.0,
+            222.0,
+            48.0
+          ]
+        },
+        {
+          "label": "R$ 89,90",
+          "rect": [
+            240.0,
+            253.0,
+            132.0,
+            24.0
+          ]
+        },
+        {
+          "label": "Total",
+          "rect": [
+            18.0,
+            317.0,
+            176.35000610351562,
+            24.0
+          ]
+        },
+        {
+          "label": "R$ 4.538,80",
+          "rect": [
+            194.35000610351562,
+            317.0,
+            177.64999389648438,
+            24.0
+          ]
+        },
+        {
+          "label": "Pagamento no cartão final 4242",
+          "rect": [
+            18.0,
+            674.0,
+            354.0,
+            152.0
+          ]
+        },
+        {
+          "label": "Confirmar pedido",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            40.0,
+            756.0,
+            261.6000061035156,
+            48.0
+          ]
+        }
+      ],
+      "findings": []
+    },
+    {
+      "component": "ds_order_page",
+      "story": "playground",
+      "textScale": 2.0,
+      "reading": [
+        "1. Seu pedido, cabeçalho",
+        "2. Pago",
+        "3. Entrega em 2 dias",
+        "4. R$ 4.299,00",
+        "5. Mouse sem fio",
+        "6. R$ 149,90",
+        "7. Capa de neoprene",
+        "8. R$ 89,90",
+        "9. Total",
+        "10. R$ 4.538,80",
+        "11. Pagamento no cartão final 4242",
+        "12. Confirmar pedido, botão"
+      ],
+      "nodes": [
+        {
+          "label": "Seu pedido",
+          "flags": [
+            "header"
+          ],
+          "rect": [
+            16.0,
+            9.5,
+            294.6875,
+            37.0
+          ]
+        },
+        {
+          "label": "Pago",
+          "rect": [
+            31.0,
+            80.0,
+            96.80000305175781,
+            34.0
+          ]
+        },
+        {
+          "label": "Entrega em 2 dias",
+          "rect": [
+            161.8000030517578,
+            80.0,
+            411.3999938964844,
+            34.0
+          ]
+        },
+        {
+          "label": "R$ 4.299,00",
+          "rect": [
+            18.0,
+            378.0,
+            357.5,
+            48.0
+          ]
+        },
+        {
+          "label": "Mouse sem fio",
+          "rect": [
+            18.0,
+            678.0,
+            61.5,
+            528.0
+          ]
+        },
+        {
+          "label": "R$ 149,90",
+          "rect": [
+            79.5,
+            918.0,
+            292.5,
+            48.0
+          ]
+        },
+        {
+          "label": "Capa de neoprene",
+          "rect": [
+            18.0,
+            1218.0,
+            94.0,
+            336.0
+          ]
+        },
+        {
+          "label": "R$ 89,90",
+          "rect": [
+            112.0,
+            1362.0,
+            260.0,
+            48.0
+          ]
+        },
+        {
+          "label": "Total",
+          "rect": [
+            18.0,
+            1582.0,
+            0.3499755859375,
+            240.0
+          ]
+        },
+        {
+          "label": "R$ 4.538,80",
+          "rect": [
+            18.3499755859375,
+            1678.0,
+            353.6500244140625,
+            48.0
+          ]
+        },
+        {
+          "label": "Pagamento no cartão final 4242",
+          "rect": [
+            18.0,
+            1822.0,
+            354.0,
+            300.0
+          ]
+        },
+        {
+          "label": "Confirmar pedido",
+          "flags": [
+            "button"
+          ],
+          "actions": [
+            "tap"
+          ],
+          "rect": [
+            40.0,
+            2048.0,
+            310.0,
+            52.0
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "kind": "offscreen",
+          "message": "\"Entrega em 2 dias\" leaves the screen with text at 2x (Larger Text).",
+          "positions": [
+            3
+          ]
+        }
+      ]
     }
   ],
   "summary": {
-    "stories": 20,
-    "findings": 0,
-    "byKind": {}
+    "stories": 30,
+    "findings": 2,
+    "byKind": {
+      "offscreen": 2
+    }
   }
 }

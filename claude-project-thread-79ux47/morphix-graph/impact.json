@@ -10,6 +10,35 @@
       "change": "modified",
       "file": "lib/src/widgets/actions/ds_button.dart",
       "component": "ds_button"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderPage",
+      "name": "DsOrderPage",
+      "kind": "widget",
+      "change": "added",
+      "file": "lib/src/widgets/pages/ds_order_page.dart",
+      "component": "ds_order_page"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#DsOrderStatus",
+      "name": "DsOrderStatus",
+      "kind": "symbol",
+      "change": "added",
+      "file": "lib/src/widgets/pages/ds_order_page.dart"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderMessage",
+      "name": "_OrderMessage",
+      "kind": "widget",
+      "change": "added",
+      "file": "lib/src/widgets/pages/ds_order_page.dart"
+    },
+    {
+      "id": "package:morphix_design_system/src/widgets/pages/ds_order_page.dart#_OrderReady",
+      "name": "_OrderReady",
+      "kind": "widget",
+      "change": "added",
+      "file": "lib/src/widgets/pages/ds_order_page.dart"
     }
   ],
   "dependents": [
@@ -64,6 +93,14 @@
         "DsButton"
       ],
       "depth": 1
+    },
+    "ds_order_page": {
+      "role": "changed",
+      "via": [],
+      "path": [
+        "DsOrderPage"
+      ],
+      "depth": 0
     }
   }
 }

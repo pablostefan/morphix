@@ -178,13 +178,72 @@
           "defaultDark": false
         }
       ]
+    },
+    {
+      "id": "ds_order_page",
+      "title": "Ds Order Page",
+      "description": "Tela de resumo do pedido, montada só com componentes do design system. Exemplo de `@MorphixPage`: cada valor de DsOrderStatus vira uma story (um estado da tela), desenhada num aparelho de 390x844.",
+      "category": "Pages",
+      "tags": [
+        "checkout",
+        "order",
+        "page"
+      ],
+      "sourcePaths": [
+        "morphix_design_system/lib/src/widgets/pages/ds_order_page.dart"
+      ],
+      "previewFiles": [],
+      "kind": "page",
+      "viewport": {
+        "width": 390.0,
+        "height": 844.0
+      },
+      "stories": [
+        {
+          "id": "ready",
+          "name": "Ready",
+          "defaultDark": false,
+          "args": {
+            "status": "ready"
+          }
+        },
+        {
+          "id": "loading",
+          "name": "Loading",
+          "defaultDark": false,
+          "args": {
+            "status": "loading"
+          }
+        },
+        {
+          "id": "empty",
+          "name": "Empty",
+          "defaultDark": false,
+          "args": {
+            "status": "empty"
+          }
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false,
+          "args": {
+            "status": "error"
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false
+        }
+      ]
     }
   ],
   "build": {
     "branch": "claude/project-thread-79ux47",
     "branchSlug": "claude-project-thread-79ux47",
-    "sha": "20da8dc2400824b72cb8a7ec9691b27fa1336279",
-    "shortSha": "20da8dc24008",
-    "builtAt": "2026-12-11T12:15:27Z"
+    "sha": "51e8977a8eea353524ecf756e20079a9c53c953b",
+    "shortSha": "51e8977a8eea",
+    "builtAt": "2026-12-11T12:43:08Z"
   }
 }
