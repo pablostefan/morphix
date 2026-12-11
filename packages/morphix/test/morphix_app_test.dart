@@ -95,6 +95,11 @@ void main() {
         MorphixApp(
           title: 'Test Catalog',
           components: _sampleComponents(),
+          // Navigation/knob assertions do not depend on platform GPU shaders.
+          lightTheme: ThemeData(splashFactory: InkRipple.splashFactory),
+          darkTheme: ThemeData.dark().copyWith(
+            splashFactory: InkRipple.splashFactory,
+          ),
           initialUri: Uri.parse('http://localhost:8080/'),
         ),
       );
@@ -216,6 +221,7 @@ void main() {
           id: 'core',
           name: 'Core Brand',
           lightTheme: ThemeData(
+            splashFactory: InkRipple.splashFactory,
             useMaterial3: true,
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF2563EB),
@@ -226,6 +232,7 @@ void main() {
           id: 'emerald',
           name: 'Emerald Brand',
           lightTheme: ThemeData(
+            splashFactory: InkRipple.splashFactory,
             useMaterial3: true,
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF10B981),

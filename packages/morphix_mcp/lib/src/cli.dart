@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:args/args.dart';
 import 'package:dart_mcp/stdio.dart';
 import 'package:http/http.dart' as http;
 
+import 'catalog_service.dart';
 import 'graph.dart';
 import 'project.dart';
 import 'render.dart';
@@ -21,6 +23,9 @@ Uso:
 
 Opções:
   --root <pasta>          pasta do projeto com morphix.yaml (padrão: atual)
+  --local-catalog        servidor de catálogo somente local (sem GitHub)
+  --catalog              adiciona tools de catálogo ao MCP de PR
+  --json                 relatório JSON estruturado (report)
   --repo <dono/nome>      repositório no GitHub (padrão: remote origin)
   --previews-url <url>    URL pública dos previews (padrão: morphix.yaml)
   --pr <n|link>           PR do relatório (report)
@@ -52,6 +57,9 @@ String? _firstNonEmpty(List<String?> values) {
 
 ArgParser _parser() => ArgParser()
   ..addOption('root')
+  ..addFlag('local-catalog', negatable: false)
+  ..addFlag('catalog', negatable: false)
+  ..addFlag('json', negatable: false)
   ..addOption('repo')
   ..addOption('previews-url')
   ..addOption('pr')
@@ -81,6 +89,34 @@ Future<int> runCli(
   if (command != 'serve' && command != 'report') {
     stderr.writeln('Comando desconhecido: $command\n\n$_usage');
     return 64;
+  }
+  final root = a.option('root') ?? Directory.current.path;
+  if (a.flag('local-catalog') && (a.flag('catalog') || command != 'serve')) {
+    stderr.writeln(
+      '--local-catalog requires serve and cannot be combined with --catalog.',
+    );
+    return 64;
+  }
+  if (a.flag('local-catalog')) {
+    try {
+      final server = MorphixCatalogServer(
+        stdioChannel(input: stdin, output: stdout),
+        CatalogService(root),
+      );
+      await server.done;
+      return 0;
+    } on MorphixMcpException catch (err) {
+      stderr.writeln(err.message);
+      return 65;
+    }
+  }
+  if (a.flag('catalog') && command != 'serve') return 64;
+  final CatalogService? catalog;
+  try {
+    catalog = a.flag('catalog') ? CatalogService(root) : null;
+  } on MorphixMcpException catch (err) {
+    stderr.writeln(err.message);
+    return 65;
   }
   final e = env ?? Platform.environment;
   final MorphixProject project;
@@ -119,6 +155,14 @@ Future<int> runCli(
         s,
         graph: graphJson == null ? null : GraphIndex.fromJson(graphJson),
       );
+      if (a.flag('json')) {
+        if (a.option('out') != null) return 64;
+        final partial = s.gaps.isNotEmpty || s.problems.isNotEmpty;
+        stdout.writeln(
+          jsonEncode({'status': partial ? 'partial' : 'ok', 'markdown': md}),
+        );
+        return partial ? 2 : 0;
+      }
       final out = a.option('out');
       if (out == null) {
         stdout.write(md);
@@ -155,6 +199,7 @@ Future<int> runCli(
   final server = MorphixMcpServer(
     stdioChannel(input: stdin, output: stdout),
     service: MorphixService(loader),
+    catalog: catalog,
   );
   await server.done;
   if (client == null) httpClient.close();

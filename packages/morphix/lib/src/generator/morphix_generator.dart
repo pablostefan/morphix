@@ -1,6 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
+part 'agent_source_evidence.dart';
+
 /// Thrown when `@Morphix` / `@Story` annotations are invalid or out of sync.
 class MorphixGeneratorException implements Exception {
   MorphixGeneratorException(this.message);
@@ -113,12 +117,16 @@ class MorphixConstructorParam {
     required this.kind,
     this.defaultValue,
     this.enumName,
+    this.typeDeclared = true,
   });
 
   final String name;
 
   /// The declared type without the trailing `?`.
   final String type;
+
+  /// Whether the type was read from a declaration, rather than synthesized.
+  final bool typeDeclared;
   final bool isNamed;
   final bool isRequired;
   final bool isNullable;
@@ -139,6 +147,8 @@ class DiscoveredMorphixClass {
     required this.file,
     required this.docComment,
     required this.params,
+    this.hasExplicitUnnamedConstructor = false,
+    this.canConstruct = false,
   });
 
   final String className;
@@ -146,6 +156,8 @@ class DiscoveredMorphixClass {
   final MorphixSourceFile file;
   final String docComment;
   final List<MorphixConstructorParam> params;
+  final bool hasExplicitUnnamedConstructor;
+  final bool canConstruct;
 }
 
 /// A top-level function annotated with `@Story(Type)`.
@@ -219,6 +231,8 @@ class GeneratedComponent {
     required this.sourcePaths,
     required this.previewFiles,
     required this.stories,
+    this.declaration,
+    this.previewTarget,
     this.figmaUrl,
     this.kind = morphixKindComponent,
     this.viewport,
@@ -237,6 +251,8 @@ class GeneratedComponent {
   final List<String> sourcePaths;
   final List<String> previewFiles;
   final List<GeneratedStory> stories;
+  final DiscoveredMorphixClass? declaration;
+  final DiscoveredPreviewTarget? previewTarget;
   final String? figmaUrl;
   final String kind;
 
@@ -297,6 +313,7 @@ class MorphixGenerationResult {
     this.themes = const <DiscoveredThemeFunction>[],
     this.packages = const <MorphixSourcePackage>[],
     this.harnesses = const <DiscoveredHarnessFunction>[],
+    this.sourceDigests = const {},
   });
 
   /// `@MorphixHarness` functions found while scanning.
@@ -311,6 +328,10 @@ class MorphixGenerationResult {
   final List<GeneratedComponent> components;
   final String catalogDartContent;
   final String manifestJsonContent;
+
+  /// Absolute source paths and SHA-256 digests of the text actually scanned.
+  /// Populated only for the opt-in agent catalog.
+  final Map<String, String> sourceDigests;
 }
 
 String slugifyIdentifier(String input, {String fallback = 'default'}) {
@@ -443,7 +464,11 @@ class _PackageInfo {
   final String name;
 }
 
-_PackageInfo? _findPackage(String filePath, Map<String, _PackageInfo?> cache) {
+_PackageInfo? _findPackage(
+  String filePath,
+  Map<String, _PackageInfo?> cache, {
+  String? boundary,
+}) {
   var dir = File(filePath).parent;
   final visited = <String>[];
   while (true) {
@@ -469,7 +494,7 @@ _PackageInfo? _findPackage(String filePath, Map<String, _PackageInfo?> cache) {
       return info;
     }
     final parent = dir.parent;
-    if (parent.path == dir.path) {
+    if (parent.path == dir.path || key == boundary) {
       for (final v in visited) {
         cache[v] = null;
       }
@@ -510,6 +535,7 @@ MorphixGenerationResult runMorphixGenerator({
   required String repoRoot,
   required List<String> widgetsDirs,
   Directory? outputDir,
+  bool includeSourceDigests = false,
 }) {
   final root = _canonical(repoRoot);
   final filesByPath = <String, File>{};
@@ -530,9 +556,13 @@ MorphixGenerationResult runMorphixGenerator({
   final previewTargets = <DiscoveredPreviewTarget>[];
   final enums = <String, _EnumInfo>{};
   final parsedFiles = <_ParsedFile>[];
+  final sourceDigests = <String, String>{};
 
   for (final path in sortedPaths) {
     final content = filesByPath[path]!.readAsStringSync();
+    if (includeSourceDigests) {
+      sourceDigests[path] = sha256.convert(utf8.encode(content)).toString();
+    }
     final mentionsMorphix =
         content.contains('@Morphix') ||
         content.contains('@Story') ||
@@ -561,12 +591,20 @@ MorphixGenerationResult runMorphixGenerator({
 
   MorphixSourceFile sourceFileFor(String path) {
     final repoPath = _relativeTo(path, root);
-    final pkg = _findPackage(path, packageCache);
+    final pkg = _findPackage(
+      path,
+      packageCache,
+      boundary: includeSourceDigests ? root : null,
+    );
     if (pkg == null || !path.startsWith('${pkg.root}/lib/')) {
       throw MorphixGeneratorException(
         'O arquivo $repoPath nao esta dentro da pasta lib/ de um pacote Dart, '
         'entao o catalogo nao consegue importa-lo.',
       );
+    }
+    final previous = usedPackages[pkg.name];
+    if (includeSourceDigests && previous != null && previous.root != pkg.root) {
+      throw MorphixGeneratorException('Ambiguous package name: ${pkg.name}.');
     }
     usedPackages[pkg.name] = MorphixSourcePackage(pkg.name, pkg.root);
     return MorphixSourceFile(
@@ -613,6 +651,8 @@ MorphixGenerationResult runMorphixGenerator({
           annotation: c.annotation,
           file: file,
           docComment: c.docComment,
+          hasExplicitUnnamedConstructor: c.hasExplicitUnnamedConstructor,
+          canConstruct: c.canConstruct,
           params: c.rawParams
               .map((p) => _classifyParam(p, c.fieldTypes, enums.keys.toSet()))
               .whereType<MorphixConstructorParam>()
@@ -666,6 +706,7 @@ MorphixGenerationResult runMorphixGenerator({
     manifestJsonContent: manifestJson,
     themes: themes,
     harnesses: harnesses,
+    sourceDigests: sourceDigests,
     packages: usedPackages.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name)),
   );
@@ -705,7 +746,8 @@ MorphixConstructorParam? _classifyParam(
   if ((type == null || type.isEmpty) && p.isThis) {
     type = fieldTypes[p.name];
   }
-  if (p.isSuper && p.name == 'key') {
+  final typeDeclared = type != null && type.trim().isNotEmpty;
+  if (p.isSuper && p.name == 'key' && !typeDeclared) {
     type = 'Key?';
   }
   final rawType = (type ?? '').trim();
@@ -748,6 +790,7 @@ MorphixConstructorParam? _classifyParam(
     kind: kind,
     defaultValue: p.defaultValue,
     enumName: enumName,
+    typeDeclared: typeDeclared,
   );
 }
 
@@ -996,6 +1039,7 @@ _BuildOutput _buildComponents({
         sourcePaths: <String>[c.file.repoPath],
         previewFiles: previewFiles,
         stories: generated,
+        declaration: c,
         kind: ann.kind,
         provides: ann.provides,
         viewport: viewport,
@@ -1092,6 +1136,7 @@ GeneratedComponent _previewComponent(
     sourcePaths: <String>[target.file.repoPath],
     previewFiles: const <String>[],
     stories: stories,
+    previewTarget: target,
   );
 }
 
@@ -1587,7 +1632,6 @@ String _renderCatalogDart(_BuildOutput build) {
             'child: Builder(builder: (context) => $inner))';
       }
 
-
       buffer
         ..writeln('      MorphixStory(')
         ..writeln("        id: '${_escapeDartSingleQuoted(story.id)}',")
@@ -1683,6 +1727,8 @@ class RawMorphixClass {
     required this.docComment,
     required this.rawParams,
     required this.fieldTypes,
+    this.hasExplicitUnnamedConstructor = false,
+    this.canConstruct = false,
   });
 
   final String className;
@@ -1690,6 +1736,8 @@ class RawMorphixClass {
   final String docComment;
   final List<RawConstructorParam> rawParams;
   final Map<String, String> fieldTypes;
+  final bool hasExplicitUnnamedConstructor;
+  final bool canConstruct;
 }
 
 /// A `@Story` function as written in source.
@@ -2389,6 +2437,7 @@ RawMorphixClass _parseMorphixClass(
 ) {
   final afterAnnotation = cursor.pos;
   String? className;
+  var isAbstract = false;
   while (!cursor.isAtEnd) {
     cursor.skipWhitespaceAndComments();
     if (cursor.peek() == '@') {
@@ -2411,6 +2460,7 @@ RawMorphixClass _parseMorphixClass(
         'mixin',
         'macro',
       };
+      if (word == 'abstract' || word == 'sealed') isAbstract = true;
       if (!modifiers.contains(word)) {
         throw MorphixGeneratorException(
           '@Morphix deve ficar sobre uma classe de widget (encontrado "$word").',
@@ -2436,6 +2486,8 @@ RawMorphixClass _parseMorphixClass(
     _extractDocComment(source.substring(afterAnnotation, cursor.pos)),
   ].where((s) => s.isNotEmpty).join(' ');
 
+  cursor.skipWhitespaceAndComments();
+  final isGeneric = cursor.peek() == '<';
   while (!cursor.isAtEnd && cursor.peek() != '{') {
     if (cursor.peek() == '<') {
       cursor.readBalancedGroup('<', '>');
@@ -2487,6 +2539,8 @@ RawMorphixClass _parseMorphixClass(
     docComment: docComment,
     rawParams: params ?? const <RawConstructorParam>[],
     fieldTypes: fieldTypes,
+    hasExplicitUnnamedConstructor: params != null,
+    canConstruct: params != null && !isAbstract && !isGeneric,
   );
 }
 

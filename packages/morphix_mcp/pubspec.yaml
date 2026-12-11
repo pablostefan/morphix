@@ -15,6 +15,9 @@ dependencies:
   args: ^2.7.0
   dart_mcp: ^0.5.2
   http: ^1.4.0
+  path: ^1.9.1
+  morphix_catalog:
+    path: ../morphix_catalog
 
 dev_dependencies:
   lints: ^6.0.0
