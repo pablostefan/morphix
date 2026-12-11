@@ -1,0 +1,9 @@
+{
+  "name": "Morphix DS Catalog",
+  "short_name": "Morphix DS Catalog",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0f1117",
+  "theme_color": "#6366f1",
+  "description": "Morphix catalog and embed preview runtime."
+}
