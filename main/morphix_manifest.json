@@ -20,6 +20,7 @@
           "id": "neutral",
           "name": "Neutral",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Novo",
             "tone": "neutral"
@@ -29,6 +30,7 @@
           "id": "success",
           "name": "Success",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Novo",
             "tone": "success"
@@ -38,6 +40,7 @@
           "id": "warning",
           "name": "Warning",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Novo",
             "tone": "warning"
@@ -47,6 +50,7 @@
           "id": "error",
           "name": "Error",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Novo",
             "tone": "error"
@@ -55,7 +59,8 @@
         {
           "id": "playground",
           "name": "Playground",
-          "defaultDark": false
+          "defaultDark": false,
+          "kind": "playground"
         }
       ]
     },
@@ -80,6 +85,7 @@
           "id": "primary",
           "name": "Primary",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Continuar",
             "variant": "primary",
@@ -90,6 +96,7 @@
           "id": "secondary",
           "name": "Secondary",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Continuar",
             "variant": "secondary",
@@ -100,6 +107,7 @@
           "id": "danger",
           "name": "Danger",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Continuar",
             "variant": "danger",
@@ -110,6 +118,7 @@
           "id": "loading",
           "name": "Loading",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Continuar",
             "variant": "primary",
@@ -120,6 +129,7 @@
           "id": "disabled",
           "name": "Disabled",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "label": "Continuar",
             "onPressed": null,
@@ -130,12 +140,14 @@
         {
           "id": "texto_longo",
           "name": "Texto longo",
-          "defaultDark": false
+          "defaultDark": false,
+          "kind": "example"
         },
         {
           "id": "playground",
           "name": "Playground",
-          "defaultDark": false
+          "defaultDark": false,
+          "kind": "playground"
         }
       ]
     },
@@ -157,6 +169,7 @@
           "id": "default",
           "name": "Default",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "title": "Resumo do pedido",
             "actionLabel": "Continuar"
@@ -166,6 +179,7 @@
           "id": "disabled",
           "name": "Disabled",
           "defaultDark": false,
+          "kind": "variant",
           "args": {
             "title": "Resumo do pedido",
             "actionLabel": "Continuar",
@@ -175,7 +189,8 @@
         {
           "id": "playground",
           "name": "Playground",
-          "defaultDark": false
+          "defaultDark": false,
+          "kind": "playground"
         }
       ]
     }
@@ -183,8 +198,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "c6fd50efb01f983315bbd98cf387ab34df462d05",
-    "shortSha": "c6fd50efb01f",
-    "builtAt": "2026-12-11T17:17:46Z"
+    "sha": "88f85230df9c8ac007305dc0f04e6b825f31489c",
+    "shortSha": "88f85230df9c",
+    "builtAt": "2026-12-11T21:58:19Z"
   }
 }
