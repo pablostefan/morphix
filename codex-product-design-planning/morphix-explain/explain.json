@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "sha": "7a20ab8335305eab57f06b3417083402c00307ec",
+  "baseSha": "c6fd50efb01f983315bbd98cf387ab34df462d05",
+  "mode": "deterministic",
+  "evidence": "graph",
+  "components": {
+    "ds_button": {
+      "verdict": "review",
+      "confidence": "low",
+      "headline": "No cause found in the code",
+      "reasons": [
+        {
+          "code": "unexpected_pixels",
+          "effect": "review",
+          "text": "pixels changed but neither its code nor any dependency changed: possible regression (font, asset, external package or rendering)"
+        }
+      ],
+      "causes": [],
+      "affects": [
+        "loading"
+      ],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_cause",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 1.09
+        },
+        "stories": [
+          {
+            "id": "loading",
+            "name": "Loading",
+            "percent": 1.09,
+            "themes": [
+              "dark"
+            ]
+          }
+        ],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_badge": {
+      "verdict": "unknown",
+      "confidence": "high",
+      "headline": "No visual change: only comments or formatting changed",
+      "reasons": [
+        {
+          "code": "cosmetic_only",
+          "effect": "info",
+          "text": "only comments or formatting changed"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_visual_change",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "unchanged",
+          "maxContentDiffPercent": 0.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_card": {
+      "verdict": "unknown",
+      "confidence": "high",
+      "headline": "No visual change: only comments or formatting changed",
+      "reasons": [
+        {
+          "code": "cosmetic_only",
+          "effect": "info",
+          "text": "only comments or formatting changed"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_visual_change",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "unchanged",
+          "maxContentDiffPercent": 0.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    }
+  },
+  "tokenCheck": {
+    "tokens": 3,
+    "owners": {
+      "spacing": [
+        "DsSpacing"
+      ]
+    },
+    "findings": []
+  }
+}

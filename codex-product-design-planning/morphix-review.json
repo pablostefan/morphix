@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "sha": "7a20ab8335305eab57f06b3417083402c00307ec",
+  "baseSha": "c6fd50efb01f983315bbd98cf387ab34df462d05",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 1,
+      "changedStories": 1,
+      "totalStories": 15,
+      "maxPercent": 1.09
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 0,
+      "dependents": 0,
+      "global": false,
+      "baseAvailable": true,
+      "visuallyConfirmed": 0,
+      "visuallySame": 0,
+      "unverified": 0,
+      "unexpected": 1
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 3
+    },
+    "a11y": {
+      "enabled": true,
+      "findings": 0,
+      "newFindings": 0,
+      "readingChanges": 0,
+      "components": 0,
+      "baseAvailable": true,
+      "blocking": 0
+    }
+  },
+  "components": {
+    "ds_badge": {
+      "change": "modified",
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "unknown",
+        "confidence": "high",
+        "headline": "No visual change: only comments or formatting changed",
+        "reasons": [
+          "cosmetic_only"
+        ]
+      },
+      "figma": null
+    },
+    "ds_button": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 1.09
+      },
+      "impact": {
+        "role": "none",
+        "via": [],
+        "path": [],
+        "depth": 0,
+        "visual": "unexpected"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "unexpected_pixels"
+        ]
+      },
+      "figma": null
+    },
+    "ds_card": {
+      "change": "modified",
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "unknown",
+        "confidence": "high",
+        "headline": "No visual change: only comments or formatting changed",
+        "reasons": [
+          "cosmetic_only"
+        ]
+      },
+      "figma": null
+    }
+  }
+}
