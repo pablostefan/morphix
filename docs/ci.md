@@ -10,6 +10,14 @@ Toda a pipeline do Morphix está na CLI: `dart run morphix ci`. Ela roda em qual
 | PR fechada | Remove o preview da branch. |
 | Label de aprovação ou `/morphix approve` | Reavalia o status com o resultado guardado no comentário, sem recompilar. |
 
+Quando não há prévia publicada da Base, o Morphix tenta reconstruí-la em uma
+worktree do commit histórico. O catálogo usa o `morphix.yaml` dessa versão,
+quando presente, e o SDK dessa versão, quando disponível. Repositórios externos
+ignorados pelo Git não são copiados para a worktree: se a Base depender de um
+deles, disponibilize a versão histórica correspondente ou publique a prévia da
+Base. Se a reconstrução falhar, a comparação visual pode ser ignorada; consulte
+as notas e os logs da execução.
+
 ## Instalação por CI
 
 `dart run morphix init` detecta a CI pelo repositório. Para escolher, use `--ci github|azure|gitlab|none`.
@@ -848,6 +856,12 @@ Cada story é renderizada com semântica ligada, em Light, com texto 1x e 2x ("L
 | `nothing_read` | a story não expõe nenhum elemento acessível |
 
 O relatório completo vai para `.morphix/a11y.json`. **É uma simulação** a partir da árvore semântica do Flutter: não cobre gestos, rotor, verbosidade de dicas nem anúncios, e não substitui testar com o VoiceOver em um aparelho.
+
+Se o teste Flutter da leitura falhar, o comando informa `MX-901` mesmo que um
+relatório parcial tenha sido gerado; esse relatório não é tratado como uma
+leitura concluída. Consulte o log do teste para identificar a causa. A opção
+`--fail-on-findings` também faz o comando falhar quando encontra problemas de
+acessibilidade, mesmo que a leitura tenha sido concluída.
 
 ### Na PR (VO-2)
 

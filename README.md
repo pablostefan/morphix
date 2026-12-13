@@ -381,9 +381,12 @@ dependency_overrides:
     path: ../packages/morphix_annotations
 ```
 
-O CI fixa um commit do playground e usa esses mesmos overrides. A reconstrução
-local da Base ainda não inclui o repositório externo na worktree: se não houver
-uma prévia da Base publicada, a comparação visual pode ser ignorada.
+O CI fixa um commit do playground e usa esses mesmos overrides. Quando precisa
+reconstruir a Base, o Morphix usa a configuração e, quando disponível, o SDK do
+commit histórico. Repositórios externos ignorados pelo Git não são incluídos
+automaticamente na worktree: se a Base histórica depender deles, é necessário
+disponibilizar a versão correspondente ou usar uma prévia da Base publicada.
+Sem uma Base disponível, a comparação visual pode ser ignorada.
 
 ### Morphix Studio em modo demo
 
