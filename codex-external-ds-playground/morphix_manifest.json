@@ -486,8 +486,8 @@
   "build": {
     "branch": "codex/external-ds-playground",
     "branchSlug": "codex-external-ds-playground",
-    "sha": "93d240041eb4ae49c09b70322b4c886d5e9d37a6",
-    "shortSha": "93d240041eb4",
-    "builtAt": "2026-12-13T16:03:19Z"
+    "sha": "d645a711d2d5713b6f6ff09272226ec02e4fea51",
+    "shortSha": "d645a711d2d5",
+    "builtAt": "2026-12-13T16:19:55Z"
   }
 }
