@@ -1,6 +1,6 @@
 # Servidor MCP do Morphix
 
-O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Claude Code, Cursor, Antigravity, GitHub Copilot) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, impacto pelo grafo, explicação do código (triagem e checagem de tokens) e imagens Base, Head e Diff.
+O `morphix_mcp` é um servidor MCP local, por stdio, que o seu cliente de IA (Codex, Claude Code, Cursor, Antigravity, GitHub Copilot) inicia na pasta do projeto. Ele responde perguntas sobre uma pull request com os dados que o Morphix já publicou: veredito do gate, componentes alterados, acessibilidade, impacto pelo grafo, explicação do código (triagem e checagem de tokens) e imagens Base, Head e Diff.
 
 Pontos importantes:
 
@@ -15,6 +15,7 @@ Pacote: `packages/morphix_mcp`, isolado do `morphix` (o `dart_mcp` não entra no
 - Um **Dart SDK standalone compatível com `^3.11.0`**, instalado fora do projeto. O cliente MCP deve iniciar esse executável pelo caminho absoluto; não é preciso trocar o Dart do Flutter nem alterar o `PATH` do projeto. O requisito `sdk: ^3.11.0` vale só para o processo do servidor MCP.
 - **Preview publicado pelo job do Morphix** para a branch da PR. Sem preview, as ferramentas devolvem só o que existe, com aviso.
 - **`graph.enabled` ligado** no `morphix.yaml` para as respostas de impacto (dependentes, caminho e mudança global). Sem o grafo, o resto funciona.
+- **`a11y.enabled` e `ai.enabled`** habilitam os relatórios de acessibilidade e de explicação do código, respectivamente. Para comparar leituras, publique a Base e a PR com acessibilidade habilitada.
 
 ## Instalação
 
@@ -55,6 +56,44 @@ Nunca escreva o token literal em arquivo versionado, como `.mcp.json`, `.cursor/
 ## Configuração por cliente
 
 Nos exemplos dos clientes locais, o servidor usa o executável standalone: `/caminho/absoluto/para/dart pub global run morphix_mcp`. Ele usa a pasta atual como projeto; quando o cliente não garante o diretório de trabalho, passe `--root` com a pasta do projeto. O Copilot coding agent usa o SDK instalado no runner pelo workflow de preparo abaixo.
+
+### Codex CLI
+
+O Codex grava servidores MCP pessoais em sua configuração local. Confira os registros antes de adicionar o servidor:
+
+```bash
+codex mcp list
+```
+
+Após a ativação pelo Git, entre na raiz do projeto que publica as prévias e escolha o comando do seu terminal. Se o registro já existir, confira `codex mcp get morphix` antes de alterar a configuração.
+
+```bash
+codex mcp add morphix -- "$MORPHIX_TOOL_DART" pub global run morphix_mcp --root "$PWD"
+```
+
+```powershell
+codex mcp add morphix -- $env:MORPHIX_TOOL_DART pub global run morphix_mcp --root (Get-Location).Path
+```
+
+Para trabalhar no Morphix, registre o servidor diretamente do checkout local e passe o caminho absoluto do DS externo em `--root`. Assim, alterações locais do `morphix_mcp` entram em uso sem ativar uma cópia publicada. Use o Dart standalone no comando; o Flutter e o Dart escolhidos pelo projeto continuam intactos.
+
+macOS/Linux (os caminhos são expandidos pelo shell antes do registro):
+
+```bash
+codex mcp add morphix -- "$HOME/.local/share/morphix/dart-sdk/bin/dart" run "$HOME/GitHub/morphix/packages/morphix_mcp/bin/morphix_mcp.dart" --root "$HOME/GitHub/morphix-ds-playground"
+codex mcp get morphix
+```
+
+Windows PowerShell:
+
+```powershell
+codex mcp add morphix -- 'C:\Users\voce\AppData\Local\Morphix\dart-sdk\bin\dart.exe' run 'C:\Users\voce\source\GitHub\morphix\packages\morphix_mcp\bin\morphix_mcp.dart' --root 'C:\Users\voce\source\GitHub\morphix-ds-playground'
+codex mcp get morphix
+```
+
+O nome `morphix` identifica um registro no Codex. Se ele já existir, confira-o com `codex mcp get morphix` e escolha outro nome, como `morphix-local`, para manter o registro atual. O comando `codex mcp add` acrescenta a entrada sem substituir os demais servidores.
+
+Depois de alterar o servidor local, reinicie a sessão do Codex para carregar as mudanças. `codex mcp get morphix` mostra o comando e os argumentos registrados. Para remover apenas este registro, use `codex mcp remove morphix`; se tiver escolhido outro nome, passe esse nome.
 
 ### Claude Code
 
@@ -207,6 +246,12 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 | `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
+
+### Como interpretar os resultados
+
+- O resumo e o relatório de impacto incluem acessibilidade. Em `morphix_component`, confira a ordem de leitura simulada e os avisos por cenário e escala. Dois avisos iguais em cenários distintos podem aparecer em um único grupo. Sem Base comparável, a novidade é desconhecida. A simulação usa a semântica do Flutter e não substitui um teste em dispositivo.
+- Para uma inclusão confirmada pelo relatório visual, `morphix_get_images` retorna apenas a prévia atual. O percentual depende de duas imagens comparáveis. Ausência de relatório não indica inclusão.
+- Use `@MorphixPage(category: 'Pages')` para páginas. Para identificar um fluxo no MCP, use `@MorphixPage(category: 'Flows', tags: ['morphix:flow'])`. A categoria sozinha não define o tipo. Cada cenário comprova apenas o estado capturado. A prévia nativa `@Preview` usa a tag gerada `flutter-preview`.
 
 Além das ferramentas:
 

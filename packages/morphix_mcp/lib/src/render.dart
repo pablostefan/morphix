@@ -113,6 +113,33 @@ String _verdict(PrSnapshot s) {
       '${c.title.isEmpty ? '' : ' · ${mdInline(c.title)}'}';
 }
 
+// The runner uses 100% for one-sided captures. It is not a pixel comparison.
+bool _oneSided(Object? status) => status == 'added' || status == 'removed';
+
+bool _hasUnpairedCapture(PrSnapshot s, String id) {
+  final visual = s.visualOf(id);
+  return _oneSided(
+        visual['status'] ?? _map(s.reviewOf(id)['visual'])['status'],
+      ) ||
+      _map(
+        visual['stories'],
+      ).values.any((story) => _oneSided(_map(story)['status']));
+}
+
+String _entryName(PrSnapshot s, String id) {
+  final entry = s.component(id);
+  final tags = _strings(entry['tags']);
+  final prefix = switch (entry['kind']) {
+    'flow' => 'Fluxo',
+    _ when tags.contains('morphix:flow') => 'Fluxo',
+    'page' => 'Página',
+    _ when tags.contains('flutter-preview') => 'Preview Flutter',
+    _ => '',
+  };
+  final title = mdInline(s.title(id), max: 80);
+  return prefix.isEmpty ? title : '$prefix · $title';
+}
+
 /// Visual cell for [id]: `changed 6.80% (2/5)`, `same`, `added`...
 String visualCell(PrSnapshot s, String id) {
   final v = s.visualOf(id);
@@ -122,9 +149,9 @@ String visualCell(PrSnapshot s, String id) {
   final pct = (v['maxContentDiffPercent'] ?? rv['maxContentDiffPercent']);
   return switch (status) {
     'changed' =>
-      '🔴 ${pct is num ? _pct(pct) : '?'}'
+      '🔴 ${pct is num && !_hasUnpairedCapture(s, id) ? _pct(pct) : 'alterada'}'
           '${v['changedStories'] is num ? ' (${_n(v['changedStories'])}/${_n(v['totalStories'])})' : ''}',
-    'added' => '🆕 nova',
+    'added' => '🆕 nova · somente prévia atual',
     'removed' => '🗑️ removida',
     _ => '🟢 igual',
   };
@@ -244,14 +271,14 @@ String renderSummary(PrSnapshot s) {
     '${s.pr.changedFiles > s.files.length ? ' (de ${s.pr.changedFiles}; a API lista até ${GitHubApi.maxFilePages * 100})' : ''}',
   );
   if (visual['enabled'] == true) {
+    final includesUnpaired = s.componentIds.any(
+      (id) => _hasUnpairedCapture(s, id),
+    );
     out.writeln(
       '- Visual: ${_n(visual['changedComponents'])} componente(s) e '
       '${_n(visual['changedStories'])}/${_n(visual['totalStories'])} '
-      'story(ies) com mudança; maior diff '
-      '${switch (visual['maxPercent']) {
-        final num p => _pct(p),
-        _ => '?',
-      }}',
+      'story(ies) com mudança'
+      '${!includesUnpaired && visual['maxPercent'] is num ? ' · maior diff ${_pct(visual['maxPercent'] as num)}' : ''}',
     );
   }
   if (impact['enabled'] == true) {
@@ -262,6 +289,7 @@ String renderSummary(PrSnapshot s) {
       '${impact['baseAvailable'] == false ? ' (sem grafo da Base: MX-802)' : ''}',
     );
   }
+  _writeA11ySummary(out, s);
   final ids = s.componentIds;
   out.writeln();
   if (ids.isEmpty) {
@@ -282,11 +310,14 @@ String renderSummary(PrSnapshot s) {
       );
     for (final id in ids.take(maxRows)) {
       final link = s.studioUrl(component: id);
+      final action = s.visualOf(id)['status'] == 'added'
+          ? 'ver prévia'
+          : 'comparar';
       out.writeln(
-        '| ${mdInline(s.title(id), max: 80)} (${mdCode(id)}) '
+        '| ${_entryName(s, id)} (${mdCode(id)}) '
         '| ${mdInline(s.reviewOf(id)['change'] ?? '—')} '
         '| ${visualCell(s, id)} | ${impactCell(s, id)} '
-        '| ${link.isEmpty ? '—' : '[comparar]($link)'} '
+        '| ${link.isEmpty ? '—' : '[$action]($link)'} '
         '${explained ? '| ${explainCell(s, id)} ' : ''}|',
       );
     }
@@ -311,21 +342,34 @@ List<String> _storyRows(PrSnapshot s, String id) {
       if (st is Map) '${st['id']}': '${st['name'] ?? st['id']}',
   };
   final rows = <String>[];
+  final added = s.visualOf(id)['status'] == 'added';
   for (final e in _map(s.visualOf(id)['stories']).entries) {
     final st = _map(e.value);
     final variants = _map(st['variants']);
     final themes = [
       for (final v in variants.entries)
-        if (_map(v.value)['status'] == 'changed') v.key,
+        if (_map(v.value)['status'] == 'changed' ||
+            _oneSided(_map(v.value)['status']))
+          v.key,
     ];
-    final content = st['contentDiffPercent'] ?? st['diffPercent'];
-    final screen = st['diffPercent'];
+    final label =
+        '${mdInline(names[e.key] ?? e.key, max: 80)} (${mdCode(e.key)})';
+    final themeList = themes.isEmpty ? '—' : themes.map(mdCode).join(', ');
+    if (added) {
+      rows.add('| $label | $themeList |');
+      continue;
+    }
+    final paired = !_oneSided(st['status']);
+    final content = paired
+        ? st['contentDiffPercent'] ?? st['diffPercent']
+        : null;
+    final screen = paired ? st['diffPercent'] : null;
     rows.add(
-      '| ${mdInline(names[e.key] ?? e.key, max: 80)} (${mdCode(e.key)}) '
+      '| $label '
       '| ${mdInline(st['status'])} '
       '| ${content is num ? _pct(content) : '—'} '
       '| ${screen is num ? _pct(screen) : '—'} '
-      '| ${themes.isEmpty ? '—' : themes.map(mdCode).join(', ')} |',
+      '| $themeList |',
     );
   }
   return rows;
@@ -349,9 +393,7 @@ List<PullFile> componentFiles(PrSnapshot s, String id, GraphIndex? graph) {
 
 /// `morphix_component`.
 String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
-  final out = StringBuffer(
-    renderHeader(s, 'Componente ${mdInline(s.title(id), max: 80)}'),
-  )..writeln();
+  final out = StringBuffer(renderHeader(s, _entryName(s, id)))..writeln();
   final change = s.reviewOf(id)['change'];
   out
     ..writeln('- Id: ${mdCode(id)}')
@@ -374,6 +416,7 @@ String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
       'com arquivo e linha, sinais da triagem e checagem de tokens).',
     );
   }
+  _writeA11yComponent(out, s, id);
   final impact = s.impactOf(id);
   final path = _strings(impact['path']);
   if (path.isNotEmpty) {
@@ -389,7 +432,10 @@ String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
     );
   }
   final link = s.studioUrl(component: id);
-  if (link.isNotEmpty) out.writeln('- [Comparar no Studio]($link)');
+  final added = s.visualOf(id)['status'] == 'added';
+  if (link.isNotEmpty) {
+    out.writeln('- [${added ? 'Ver prévia' : 'Comparar'} no Studio]($link)');
+  }
 
   final rows = _storyRows(s, id);
   out.writeln();
@@ -398,14 +444,20 @@ String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
       ..writeln('## Stories')
       ..writeln()
       ..writeln(
-        '| Story | Status | Diff do componente | Diff da tela | Temas alterados |',
+        added
+            ? '| Story | Temas da prévia |'
+            : '| Story | Status | Diff do componente | Diff da tela | Temas alterados |',
       )
-      ..writeln('| --- | :---: | :---: | :---: | --- |')
+      ..writeln(
+        added ? '| --- | --- |' : '| --- | :---: | :---: | :---: | --- |',
+      )
       ..writeAll(rows.take(maxRows).map((r) => '$r\n'))
       ..writeln()
       ..writeln(
-        'Imagens Base/Head/Diff: `morphix_get_images` com `component` e '
-        '`story` (só stories alteradas têm imagens).',
+        added
+            ? 'Sem versão anterior. Use `morphix_get_images` para ver a prévia atual (Head).'
+            : 'Imagens Base/Head/Diff: `morphix_get_images` com `component` e '
+                  '`story` (só stories alteradas têm imagens).',
       );
   } else {
     out.writeln(
@@ -450,6 +502,131 @@ String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
     }
   }
   return out.toString();
+}
+
+void _writeA11ySummary(StringBuffer out, PrSnapshot s, {bool bullet = true}) {
+  final prefix = bullet ? '- ' : '';
+  final comparison = s.a11yComparison;
+  final findings = s.a11yFindingCount;
+  if (findings == null) {
+    out.writeln(
+      '${prefix}Acessibilidade: relatório indisponível'
+      '${s.axis('a11y')['failed'] == true ? ' (falha na CI)' : ''}'
+      '${s.problems.containsKey(PublishedFiles.a11y) ? ' (inválido)' : ''}.',
+    );
+    return;
+  }
+  final novelty = s.a11yRegressionCount;
+  final noveltyLabel = s.a11yBaseAvailable == false
+      ? 'novidade desconhecida (sem Base comparável)'
+      : novelty == null
+      ? 'novidade indisponível'
+      : '$novelty regressão(ões)';
+  final groups = comparison?.groupCount;
+  final groupLabel = groups == null
+      ? 'grupos indisponíveis'
+      : '$groups grupo(s) de ${comparison!.baseAvailable ? 'regressões' : 'achados'}';
+  final changes = s.a11yReadingChanges;
+  out.writeln(
+    '${prefix}Acessibilidade (leitura simulada): $findings achado(s), '
+    '$noveltyLabel, $groupLabel. '
+    '${changes == null ? 'Mudança de leitura indisponível' : '$changes leitura(s) alterada(s)'}.',
+  );
+  if (s.problems.containsKey(PublishedFiles.a11y)) {
+    out.writeln('${prefix}Relatório de acessibilidade do Head inválido.');
+  }
+  if (s.problems.containsKey('Base ${PublishedFiles.a11y}')) {
+    out.writeln('${prefix}Relatório de acessibilidade da Base inválido.');
+  }
+}
+
+void _writeA11yComponent(StringBuffer out, PrSnapshot s, String id) {
+  final comparison = s.a11yComparison;
+  out
+    ..writeln()
+    ..writeln('## Acessibilidade (leitura simulada)')
+    ..writeln();
+  if (comparison == null) {
+    out.writeln(
+      s.problems.containsKey(PublishedFiles.a11y)
+          ? 'Relatório de acessibilidade do Head inválido; leitura indisponível.'
+          : 'Sem relatório de acessibilidade do Head (`morphix-a11y/a11y.json`).',
+    );
+    return;
+  }
+  if (!comparison.baseAvailable) {
+    out.writeln(
+      s.problems.containsKey('Base ${PublishedFiles.a11y}')
+          ? 'Relatório da Base inválido; novidade dos achados é desconhecida.'
+          : 'Sem relatório da Base; novidade dos achados é desconhecida.',
+    );
+  } else if (!comparison.baseReportAvailable) {
+    out.writeln(
+      s.problems.containsKey('Base ${PublishedFiles.a11y}')
+          ? 'Relatório da Base inválido; comparação indisponível.'
+          : 'Relatório da Base indisponível; comparação desconhecida.',
+    );
+  }
+  final stories = [
+    for (final diff in comparison.stories)
+      if (diff.head.component == id) diff,
+  ];
+  if (stories.isEmpty) {
+    out.writeln('Sem leitura ou achados publicados para este componente.');
+    return;
+  }
+  for (final diff in stories.take(maxRows)) {
+    final story = diff.head;
+    final scale = mdCode('${story.textScale}×');
+    out.writeln('- **${mdInline(story.story, max: 80)}** · escala $scale:');
+    if (story.reading.isEmpty) {
+      out.writeln('  - Ordem de leitura: sem itens.');
+    } else {
+      out.writeln(
+        '  - Ordem de leitura: ${story.reading.take(maxRows).map((line) => mdInline(line, max: 140)).join(' → ')}'
+        '${story.reading.length > maxRows ? ' → …' : ''}',
+      );
+    }
+    if (story.findings.isEmpty) {
+      out.writeln('  - Avisos: nenhum.');
+    } else {
+      out.writeln(
+        '  - Avisos: ${story.findings.length}; '
+        '${comparison.baseAvailable && comparison.baseReportAvailable ? '${diff.newFindings.length} regressão(ões)' : 'novidade desconhecida'}.',
+      );
+      for (final finding in story.findings.take(maxRows)) {
+        final regression =
+            comparison.baseAvailable &&
+            comparison.baseReportAvailable &&
+            diff.newFindings.any((item) => identical(item, finding));
+        out.writeln(
+          '    - ${regression ? '**Regressão**' : '**Aviso**'} '
+          '${mdCode(finding.kind)}: ${mdInline(finding.message, max: 200)}',
+        );
+      }
+    }
+    if (diff.fixedFindings > 0) {
+      out.writeln(
+        '  - ${diff.fixedFindings} achado(s) anterior(es) resolvido(s).',
+      );
+    }
+    if (diff.readingChanged) {
+      if (diff.removedLines.isNotEmpty) {
+        out.writeln(
+          '  - Leitura removida: ${diff.removedLines.map((line) => mdInline(line, max: 120)).join('; ')}',
+        );
+      }
+      if (diff.addedLines.isNotEmpty) {
+        out.writeln(
+          '  - Leitura adicionada: ${diff.addedLines.map((line) => mdInline(line, max: 120)).join('; ')}',
+        );
+      }
+    }
+  }
+  if (stories.length > maxRows) {
+    out.writeln('${stories.length - maxRows} story(ies) a mais.');
+  }
+  out.writeln('A leitura é uma simulação, não uma validação em dispositivo.');
 }
 
 /// `morphix_impact_report`, the `morphix://pr/<n>/impact-report` resource
@@ -587,7 +764,7 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
         ..writeln('| --- | :---: | --- |');
       for (final id in changedPx.take(maxRows)) {
         out.writeln(
-          '| ${mdInline(s.title(id), max: 80)} (${mdCode(id)}) '
+          '| ${_entryName(s, id)} (${mdCode(id)}) '
           '| ${visualCell(s, id)} '
           '| ${impactCell(s, id) == '—' && roles.isNotEmpty ? '⚠️ sem aresta no grafo' : impactCell(s, id)} |',
         );
@@ -642,7 +819,7 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
       final e = s.explainOf(id);
       final codes = _reasonCodes(e);
       out.writeln(
-        '| ${mdInline(s.title(id), max: 80)} (${mdCode(id)}) '
+        '| ${_entryName(s, id)} (${mdCode(id)}) '
         '| ${verdictLabel(e['verdict'])} '
         '| ${mdInline(e['confidence'], max: 20)} '
         '| ${mdInline(e['headline'], max: 120)} '
@@ -672,6 +849,12 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
         ..write(_tokenTable(findings));
     }
   }
+
+  out
+    ..writeln()
+    ..writeln('## Acessibilidade (leitura simulada)')
+    ..writeln();
+  _writeA11ySummary(out, s, bullet: false);
 
   // Files of the PR not covered by any component.
   if (s.files.isNotEmpty) {
@@ -752,7 +935,7 @@ void _writeExplanation(StringBuffer out, PrSnapshot s, String id) {
   final confidence = '${e['confidence'] ?? ''}';
   final headline = '${e['headline'] ?? ''}';
   out
-    ..writeln('## ${mdInline(s.title(id), max: 80)} (${mdCode(id)})')
+    ..writeln('## ${_entryName(s, id)} (${mdCode(id)})')
     ..writeln()
     ..writeln(
       '- Veredito: **${verdictLabel(e['verdict'])}**'
@@ -961,8 +1144,8 @@ ImageRefs? findImages(
   }
   return ImageRefs(
     theme: t,
-    base: p('baseImage'),
-    head: p('headImage'),
-    diff: p('diffImage'),
+    base: st['status'] == 'added' ? null : p('baseImage'),
+    head: st['status'] == 'removed' ? null : p('headImage'),
+    diff: _oneSided(st['status']) ? null : p('diffImage'),
   );
 }

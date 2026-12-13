@@ -51,6 +51,9 @@ class FixtureHttp {
           return http.Response.bytes([137, 80, 78, 71], 200);
         }
         file = m[1]!.split('/').last;
+        if (m[1] == 'morphix-a11y/a11y.json') {
+          file = p.contains('/main/') ? 'a11y-base.json' : 'a11y.json';
+        }
       }
     }
     final status = failing[file];

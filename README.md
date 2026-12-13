@@ -28,6 +28,7 @@
   <a href="#fluxogramas-técnicos">Arquitetura Técnica</a> ·
   <a href="#adoção-rápida-em-qualquer-repositório-flutter">Adoção Rápida</a> ·
   <a href="#configuração-morphixyaml">Configuração</a> ·
+  <a href="docs/mcp.md">Servidor MCP</a> ·
   <a href="docs/ci.md">Docs CI</a>
 </p>
 

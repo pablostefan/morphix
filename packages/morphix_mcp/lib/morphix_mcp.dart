@@ -3,6 +3,7 @@
 library;
 
 export 'src/cli.dart' show redactUrl, runCli;
+export 'src/a11y.dart';
 export 'src/graph.dart';
 export 'src/project.dart';
 export 'src/render.dart';
