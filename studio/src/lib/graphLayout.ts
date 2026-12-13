@@ -252,12 +252,17 @@ export interface GraphLayout {
   height: number;
 }
 
+export const GRAPH_NODE_WIDTH = 212;
+export const GRAPH_NODE_HEIGHT = 68;
+export const GRAPH_LAYER_GAP = 70;
+export const GRAPH_ROW_GAP = 20;
+
 const DEFAULTS = {
-  nodeWidth: 176,
-  nodeHeight: 34,
-  layerGap: 96,
-  columnGap: 16,
-  rowGap: 10,
+  nodeWidth: GRAPH_NODE_WIDTH,
+  nodeHeight: GRAPH_NODE_HEIGHT,
+  layerGap: GRAPH_LAYER_GAP,
+  columnGap: GRAPH_ROW_GAP,
+  rowGap: GRAPH_ROW_GAP,
   maxRowsPerColumn: 30,
   sweeps: 4,
   padding: 24,
@@ -411,6 +416,153 @@ export function layoutGraph(
   });
 
   return { index, nodes, byId, edges, width, height };
+}
+
+/**
+ * Three-column layout for one node's blast radius. Column layers are fixed:
+ * dependencies (0), focus (1), and impacted nodes (2). Indirect paths are
+ * summarized as a single focus-to-card edge so hidden technical nodes do not
+ * leave visible cards disconnected.
+ */
+export function layoutImpact(
+  index: GraphIndex,
+  radius: NonNullable<ReturnType<typeof blastRadius>>,
+  expanded: boolean,
+): GraphLayout {
+  const selected = index.nodes.get(radius.selected);
+  if (!selected) return { index, nodes: [], byId: new Map(), edges: [], width: 0, height: 0 };
+
+  const cardWidth = GRAPH_NODE_WIDTH;
+  const cardHeight = GRAPH_NODE_HEIGHT;
+  const horizontalGap = GRAPH_LAYER_GAP;
+  const verticalGap = GRAPH_ROW_GAP;
+  const padding = 24;
+  const stepY = cardHeight + verticalGap;
+
+  const dependencies = sortImpactNodes(index, radius.dependencies).filter(
+    ({ reach }) => expanded || reach.depth === 1,
+  );
+  const impacted = sortImpactNodes(index, radius.dependents);
+  const widgetComponents = new Set(
+    impacted.filter(({ node }) => node.kind === 'widget' && node.component).map(({ node }) => node.component!),
+  );
+  const visibleImpacted = impacted.filter(
+    ({ node }) => !(node.kind === 'symbol' && node.component && widgetComponents.has(node.component)),
+  );
+
+  const rows = Math.max(1, dependencies.length, visibleImpacted.length);
+  const contentHeight = rows * cardHeight + (rows - 1) * verticalGap;
+  const height = contentHeight + padding * 2;
+  const focusX = padding + cardWidth + horizontalGap;
+  const impactedX = focusX + cardWidth + horizontalGap;
+  const nodes: LayoutNode[] = [];
+  const byId = new Map<string, LayoutNode>();
+
+  const addNode = (node: GraphNode, layer: number, x: number, y: number, order: number) => {
+    const layoutNode: LayoutNode = {
+      id: node.id,
+      node,
+      band: layer,
+      layer,
+      order,
+      x,
+      y,
+      width: cardWidth,
+      height: cardHeight,
+      inCycle: false,
+    };
+    nodes.push(layoutNode);
+    byId.set(node.id, layoutNode);
+  };
+
+  const addColumn = (
+    entries: Array<{ node: GraphNode; reach: Reach }>,
+    layer: number,
+    x: number,
+  ) => {
+    const columnHeight = entries.length * cardHeight + Math.max(0, entries.length - 1) * verticalGap;
+    const top = padding + (contentHeight - columnHeight) / 2;
+    entries.forEach(({ node }, order) => addNode(node, layer, x, top + order * stepY, order));
+  };
+
+  addColumn(dependencies, 0, padding);
+  addNode(selected, 1, focusX, padding + (contentHeight - cardHeight) / 2, 0);
+  addColumn(visibleImpacted, 2, impactedX);
+
+  const edges: LayoutEdge[] = [];
+  const addSummaries = (
+    entries: Array<{ node: GraphNode; reach: Reach }>,
+    side: 'dependencies' | 'dependents',
+  ) => {
+    for (const { node, reach } of entries) {
+      const endpoint = byId.get(node.id);
+      const focus = byId.get(radius.selected)!;
+      if (!endpoint || node.id === radius.selected) continue;
+      const edgeIndex = impactPathEdge(index, radius, side, node.id);
+      if (edgeIndex === null) continue;
+      const source = index.edges[edgeIndex];
+      // Preserve graph edge semantics (`from` depends on `to`) while making
+      // this summary edge connect the two displayed cards.
+      const edge: GraphEdge = side === 'dependents'
+        ? { ...source, from: node.id, to: radius.selected, uncertain: reach.uncertain }
+        : { ...source, from: radius.selected, to: node.id, uncertain: reach.uncertain };
+      const dependency = side === 'dependencies' ? endpoint : focus;
+      const dependent = side === 'dependencies' ? focus : endpoint;
+      edges.push({ index: edgeIndex, edge, back: false, path: edgePath(dependency, dependent, false) });
+    }
+  };
+  addSummaries(dependencies, 'dependencies');
+  addSummaries(visibleImpacted, 'dependents');
+
+  const width = padding * 2 + cardWidth * 3 + horizontalGap * 2;
+  return { index, nodes, byId, edges, width, height };
+}
+
+function sortImpactNodes(
+  index: GraphIndex,
+  reaches: Map<string, Reach>,
+): Array<{ node: GraphNode; reach: Reach }> {
+  return [...reaches.entries()]
+    .flatMap(([id, reach]) => {
+      const node = index.nodes.get(id);
+      return node ? [{ node, reach }] : [];
+    })
+    .sort((a, b) =>
+      a.reach.depth - b.reach.depth ||
+      (a.node.component ?? '').localeCompare(b.node.component ?? '') ||
+      a.node.kind.localeCompare(b.node.kind) ||
+      a.node.name.localeCompare(b.node.name) ||
+      a.node.id.localeCompare(b.node.id),
+    );
+}
+
+/** Finds one shortest-path edge adjacent to `id`; all hidden hops are summarized. */
+function impactPathEdge(
+  index: GraphIndex,
+  radius: NonNullable<ReturnType<typeof blastRadius>>,
+  side: 'dependencies' | 'dependents',
+  id: string,
+): number | null {
+  let current = id;
+  let endpointEdge: number | null = null;
+  const seen = new Set([id]);
+  while (current !== radius.selected) {
+    const next = radius[side].get(current)?.via[0];
+    if (!next || seen.has(next)) return null;
+    const adjacent = side === 'dependents'
+      ? index.outgoing.get(current) ?? []
+      : index.incoming.get(current) ?? [];
+    const edgeIndex = adjacent.find((i) => {
+      const edge = index.edges[i];
+      return radius.edges.has(i) &&
+        (side === 'dependents' ? edge.to === next : edge.from === next);
+    });
+    if (edgeIndex === undefined) return null;
+    if (endpointEdge === null) endpointEdge = edgeIndex;
+    seen.add(next);
+    current = next;
+  }
+  return endpointEdge;
 }
 
 function stripUndefined<T extends object>(value: T): Partial<T> {
