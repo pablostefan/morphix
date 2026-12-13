@@ -1,0 +1,278 @@
+{
+  "schemaVersion": 1,
+  "sha": "93d240041eb4ae49c09b70322b4c886d5e9d37a6",
+  "baseSha": "88f85230df9c8ac007305dc0f04e6b825f31489c",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 12,
+      "changedStories": 37,
+      "totalStories": 38,
+      "maxPercent": 100.0
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 0,
+      "dependents": 0,
+      "global": false,
+      "baseAvailable": true,
+      "visuallyConfirmed": 0,
+      "visuallySame": 0,
+      "unverified": 0,
+      "unexpected": 3
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 12
+    },
+    "a11y": {
+      "enabled": true,
+      "findings": 2,
+      "newFindings": 2,
+      "readingChanges": 4,
+      "components": 2,
+      "baseAvailable": true,
+      "blocking": 0
+    }
+  },
+  "components": {
+    "banner": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null,
+      "a11y": {
+        "findings": 2,
+        "newFindings": 2,
+        "readingChanges": 0,
+        "headline": "\"Tentar de novo\" leaves the screen with text at 2x (Larger Text)."
+      }
+    },
+    "card": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    },
+    "danger_button": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    },
+    "ds_avatar": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    },
+    "ds_badge": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 100
+      },
+      "impact": {
+        "role": "none",
+        "via": [],
+        "path": [],
+        "depth": 0,
+        "visual": "unexpected"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "unexpected_pixels"
+        ]
+      },
+      "figma": null
+    },
+    "ds_banner": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    },
+    "ds_button": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 100
+      },
+      "impact": {
+        "role": "none",
+        "via": [],
+        "path": [],
+        "depth": 0,
+        "visual": "unexpected"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "unexpected_pixels"
+        ]
+      },
+      "figma": null
+    },
+    "ds_card": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 100
+      },
+      "impact": {
+        "role": "none",
+        "via": [],
+        "path": [],
+        "depth": 0,
+        "visual": "unexpected"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "unexpected_pixels"
+        ]
+      },
+      "figma": null,
+      "a11y": {
+        "findings": 0,
+        "newFindings": 0,
+        "readingChanges": 4,
+        "headline": "Reading changed: Title\nChild"
+      }
+    },
+    "ds_text_field": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    },
+    "icon_button": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    },
+    "order_history_page": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    },
+    "signup_flow": {
+      "change": "added",
+      "visual": {
+        "status": "added",
+        "maxContentDiffPercent": 100
+      },
+      "impact": null,
+      "explain": {
+        "verdict": "intentional",
+        "confidence": "high",
+        "headline": "New component",
+        "reasons": [
+          "component_added"
+        ]
+      },
+      "figma": null
+    }
+  }
+}

@@ -1,0 +1,495 @@
+{
+  "schemaVersion": 1,
+  "sha": "93d240041eb4ae49c09b70322b4c886d5e9d37a6",
+  "baseSha": "88f85230df9c8ac007305dc0f04e6b825f31489c",
+  "mode": "deterministic",
+  "evidence": "graph",
+  "components": {
+    "banner": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "card": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "danger_button": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_avatar": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_badge": {
+      "verdict": "review",
+      "confidence": "low",
+      "headline": "No cause found in the code",
+      "reasons": [
+        {
+          "code": "unexpected_pixels",
+          "effect": "review",
+          "text": "pixels changed but neither its code nor any dependency changed: possible regression (font, asset, external package or rendering)"
+        }
+      ],
+      "causes": [],
+      "affects": [
+        "success",
+        "warning",
+        "error",
+        "neutral",
+        "playground"
+      ],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_cause",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [
+          {
+            "id": "success",
+            "name": "Success",
+            "percent": 73.96,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "warning",
+            "name": "Warning",
+            "percent": 73.96,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "error",
+            "name": "Error",
+            "percent": 71.65,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "neutral",
+            "name": "Neutral",
+            "percent": 12.45,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "playground",
+            "name": "Playground",
+            "percent": 12.45,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          }
+        ],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_banner": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_button": {
+      "verdict": "review",
+      "confidence": "low",
+      "headline": "No cause found in the code",
+      "reasons": [
+        {
+          "code": "unexpected_pixels",
+          "effect": "review",
+          "text": "pixels changed but neither its code nor any dependency changed: possible regression (font, asset, external package or rendering)"
+        }
+      ],
+      "causes": [],
+      "affects": [
+        "primary",
+        "danger",
+        "playground",
+        "secondary",
+        "loading"
+      ],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_cause",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [
+          {
+            "id": "primary",
+            "name": "Primary",
+            "percent": 92.46,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "danger",
+            "name": "Danger",
+            "percent": 92.46,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "playground",
+            "name": "Playground",
+            "percent": 92.46,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "secondary",
+            "name": "Secondary",
+            "percent": 12.05,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "loading",
+            "name": "Loading",
+            "percent": 2.03,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          }
+        ],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_card": {
+      "verdict": "review",
+      "confidence": "low",
+      "headline": "No cause found in the code",
+      "reasons": [
+        {
+          "code": "unexpected_pixels",
+          "effect": "review",
+          "text": "pixels changed but neither its code nor any dependency changed: possible regression (font, asset, external package or rendering)"
+        }
+      ],
+      "causes": [],
+      "affects": [
+        "default",
+        "playground"
+      ],
+      "note": "",
+      "deterministic": {
+        "outcome": "no_cause",
+        "evidence": "graph",
+        "partial": false,
+        "change": "modified",
+        "visual": {
+          "status": "changed",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [
+          {
+            "id": "default",
+            "name": "Default",
+            "percent": 18.68,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          },
+          {
+            "id": "playground",
+            "name": "Playground",
+            "percent": 18.68,
+            "themes": [
+              "light",
+              "dark"
+            ]
+          }
+        ],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "ds_text_field": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "icon_button": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "order_history_page": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    },
+    "signup_flow": {
+      "verdict": "intentional",
+      "confidence": "high",
+      "headline": "New component",
+      "reasons": [
+        {
+          "code": "component_added",
+          "effect": "intentional",
+          "text": "new component"
+        }
+      ],
+      "causes": [],
+      "affects": [],
+      "note": "",
+      "deterministic": {
+        "outcome": "added",
+        "evidence": "graph",
+        "partial": false,
+        "change": "added",
+        "visual": {
+          "status": "added",
+          "maxContentDiffPercent": 100.0
+        },
+        "stories": [],
+        "path": [],
+        "files": [],
+        "literals": []
+      }
+    }
+  },
+  "tokenCheck": {
+    "tokens": 8,
+    "owners": {
+      "spacing": [
+        "DsSpacing"
+      ],
+      "radius": [
+        "DsRadius"
+      ]
+    },
+    "findings": []
+  }
+}

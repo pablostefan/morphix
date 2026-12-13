@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "id": "banner",
+      "title": "Banner",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "claro",
+          "name": "Claro",
+          "defaultDark": false,
+          "kind": "example"
+        },
+        {
+          "id": "escuro",
+          "name": "Escuro",
+          "defaultDark": true,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "title": "Card",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "cartao",
+          "name": "Cartao",
+          "defaultDark": false,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "danger_button",
+      "title": "Danger Button",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "acao_destrutiva",
+          "name": "Acao destrutiva",
+          "defaultDark": false,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "ds_avatar",
+      "title": "Ds Avatar",
+      "description": "Avatar com iniciais, ou imagem quando image e informada.",
+      "category": "Display",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/display/ds_avatar.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "small",
+          "name": "Small",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "name": "Ana Souza",
+            "size": "small"
+          }
+        },
+        {
+          "id": "medium",
+          "name": "Medium",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "name": "Ana Souza",
+            "size": "medium"
+          }
+        },
+        {
+          "id": "large",
+          "name": "Large",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "name": "Ana Souza",
+            "size": "large"
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "ds_badge",
+      "title": "Ds Badge",
+      "description": "Selo pequeno de status.",
+      "category": "Display",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/display/ds_badge.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "neutral",
+          "name": "Neutral",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "neutral",
+            "dense": false
+          }
+        },
+        {
+          "id": "success",
+          "name": "Success",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "success",
+            "dense": false
+          }
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "warning",
+            "dense": false
+          }
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "error",
+            "dense": false
+          }
+        },
+        {
+          "id": "dense",
+          "name": "Dense",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "neutral",
+            "dense": true
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "ds_banner",
+      "title": "Ds Banner",
+      "description": "Faixa de aviso com icone, mensagem e acao opcional.",
+      "category": "Feedback",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/feedback/ds_banner.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "info",
+          "name": "Info",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "info"
+          }
+        },
+        {
+          "id": "success",
+          "name": "Success",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "success"
+          }
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "error"
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "info",
+            "onAction": null
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "ds_button",
+      "title": "Ds Button",
+      "description": "Botao de acao principal do design system.",
+      "category": "Actions",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/actions/ds_button.dart"
+      ],
+      "previewFiles": [
+        "playground/lib/src/morphix/stories.dart"
+      ],
+      "stories": [
+        {
+          "id": "primary",
+          "name": "Primary",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "loading": false
+          }
+        },
+        {
+          "id": "secondary",
+          "name": "Secondary",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "secondary",
+            "loading": false
+          }
+        },
+        {
+          "id": "danger",
+          "name": "Danger",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "danger",
+            "loading": false
+          }
+        },
+        {
+          "id": "loading",
+          "name": "Loading",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "loading": true
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "onPressed": null,
+            "variant": "primary",
+            "loading": false
+          }
+        },
+        {
+          "id": "icone",
+          "name": "Icone",
+          "defaultDark": false,
+          "kind": "example"
+        },
+        {
+          "id": "danger_factory",
+          "name": "Danger (factory)",
+          "defaultDark": false,
+          "kind": "example"
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "ds_card",
+      "title": "Ds Card",
+      "description": "Cartao com titulo e conteudo livre.",
+      "category": "Display",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/display/ds_card.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "title": "Title"
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "ds_text_field",
+      "title": "Ds Text Field",
+      "description": "Campo de texto com rotulo e mensagem de erro.",
+      "category": "Inputs",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/inputs/ds_text_field.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "E-mail",
+            "obscure": false,
+            "enabled": true
+          }
+        },
+        {
+          "id": "obscure",
+          "name": "Obscure",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "E-mail",
+            "obscure": true,
+            "enabled": true
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "E-mail",
+            "obscure": false,
+            "enabled": true,
+            "onChanged": null
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "icon_button",
+      "title": "Icon Button",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "botao_com_icone",
+          "name": "Botao com icone",
+          "defaultDark": false,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "order_history_page",
+      "title": "Order History Page",
+      "description": "A realistic orders page composed from the playground design system.",
+      "category": "Pages",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/pages/order_history_page.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant"
+        }
+      ]
+    },
+    {
+      "id": "signup_flow",
+      "title": "Signup Flow",
+      "description": "A small registration flow with editable details, review, and completion.",
+      "category": "Flows",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/pages/signup_flow.dart"
+      ],
+      "previewFiles": [],
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant"
+        }
+      ]
+    }
+  ],
+  "build": {
+    "branch": "codex/external-ds-playground",
+    "branchSlug": "codex-external-ds-playground",
+    "sha": "93d240041eb4ae49c09b70322b4c886d5e9d37a6",
+    "shortSha": "93d240041eb4",
+    "builtAt": "2026-12-13T16:03:19Z"
+  }
+}
