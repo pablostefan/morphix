@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T21:46:53Z",
+  "generatedAt": "2026-12-13T22:19:11Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -15,6 +15,13 @@
       "shortSha": "b09446c6611f",
       "builtAt": "2026-12-11T20:25:30Z",
       "componentCount": 4
+    },
+    {
+      "slug": "codex-mcp-integration",
+      "branch": "codex/mcp-integration",
+      "shortSha": "ce4fbc11856e",
+      "builtAt": "2026-12-13T22:15:39Z",
+      "componentCount": 12
     },
     {
       "slug": "codex-studio-voice-playback",
