@@ -4,6 +4,7 @@ import { Minus, Plus, Maximize2, Search, ChevronDown, ChevronRight, Component, P
 import '../styles/graph.css';
 import { useT, type TFn } from '../lib/i18n';
 import {
+  ARROW_SIZE,
   blastRadius,
   DEFAULT_VISIBLE_KINDS,
   graphHealth,
@@ -638,10 +639,11 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
                 <marker
                   id="graph-arrow"
                   viewBox="0 0 8 8"
-                  refX="7"
+                  refX="0"
                   refY="4"
-                  markerWidth="7"
-                  markerHeight="7"
+                  markerWidth={ARROW_SIZE}
+                  markerHeight={ARROW_SIZE}
+                  markerUnits="userSpaceOnUse"
                   orient="auto"
                 >
                   <path className="graph-arrow" d="M0,0 L8,4 L0,8 z" />

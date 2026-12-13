@@ -215,12 +215,12 @@ describe('layoutImpact', () => {
     expect(summary.back).toBe(false);
     expect(summary.path.startsWith(`M${focus.x + focus.width},`)).toBe(true);
     expect(summary.path).toContain(' C');
-    expect(summary.path.endsWith(` ${impact.x},${impact.y + impact.height / 2}`)).toBe(true);
+    expect(summary.path.endsWith(` ${impact.x - 8},${impact.y + impact.height / 2}`)).toBe(true);
 
     const dependencySummary = layout.edges.find((e) => e.edge.to === id('DirectToken'))!;
     expect(dependencySummary.edge.from).toBe(id('Focus'));
     expect(dependencySummary.path.startsWith(`M${directDependency.x + directDependency.width},`)).toBe(true);
-    expect(dependencySummary.path.endsWith(` ${focus.x},${focus.y + focus.height / 2}`)).toBe(true);
+    expect(dependencySummary.path.endsWith(` ${focus.x - 8},${focus.y + focus.height / 2}`)).toBe(true);
   });
 
   it('expands technical dependencies and prefers a component widget over its symbol', () => {

@@ -575,19 +575,22 @@ function round(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
+// Stop at the base of the SVG marker so tight curves never cross the arrowhead.
+export const ARROW_SIZE = 8;
+
 /** Cubic curve from the right side of the dependency to the left side of the dependent. */
 function edgePath(dependency: LayoutNode, dependent: LayoutNode, back: boolean): string {
   const sy = dependency.y + dependency.height / 2;
   const ty = dependent.y + dependent.height / 2;
   if (!back) {
     const sx = dependency.x + dependency.width;
-    const tx = dependent.x;
+    const tx = dependent.x - ARROW_SIZE;
     const dx = Math.max(24, (tx - sx) / 2);
     return `M${round(sx)},${round(sy)} C${round(sx + dx)},${round(sy)} ${round(tx - dx)},${round(ty)} ${round(tx)},${round(ty)}`;
   }
   // Back edge (same layer or against the band order): loop out on the right side.
   const sx = dependency.x + dependency.width;
-  const tx = dependent.x + dependent.width;
+  const tx = dependent.x + dependent.width + ARROW_SIZE;
   const bulge = 36 + Math.min(120, Math.abs(ty - sy) / 4);
   const far = Math.max(sx, tx) + bulge;
   return `M${round(sx)},${round(sy)} C${round(far)},${round(sy)} ${round(far)},${round(ty)} ${round(tx)},${round(ty)}`;

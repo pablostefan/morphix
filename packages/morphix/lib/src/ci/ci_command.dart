@@ -342,6 +342,7 @@ class CiRunner {
       globals: config.graph.globals,
       outFile: outFile,
     );
+    bindCatalogPreviews(File(outFile));
     return tool;
   }
 
