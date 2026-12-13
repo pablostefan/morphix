@@ -11,10 +11,10 @@ import 'package:morphix/src/ci/ci_triage.dart';
 
 /// End-to-end scenarios of the deterministic explanation (A0), the triage
 /// (A0.5) and the token check (A0.6) over fixture files that mimic the real
-/// `morphix_design_system` (`test/fixtures/explain_scenarios/`).
+/// a local design-system fixture (`test/fixtures/explain_scenarios/`).
 
 const _fixtures = 'test/fixtures/explain_scenarios';
-const _root = 'morphix_design_system/lib/src';
+const _root = 'fixtures/sample_ds/lib/src';
 const _button = '$_root/widgets/actions/ds_button.dart';
 const _stories = '$_root/widgets/ds_button_stories.dart';
 const _card = '$_root/widgets/surfaces/ds_card.dart';
@@ -30,15 +30,16 @@ Map<String, Object?> _comp(
   String title,
   String path, {
   List<String> previews = const [],
-}) => {
-  'id': id,
-  'title': title,
-  'sourcePaths': [path],
-  'previewFiles': previews,
-  'stories': [
-    {'id': 'primary', 'name': 'Primary'},
-  ],
-};
+}) =>
+    {
+      'id': id,
+      'title': title,
+      'sourcePaths': [path],
+      'previewFiles': previews,
+      'stories': [
+        {'id': 'primary', 'name': 'Primary'},
+      ],
+    };
 
 final _button0 = _comp('ds_button', 'DsButton', _button, previews: [_stories]);
 final _card0 = _comp('ds_card', 'DsCard', _card);
@@ -79,9 +80,8 @@ ExplainResult _scenario({
   TriageOptions triage = const TriageOptions(),
   TokenTable? tokens,
 }) {
-  final files = diff == null
-      ? const <FileDiff>[]
-      : parseUnifiedDiff(_fixture(diff));
+  final files =
+      diff == null ? const <FileDiff>[] : parseUnifiedDiff(_fixture(diff));
   final all = [_button0, _card0, _badge0];
   return explainChanges(
     sha: 'head1',
@@ -92,7 +92,7 @@ ExplainResult _scenario({
     report: report ? _report(pixels, percent) : null,
     changedFiles: [for (final f in files) f.path],
     impact: impact == null ? null : GraphImpact.fromJson(impact),
-    graphPrefix: 'morphix_design_system',
+    graphPrefix: 'fixtures/sample_ds',
     triageOptions: triage,
     tokens: tokens,
     loadDiffs: (paths) => diffFails
@@ -115,18 +115,18 @@ String _render(ExplainResult result) =>
     buildExplainDetails(result)!.render(60000);
 
 Map<String, ComponentChange> _modified(Iterable<String> ids) => {
-  for (final id in ids) id: ComponentChange.modified,
-};
+      for (final id in ids) id: ComponentChange.modified,
+    };
 
 TokenTable _designTable() => parseTokenSources(
-  {
-    '$_root/tokens/ds_radius.dart': _fixture('ds_radius.dart.txt'),
-    '$_root/tokens/ds_colors.dart': _fixture('ds_colors.dart.txt'),
-    '$_root/tokens/ds_motion.dart': _fixture('ds_motion.dart.txt'),
-    '$_root/theme/ds_theme.dart': _fixture('ds_theme.dart.txt'),
-  },
-  themeFiles: {'$_root/theme/ds_theme.dart'},
-);
+      {
+        '$_root/tokens/ds_radius.dart': _fixture('ds_radius.dart.txt'),
+        '$_root/tokens/ds_colors.dart': _fixture('ds_colors.dart.txt'),
+        '$_root/tokens/ds_motion.dart': _fixture('ds_motion.dart.txt'),
+        '$_root/theme/ds_theme.dart': _fixture('ds_theme.dart.txt'),
+      },
+      themeFiles: {'$_root/theme/ds_theme.dart'},
+    );
 
 void main() {
   group('A0 acceptance scenarios', () {
@@ -185,7 +185,7 @@ void main() {
       expect(_of(r, 'ds_button').outcome, ExplainOutcomes.explained);
       expect(_review(r, 'ds_button')['verdict'], 'intentional');
       expect(_review(r, 'ds_button')['reasons'], ['literal_explains']);
-      expect(_render(r), contains('`elevation` removed (was `0`)'));
+      expect(_render(r), contains('`elevation` removido (antes: `0`)'));
     });
 
     test('comment-only change has no visual change', () {
@@ -197,11 +197,11 @@ void main() {
       expect(_review(r, 'ds_card')['verdict'], 'unknown');
       expect(_review(r, 'ds_card')['reasons'], ['cosmetic_only']);
       final details = buildExplainDetails(r)!;
-      expect(details.summary, 'What changed in the code (no visual change)');
+      expect(details.summary, 'O que mudou no código (sem alteração visual)');
       expect(
         details.render(60000),
         contains(
-          'no visual change, only comments or formatting changed in '
+          'sem alteração visual; apenas comentários ou formatação mudaram em '
           '`ds_card.dart`',
         ),
       );
@@ -220,7 +220,8 @@ void main() {
       expect(_review(r, 'ds_card')['verdict'], 'intentional');
       expect(_review(r, 'ds_card')['reasons'], ['dependency_explains']);
       expect(_render(r), contains('via `DsSpacing` explains the change'));
-      expect(_render(r), contains('- Changed via `DsCard` → `DsSpacing`'));
+      expect(_render(r),
+          contains('- Caminho da alteração: `DsCard` → `DsSpacing`'));
     });
 
     test('a dependent with no changed pixel only gets context', () {
@@ -244,8 +245,8 @@ void main() {
       expect(_of(r, 'ds_button').outcome, ExplainOutcomes.noCause);
       expect(_review(r, 'ds_button')['verdict'], 'review');
       expect(_review(r, 'ds_button')['reasons'], ['unexpected_pixels']);
-      expect(_render(r), contains('- Triage: **review**: pixels changed'));
-      expect(buildExplainDetails(r)!.summary, contains('1 to review'));
+      expect(_render(r), contains('- Triagem: **revisar**: pixels changed'));
+      expect(buildExplainDetails(r)!.summary, contains('1 para revisar'));
     });
 
     test('without the graph the text asks for it', () {
@@ -328,12 +329,12 @@ void main() {
 
     test('largeStoryPercent changes the outcome', () {
       ExplainResult run(TriageOptions options) => _scenario(
-        diff: 'small_number.diff',
-        pixels: {'ds_badge'},
-        changes: _modified(['ds_badge']),
-        percent: 20,
-        triage: options,
-      );
+            diff: 'small_number.diff',
+            pixels: {'ds_badge'},
+            changes: _modified(['ds_badge']),
+            percent: 20,
+            triage: options,
+          );
       final byDefault = run(const TriageOptions());
       expect(_review(byDefault, 'ds_badge')['verdict'], 'intentional');
       expect(_review(byDefault, 'ds_badge')['reasons'], ['literal_explains']);
@@ -374,7 +375,7 @@ void main() {
       );
       expect(_review(r, 'ds_button')['verdict'], 'unknown');
       expect(_review(r, 'ds_button')['reasons'], ['no_visual_comparison']);
-      expect(_render(r), contains('no visual comparison'));
+      expect(_render(r), contains('sem comparação visual'));
     });
 
     test('no code diff', () {
@@ -412,15 +413,11 @@ void main() {
   });
 
   group('token check', () {
-    test('real DsSpacing: off the scale, on the scale, skipped files', () {
-      final repo = Directory.current.parent.parent.path;
-      if (!Directory('$repo/morphix_design_system/lib').existsSync()) {
-        markTestSkipped('morphix_design_system not found');
-        return;
-      }
+    test('fixture DsSpacing: off the scale, on the scale, skipped files', () {
+      final repo = Directory.current.path;
       final table = loadTokenTable(
         repoRoot: repo,
-        packageDir: 'morphix_design_system',
+        packageDir: 'fixtures/sample_ds',
       );
       final r = _scenario(
         diff: 'token_values.diff',
@@ -446,8 +443,12 @@ void main() {
         findings.last.message,
         '`SizedBox(height: 12)` hardcodes `DsSpacing.md` (12); use the token',
       );
-      expect(_render(r), contains('**Token check** (notes only, never'));
-      expect(buildExplainDetails(r)!.summary, contains('2 token notes'));
+      expect(_render(r),
+          contains('**Verificação de tokens** (apenas observações, nunca'));
+      expect(
+        buildExplainDetails(r)!.summary,
+        contains('2 observação(ões) de token'),
+      );
     });
 
     test('colors, radius and motion from fixture token sources', () {
@@ -522,9 +523,8 @@ void main() {
       for (final id in ids) {
         final n = int.parse(id.substring(1));
         // 20 components hardcode a value off the scale, 10 only a size.
-        final value = n < 20
-            ? 'padding: const EdgeInsets.all(17),'
-            : 'width: 200,';
+        final value =
+            n < 20 ? 'padding: const EdgeInsets.all(17),' : 'width: 200,';
         diff.write(
           'diff --git a/lib/$id.dart b/lib/$id.dart\n'
           '--- a/lib/$id.dart\n'
@@ -560,12 +560,12 @@ void main() {
       expect(result.tokenCheck!.findings, hasLength(20));
       final details = buildExplainDetails(result)!;
       final full = details.render(60000);
-      expect(full, contains('**Token check**'));
+      expect(full, contains('**Verificação de tokens**'));
       // One character short of everything: the token section goes first.
       final budget = full.length - 1;
       final text = details.render(budget);
       expect(text.length, lessThanOrEqualTo(budget));
-      expect(text, isNot(contains('**Token check**')));
+      expect(text, isNot(contains('**Verificação de tokens**')));
       for (var i = 0; i < 30; i++) {
         expect(text, contains('(`c$i`)'));
       }

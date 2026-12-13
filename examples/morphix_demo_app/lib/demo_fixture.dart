@@ -28,11 +28,11 @@ class DemoFixture {
   factory DemoFixture.fromUri(Uri uri) {
     final query = uri.queryParameters;
     final theme = query['theme'] ?? 'light';
-    final brand = query['brand'] ?? 'standard';
+    final brand = query['brand'] ?? 'aurora';
     final failFirst = query['failFirst'] ?? 'false';
     final scale = double.parse(query['textScale'] ?? '1');
     if (!['light', 'dark'].contains(theme) ||
-        !['standard', 'plum'].contains(brand) ||
+        !['aurora', 'ember'].contains(brand) ||
         !['true', 'false'].contains(failFirst) ||
         !scale.isFinite ||
         scale < 1 ||
@@ -44,7 +44,7 @@ class DemoFixture {
       failFirstReservation: failFirst == 'true',
       dark: theme == 'dark',
       textScale: scale,
-      alternateBrand: brand == 'plum',
+      alternateBrand: brand == 'ember',
       regression: DemoRegression.values.byName(query['regression'] ?? 'none'),
     );
   }

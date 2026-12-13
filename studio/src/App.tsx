@@ -585,6 +585,12 @@ export const App: React.FC = () => {
         : null;
   const isCompare = urlState.view === 'compare';
   const isGraph = urlState.view === 'graph';
+  const headOnlyReason = !studioData?.baseManifest
+    ? 'base-unavailable'
+    : !studioData.isStandaloneDemo && selectedEntry?.status === 'added'
+      ? 'new-component'
+      : null;
+  const comparisonAvailable = !headOnlyReason;
 
   const handleSelectComponent = (componentId: string, storyId?: string) => {
     setUrlState((prev) => ({
@@ -685,6 +691,7 @@ export const App: React.FC = () => {
           {!isGraph && (
             <CompareToolbar
               view={urlState.view}
+              comparisonAvailable={comparisonAvailable}
               urlState={urlState}
               availableBrands={availableBrands}
               effectiveZoom={effectiveZoom}
@@ -762,6 +769,7 @@ export const App: React.FC = () => {
                 diffReport={studioData?.diffReport ?? null}
                 reloadKey={reloadKey}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                headOnlyReason={headOnlyReason}
                 blinkShowHead={blinkShowHead}
                 knobValues={activeKnobValues}
                 onKnobsDiscovered={handleKnobsDiscovered}
@@ -803,7 +811,7 @@ export const App: React.FC = () => {
             )}
           </div>
 
-          {isCompare && (
+          {isCompare && studioData?.baseManifest && (
             <ReviewBar
               entry={selectedEntry}
               isReviewed={
@@ -828,6 +836,7 @@ export const App: React.FC = () => {
             />
             <Inspector
               view={urlState.view}
+              comparisonAvailable={comparisonAvailable}
               tab={inspectorTab}
               entry={selectedEntry}
               storyId={selectedStoryId}

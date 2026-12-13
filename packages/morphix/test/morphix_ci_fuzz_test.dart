@@ -24,31 +24,34 @@ Map<String, Object?> _case(
   num width = 320,
   num textScale = 2,
   Map<String, Object?> knobs = const {},
-}) => {'label': label, 'width': width, 'textScale': textScale, 'knobs': knobs};
+}) =>
+    {'label': label, 'width': width, 'textScale': textScale, 'knobs': knobs};
 
 Map<String, Object?> _problem(
   String kind,
   String message, {
   String location = '',
   Map<String, Object?>? caseJson,
-}) => {
-  'kind': kind,
-  'message': message,
-  'location': location,
-  'case': caseJson ?? _case('default'),
-};
+}) =>
+    {
+      'kind': kind,
+      'message': message,
+      'location': location,
+      'case': caseJson ?? _case('default'),
+    };
 
 Map<String, Object?> _storyJson(
   String component,
   String story,
   List<Map<String, Object?>> problems, {
   int cases = 4,
-}) => {
-  'component': component,
-  'story': story,
-  'cases': cases,
-  'problems': problems,
-};
+}) =>
+    {
+      'component': component,
+      'story': story,
+      'cases': cases,
+      'problems': problems,
+    };
 
 FuzzFinding _finding(
   String kind,
@@ -56,13 +59,14 @@ FuzzFinding _finding(
   String location = '',
   int cases = 1,
   Map<String, Object?>? example,
-}) => FuzzFinding(
-  kind: kind,
-  message: message,
-  location: location,
-  cases: cases,
-  example: example ?? _case('long text'),
-);
+}) =>
+    FuzzFinding(
+      kind: kind,
+      message: message,
+      location: location,
+      cases: cases,
+      example: example ?? _case('long text'),
+    );
 
 FuzzStory _story(String component, String story, List<FuzzFinding> findings) =>
     FuzzStory(component: component, story: story, cases: 4, findings: findings);
@@ -286,14 +290,15 @@ fuzz:
       Future<void> Function(String, Duration) runTest, {
       FuzzConfig fuzz = const FuzzConfig(timeoutSeconds: 120),
       List<String>? components = const ['button'],
-    }) => runKnobFuzz(
-      catalogPath: catalog.path,
-      fuzz: fuzz,
-      diff: const DiffConfig(width: 640),
-      components: components,
-      rootDir: '/repo',
-      runTest: runTest,
-    );
+    }) =>
+        runKnobFuzz(
+          catalogPath: catalog.path,
+          fuzz: fuzz,
+          diff: const DiffConfig(width: 640),
+          components: components,
+          rootDir: '/repo',
+          runTest: runTest,
+        );
 
     test('writes the input and reads the result', () async {
       Duration? seenTimeout;
@@ -315,11 +320,9 @@ fuzz:
       expect(result.truncated, isFalse);
       expect(seenTimeout, const Duration(seconds: 180));
 
-      final input =
-          jsonDecode(
-                File('${catalog.path}/$knobFuzzInputPath').readAsStringSync(),
-              )
-              as Map;
+      final input = jsonDecode(
+        File('${catalog.path}/$knobFuzzInputPath').readAsStringSync(),
+      ) as Map;
       expect(input['components'], ['button']);
       expect(input['maxStories'], 7);
       expect(input['deadlineMs'], 120000);
@@ -333,11 +336,9 @@ fuzz:
         (pathIgnored, timeoutIgnored) async => writeResult({'done': true}),
         components: null,
       );
-      final input =
-          jsonDecode(
-                File('${catalog.path}/$knobFuzzInputPath').readAsStringSync(),
-              )
-              as Map;
+      final input = jsonDecode(
+        File('${catalog.path}/$knobFuzzInputPath').readAsStringSync(),
+      ) as Map;
       expect(input.containsKey('components'), isTrue);
       expect(input['components'], isNull);
     });
@@ -615,15 +616,15 @@ fuzz:
     );
 
     ReviewAxes axes({required int blocking, int findings = 2}) => ReviewAxes(
-      fuzz: ReviewAxis(
-        enabled: true,
-        data: {
-          FuzzAxisKeys.blocking: blocking,
-          FuzzAxisKeys.findings: findings,
-          FuzzAxisKeys.components: 1,
-        },
-      ),
-    );
+          fuzz: ReviewAxis(
+            enabled: true,
+            data: {
+              FuzzAxisKeys.blocking: blocking,
+              FuzzAxisKeys.findings: findings,
+              FuzzAxisKeys.components: 1,
+            },
+          ),
+        );
 
     test('blocking findings block with MX-252', () {
       final verdict = evaluateGate(
@@ -700,11 +701,11 @@ fuzz:
         );
 
     FuzzResult manyComponents(int n) => resultOf([
-      for (var i = 0; i < n; i++)
-        _story('c$i', 'default', [
-          _finding(FuzzKinds.overflow, 'overflowed by $i pixels'),
-        ]),
-    ]);
+          for (var i = 0; i < n; i++)
+            _story('c$i', 'default', [
+              _finding(FuzzKinds.overflow, 'overflowed by $i pixels'),
+            ]),
+        ]);
 
     test('buildFuzzNote is null without findings and without cut', () {
       expect(buildFuzzNote(null, const FuzzConfig()), isNull);
@@ -722,7 +723,7 @@ fuzz:
       expect(note, contains('**Two**'));
       expect(note, isNot(contains('**c3**')));
       expect(note, contains('+2'));
-      expect(note, contains('5 layout problem(s) in 5 component(s)'));
+      expect(note, contains('5 problemas de layout em 5 componentes'));
       final three = buildFuzzNote(manyComponents(3), const FuzzConfig())!;
       expect(three, isNot(contains('+')));
     });
@@ -742,7 +743,7 @@ fuzz:
         const FuzzConfig(),
       )!;
       expect(withFindings, contains('MX-253'));
-      expect(withFindings, contains('Knob fuzz'));
+      expect(withFindings, contains('Teste de combinações'));
     });
 
     test('buildFuzzNote picks the icon from the gate', () {
@@ -763,26 +764,26 @@ fuzz:
       final details = buildFuzzDetails(manyComponents(30))!;
       expect(details.block, CommentBlock.fuzz);
       expect(details.items, 30);
-      expect(details.summary, 'Knob fuzz (30 problems)');
+      expect(details.summary, 'Teste de combinações (30 problemas)');
       final full = details.render(1000000);
       expect(
         full,
-        startsWith('| Component | Story | Problem | Case | Cases |'),
+        startsWith('| Componente | Variação | Problema | Caso | Casos |'),
       );
       expect(full, isNot(contains('more, see them')));
       expect(full.split('\n'), hasLength(32));
 
       final small = details.render(400);
       expect(small.length, lessThanOrEqualTo(400));
-      expect(small, endsWith('more, see them in Morphix Studio.'));
+      expect(small, endsWith('veja no Morphix Studio.'));
       final tiny = details.render(10);
-      expect(tiny, endsWith('+30 more, see them in Morphix Studio.'));
+      expect(tiny, endsWith('+mais 30; veja no Morphix Studio.'));
     });
 
     test('a single problem says "problem" in the summary', () {
       expect(
         buildFuzzDetails(manyComponents(1))!.summary,
-        'Knob fuzz (1 problem)',
+        'Teste de combinações (1 problema)',
       );
     });
 
@@ -851,10 +852,11 @@ fuzz:
           ),
         ],
       );
-      expect(md, contains('<summary>Knob fuzz (2 problems)</summary>'));
+      expect(md,
+          contains('<summary>Teste de combinações (2 problemas)</summary>'));
       expect(
         md.indexOf('explain body'),
-        lessThan(md.indexOf('Knob fuzz (2 problems)')),
+        lessThan(md.indexOf('Teste de combinações (2 problemas)')),
       );
     });
 
@@ -896,9 +898,10 @@ fuzz:
 
       expect(
         comment(2),
-        contains('Approving also accepts the knob fuzz findings.'),
+        contains(
+            'A aprovação também aceita os problemas do teste de propriedades.'),
       );
-      expect(comment(0), contains('To approve these visual changes'));
+      expect(comment(0), contains('Para aprovar estas alterações visuais'));
       expect(comment(0), isNot(contains('knob fuzz findings')));
     });
   });
@@ -920,11 +923,8 @@ fuzz:
       final json = jsonDecode(file.readAsStringSync()) as Map;
       expect(json['schemaVersion'], 1);
       expect(json['storiesRun'], 1);
-      final findings =
-          ((((json['components'] as Map)['button'] as Map)['stories']
-                      as Map)['default']
-                  as Map)['findings']
-              as List;
+      final findings = ((((json['components'] as Map)['button']
+          as Map)['stories'] as Map)['default'] as Map)['findings'] as List;
       expect(findings.single, containsPair('cases', 3));
       expect(findings.single, containsPair('kind', 'overflow'));
     });

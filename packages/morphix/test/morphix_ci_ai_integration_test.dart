@@ -17,15 +17,15 @@ MorphixCiConfig _parse(String yaml) =>
     MorphixCiConfig.fromYaml(yaml, rootDir: '/repo');
 
 Matcher _configInvalid(String key, {String? without}) => throwsA(
-  isA<MorphixCiError>()
-      .having((e) => e.code, 'code', MorphixCiCode.configInvalid)
-      .having((e) => e.message, 'message', contains(key))
-      .having(
-        (e) => e.message,
-        'message without the value',
-        without == null ? anything : isNot(contains(without)),
-      ),
-);
+      isA<MorphixCiError>()
+          .having((e) => e.code, 'code', MorphixCiCode.configInvalid)
+          .having((e) => e.message, 'message', contains(key))
+          .having(
+            (e) => e.message,
+            'message without the value',
+            without == null ? anything : isNot(contains(without)),
+          ),
+    );
 
 const _prDiff = r'''
 diff --git a/lib/src/ds_button.dart b/lib/src/ds_button.dart
@@ -53,13 +53,13 @@ diff --git a/lib/src/ds_card.dart b/lib/src/ds_card.dart
 ''';
 
 Map<String, Object?> _comp(String id, String title, String path) => {
-  'id': id,
-  'title': title,
-  'sourcePaths': [path],
-  'stories': [
-    {'id': 'primary', 'name': 'Primary'},
-  ],
-};
+      'id': id,
+      'title': title,
+      'sourcePaths': [path],
+      'stories': [
+        {'id': 'primary', 'name': 'Primary'},
+      ],
+    };
 
 final _head = [
   _comp('ds_button', 'Button', 'lib/src/ds_button.dart'),
@@ -111,28 +111,28 @@ ExplainResult _explain() {
 const _evil = r'Padding | <script>alert(1)</script> @alguem';
 
 AiExplainResult _aiResult() => const AiExplainResult(
-  provider: 'anthropic',
-  model: 'claude-test-1',
-  narrations: {
-    'ds_button': AiNarration(
-      component: 'ds_button',
-      headline: _evil,
-      causes: [
-        AiCause(
-          file: 'lib/src/ds_button.dart',
-          line: 41,
-          before: 'EdgeInsets.all(8)',
-          after: 'EdgeInsets.symmetric(horizontal: 12)',
+      provider: 'anthropic',
+      model: 'claude-test-1',
+      narrations: {
+        'ds_button': AiNarration(
+          component: 'ds_button',
+          headline: _evil,
+          causes: [
+            AiCause(
+              file: 'lib/src/ds_button.dart',
+              line: 41,
+              before: 'EdgeInsets.all(8)',
+              after: 'EdgeInsets.symmetric(horizontal: 12)',
+            ),
+          ],
+          affects: ['primary'],
+          note: 'Looks intentional | see @alguem',
         ),
-      ],
-      affects: ['primary'],
-      note: 'Looks intentional | see @alguem',
-    ),
-  },
-  discarded: {'ds_card': 'citation not found'},
-  inputTokens: 1234,
-  outputTokens: 567,
-);
+      },
+      discarded: {'ds_card': 'citation not found'},
+      inputTokens: 1234,
+      outputTokens: 567,
+    );
 
 void main() {
   group('ai config', () {
@@ -299,28 +299,31 @@ void main() {
       ExplainResult? explain, {
       bool slots = true,
       ReviewAxes? axes,
-    }) => buildPrComment(
-      ctx: ctx,
-      config: config,
-      head: _head,
-      base: _head,
-      changes: {'ds_button': ComponentChange.modified},
-      report: _report,
-      verdict: evaluateGate(
-        diff: config.diff,
-        summary: DiffSummary.fromReport(_report),
-        approved: false,
-      ),
-      links: StudioLinks(
-        siteUrl: 'https://cdn.example.com/ds',
-        ctx: ctx,
-        changedIds: const ['ds_button'],
-      ),
-      axes: axes,
-      aiSummary: slots ? buildAiSummary(explain) : '',
-      readingColumn: slots ? buildReadingColumn(explain) : null,
-      details: [if (buildExplainDetails(explain) case final details?) details],
-    );
+    }) =>
+        buildPrComment(
+          ctx: ctx,
+          config: config,
+          head: _head,
+          base: _head,
+          changes: {'ds_button': ComponentChange.modified},
+          report: _report,
+          verdict: evaluateGate(
+            diff: config.diff,
+            summary: DiffSummary.fromReport(_report),
+            approved: false,
+          ),
+          links: StudioLinks(
+            siteUrl: 'https://cdn.example.com/ds',
+            ctx: ctx,
+            changedIds: const ['ds_button'],
+          ),
+          axes: axes,
+          aiSummary: slots ? buildAiSummary(explain) : '',
+          readingColumn: slots ? buildReadingColumn(explain) : null,
+          details: [
+            if (buildExplainDetails(explain) case final details?) details
+          ],
+        );
 
     test('withAi(null) is the deterministic result', () {
       final result = _explain();
@@ -428,12 +431,12 @@ void main() {
         ).copyWith(explain: ai.reviewAxis());
         final md = comment(ai, axes: axes);
         final block = buildExplainDetails(ai)!.render(60000);
-        expect(block, contains('- AI reading: '));
+        expect(block, contains('- Análise de IA: '));
         expect(block, contains('claude-test-1'));
-        expect(block, contains('1234 input / 567 output'));
+        expect(block, contains('1234 tokens de entrada / 567 de saída'));
         expect(block, contains('MX-703'));
-        expect(md, contains('**AI reading** (suggestion'));
-        expect(md, contains('| Reading |'));
+        expect(md, contains('**Análise de IA** (sugestão'));
+        expect(md, contains('| Leitura |'));
         expect(CommentState.parse(md)!.axes!.explain!.data['mode'], 'ai');
         expect(md, isNot(comment(plain)));
       });

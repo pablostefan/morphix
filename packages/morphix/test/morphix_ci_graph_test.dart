@@ -151,12 +151,12 @@ graph:
       expect(
         packageRelativePaths(
           [
-            'morphix_design_system/lib/src/a.dart',
+            'sample_ds/lib/src/a.dart',
             'README.md',
-            'morphix_design_system/pubspec.yaml',
+            'sample_ds/pubspec.yaml',
           ],
           repoRoot: '/repo',
-          packageRoot: '/repo/morphix_design_system',
+          packageRoot: '/repo/sample_ds',
         ),
         ['lib/src/a.dart', 'pubspec.yaml'],
       );
@@ -264,7 +264,7 @@ graph:
     });
   });
 
-  test('the team app gets neither analyzer nor morphix_graph', () {
+  test('the package gets neither analyzer nor morphix_graph', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final deps = RegExp(
       r'^dependencies:\n((?:[ \t].*\n|\n)*)',
@@ -273,7 +273,7 @@ graph:
     expect(deps, isNot(contains('analyzer')));
     expect(deps, isNot(contains('morphix_graph')));
 
-    final lock = File('../../morphix_design_system/pubspec.lock');
+    final lock = File('pubspec.lock');
     if (lock.existsSync()) {
       final text = lock.readAsStringSync();
       expect(text, isNot(contains('  analyzer:')));

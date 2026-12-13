@@ -5,7 +5,7 @@ import {
   Check,
   ChevronDown,
   Columns2,
-  Diff,
+  Images,
   Eye,
   Maximize,
   Moon,
@@ -31,6 +31,7 @@ import { Popover } from './Popover';
 
 interface CompareToolbarProps {
   view: StudioView;
+  comparisonAvailable?: boolean;
   urlState: UrlState;
   availableBrands: BrandPresetOption[];
   effectiveZoom: number;
@@ -56,7 +57,7 @@ type ModeDef = {
 const PRIMARY_MODES: ModeDef[] = [
   { id: 'side-by-side', label: 'Side by side', shortcut: '1', Icon: Columns2 },
   { id: 'curtain', label: 'Swipe', shortcut: '2', Icon: SplitSquareHorizontal },
-  { id: 'diff', label: 'Diff', shortcut: '3', Icon: Diff },
+  { id: 'diff', label: 'Visual difference', shortcut: '3', Icon: Images },
 ];
 
 const MORE_MODES: ModeDef[] = [
@@ -85,6 +86,7 @@ const TEXT_SCALES = [1, 1.25, 1.5, 2];
 
 export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   view,
+  comparisonAvailable = true,
   urlState,
   availableBrands,
   effectiveZoom,
@@ -108,7 +110,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
   return (
     <div className="compare-toolbar" role="toolbar" aria-label={t('Stage controls')}>
       <div className="toolbar-group">
-        {view === 'compare' && (
+        {view === 'compare' && comparisonAvailable && (
           <>
             <div className="segmented" aria-label={t('Compare mode')}>
               {PRIMARY_MODES.map(({ id, label, shortcut, Icon }) => (

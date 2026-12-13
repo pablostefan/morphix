@@ -53,13 +53,13 @@ diff --git a/lib/src/ds_card.dart b/lib/src/ds_card.dart
 ''';
 
 Map<String, Object?> _comp(String id, String title, String path) => {
-  'id': id,
-  'title': title,
-  'sourcePaths': [path],
-  'stories': [
-    {'id': 'primary', 'name': 'Primary'},
-  ],
-};
+      'id': id,
+      'title': title,
+      'sourcePaths': [path],
+      'stories': [
+        {'id': 'primary', 'name': 'Primary'},
+      ],
+    };
 
 final _head = [
   _comp('ds_button', 'Button', 'lib/src/ds_button.dart'),
@@ -325,9 +325,9 @@ rename to lib/d.dart
     test('renders the explain block with values and stories', () {
       final details = buildExplainDetails(_explain())!;
       expect(details.block, CommentBlock.explain);
-      expect(details.summary, 'What changed in the code (2 components)');
+      expect(details.summary, 'O que mudou no código (2 componentes)');
       final body = details.render(maxCommentLength);
-      expect(body, contains('**Button** (`ds_button`): 6.80% in Primary'));
+      expect(body, contains('**Button** (`ds_button`): 6.80% em Primary'));
       expect(
         body,
         contains(
@@ -336,8 +336,9 @@ rename to lib/d.dart
         ),
       );
       expect(body, contains('`lib/src/ds_button.dart:43 (Base)` `shadow`'));
-      expect(body, contains('no visual change, only comments or formatting'));
-      expect(body, contains('_Partial evidence'));
+      expect(body,
+          contains('sem alteração visual; apenas comentários ou formatação'));
+      expect(body, contains('_Evidências parciais'));
     });
 
     test('a block that does not fit falls back to the stub', () {
@@ -348,8 +349,9 @@ rename to lib/d.dart
 
   group('literal edge cases (A0 review)', () {
     FileExplanation one(String minus, String plus) => explainFileDiff(
-      FileDiff.fromPatch('lib/x.dart', '@@ -1,1 +1,1 @@\n-$minus\n+$plus\n'),
-    );
+          FileDiff.fromPatch(
+              'lib/x.dart', '@@ -1,1 +1,1 @@\n-$minus\n+$plus\n'),
+        );
 
     test('a negative number is one value, not a lone operator', () {
       final f = one('  letterSpacing: -0.5,', '  letterSpacing: 0.5,');
@@ -453,26 +455,27 @@ rename to lib/d.dart
     String comment({
       List<CommentDetails> details = const [],
       ReviewAxes? axes,
-    }) => buildPrComment(
-      ctx: ctx,
-      config: config,
-      head: _head,
-      base: _head,
-      changes: {'ds_button': ComponentChange.modified},
-      report: _report,
-      verdict: evaluateGate(
-        diff: config.diff,
-        summary: DiffSummary.fromReport(_report),
-        approved: false,
-      ),
-      links: StudioLinks(
-        siteUrl: 'https://cdn.example.com/ds',
-        ctx: ctx,
-        changedIds: const ['ds_button'],
-      ),
-      axes: axes,
-      details: details,
-    );
+    }) =>
+        buildPrComment(
+          ctx: ctx,
+          config: config,
+          head: _head,
+          base: _head,
+          changes: {'ds_button': ComponentChange.modified},
+          report: _report,
+          verdict: evaluateGate(
+            diff: config.diff,
+            summary: DiffSummary.fromReport(_report),
+            approved: false,
+          ),
+          links: StudioLinks(
+            siteUrl: 'https://cdn.example.com/ds',
+            ctx: ctx,
+            changedIds: const ['ds_button'],
+          ),
+          axes: axes,
+          details: details,
+        );
 
     test('explain off leaves the comment byte-identical', () {
       final empty = ExplainResult(
@@ -510,7 +513,7 @@ rename to lib/d.dart
         visual: ReviewAxis(enabled: true),
       ).copyWith(explain: result.reviewAxis());
       final md = comment(details: [buildExplainDetails(result)!], axes: axes);
-      expect(md, contains('<summary>What changed in the code (2 components)'));
+      expect(md, contains('<summary>O que mudou no código (2 componentes)'));
       final state = CommentState.parse(md)!;
       expect(state.axes!.explain!.toJson(), {
         'enabled': true,
@@ -518,9 +521,8 @@ rename to lib/d.dart
         'components': 2,
       });
       // The full explanation lives in explain.json, never in the state.
-      final stateLine = md
-          .split('\n')
-          .firstWhere((l) => l.startsWith('<!-- morphix-state'));
+      final stateLine =
+          md.split('\n').firstWhere((l) => l.startsWith('<!-- morphix-state'));
       expect(stateLine, isNot(contains('DsRadius')));
       expect(md.length, lessThan(maxCommentLength));
     });

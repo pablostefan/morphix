@@ -1,5 +1,7 @@
 # Grafo de impacto
 
+> Nota: referências ao antigo DS interno neste plano descrevem o contexto da época. O exemplo atual fica no [playground externo](https://github.com/pablostefan/morphix-ds-playground).
+
 **Estado:** G0 feito (dartograph no-go). G1 e G1.5 implementados, pendentes de validação em PR. G2 implementado em 09/12/2026 (runner, cruzamento, Mermaid, Studio, `doctor`, docs), pendente de validação em PR (aceite no playground com mais de 40 stories). Para a IA, o próximo é A0. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0).
 **Alimenta:** [ai-pr-context.md](ai-pr-context.md) (causa da mudança e arquivos do diff).

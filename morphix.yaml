@@ -1,8 +1,8 @@
-package_dir: morphix_design_system
+package_dir: playground
 title: Morphix DS Catalog
 default_branch: main
 widgets_dirs:
-  - morphix_design_system/lib/src/widgets
+  - playground/lib
 
 diff:
   themes:

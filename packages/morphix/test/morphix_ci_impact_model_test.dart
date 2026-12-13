@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/ci/ci_impact.dart';
 
 /// Output of `morphix_graph impact` for a PR that changes `DsButton` in
-/// `morphix_design_system` (docs/plans/impact-graph.md).
+/// sample design system (docs/plans/impact-graph.md).
 const _json = <String, Object?>{
   'schemaVersion': 1,
   'baseAvailable': true,

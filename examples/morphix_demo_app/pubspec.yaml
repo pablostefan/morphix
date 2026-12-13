@@ -10,8 +10,10 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  morphix_design_system:
-    path: ../../morphix_design_system
+  morphix_ds_playground:
+    git:
+      url: https://github.com/pablostefan/morphix-ds-playground.git
+      ref: 03ad232a0bbe41fdf06b40f15a155d49cd5d813f
 
 dev_dependencies:
   flutter_test:

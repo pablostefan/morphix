@@ -10,6 +10,14 @@ Toda a pipeline do Morphix está na CLI: `dart run morphix ci`. Ela roda em qual
 | PR fechada | Remove o preview da branch. |
 | Label de aprovação ou `/morphix approve` | Reavalia o status com o resultado guardado no comentário, sem recompilar. |
 
+Quando não há prévia publicada da Base, o Morphix tenta reconstruí-la em uma
+worktree do commit histórico. O catálogo usa o `morphix.yaml` dessa versão,
+quando presente, e o SDK dessa versão, quando disponível. Repositórios externos
+ignorados pelo Git não são copiados para a worktree: se a Base depender de um
+deles, disponibilize a versão histórica correspondente ou publique a prévia da
+Base. Se a reconstrução falhar, a comparação visual pode ser ignorada; consulte
+as notas e os logs da execução.
+
 ## Instalação por CI
 
 `dart run morphix init` detecta a CI pelo repositório. Para escolher, use `--ci github|azure|gitlab|none`.
@@ -456,7 +464,7 @@ Uma mudança global (tema) aparece como uma linha só, como no grafo: componente
 
 Onde o veredito aparece:
 
-- **Comentário:** uma linha `- Triage: **review**: …`, `- Triage: likely intentional: …` ou `- Triage: unknown: …` logo abaixo do cabeçalho de cada componente, com no máximo dois motivos. O título do bloco ganha ", K to review" quando há algum `review`, por exemplo "What changed in the code (2 components, 1 to review)". O texto do comentário fica em inglês, como o resto do bloco.
+- **Comentário:** uma linha `- Triagem: **revisar**: …`, `- Triagem: provavelmente intencional: …` ou `- Triagem: desconhecido: …` logo abaixo do cabeçalho de cada componente, com no máximo dois motivos. O título do bloco indica quantos componentes precisam de revisão, por exemplo "O que mudou no código (2 componentes, 1 para revisar)". Os motivos gerados pela análise ainda podem aparecer em inglês.
 - **`explain.json`:** `reasons` de cada componente, com `code`, `effect`, `text` e, quando houver, `story`, `file` e `line`.
 - **`morphix-review.json`:** só os códigos, em `components.<id>.explain.reasons`.
 
@@ -547,7 +555,7 @@ ai:
 | `model` | `""` | Nome do modelo enviado ao provedor. Vazio = sem IA. |
 | `api_key_env` | `MORPHIX_AI_KEY` | Só o **nome** da variável. Um valor que não parece nome de variável é erro MX-102, e a mensagem não repete o valor. |
 | `base_url` | `""` | Proxy da empresa ou modelo local. Precisa ser `https` sem credenciais; `http` só para `localhost`. |
-| `language` | `pt-BR` | Idioma do texto narrado (a estrutura do comentário continua em inglês). |
+| `language` | `pt-BR` | Idioma do texto narrado pela IA (a estrutura do comentário está em português do Brasil). |
 | `images` | `false` | Ainda não usado: o A1 envia só texto, e o `doctor` avisa. |
 | `max_components` | `8` | Componentes narrados por PR, do maior diff visual para o menor. |
 | `max_input_tokens` | `40000` | Orçamento de entrada por PR (mínimo `2000`). Estimativa de 4 caracteres por token; o que passa é cortado. |
@@ -848,6 +856,12 @@ Cada story é renderizada com semântica ligada, em Light, com texto 1x e 2x ("L
 | `nothing_read` | a story não expõe nenhum elemento acessível |
 
 O relatório completo vai para `.morphix/a11y.json`. **É uma simulação** a partir da árvore semântica do Flutter: não cobre gestos, rotor, verbosidade de dicas nem anúncios, e não substitui testar com o VoiceOver em um aparelho.
+
+Se o teste Flutter da leitura falhar, o comando informa `MX-901` mesmo que um
+relatório parcial tenha sido gerado; esse relatório não é tratado como uma
+leitura concluída. Consulte o log do teste para identificar a causa. A opção
+`--fail-on-findings` também faz o comando falhar quando encontra problemas de
+acessibilidade, mesmo que a leitura tenha sido concluída.
 
 ### Na PR (VO-2)
 

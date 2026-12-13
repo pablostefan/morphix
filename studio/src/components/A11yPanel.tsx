@@ -114,8 +114,9 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
           </div>
 
           {boxes.length > 0 && (
-            <div className="changes-list">
-              <div className="changes-list-label">{t('Reading map')}</div>
+            <details className="a11y-map-details">
+              <summary>{t('Show reading positions')}</summary>
+              <p className="impact-note">{t('Numbers match the reading order above and show approximate positions, without the component image. Red marks a reported issue.')}</p>
               <svg
                 className="a11y-map"
                 viewBox="0 0 100 100"
@@ -139,7 +140,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
                   </g>
                 ))}
               </svg>
-            </div>
+            </details>
           )}
         </>
       )}

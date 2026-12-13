@@ -334,6 +334,14 @@ describe('mergeAndDiffComponents', () => {
   it('handles missing manifests', () => {
     expect(mergeAndDiffComponents(null, null, [])).toEqual([]);
     const onlyHead = mergeAndDiffComponents(null, manifest(component('a')), []);
+    expect(onlyHead[0].status).toBe('unchanged');
+    expect(onlyHead[0].inBase).toBe(false);
+    expect(onlyHead[0].inHead).toBe(true);
+  });
+
+  it('marks Head-only components as added when an available Base is empty', () => {
+    const emptyBase = manifest();
+    const onlyHead = mergeAndDiffComponents(emptyBase, manifest(component('a')), []);
     expect(onlyHead[0].status).toBe('added');
   });
 });

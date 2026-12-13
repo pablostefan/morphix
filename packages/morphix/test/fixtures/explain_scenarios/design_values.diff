@@ -1,7 +1,7 @@
-diff --git a/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart b/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart
+diff --git a/fixtures/sample_ds/lib/src/widgets/feedback/ds_badge.dart b/fixtures/sample_ds/lib/src/widgets/feedback/ds_badge.dart
 index 1111111..2222222 100644
---- a/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart
-+++ b/morphix_design_system/lib/src/widgets/feedback/ds_badge.dart
+--- a/fixtures/sample_ds/lib/src/widgets/feedback/ds_badge.dart
++++ b/fixtures/sample_ds/lib/src/widgets/feedback/ds_badge.dart
 @@ -55,12 +55,12 @@ class DsBadge extends StatelessWidget {
      return Container(
        decoration: BoxDecoration(

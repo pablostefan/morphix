@@ -19,7 +19,7 @@ const profiles = [
   { id: 'phone-light', viewport: { width: 390, height: 844 }, query: {} },
   { id: 'phone-dark', viewport: { width: 390, height: 844 }, query: { theme: 'dark' } },
   { id: 'small', viewport: { width: 320, height: 568 }, query: { textScale: '2' } },
-  { id: 'tablet-plum', viewport: { width: 800, height: 1024 }, query: { brand: 'plum' } },
+  { id: 'tablet-ember', viewport: { width: 800, height: 1024 }, query: { brand: 'ember' } },
 ];
 const mime = {
   '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',

@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
-import 'package:morphix_design_system/morphix_design_system.dart';
+import 'package:morphix_ds_playground/morphix_ds_playground.dart';
 
 import 'demo_fixture.dart';
 
@@ -47,15 +47,10 @@ class DemoApp extends StatelessWidget {
   final bool useAssetFont;
 
   ThemeData _theme() {
-    var theme = fixture.dark ? DsTheme.dark() : DsTheme.light();
-    if (fixture.alternateBrand) {
-      theme = theme.copyWith(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-          brightness: theme.brightness,
-        ),
-      );
-    }
+    var theme = buildDsTheme(
+      fixture.alternateBrand ? DsBrand.ember : DsBrand.aurora,
+      brightness: fixture.dark ? Brightness.dark : Brightness.light,
+    );
     if (useAssetFont) {
       theme = theme.copyWith(
         textTheme: theme.textTheme.apply(fontFamily: 'DemoRoboto'),
@@ -276,8 +271,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 identifier: 'catalog.product.${product.id}',
                 child: DsCard(
                   title: product.title,
-                  actionLabel: _product == product ? 'Chosen' : 'Choose',
-                  onAction: () => setState(() => _selected = product),
+                  child: DsButton(
+                    label: _product == product ? 'Chosen' : 'Choose',
+                    variant: DsButtonVariant.secondary,
+                    onPressed: () => setState(() => _selected = product),
+                  ),
                 ),
               ),
           ],

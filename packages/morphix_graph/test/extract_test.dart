@@ -244,45 +244,21 @@ void main() {
     });
   });
 
-  group('morphix_design_system', () {
-    final root = p.join('..', '..', 'morphix_design_system');
-    final resolved = File(
-      p.join(root, '.dart_tool', 'package_config.json'),
-    ).existsSync();
-
-    test(
-      'real design system graph',
-      () async {
-        final g = await buildGraph(rootDir: root);
-        GraphNode n(String name) =>
-            g.nodes.singleWhere((x) => x.name == name && x.kind != 'file');
-        bool has(String from, String to, String kind) => g.edges.any(
-          (e) => e.from == n(from).id && e.to == n(to).id && e.kind == kind,
-        );
-        expect(has('DsCard', 'DsButton', EdgeKind.uses), isTrue);
-        expect(
-          g.edges.any(
-            (e) =>
-                e.from == n('DsButton').id &&
-                e.to == ambientThemeId &&
-                e.kind == EdgeKind.theme,
-          ),
-          isTrue,
-        );
-        expect(
-          g.edges.any(
-            (e) =>
-                e.from == ambientThemeId &&
-                e.to == n('DsTheme').id &&
-                e.kind == EdgeKind.theme,
-          ),
-          isTrue,
-        );
-        expect(has('DsButton', 'DsSpacing', EdgeKind.token), isTrue);
-        expect(n('dsButtonLongLabel').component, 'ds_button');
-      },
-      timeout: const Timeout(Duration(minutes: 3)),
-      skip: resolved ? false : 'run flutter pub get in morphix_design_system',
-    );
-  });
+  test(
+    'fixture integration graph includes component, theme and token edges',
+    () async {
+      final g = await buildGraph(rootDir: copyFixture());
+      GraphNode n(String name) =>
+          g.nodes.singleWhere((x) => x.name == name && x.kind != NodeKind.file);
+      String id(String name) => name == ambientThemeId ? name : n(name).id;
+      bool has(String from, String to, String kind) => g.edges.any(
+        (e) => e.from == id(from) && e.to == id(to) && e.kind == kind,
+      );
+      expect(has('_DsCardState', 'DsButton', EdgeKind.uses), isTrue);
+      expect(has('DsButton', ambientThemeId, EdgeKind.theme), isTrue);
+      expect(has(ambientThemeId, 'DsTheme', EdgeKind.theme), isTrue);
+      expect(has('DsButton', 'DsSpacing', EdgeKind.token), isTrue);
+      expect(n('dsButtonLong').component, 'ds_button');
+    },
+  );
 }

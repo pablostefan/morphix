@@ -1,5 +1,7 @@
 # Comparação com o Figma
 
+> Nota: referências ao antigo DS interno neste plano descrevem o contexto da época. O exemplo atual fica no [playground externo](https://github.com/pablostefan/morphix-ds-playground).
+
 **Estado:** **estacionado pelo Pablo** em 08/12/2026 (há um lembrete para decidir se implementa). Não iniciar nenhuma fase sem o ok dele. Auditado contra o código em 08/12/2026.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Independente do grafo e da IA.
 **Doc de discussão original:** [Claude Doc](https://claude.ai/artifact/4iJSnhjPG8zkevey611bYd).

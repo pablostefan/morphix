@@ -347,7 +347,7 @@ previews:
     expect(md, startsWith(prCommentMarker));
     expect(md, contains('🔴 2.50% (1/3)'));
     expect(md, contains('prUrl=https%3A%2F%2Fgitlab.com'));
-    expect(md, contains('add the `morphix-approved` label'));
+    expect(md, contains('adicione a etiqueta `morphix-approved`'));
 
     final state = CommentState.parse(md)!;
     expect(state.sha, 'headsha1234567');
@@ -360,8 +360,71 @@ previews:
     );
     expect(
       replaceVerdictLine(md, approved),
-      contains('✅ **Visual changes approved.**'),
+      contains('✅ **Alterações visuais aprovadas.**'),
     );
+    expect(
+      replaceVerdictLine(
+        md.replaceFirst(
+            '## Revisão visual do Morphix', '## Morphix Visual Review'),
+        approved,
+      ),
+      contains('✅ **Alterações visuais aprovadas.**'),
+    );
+  });
+
+  test('PR comment presents new components without a comparison', () {
+    const ctx = CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.pullRequest,
+      branch: 'feat/a',
+      sha: 'headsha1234567',
+      baseBranch: 'main',
+      baseSha: 'basesha1234567',
+      prNumber: '5',
+      repoSlug: 'o/r',
+    );
+    const config = MorphixCiConfig(rootDir: '/r');
+    final report = <String, Object?>{
+      'components': {
+        'button': {
+          'status': 'added',
+          'stories': {
+            'default': {
+              'status': 'added',
+              'headImage': 'morphix-diff/button/default/head.png'
+            },
+          },
+        },
+      },
+    };
+    String build(String site, Map<String, Object?>? diff) => buildPrComment(
+          ctx: ctx,
+          config: config,
+          head: [
+            {
+              'id': 'button',
+              'title': 'Button',
+              'stories': [
+                {'id': 'default', 'name': 'Padrão'}
+              ]
+            }
+          ],
+          base: const [],
+          changes: {'button': ComponentChange.added},
+          report: diff,
+          verdict:
+              evaluateGate(diff: config.diff, summary: null, approved: false),
+          links: StudioLinks(
+              siteUrl: site, ctx: ctx, changedIds: const ['button']),
+        );
+    final md = build('https://cdn.example.com/ds', report);
+    expect(md, contains('Novos componentes para conhecer'));
+    expect(md, contains('morphix-diff/button/default/head.png'));
+    expect(md, contains('Ver componente no Morphix Studio'));
+    expect(md, isNot(contains('[Comparar]')));
+    expect(md, isNot(contains('mode=diff')));
+    expect(build('https://cdn.example.com/ds', null), contains('🆕 novo'));
+    expect(build('', report), isNot(contains('<img')));
   });
 
   test('PR comment folds components past the fifth and drops code noise', () {
@@ -418,7 +481,7 @@ previews:
     expect(md, contains('**Base** main → **Head** feat/a'));
     expect(md, isNot(contains('`feat/a`')));
     expect(md, isNot(contains('(`c0`)')));
-    expect(md, contains('<summary>+2 more components</summary>'));
+    expect(md, contains('<summary>+2 outros componentes</summary>'));
     // Biggest diff first; the two smallest are folded.
     expect(md.indexOf('Comp c6'), lessThan(md.indexOf('<details>')));
     expect(md.indexOf('Comp c0'), greaterThan(md.indexOf('<details>')));
@@ -492,34 +555,35 @@ previews:
       Map<String, String>? figmaColumn,
       Map<String, String>? readingColumn,
       List<CommentDetails> details = const [],
-    }) => buildPrComment(
-      ctx: glCtx,
-      config: config,
-      head: [
-        {'id': 'button', 'title': 'Button', 'stories': []},
-      ],
-      base: [
-        {'id': 'button', 'title': 'Button', 'stories': []},
-      ],
-      changes: {'button': ComponentChange.modified},
-      report: buttonReport,
-      verdict: evaluateGate(
-        diff: config.diff,
-        summary: DiffSummary.fromReport(buttonReport),
-        approved: false,
-        axes: axes,
-      ),
-      links: StudioLinks(
-        siteUrl: 'https://cdn.example.com/ds',
-        ctx: glCtx,
-        changedIds: const ['button'],
-      ),
-      axes: axes,
-      aiSummary: aiSummary,
-      figmaColumn: figmaColumn,
-      readingColumn: readingColumn,
-      details: details,
-    );
+    }) =>
+        buildPrComment(
+          ctx: glCtx,
+          config: config,
+          head: [
+            {'id': 'button', 'title': 'Button', 'stories': []},
+          ],
+          base: [
+            {'id': 'button', 'title': 'Button', 'stories': []},
+          ],
+          changes: {'button': ComponentChange.modified},
+          report: buttonReport,
+          verdict: evaluateGate(
+            diff: config.diff,
+            summary: DiffSummary.fromReport(buttonReport),
+            approved: false,
+            axes: axes,
+          ),
+          links: StudioLinks(
+            siteUrl: 'https://cdn.example.com/ds',
+            ctx: glCtx,
+            changedIds: const ['button'],
+          ),
+          axes: axes,
+          aiSummary: aiSummary,
+          figmaColumn: figmaColumn,
+          readingColumn: readingColumn,
+          details: details,
+        );
 
     test('comment without new axes is byte-identical to the F0 baseline', () {
       expect(buttonComment(), _buttonCommentSnapshot);
@@ -576,16 +640,16 @@ previews:
       expect(
         md,
         contains(
-          '| Component | Change | Stories | Visual diff | Figma | Reading '
+          '| Componente | Alteração | Variações | Diferença visual | Figma | Leitura '
           '| Links |',
         ),
       );
-      expect(md, contains('| 🔴 2.50% (1/3) | 🟡 4.1% | — | [Compare]'));
+      expect(md, contains('| 🔴 2.50% (1/3) | 🟡 4.1% | — | [Comparar]'));
       expect(md, contains('> AI: radius change looks intentional.\n'));
       expect(md.indexOf('impact body'), lessThan(md.indexOf('figma body')));
       expect(
         md.indexOf('figma body'),
-        lessThan(md.indexOf('To approve these visual changes')),
+        lessThan(md.indexOf('Para aprovar estas alterações visuais')),
       );
     });
 
@@ -612,35 +676,36 @@ previews:
         },
       };
       String build(List<CommentDetails> details) => buildPrComment(
-        ctx: ghCtx,
-        config: config,
-        head: comps,
-        base: comps,
-        changes: {for (final id in ids) id: ComponentChange.modified},
-        report: report,
-        verdict: evaluateGate(
-          diff: config.diff,
-          summary: DiffSummary.fromReport(report),
-          approved: false,
-        ),
-        links: StudioLinks(
-          siteUrl: 'https://cdn.example.com/ds',
-          ctx: ghCtx,
-          changedIds: ids,
-        ),
-        details: details,
-      );
+            ctx: ghCtx,
+            config: config,
+            head: comps,
+            base: comps,
+            changes: {for (final id in ids) id: ComponentChange.modified},
+            report: report,
+            verdict: evaluateGate(
+              diff: config.diff,
+              summary: DiffSummary.fromReport(report),
+              approved: false,
+            ),
+            links: StudioLinks(
+              siteUrl: 'https://cdn.example.com/ds',
+              ctx: ghCtx,
+              changedIds: ids,
+            ),
+            details: details,
+          );
 
       final md = build(const []);
       expect(md.length, lessThanOrEqualTo(maxCommentLength));
-      expect(md, contains('<summary>+145 more components</summary>'));
+      expect(md, contains('<summary>+145 outros componentes</summary>'));
       expect(
         md,
-        matches(RegExp(r'\+\d+ more components, see them in Morphix')),
+        matches(RegExp(r'\+\d+ outros componentes, veja no Morphix')),
       );
       expect(
         md,
-        endsWith('<sub>Published by [this run](${ghCtx.runUrl}).</sub>\n'),
+        endsWith(
+            '<sub>Publicado por [esta execução](${ghCtx.runUrl}).</sub>\n'),
       );
 
       final withDetails = build([
@@ -656,7 +721,7 @@ previews:
       for (final block in CommentBlock.values) {
         expect(withDetails, contains('<summary>Block ${block.name}</summary>'));
       }
-      expect(withDetails, contains('300 items, see them in Morphix Studio.'));
+      expect(withDetails, contains('300 item(ns), veja no Morphix Studio.'));
     });
 
     test(
@@ -690,11 +755,11 @@ previews:
             for (final block in CommentBlock.values.reversed)
               if (bodies.containsKey(block))
                 CommentDetails(
-                block: block,
-                summary: block.name,
-                items: 7,
-                render: (_) => bodies[block]! * sizes[block]!,
-              ),
+                  block: block,
+                  summary: block.name,
+                  items: 7,
+                  render: (_) => bodies[block]! * sizes[block]!,
+                ),
           ],
         );
         expect(md.length, lessThanOrEqualTo(5000));
@@ -702,7 +767,7 @@ previews:
         // stub; figma, smaller, still fits in what is left.
         expect(md, contains('i' * 3000));
         expect(md, isNot(contains('e' * 3000)));
-        expect(md, contains('<summary>explain</summary>\n\n7 items'));
+        expect(md, contains('<summary>explain</summary>\n\n7 item(ns)'));
         expect(md, contains('f' * 1000));
         expect(
           md.indexOf('<summary>impact'),
@@ -793,8 +858,7 @@ previews:
     });
 
     test('CommentState reads old comments and round-trips axes', () {
-      const old =
-          '<!-- morphix-state {"sha":"abc","studioUrl":"https://x",'
+      const old = '<!-- morphix-state {"sha":"abc","studioUrl":"https://x",'
           '"summary":{"changedComponents":2,"changedStories":3,'
           '"totalStories":9,"maxContentDiffPercent":4.5}} -->';
       final s = CommentState.parse('$prCommentMarker\n$old\n## Morphix')!;
@@ -848,11 +912,11 @@ previews:
         maxPercent: 0,
       );
       ReviewAxes figma({int blocking = 0, int warnings = 0}) => ReviewAxes(
-        figma: ReviewAxis(
-          enabled: true,
-          data: {'blocking': blocking, 'warnings': warnings},
-        ),
-      );
+            figma: ReviewAxis(
+              enabled: true,
+              data: {'blocking': blocking, 'warnings': warnings},
+            ),
+          );
 
       test('identical without new axes', () {
         for (final diff in const [DiffConfig(), strict]) {
@@ -932,7 +996,7 @@ previews:
         );
         expect(both.state, GateState.blocked);
         expect(both.title, startsWith('MX-501'));
-        expect(both.summary, contains('Also: Figma divergences'));
+        expect(both.summary, contains('Também: Divergências do Figma'));
         final error = evaluateGate(
           diff: strict,
           summary: changed,
@@ -946,7 +1010,8 @@ previews:
       test('the comment says that approving also accepts Figma', () {
         final axes = figma(blocking: 1);
         final md = buttonComment(axes: axes);
-        expect(md, contains('Approving also accepts the Figma divergences.'));
+        expect(md,
+            contains('A aprovação também aceita as divergências do Figma.'));
         expect(CommentState.parse(md)!.axes!.figma!.enabled, isTrue);
       });
     });
@@ -1031,20 +1096,19 @@ previews:
     test('writeReview then readReview round-trips the whole review', () {
       final dir = Directory.systemTemp.createTempSync('morphix_review_rt_');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final review =
-          buildReview(
-            sha: 'headsha',
-            baseSha: 'basesha',
-            visualEnabled: true,
-            changes: {'button': ComponentChange.modified},
-            report: buttonReport,
-          ).withAxis(
-            'impact',
-            const ReviewAxis(enabled: true, data: {'dependents': 1}),
-            components: {
-              'button': {'role': 'changed'},
-            },
-          );
+      final review = buildReview(
+        sha: 'headsha',
+        baseSha: 'basesha',
+        visualEnabled: true,
+        changes: {'button': ComponentChange.modified},
+        report: buttonReport,
+      ).withAxis(
+        'impact',
+        const ReviewAxis(enabled: true, data: {'dependents': 1}),
+        components: {
+          'button': {'role': 'changed'},
+        },
+      );
       final file = writeReview(dir.path, review);
       expect(readReview(file.path)!.toJson(), review.toJson());
     });
@@ -1089,32 +1153,32 @@ previews:
 /// PR comment of `ci_report.dart` before the F0 axis slots existed.
 const _buttonCommentSnapshot = r'''<!-- morphix-pr-compare -->
 <!-- morphix-state {"sha":"headsha1234567","studioUrl":"https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff","summary":{"changedComponents":1,"changedStories":1,"totalStories":3,"maxContentDiffPercent":2.5}} -->
-## Morphix Visual Review
+## Revisão visual do Morphix
 
-👀 **Visual changes detected (informational).** 1 component(s), 1 story(ies), up to 2.50%. Review them in Morphix Studio and add the "morphix-approved" label to approve.
+👀 **Alterações visuais detectadas (informativo).** 1 componente(s), 1 variação(ões), até 2.50%. Revise no Morphix Studio e adicione a etiqueta "morphix-approved" para aprovar.
 
 **Base** main → **Head** feat/a
 
-[**Open in Morphix Studio**](https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff)
+[**Abrir no Morphix Studio**](https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff)
 
-| Component | Change | Stories | Visual diff | Links |
+| Componente | Alteração | Variações | Diferença visual | Links |
 | --- | :---: | :---: | :---: | --- |
-| **Button** | modified | 0 | 🔴 2.50% (1/3) | [Compare](https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff) · [Base](https://cdn.example.com/ds/main/button?v=basesha12345) · [Head](https://cdn.example.com/ds/feat-a/button?v=headsha12345) |
+| **Button** | modificado | 0 | 🔴 2.50% (1/3) | [Comparar](https://cdn.example.com/ds/?compare=1&component=button&base=main&head=feat-a&vbase=basesha12345&vhead=headsha12345&changed=button&prUrl=https%3A%2F%2Fgitlab.com%2Fg%2Fp%2F-%2Fmerge_requests%2F5&mode=diff) · [Base](https://cdn.example.com/ds/main/button?v=basesha12345) · [Head](https://cdn.example.com/ds/feat-a/button?v=headsha12345) |
 
-To approve these visual changes, add the `morphix-approved` label.
+Para aprovar estas alterações visuais, adicione a etiqueta `morphix-approved`.
 ''';
 
 const _emptyCommentSnapshot = r'''<!-- morphix-pr-compare -->
 <!-- morphix-state {"sha":"headsha1234567","studioUrl":""} -->
-## Morphix Visual Review
+## Revisão visual do Morphix
 
-ℹ️ **No visual diff in this run.** The Base has no published build yet, or the diff is disabled.
+ℹ️ **Comparação visual não realizada nesta execução.** A versão base ainda não foi publicada ou a comparação está desativada.
 
 **Base** main → **Head** feat/a
 
-Previews were saved as the `morphix-site` artifact of this run. Download it and open `index.html` with any static server.
+As prévias foram salvas no artefato `morphix-site` desta execução. Baixe-o e abra `index.html` usando um servidor estático.
 
-No component changed in this pull request.
+Nenhum componente foi alterado nesta pull request.
 
-<sub>Published by [this run](https://github.com/o/r/actions/runs/1).</sub>
+<sub>Publicado por [esta execução](https://github.com/o/r/actions/runs/1).</sub>
 ''';

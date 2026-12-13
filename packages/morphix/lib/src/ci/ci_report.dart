@@ -91,21 +91,20 @@ GateVerdict? _a11yGate(DiffConfig diff, ReviewAxis? a11y, bool approved) {
   if (a11y == null || !a11y.enabled) return null;
   final blocking = a11y.count(A11yAxisKeys.blocking);
   if (blocking == 0) return null;
-  final what =
-      '$blocking new VoiceOver problem(s) in '
-      '${a11y.count(A11yAxisKeys.components)} component(s)';
+  final what = '$blocking novo(s) problema(s) de VoiceOver em '
+      '${a11y.count(A11yAxisKeys.components)} componente(s)';
   if (approved) {
     return GateVerdict(
       GateState.approved,
-      'VoiceOver findings approved',
-      '$what. Approved with the "${diff.approvalLabel}" label.',
+      'Problemas de VoiceOver aprovados',
+      '$what. Aprovado com a etiqueta "${diff.approvalLabel}".',
     );
   }
   return GateVerdict(
     GateState.blocked,
-    '${MorphixCiCode.a11yFindings.code}: the pull request adds VoiceOver '
-        'problems',
-    '$what. Fix them, or add the "${diff.approvalLabel}" label to approve.',
+    '${MorphixCiCode.a11yFindings.code}: a pull request adiciona problemas de '
+        'VoiceOver',
+    '$what. Corrija ou adicione a etiqueta "${diff.approvalLabel}" para aprovar.',
   );
 }
 
@@ -116,19 +115,19 @@ GateVerdict? _fuzzGate(DiffConfig diff, ReviewAxis? fuzz, bool approved) {
   final blocking = fuzz.count(FuzzAxisKeys.blocking);
   if (blocking == 0) return null;
   final what =
-      '$blocking layout problem(s) found by the knob fuzz in '
-      '${fuzz.count(FuzzAxisKeys.components)} component(s)';
+      '$blocking problema(s) de layout encontrado(s) pelo teste de propriedades em '
+      '${fuzz.count(FuzzAxisKeys.components)} componente(s)';
   if (approved) {
     return GateVerdict(
       GateState.approved,
-      'Knob fuzz findings approved',
-      '$what. Approved with the "${diff.approvalLabel}" label.',
+      'Problemas do teste de propriedades aprovados',
+      '$what. Aprovado com a etiqueta "${diff.approvalLabel}".',
     );
   }
   return GateVerdict(
     GateState.blocked,
-    '${MorphixCiCode.fuzzFindings.code}: knob fuzz found layout problems',
-    '$what. Fix them, or add the "${diff.approvalLabel}" label to approve.',
+    '${MorphixCiCode.fuzzFindings.code}: teste de propriedades encontrou problemas de layout',
+    '$what. Corrija ou adicione a etiqueta "${diff.approvalLabel}" para aprovar.',
   );
 }
 
@@ -136,44 +135,41 @@ GateVerdict _visualGate(DiffConfig diff, DiffSummary? summary, bool approved) {
   if (summary == null) {
     return const GateVerdict(
       GateState.skipped,
-      'No visual diff in this run',
-      'The Base has no published build yet, or the diff is disabled.',
+      'Comparação visual não realizada nesta execução',
+      'A versão base ainda não foi publicada ou a comparação está desativada.',
     );
   }
   final pct = summary.maxPercent.toStringAsFixed(2);
-  final exceeds =
-      summary.changedComponents > 0 &&
+  final exceeds = summary.changedComponents > 0 &&
       summary.maxPercent > diff.maxAllowedPercent;
   if (!exceeds) {
     return GateVerdict(
       GateState.passed,
-      'No visual regressions',
-      '${summary.changedStories}/${summary.totalStories} stories changed '
-          '(max $pct%).',
+      'Nenhuma regressão visual',
+      '${summary.changedStories}/${summary.totalStories} variações alteradas '
+          '(máximo $pct%).',
     );
   }
-  final what =
-      '${summary.changedComponents} component(s), '
-      '${summary.changedStories} story(ies), up to $pct%';
+  final what = '${summary.changedComponents} componente(s), '
+      '${summary.changedStories} variação(ões), até $pct%';
   if (approved) {
     return GateVerdict(
       GateState.approved,
-      'Visual changes approved',
-      '$what. Approved with the "${diff.approvalLabel}" label.',
+      'Alterações visuais aprovadas',
+      '$what. Aprovado com a etiqueta "${diff.approvalLabel}".',
     );
   }
-  final how =
-      'Review them in Morphix Studio and add the '
-      '"${diff.approvalLabel}" label to approve.';
+  final how = 'Revise no Morphix Studio e adicione a '
+      'etiqueta "${diff.approvalLabel}" para aprovar.';
   return diff.failOnChanges
       ? GateVerdict(
           GateState.blocked,
-          '${MorphixCiCode.visualChanges.code}: visual changes need review',
-          '$what (limit ${diff.maxAllowedPercent}%). $how',
+          '${MorphixCiCode.visualChanges.code}: alterações visuais precisam de revisão',
+          '$what (limite ${diff.maxAllowedPercent}%). $how',
         )
       : GateVerdict(
           GateState.pending,
-          'Visual changes detected (informational)',
+          'Alterações visuais detectadas (informativo)',
           '$what. $how',
         );
 }
@@ -184,47 +180,45 @@ GateVerdict? _figmaGate(DiffConfig diff, ReviewAxis? figma, bool approved) {
   final blocking = figma.count(FigmaAxisKeys.blocking);
   final warnings = figma.count(FigmaAxisKeys.warnings);
   if (blocking == 0 && warnings == 0) return null;
-  final what =
-      '${blocking + warnings} component(s) diverge from Figma'
-      '${blocking > 0 ? ' ($blocking above the gate)' : ''}';
+  final what = '${blocking + warnings} componente(s) diverge(m) do Figma'
+      '${blocking > 0 ? ' ($blocking acima do limite)' : ''}';
   if (approved) {
     return GateVerdict(
       GateState.approved,
-      'Figma divergences approved',
-      '$what. Approved with the "${diff.approvalLabel}" label.',
+      'Divergências do Figma aprovadas',
+      '$what. Aprovado com a etiqueta "${diff.approvalLabel}".',
     );
   }
-  final how =
-      'Review them in Morphix Studio and add the '
-      '"${diff.approvalLabel}" label to approve.';
+  final how = 'Revise no Morphix Studio e adicione a '
+      'etiqueta "${diff.approvalLabel}" para aprovar.';
   return blocking > 0
       ? GateVerdict(
           GateState.blocked,
-          '${MorphixCiCode.figmaDivergence.code}: Figma divergences need review',
+          '${MorphixCiCode.figmaDivergence.code}: divergências do Figma precisam de revisão',
           '$what. $how',
         )
       : GateVerdict(
           GateState.pending,
-          'Figma divergences (informational)',
+          'Divergências do Figma (informativo)',
           '$what. $how',
         );
 }
 
 int _rank(GateState s) => switch (s) {
-  GateState.skipped => 0,
-  GateState.passed => 1,
-  GateState.approved => 2,
-  GateState.pending => 3,
-  GateState.blocked => 4,
-  GateState.failed => 5,
-};
+      GateState.skipped => 0,
+      GateState.passed => 1,
+      GateState.approved => 2,
+      GateState.pending => 3,
+      GateState.blocked => 4,
+      GateState.failed => 5,
+    };
 
 /// The worse of two verdicts; ties keep [a]. The other one is mentioned in
 /// the summary when it also needs attention.
 GateVerdict _worst(GateVerdict a, GateVerdict b) {
   final (worse, other) = _rank(b.state) > _rank(a.state) ? (b, a) : (a, b);
   final mention = _rank(other.state) >= _rank(GateState.approved)
-      ? ' Also: ${other.title}.'
+      ? ' Também: ${other.title}.'
       : '';
   return GateVerdict(worse.state, worse.title, '${worse.summary}$mention');
 }
@@ -243,7 +237,8 @@ String verdictLine(GateVerdict verdict) {
 /// Replaces the verdict line of an existing comment (after an approval).
 String replaceVerdictLine(String body, GateVerdict verdict) {
   final lines = body.split('\n');
-  final i = lines.indexOf('## Morphix Visual Review');
+  var i = lines.indexOf('## Revisão visual do Morphix');
+  if (i < 0) i = lines.indexOf('## Morphix Visual Review');
   if (i < 0 || i + 2 >= lines.length) return body;
   lines[i + 2] = verdictLine(verdict);
   return lines.join('\n');
@@ -346,7 +341,7 @@ String _detailsBlock(String summary, String body) =>
     '\n<details>\n<summary>$summary</summary>\n\n$body\n\n</details>\n';
 
 String _detailsStub(CommentDetails d) =>
-    _detailsBlock(d.summary, '${d.items} items, see them in Morphix Studio.');
+    _detailsBlock(d.summary, '${d.items} item(ns), veja no Morphix Studio.');
 
 /// Markdown of the PR comment. Same text on GitHub, Azure DevOps and GitLab.
 ///
@@ -375,33 +370,51 @@ String buildPrComment({
   final headById = {for (final c in head) '${c['id']}': c};
   final baseById = {for (final c in base) '${c['id']}': c};
   final diffComps = (report?['components'] as Map?) ?? const {};
+  final hasComparison =
+      changes.values.any((c) => c == ComponentChange.modified);
+  final comparisonId = hasComparison
+      ? changes.entries
+          .firstWhere((e) => e.value == ComponentChange.modified)
+          .key
+      : null;
 
   final summary = report == null ? null : DiffSummary.fromReport(report);
   final state = CommentState(
     sha: ctx.sha,
     summary: summary,
-    studioUrl: links.hasSite ? links.compare(diff: true) : '',
+    studioUrl: links.hasSite
+        ? links.compare(component: comparisonId, diff: hasComparison)
+        : '',
     axes: axes,
   );
   final out = StringBuffer()
     ..writeln(prCommentMarker)
     ..writeln(state.encode())
-    ..writeln('## Morphix Visual Review')
+    ..writeln('## Revisão visual do Morphix')
     ..writeln()
     ..writeln(verdictLine(verdict))
     ..writeln()
     ..writeln('**Base** ${ctx.baseBranch} → **Head** ${ctx.branch}')
     ..writeln();
 
+  if (changes.containsValue(ComponentChange.added) &&
+      diffComps.values.any((c) => c is Map && c['status'] == 'added')) {
+    out
+      ..writeln('Componentes novos contam como 100% no gate visual, pois ainda '
+          'não têm uma versão anterior. Esse valor não representa uma comparação.')
+      ..writeln();
+  }
+
   if (links.hasSite && changes.isNotEmpty) {
     out
-      ..writeln('[**Open in Morphix Studio**](${links.compare(diff: true)})')
+      ..writeln(
+          '[**Abrir no Morphix Studio**](${links.compare(component: comparisonId, diff: hasComparison)})')
       ..writeln();
   } else if (!links.hasSite) {
     out
       ..writeln(
-        'Previews were saved as the `morphix-site` artifact of this run. '
-        'Download it and open `index.html` with any static server.',
+        'As prévias foram salvas no artefato `morphix-site` desta execução. '
+        'Baixe-o e abra `index.html` usando um servidor estático.',
       )
       ..writeln();
   }
@@ -416,14 +429,37 @@ String buildPrComment({
   var tableHeader = '';
   final thumbsOut = StringBuffer();
   if (changes.isEmpty) {
-    out.writeln('No component changed in this pull request.');
+    out.writeln('Nenhum componente foi alterado nesta pull request.');
   } else {
     tableHeader = [
-      '| ${['Component', 'Change', 'Stories', 'Visual diff', if (figmaColumn != null) 'Figma', if (readingColumn != null) 'Reading', 'Links'].join(' | ')} |',
-      '| ${['---', ':---:', ':---:', ':---:', if (figmaColumn != null) ':---:', if (readingColumn != null) ':---:', '---'].join(' | ')} |',
+      '| ${[
+        'Componente',
+        'Alteração',
+        'Variações',
+        'Diferença visual',
+        if (figmaColumn != null) 'Figma',
+        if (readingColumn != null) 'Leitura',
+        'Links'
+      ].join(' | ')} |',
+      '| ${[
+        '---',
+        ':---:',
+        ':---:',
+        ':---:',
+        if (figmaColumn != null) ':---:',
+        if (readingColumn != null) ':---:',
+        '---'
+      ].join(' | ')} |',
     ].join('\n');
     final rows = <_Row>[];
     final thumbs = <_Thumb>[];
+    final newThumbs = <({
+      String title,
+      String id,
+      String story,
+      String name,
+      String image
+    })>[];
     for (final id in changes.keys) {
       final change = changes[id]!;
       final comp = headById[id] ?? baseById[id] ?? const {};
@@ -436,7 +472,7 @@ String buildPrComment({
           ? '$b → $h'
           : '${headById[id] != null ? h : b}';
       final cd = diffComps[id];
-      var cell = '—';
+      var cell = change == ComponentChange.added ? '🆕 novo' : '—';
       var maxPct = -1.0;
       if (cd is Map) {
         final status = cd['status'];
@@ -477,25 +513,51 @@ String buildPrComment({
             }
           }
         } else if (status == 'added') {
-          cell = '🆕 new';
+          if (change == ComponentChange.added) {
+            final storyNames = {
+              for (final s in (comp['stories'] as List?) ?? const [])
+                if (s is Map) '${s['id']}': '${s['name'] ?? s['id']}',
+            };
+            for (final entry in ((cd['stories'] as Map?) ?? const {}).entries) {
+              final story = entry.value;
+              if (story is Map &&
+                  story['headImage'] is String &&
+                  (story['headImage'] as String).isNotEmpty) {
+                newThumbs.add((
+                  title: title,
+                  id: id,
+                  story: '${entry.key}',
+                  name: storyNames['${entry.key}'] ?? '${entry.key}',
+                  image: story['headImage'] as String
+                ));
+              }
+            }
+          }
         } else if (status == 'removed') {
-          cell = '🗑️ removed';
+          cell = '🗑️ removido';
         } else {
           cell = '🟢 0.00%';
         }
       }
       final linkCell = links.hasSite
           ? [
-              '[Compare](${links.compare(component: id, diff: cell.startsWith('🔴'))})',
+              if (change == ComponentChange.added)
+                '[Ver componente no Morphix Studio](${links.compare(component: id)})'
+              else
+                '[Comparar](${links.compare(component: id, diff: cell.startsWith('🔴'))})',
               if (change != ComponentChange.added)
                 '[Base](${links.direct(ctx.baseSlug, id, ctx.baseShortSha)})',
-              if (change != ComponentChange.removed)
+              if (change == ComponentChange.modified)
                 '[Head](${links.direct(ctx.branchSlug, id, ctx.shortSha)})',
             ].join(' · ')
           : '—';
       final cells = [
         '**$title**',
-        change.name,
+        switch (change) {
+          ComponentChange.added => 'adicionado',
+          ComponentChange.modified => 'modificado',
+          ComponentChange.removed => 'removido',
+        },
         stories,
         cell,
         if (figmaColumn != null) figmaColumn[id] ?? '—',
@@ -519,13 +581,34 @@ String buildPrComment({
       ..writeln(rows.take(_maxVisibleRows).map((r) => r.line).join('\n'));
     foldedRows = rows.skip(_maxVisibleRows).toList();
 
+    if (newThumbs.isNotEmpty && links.hasSite) {
+      thumbsOut
+        ..writeln()
+        ..writeln('### Novos componentes para conhecer')
+        ..writeln()
+        ..writeln(
+            'Estes componentes ainda não possuem uma versão anterior para comparar.')
+        ..writeln()
+        ..writeln('| Variação | Prévia |')
+        ..writeln('| --- | :---: |');
+      for (final t in newThumbs.take(_maxVisibleThumbs)) {
+        final url = links.compare(component: t.id, story: t.story);
+        thumbsOut.writeln('| [**${t.title}** · ${t.name}]($url) | '
+            '<img src="${links.asset(t.image)}" width="200" alt="Prévia ${t.id} ${t.story}" /> |');
+      }
+      if (newThumbs.length > _maxVisibleThumbs) {
+        thumbsOut.writeln(
+            '\n+${newThumbs.length - _maxVisibleThumbs} outras variações, veja no Morphix Studio.');
+      }
+    }
+
     if (thumbs.isNotEmpty && links.hasSite) {
       thumbs.sort((a, b) => b.pct.compareTo(a.pct));
       thumbsOut
         ..writeln()
-        ..writeln('### Visual diff (Base · Diff · Head)')
+        ..writeln('### Comparação visual (Antes · Diferença · Depois)')
         ..writeln()
-        ..writeln('| Story | Diff | Base | Diff | Head |')
+        ..writeln('| Variação | Diferença | Antes | Diferença | Depois |')
         ..writeln('| --- | :---: | :---: | :---: | :---: |');
       for (final t in thumbs.take(_maxVisibleThumbs)) {
         final url = links.compare(component: t.id, story: t.story, diff: true);
@@ -533,18 +616,18 @@ String buildPrComment({
             '<img src="${links.asset(p)}" width="200" alt="$alt ${t.id} ${t.story}" />';
         final screen = t.screenPct == null
             ? ''
-            : '<br/><sub>(${_pct(t.screenPct!)} of screen)</sub>';
+            : '<br/><sub>(${_pct(t.screenPct!)} da tela)</sub>';
         thumbsOut.writeln(
           '| [**${t.title}** · ${t.storyName}]($url) | **${_pct(t.pct)}**$screen | '
-          '${img(t.base, 'Base')} | ${img(t.diff, 'Diff')} | ${img(t.head, 'Head')} |',
+          '${img(t.base, 'Antes')} | ${img(t.diff, 'Diferença')} | ${img(t.head, 'Depois')} |',
         );
       }
       if (thumbs.length > _maxVisibleThumbs) {
         thumbsOut
           ..writeln()
           ..writeln(
-            '+${thumbs.length - _maxVisibleThumbs} more changed stories, '
-            'see them in Morphix Studio.',
+            '+${thumbs.length - _maxVisibleThumbs} outras variações alteradas, '
+            'veja no Morphix Studio.',
           );
       }
     }
@@ -554,11 +637,10 @@ String buildPrComment({
   if (verdict.state == GateState.blocked ||
       verdict.state == GateState.pending) {
     final how = ctx.provider == CiProvider.github
-        ? 'comment `/morphix approve` or add the `${config.diff.approvalLabel}` label'
-        : 'add the `${config.diff.approvalLabel}` label';
+        ? 'comente `/morphix approve` ou adicione a etiqueta `${config.diff.approvalLabel}`'
+        : 'adicione a etiqueta `${config.diff.approvalLabel}`';
     final figma = axes?.figma;
-    final figmaBlocks =
-        figma != null &&
+    final figmaBlocks = figma != null &&
         figma.enabled &&
         figma.count(FigmaAxisKeys.blocking) > 0;
     final fuzz = axes?.fuzz;
@@ -568,23 +650,23 @@ String buildPrComment({
     final a11yBlocks =
         a11y != null && a11y.enabled && a11y.count(A11yAxisKeys.blocking) > 0;
     final also = [
-      if (figmaBlocks) 'the Figma divergences',
-      if (fuzzBlocks) 'the knob fuzz findings',
-      if (a11yBlocks) 'the VoiceOver findings',
+      if (figmaBlocks) 'as divergências do Figma',
+      if (fuzzBlocks) 'os problemas do teste de propriedades',
+      if (a11yBlocks) 'os problemas de VoiceOver',
     ];
     tail
       ..writeln()
       ..writeln(
         also.isNotEmpty
-            ? 'To approve these changes, $how. '
-                  'Approving also accepts ${also.join(' and ')}.'
-            : 'To approve these visual changes, $how.',
+            ? 'Para aprovar estas alterações, $how. '
+                'A aprovação também aceita ${also.join(' e ')}.'
+            : 'Para aprovar estas alterações visuais, $how.',
       );
   }
   if (verdict.state == GateState.failed) {
     tail
       ..writeln()
-      ..writeln('**Fix:** ${verdict.summary}');
+      ..writeln('**Correção:** ${verdict.summary}');
   }
   for (final note in notes) {
     tail
@@ -594,7 +676,7 @@ String buildPrComment({
   if (ctx.runUrl.isNotEmpty) {
     tail
       ..writeln()
-      ..writeln('<sub>Published by [this run](${ctx.runUrl}).</sub>');
+      ..writeln('<sub>Publicado por [esta execução](${ctx.runUrl}).</sub>');
   }
 
   // Budget: what is always shown first, then the folded components, then
@@ -603,8 +685,7 @@ String buildPrComment({
   final blocks = [...details]
     ..sort((a, b) => a.block.index.compareTo(b.block.index));
   final stubs = [for (final d in blocks) _detailsStub(d)];
-  var budget =
-      maxLength -
+  var budget = maxLength -
       out.length -
       thumbsOut.length -
       tail.length -
@@ -634,16 +715,16 @@ String buildPrComment({
 String _foldedRows(List<_Row> rest, String tableHeader, int budget) {
   if (rest.isEmpty) return '';
   String block(List<_Row> rows, int hidden) =>
-      '\n<details>\n<summary>+${rest.length} more components</summary>\n\n'
+      '\n<details>\n<summary>+${rest.length} outros componentes</summary>\n\n'
       '${rows.isEmpty ? '' : '$tableHeader\n${rows.map((r) => r.line).join('\n')}\n'}'
-      '${hidden == 0 ? '' : '\n+$hidden more components, see them in Morphix Studio.\n'}'
+      '${hidden == 0 ? '' : '\n+$hidden outros componentes, veja no Morphix Studio.\n'}'
       '\n</details>\n';
   final full = block(rest, 0);
   if (full.length <= budget) return full;
   var kept = 0;
-  var size = block(const [], rest.length).length;
-  while (kept < rest.length && size + rest[kept].line.length + 1 <= budget) {
-    size += rest[kept].line.length + 1;
+  while (kept < rest.length &&
+      block(rest.take(kept + 1).toList(), rest.length - kept - 1).length <=
+          budget) {
     kept++;
   }
   return block(rest.take(kept).toList(), rest.length - kept);
@@ -745,15 +826,15 @@ class _Thumb {
 String buildErrorComment(CiContext ctx, MorphixCiError error) {
   final out = StringBuffer()
     ..writeln(prCommentMarker)
-    ..writeln('## Morphix Visual Review')
+    ..writeln('## Revisão visual do Morphix')
     ..writeln()
     ..writeln('⛔ **${error.message}**')
     ..writeln()
-    ..writeln('**Fix:** ${error.code.fix}');
+    ..writeln('**Correção:** ${error.code.fix}');
   if (ctx.runUrl.isNotEmpty) {
     out
       ..writeln()
-      ..writeln('<sub>See [the run log](${ctx.runUrl}).</sub>');
+      ..writeln('<sub>Veja [o log da execução](${ctx.runUrl}).</sub>');
   }
   return out.toString();
 }

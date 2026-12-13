@@ -8,7 +8,7 @@ interface KeyboardShortcutsModalProps {
 }
 
 const SHORTCUTS: Array<{ keys: string[]; label: string }> = [
-  { keys: ['1', '2', '3'], label: 'Side by side, Swipe, Diff' },
+  { keys: ['1', '2', '3'], label: 'Side by side, Swipe, Visual difference' },
   { keys: ['4', '5', '6'], label: 'Stacked, Onion skin, Blink' },
   { keys: ['Space'], label: 'Toggle Base / Head in Blink' },
   { keys: ['T'], label: 'Toggle component Light / Dark' },
