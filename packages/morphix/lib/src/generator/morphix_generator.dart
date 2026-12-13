@@ -1682,6 +1682,9 @@ String _renderManifestJson(List<GeneratedComponent> components) {
           'tags': component.tags,
           'sourcePaths': component.sourcePaths,
           'previewFiles': component.previewFiles,
+          if (component.previewTarget?.raw.kind == RawPreviewKind.function)
+            'previewSymbol':
+                '${component.previewTarget!.file.importUri}#${component.previewTarget!.raw.name}',
           if (component.figmaUrl != null && component.figmaUrl!.isNotEmpty)
             'figmaUrl': component.figmaUrl,
           if (component.kind != morphixKindComponent) 'kind': component.kind,

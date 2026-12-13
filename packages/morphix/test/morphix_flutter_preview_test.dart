@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/ci/ci_graph.dart';
 import 'package:morphix/src/generator/morphix_generator.dart';
 
 void main() {
@@ -156,11 +158,26 @@ class Dot extends StatelessWidget {
 @Preview()
 Widget dot() => const Dot();
 ''');
-      final ids = runMorphixGenerator(
+      final result = runMorphixGenerator(
         repoRoot: tempDir.path,
         widgetsDirs: const ['lib'],
-      ).components.map((c) => c.id).toList();
+      );
+      final ids = result.components.map((c) => c.id);
       expect(ids, containsAll(['dot', 'dot_preview']));
+      File('${tempDir.path}/morphix_manifest.json')
+          .writeAsStringSync(result.manifestJsonContent);
+      final graph = File('${tempDir.path}/$graphDirName/$graphFileName')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(jsonEncode({
+          'nodes': [
+            {'id': 'package:ds/src/widgets/dot.dart#dot'},
+            {'id': 'package:ds/other.dart#dot'},
+          ],
+        }));
+      bindCatalogPreviews(graph);
+      final nodes = jsonDecode(graph.readAsStringSync())['nodes'];
+      expect(nodes.first['component'], 'dot_preview');
+      expect(nodes.last['component'], isNull);
     });
 
     test('drops the Preview suffix from the component name', () {

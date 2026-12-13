@@ -238,6 +238,29 @@ Future<void> buildStructuralGraph(
   logInfo('Graph built in ${watch.elapsedMilliseconds} ms.');
 }
 
+/// Attach catalog IDs after cache lookup. The analyzer owns the edges and
+/// the generator owns the IDs, including suffixes for name collisions.
+void bindCatalogPreviews(File graphFile) {
+  final site = graphFile.parent.parent;
+  final manifest = File('${site.path}/morphix_manifest.json');
+  if (!manifest.existsSync()) return;
+  final catalog = jsonDecode(manifest.readAsStringSync());
+  final ids = <String, String>{};
+  for (final item in catalog['components'] as List) {
+    final symbol = item['previewSymbol'];
+    if (symbol is String) ids[symbol] = item['id'] as String;
+  }
+  if (ids.isEmpty) return;
+
+  final graph = jsonDecode(graphFile.readAsStringSync());
+  for (final node in graph['nodes'] as List) {
+    final id = ids[node['id']];
+    if (id != null) node['component'] = id;
+  }
+  graphFile
+      .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(graph));
+}
+
 void _pruneCache(Directory dir) {
   final files = [
     for (final e in dir.listSync())

@@ -88,6 +88,27 @@ void main() {
     });
   });
 
+  test('resolves unannotated widgets through a plain function', () async {
+    final root = copyFixture();
+    editFixture(root, _button, '@Morphix()', '');
+    File(p.join(root, 'lib', 'consumer.dart')).writeAsStringSync('''
+import 'package:flutter/material.dart';
+import 'src/widgets/ds_button.dart';
+
+Widget makeAction() => const DsButton();
+
+class Checkout extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => makeAction();
+}
+''');
+    final g = await buildFixture(root);
+    expect(g.errors, 0);
+    expect(edge('makeAction', 'DsButton', g), isNotNull);
+    expect(edge('Checkout', 'makeAction', g), isNotNull);
+    expect(node('Checkout', g).component, 'checkout');
+  });
+
   group('barrel', () {
     test('no edge starts or ends at a barrel', () {
       for (final e in graph.edges) {

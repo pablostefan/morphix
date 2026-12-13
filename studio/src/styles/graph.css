@@ -363,6 +363,7 @@
 
 .graph-arrow {
   fill: var(--text-muted);
+  fill: context-stroke;
 }
 
 /* Nodes */
