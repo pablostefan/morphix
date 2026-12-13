@@ -18,6 +18,7 @@ import 'ci_fuzz.dart';
 import 'ci_graph.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
+import 'ci_impact_center.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
 import 'ci_review.dart';
@@ -673,12 +674,40 @@ class CiRunner {
         logWarn('${MorphixCiCode.a11yFailed.code}: $e');
       }
     }
+    final inventory = _buildInventoryForPush(head);
+    final configSummary = config.impactCenter.enabled
+        ? buildPublicConfigSummary(config)
+        : null;
     logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
     await target.publish(
       site: head,
       slug: ctx.branchSlug,
       studio: await _studio(),
+      impactUpdate: inventory == null
+          ? null
+          : _safeStaticImpact(
+              (store) => store.writeInventory(
+                title: config.title,
+                defaultBranch: config.defaultBranch,
+                retentionDays: config.impactCenter.retentionDays,
+                inventory: inventory,
+                configSummary: configSummary,
+              ),
+              null,
+            ),
     );
+    if (inventory != null) {
+      await _runApiImpact(
+        (store) => store.writeInventory(
+          title: config.title,
+          defaultBranch: config.defaultBranch,
+          retentionDays: config.impactCenter.retentionDays,
+          inventory: inventory,
+          configSummary: configSummary,
+        ),
+        null,
+      );
+    }
     await _autoPrune(null);
     _checkSiteSize(null);
     final url = target.baseUrl;
@@ -697,6 +726,23 @@ class CiRunner {
       final stale = await _stalePreviews();
       if (stale.isEmpty) {
         logInfo('Nothing to prune.');
+        if (!dryRun && config.impactCenter.enabled) {
+          final retention = config.impactCenter.retentionDays;
+          final staticUpdate = _safeStaticImpact(
+            (store) => store.pruneExpiredPrs(retentionDays: retention),
+            null,
+          );
+          if (staticUpdate != null) {
+            await target.updateImpactCenter(
+              staticUpdate,
+              message: 'prune expired impact center snapshots',
+            );
+          }
+          await _runApiImpact(
+            (store) => store.pruneExpiredPrs(retentionDays: retention),
+            null,
+          );
+        }
         return 0;
       }
       logInfo(
@@ -706,7 +752,24 @@ class CiRunner {
         logInfo('Dry run: nothing was removed.');
         return 0;
       }
-      await target.removeAll(stale);
+      final closedSlugs = stale.toSet();
+      await target.removeAll(
+        stale,
+        impactUpdate: _safeStaticImpact(
+          (store) => store.markPrsClosedBySlugs(
+            closedSlugs: closedSlugs,
+            retentionDays: config.impactCenter.retentionDays,
+          ),
+          null,
+        ),
+      );
+      await _runApiImpact(
+        (store) => store.markPrsClosedBySlugs(
+          closedSlugs: closedSlugs,
+          retentionDays: config.impactCenter.retentionDays,
+        ),
+        null,
+      );
       writeJobSummary(
         '## Morphix\n\nRemoved ${stale.length} preview(s) of closed pull '
         'requests: ${stale.map((s) => '`$s`').join(', ')}.',
@@ -765,7 +828,24 @@ class CiRunner {
         return;
       }
       logInfo('Removing ${stale.length} preview(s): ${stale.join(', ')}');
-      await target.removeAll(stale);
+      final closedSlugs = stale.toSet();
+      await target.removeAll(
+        stale,
+        impactUpdate: _safeStaticImpact(
+          (store) => store.markPrsClosedBySlugs(
+            closedSlugs: closedSlugs,
+            retentionDays: config.impactCenter.retentionDays,
+          ),
+          notes,
+        ),
+      );
+      await _runApiImpact(
+        (store) => store.markPrsClosedBySlugs(
+          closedSlugs: closedSlugs,
+          retentionDays: config.impactCenter.retentionDays,
+        ),
+        notes,
+      );
     } on Object catch (e) {
       final err = MorphixCiError.of(
         MorphixCiCode.pruneFailed,
@@ -801,7 +881,27 @@ class CiRunner {
   Future<int> _closed() async {
     logStep('Removing preview ${ctx.branchSlug}');
     if (ctx.branchSlug == slugify(config.defaultBranch)) return 0;
-    await target.remove(ctx.branchSlug);
+    await target.remove(
+      ctx.branchSlug,
+      impactUpdate: _safeStaticImpact(
+        (store) => store.markPrClosed(
+          prNumber: ctx.prNumber,
+          merged: ctx.prMerged,
+          branchSlug: ctx.branchSlug,
+          retentionDays: config.impactCenter.retentionDays,
+        ),
+        null,
+      ),
+    );
+    await _runApiImpact(
+      (store) => store.markPrClosed(
+        prNumber: ctx.prNumber,
+        merged: ctx.prMerged,
+        branchSlug: ctx.branchSlug,
+        retentionDays: config.impactCenter.retentionDays,
+      ),
+      null,
+    );
     await _autoPrune(null);
     _checkSiteSize(null);
     return 0;
@@ -1046,11 +1146,53 @@ class CiRunner {
 
     // Publish.
     final studio = await _studio();
+    final impactPr = _buildPrForReview(
+      headDir: headDir,
+      headComponents: headComps,
+      baseComponents: baseManifestComponents ?? const [],
+      changes: changes,
+      changedFiles: files,
+      impact: impact,
+      diffReport: report,
+      review: review,
+      notes: notes,
+    );
+    final configSummary = config.impactCenter.enabled
+        ? buildPublicConfigSummary(config)
+        : null;
     logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
     if (publishBase) {
       await target.publish(site: baseDir, slug: ctx.baseSlug, studio: null);
     }
-    await target.publish(site: headDir, slug: ctx.branchSlug, studio: studio);
+    await target.publish(
+      site: headDir,
+      slug: ctx.branchSlug,
+      studio: studio,
+      impactUpdate: impactPr == null
+          ? null
+          : _safeStaticImpact(
+              (store) => store.upsertPr(
+                title: config.title,
+                defaultBranch: config.defaultBranch,
+                retentionDays: config.impactCenter.retentionDays,
+                pr: impactPr,
+                configSummary: configSummary,
+              ),
+              notes,
+            ),
+    );
+    if (impactPr != null) {
+      await _runApiImpact(
+        (store) => store.upsertPr(
+          title: config.title,
+          defaultBranch: config.defaultBranch,
+          retentionDays: config.impactCenter.retentionDays,
+          pr: impactPr,
+          configSummary: configSummary,
+        ),
+        notes,
+      );
+    }
     await _autoPrune(notes);
     _checkSiteSize(notes);
 
@@ -1577,6 +1719,134 @@ class CiRunner {
         'review': review.toJson(),
       }),
     );
+  }
+
+  ImpactInventory? _buildInventoryForPush(Directory headDir) {
+    if (!config.impactCenter.enabled) return null;
+    if (ctx.branchSlug != slugify(config.defaultBranch)) return null;
+    try {
+      final manifest = _readJsonObject(
+        '${headDir.path}/morphix_manifest.json',
+      );
+      if (manifest == null) return null;
+      final graph = _readJsonObject(
+        '${headDir.path}/$graphDirName/$graphFileName',
+      );
+      return buildImpactInventory(
+        manifestJson: manifest,
+        graphJson: graph,
+        branch: ctx.branch,
+        sha: ctx.shortSha,
+      );
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.impactCenterFailed,
+        detail: '$e',
+      );
+      logWarn(err.toString());
+      return null;
+    }
+  }
+
+  ImpactPrDetail? _buildPrForReview({
+    required Directory headDir,
+    required List<Map<String, Object?>> headComponents,
+    required List<Map<String, Object?>> baseComponents,
+    required Map<String, ComponentChange> changes,
+    required List<String> changedFiles,
+    required GraphImpact? impact,
+    required Map<String, Object?>? diffReport,
+    required MorphixReview review,
+    required List<String> notes,
+  }) {
+    if (!config.impactCenter.enabled) return null;
+    try {
+      final graph = _readJsonObject(
+        '${headDir.path}/$graphDirName/$graphFileName',
+      );
+      return buildImpactPrDetail(
+        ctx: ctx,
+        riskConfig: config.impactCenter.risk,
+        headComponents: headComponents,
+        baseComponents: baseComponents,
+        changes: changes,
+        changedFiles: changedFiles,
+        impact: impact,
+        graphJson: graph,
+        diffReport: diffReport,
+        review: review,
+        previewAvailable: true,
+      );
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.impactCenterFailed,
+        detail: '$e',
+      );
+      logWarn(err.toString());
+      notes.add('${err.message} ${err.code.fix}');
+      return null;
+    }
+  }
+
+  ImpactStoreUpdate? _safeStaticImpact(
+    Future<void> Function(StaticImpactStore store) fn,
+    List<String>? notes,
+  ) {
+    if (!config.impactCenter.enabled ||
+        config.impactCenter.storage != ImpactCenterStorage.staticSite) {
+      return null;
+    }
+    return (store) async {
+      try {
+        await fn(store);
+      } on Object catch (e) {
+        final err = MorphixCiError.of(
+          MorphixCiCode.impactCenterFailed,
+          detail: e is MorphixCiError ? e.message : '$e',
+        );
+        logWarn(err.toString());
+        notes?.add('${err.message} ${err.code.fix}');
+      }
+    };
+  }
+
+  ApiImpactStore? _apiImpactStore() {
+    if (!config.impactCenter.enabled ||
+        config.impactCenter.storage != ImpactCenterStorage.api) {
+      return null;
+    }
+    final token = Platform.environment[config.impactCenter.apiTokenEnv] ?? '';
+    return ApiImpactStore(apiUrl: config.impactCenter.apiUrl, token: token);
+  }
+
+  Future<void> _runApiImpact(
+    Future<void> Function(ApiImpactStore store) fn,
+    List<String>? notes,
+  ) async {
+    final store = _apiImpactStore();
+    if (store == null) return;
+    try {
+      await fn(store);
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.impactCenterFailed,
+        detail: e is MorphixCiError ? e.message : '$e',
+      );
+      logWarn(err.toString());
+      notes?.add('${err.message} ${err.code.fix}');
+    }
+  }
+
+  Map<String, Object?>? _readJsonObject(String path) {
+    final file = File(path);
+    if (!file.existsSync()) return null;
+    try {
+      final decoded = jsonDecode(file.readAsStringSync());
+      if (decoded is! Map) return null;
+      return {for (final e in decoded.entries) '${e.key}': e.value};
+    } on Object {
+      return null;
+    }
   }
 }
 

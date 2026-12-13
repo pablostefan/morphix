@@ -205,6 +205,25 @@ enum MorphixCiCode {
     'Enable `graph` in morphix.yaml, or check the MX-801 note of the graph '
         'step.',
   ),
+  impactCenterFailed(
+    'MX-851',
+    'Updating the Impact Center snapshot failed.',
+    'Check the log of the Impact Center step; the preview and visual diff '
+        'still ran.',
+  ),
+  cutRefUnavailable(
+    'MX-852',
+    'The RC cut reference or snapshot is not available.',
+    'Fetch all Git tags and branches (fetch-depth: 0) or pass --from and '
+        '--to with valid Git refs.',
+  ),
+  teamsNotifyFailed(
+    'MX-853',
+    'Sending the Microsoft Teams notification failed.',
+    'Check that the environment variable named in '
+        'impact_center.notifications.teams.webhook_env holds a valid HTTPS '
+        'Teams Workflow webhook URL.',
+  ),
   a11yFailed(
     'MX-901',
     'The VoiceOver reading failed or did not finish.',

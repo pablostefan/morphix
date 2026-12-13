@@ -1,5 +1,6 @@
 import {
   type CompareMode,
+  type ImpactSection,
   type StageBackground,
   type StageTheme,
   type StudioView,
@@ -16,6 +17,14 @@ const VALID_MODES = new Set<CompareMode>([
   'onion',
   'blink',
   'diff',
+]);
+
+const VALID_IMPACT_SECTIONS = new Set<ImpactSection>([
+  'overview',
+  'graph',
+  'prs',
+  'cuts',
+  'settings',
 ]);
 
 const VALID_VIEWPORTS = new Set<ViewportPreset>([
@@ -44,14 +53,27 @@ export function parseUrlState(search: string): UrlState {
     params.has('vhead') ||
     params.has('changed');
 
+  const rawView = params.get('view');
   const view: StudioView =
-    params.get('view') === 'graph'
+    rawView === 'graph'
       ? 'graph'
-      : compareParam === '0'
-        ? 'catalog'
-        : compareParam === '1' || hasCompareContext
-          ? 'compare'
-          : 'catalog';
+      : rawView === 'impact'
+        ? 'impact'
+        : compareParam === '0'
+          ? 'catalog'
+          : compareParam === '1' || hasCompareContext
+            ? 'compare'
+            : 'catalog';
+
+  const rawSection = params.get('section') as ImpactSection | null;
+  const impactSection: ImpactSection | undefined =
+    view === 'graph'
+      ? 'graph'
+      : view === 'impact'
+        ? rawSection && VALID_IMPACT_SECTIONS.has(rawSection)
+          ? rawSection
+          : 'overview'
+        : undefined;
 
   const rawMode = params.get('mode') as CompareMode | null;
   const mode: CompareMode =
@@ -113,12 +135,23 @@ export function parseUrlState(search: string): UrlState {
     ? rawRepo
     : undefined;
   const brand = params.get('brand')?.trim() || undefined;
+  const impactPr =
+    params.get('impactPr')?.trim() ||
+    (view === 'impact' && impactSection === 'prs'
+      ? params.get('pr')?.trim() || undefined
+      : undefined);
+  const cutFrom = params.get('from')?.trim() || undefined;
+  const cutTo = params.get('to')?.trim() || undefined;
 
   return {
     view,
     componentId: params.get('component')?.trim() ?? '',
     storyId: params.get('story')?.trim() ?? '',
     symbol: params.get('symbol')?.trim() || undefined,
+    impactSection,
+    impactPr,
+    cutFrom,
+    cutTo,
     baseBranch: params.get('base')?.trim() ?? 'main',
     headBranch: params.get('head')?.trim() ?? 'main',
     baseVersion: params.get('vbase')?.trim() ?? 'latest',
@@ -147,13 +180,31 @@ export function serializeUrlState(state: UrlState): string {
   const params = new URLSearchParams();
   if (state.view === 'graph') {
     params.set('view', 'graph');
+  } else if (state.view === 'impact') {
+    params.set('view', 'impact');
+    if (state.impactSection && state.impactSection !== 'overview') {
+      params.set('section', state.impactSection);
+    }
+    if (state.impactSection === 'prs' && state.impactPr) {
+      params.set('impactPr', state.impactPr);
+    }
+    if (state.impactSection === 'cuts') {
+      if (state.cutFrom) params.set('from', state.cutFrom);
+      if (state.cutTo) params.set('to', state.cutTo);
+    }
   } else {
     params.set('compare', state.view === 'compare' ? '1' : '0');
   }
 
   if (state.componentId) params.set('component', state.componentId);
   if (state.storyId) params.set('story', state.storyId);
-  if (state.view === 'graph' && state.symbol) params.set('symbol', state.symbol);
+  if (
+    (state.view === 'graph' ||
+      (state.view === 'impact' && state.impactSection === 'graph')) &&
+    state.symbol
+  ) {
+    params.set('symbol', state.symbol);
+  }
 
   if (state.view === 'compare') {
     params.set('base', state.baseBranch);
@@ -170,7 +221,7 @@ export function serializeUrlState(state: UrlState): string {
     if (state.mode !== 'side-by-side') {
       params.set('mode', state.mode);
     }
-  } else if (state.view === 'graph') {
+  } else if (state.view === 'graph' || state.view === 'impact') {
     params.set('base', state.baseBranch);
     params.set('head', state.headBranch);
     if (state.baseVersion && state.baseVersion !== 'latest') {

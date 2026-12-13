@@ -45,7 +45,7 @@ flowchart LR
   DEV --> V
 ```
 
-Contrato único de dados/comandos. CLI e MCP são adaptadores sobre o mesmo núcleo, não dois motores. O Studio continua consumindo os artefatos publicados. Inicialmente reutilizar o CLI Dart e o runner Node existentes; o pacote `packages/morphix_mcp` (M1) permanece isolado. Não criar banco de dados, backend obrigatório ou dependência de modelo/analyzer dentro do SDK.
+Contrato único de dados/comandos. CLI e MCP são adaptadores sobre o mesmo núcleo, não dois motores. O Studio continua consumindo os artefatos publicados (ou API de backend quando configurada). Inicialmente reutilizar o CLI Dart e o runner Node existentes; o pacote `packages/morphix_mcp` (M1) permanece isolado. Não acoplar banco de dados, backend nem dependência de modelo/analyzer dentro do SDK (`packages/morphix`); backends ou serviços opcionais vivem isolados fora do SDK.
 
 ### Interfaces de consumo
 

@@ -164,9 +164,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             id="view-tab-graph"
             type="button"
-            className={`view-tab ${view === 'graph' ? 'active' : ''}`}
-            title={t('Dependency graph (G)')}
-            onClick={() => onChangeView('graph')}
+            className={`view-tab ${view === 'graph' || view === 'impact' ? 'active' : ''}`}
+            title={t('Impact Center')}
+            onClick={() => onChangeView('impact')}
           >
             <Network size={14} />
             {t('Impact')}
@@ -241,7 +241,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <BranchPicker
               id="select-catalog-branch"
               role="head"
-              label={view === 'graph' ? t('Impact') : t('Catalog')}
+              label={view === 'graph' || view === 'impact' ? t('Impact') : t('Catalog')}
               value={headBranch}
               version={headVersion}
               branches={branches}

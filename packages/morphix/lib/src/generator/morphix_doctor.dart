@@ -183,6 +183,12 @@ MorphixDoctorReport runMorphixDoctor({
     checks.add(_fuzzCheck(config.fuzz, diff));
   }
 
+  if (config.impactCenter.enabled) {
+    checks.add(
+      _impactCenterCheck(config, environment ?? Platform.environment),
+    );
+  }
+
   if (diff.scope == 'affected' && !config.graph.enabled) {
     checks.add(
       const MorphixDoctorCheck(
@@ -504,5 +510,69 @@ MorphixDoctorCheck _aiCheck(AiConfig ai, Map<String, String> env) {
           'nem bloqueia; o diff enviado passa por ai.redact e pela redacao de '
           'segredos.',
     ].join('; '),
+  );
+}
+
+bool _looksLikeRawSecret(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return false;
+  if (trimmed.toLowerCase().startsWith('http')) return true;
+  if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,127}$').hasMatch(trimmed)) {
+    return true;
+  }
+  return RegExp(
+    r'^(ghp|gho|ghu|ghs|ghr|glpat|xoxb|xoxp|sk|pk|rk)_',
+    caseSensitive: false,
+  ).hasMatch(trimmed);
+}
+
+/// Impact Center (docs/plans/impact-center.md): graph link, secrets and Teams.
+MorphixDoctorCheck _impactCenterCheck(
+  MorphixCiConfig config,
+  Map<String, String> env,
+) {
+  final ic = config.impactCenter;
+  final warnings = <String>[
+    if (!config.graph.enabled)
+      'graph.enabled esta false (Impact Center rodara em modo degradado sem '
+          'cadeias de dependencia nem tokens)',
+    if (ic.storage == ImpactCenterStorage.api) ...[
+      if (_looksLikeRawSecret(ic.apiTokenEnv))
+        'impact_center.api_token_env deve ser o nome de uma variavel de '
+            'ambiente, nao um segredo'
+      else if ((env[ic.apiTokenEnv] ?? '').trim().isEmpty)
+        'a variavel de ambiente ${ic.apiTokenEnv} nao esta definida neste '
+            'ambiente',
+    ],
+    if (ic.teams.enabled) ...[
+      if (ic.teams.webhookEnv.trim().toLowerCase().startsWith('http'))
+        'impact_center.notifications.teams.webhook_env deve ser o nome de '
+            'uma variavel de ambiente, nunca a URL do webhook'
+      else if ((env[ic.teams.webhookEnv] ?? '').trim().isEmpty)
+        'MX-853: a variavel de ambiente ${ic.teams.webhookEnv} nao esta '
+            'definida neste ambiente',
+    ],
+  ];
+
+  final summary =
+      'storage ${ic.storage}, retencao ${ic.retentionDays} dias, '
+      'cuts ${ic.cuts.enabled ? 'ligado' : 'desligado'}, '
+      'Teams ${ic.teams.enabled ? 'ligado' : 'desligado'}.';
+
+  if (warnings.isNotEmpty) {
+    return MorphixDoctorCheck(
+      id: 'impact_center',
+      title: 'Impact Center',
+      severity: MorphixCheckSeverity.warning,
+      detail: warnings.join('; '),
+      hint: summary,
+    );
+  }
+
+  return MorphixDoctorCheck(
+    id: 'impact_center',
+    title: 'Impact Center',
+    severity: MorphixCheckSeverity.ok,
+    detail: summary,
   );
 }

@@ -37,6 +37,8 @@ figma:        # figma-comparison.md
   enabled: false
 fuzz:         # knob-fuzz.md (adicionado depois da F0)
   enabled: false
+impact_center: # impact-center.md
+  enabled: false
 ```
 
 Regras para todos os blocos:
@@ -62,6 +64,9 @@ O runner continua gravando `morphix-diff/report.json` como hoje (o Studio já pu
   morphix-figma/report.json      # figma-comparison.md
   morphix-figma/<componente>/<story>/{figma,head,diff}.png
   morphix-fuzz/fuzz.json         # knob-fuzz.md
+
+<raiz do site>/                  # quando impact_center.enabled: true (impact-center.md)
+  _morphix/impact/index.json     # + inventory.json, prs/<n>.json, cuts/
 ```
 
 ```json
@@ -149,6 +154,7 @@ Base → Head
 | `MX-6xx` | Figma | `MX-601` token ausente ou sem permissão, `MX-602` rate limit, `MX-603` node não encontrado, `MX-604` divergência bloqueante |
 | `MX-7xx` | IA | `MX-701` chave ausente, `MX-702` provedor falhou ou estourou limite, `MX-703` saída inválida descartada, `MX-704` explicação do código (determinística) falhou, `MX-705` checagem de tokens falhou (a explicação segue sem ela) |
 | `MX-8xx` | Grafo | `MX-801` análise falhou, `MX-802` grafo do Base indisponível (cai para estrutural do Head), `MX-803` `diff.scope: affected` sem grafo (o diff visual roda com `auto`) |
+| `MX-85x` | Impact Center ([impact-center.md](impact-center.md)) | `MX-851` publicação/atualização do Impact Center falhou, `MX-852` snapshot/ref de corte RC indisponível, `MX-853` webhook do Teams ausente/inválido ou falha ao enviar (nenhum bloqueia o gate) |
 | `MX-25x` | Fuzz de knobs ([knob-fuzz.md](knob-fuzz.md)) | `MX-251` fuzz falhou ou não terminou, `MX-252` achados com `fuzz.gate: block`, `MX-253` limite de stories, casos ou tempo atingido (resultado parcial). Sub-faixa de `MX-2xx` (checagem em debug no build, como o `MX-206`), porque `MX-1xx` a `MX-9xx` já têm dono (`MX-9xx` é do plano de acessibilidade) |
 
 Adicione em `MorphixCiCode` (`ci_errors.dart`) e em "Códigos de erro" de `docs/ci.md`. Só `MX-604` e `MX-252` mudam o gate; os demais viram nota.
