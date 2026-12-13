@@ -1,3 +1,4 @@
+import 'a11y.dart';
 import 'project.dart';
 import 'sources.dart';
 
@@ -13,6 +14,7 @@ abstract final class PublishedFiles {
   static const graph = 'morphix-graph/graph.json';
   static const impact = 'morphix-graph/impact.json';
   static const explain = 'morphix-explain/explain.json';
+  static const a11y = 'morphix-a11y/a11y.json';
 }
 
 /// Why some data is missing. Rendered as notices, never as errors.
@@ -59,6 +61,8 @@ class PrSnapshot {
     required this.impact,
     required this.explain,
     required this.check,
+    required this.a11y,
+    required this.baseA11y,
     required this.store,
     required this.problems,
   });
@@ -72,12 +76,51 @@ class PrSnapshot {
   final Map<String, Object?>? impact;
   final Map<String, Object?>? explain;
   final ReviewCheck? check;
+  final A11yReport? a11y;
+  final A11yReport? baseA11y;
   final PreviewStore store;
 
   /// Published file (path) to why it was left out: the preview answered an
   /// error, or the file has an unsupported `schemaVersion`. Filled while
   /// loading, and by [graph].
   final Map<String, String> problems;
+
+  /// Head accessibility results compared with the Base when available.
+  late final A11yComparison? a11yComparison = _buildA11yComparison();
+
+  A11yComparison? _buildA11yComparison() {
+    final head = a11y;
+    if (head == null) return null;
+    final summary = axis('a11y');
+    final baseAvailable = summary['baseAvailable'];
+    return compareA11y(
+      head,
+      baseA11y,
+      baseAvailable: baseAvailable is bool ? baseAvailable : null,
+    );
+  }
+
+  int? get a11yFindingCount {
+    final count = axis('a11y')['findings'];
+    return count is num ? count.toInt() : a11yComparison?.findings;
+  }
+
+  bool? get a11yBaseAvailable {
+    final available = axis('a11y')['baseAvailable'];
+    return available is bool ? available : a11yComparison?.baseAvailable;
+  }
+
+  int? get a11yRegressionCount {
+    if (a11yBaseAvailable == false) return null;
+    final count = axis('a11y')['newFindings'];
+    return count is num ? count.toInt() : a11yComparison?.newFindings;
+  }
+
+  int? get a11yReadingChanges {
+    if (a11yBaseAvailable == false) return null;
+    final count = axis('a11y')['readingChanges'];
+    return count is num ? count.toInt() : a11yComparison?.readingChanges;
+  }
 
   Map<String, Object?>? _graph;
   bool _graphLoaded = false;
@@ -313,8 +356,29 @@ class PrLoader {
       json(PublishedFiles.report),
       json(PublishedFiles.impact),
       json(PublishedFiles.explain),
+      json(PublishedFiles.a11y),
+      info.isFork
+          ? Future<Map<String, Object?>?>.value()
+          : readPublished(
+              store,
+              slugify(info.baseRef),
+              PublishedFiles.a11y,
+              problems,
+              version: info.baseShortSha,
+              problemKey: 'Base ${PublishedFiles.a11y}',
+            ),
       github.reviewCheck(project.repo, info.headSha, reviewCheckName),
     ]);
+    A11yReport? parseA11y(Object? value, String source) {
+      if (value == null) return null;
+      try {
+        return A11yReport.fromJson(value as Map<String, Object?>);
+      } on Object {
+        problems[source] = 'relatório de acessibilidade inválido';
+        return null;
+      }
+    }
+
     final snap = PrSnapshot(
       project: project,
       pr: info,
@@ -324,7 +388,9 @@ class PrLoader {
       report: results[3] as Map<String, Object?>?,
       impact: results[4] as Map<String, Object?>?,
       explain: results[5] as Map<String, Object?>?,
-      check: results[6] as ReviewCheck?,
+      a11y: parseA11y(results[6], PublishedFiles.a11y),
+      baseA11y: parseA11y(results[7], 'Base ${PublishedFiles.a11y}'),
+      check: results[8] as ReviewCheck?,
       store: store,
       problems: problems,
     );
@@ -344,18 +410,20 @@ Future<Map<String, Object?>?> readPublished(
   Map<String, String> problems, {
   String version = '',
   bool checkSchema = true,
+  String? problemKey,
 }) async {
+  final key = problemKey ?? path;
   try {
     final json = await store.json(slug, path, version: version);
     if (json != null && checkSchema && json['schemaVersion'] != 1) {
-      problems[path] =
+      problems[key] =
           'schemaVersion ${json['schemaVersion'] ?? 'ausente'} não suportado '
           '(esperado 1)';
       return null;
     }
     return json;
   } on MorphixMcpException catch (e) {
-    problems[path] = e.message;
+    problems[key] = e.message;
     return null;
   }
 }

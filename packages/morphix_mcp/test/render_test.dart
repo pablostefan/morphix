@@ -274,6 +274,81 @@ void main() {
     });
   });
 
+  test(
+    'only explicit metadata identifies pages, flows and Flutter previews',
+    () async {
+      for (final (fields, label) in <(Map<String, Object?>, String)>[
+        ({'kind': 'page'}, 'Página · '),
+        (
+          {
+            'kind': 'page',
+            'tags': ['morphix:flow'],
+          },
+          'Fluxo · ',
+        ),
+        (
+          {
+            'tags': ['flutter-preview'],
+          },
+          'Preview Flutter · ',
+        ),
+        ({'category': 'Flows'}, ''),
+      ]) {
+        final manifest = fixtureJson('morphix_manifest.json');
+        ((manifest['components'] as List).first as Map).addAll(fields);
+        final snap = await FixtureHttp(
+          overrides: {'morphix_manifest.json': jsonEncode(manifest)},
+        ).snapshot();
+        expect(
+          renderComponent(snap, 'ds_button'),
+          startsWith('# ${label}DsButton'),
+        );
+        expect(renderSummary(snap), contains('| ${label}DsButton '));
+      }
+    },
+  );
+
+  test('a new entry shows only Head and no synthetic 100% change', () async {
+    final data = fixtureJson('report.json');
+    final entry = sub(sub(data, 'components'), 'ds_button');
+    entry['status'] = 'added';
+    final stories = sub(entry, 'stories');
+    stories.removeWhere((id, _) => id != 'primary');
+    sub(stories, 'primary').addAll({
+      'status': 'added',
+      'diffPercent': 100,
+      'contentDiffPercent': 100,
+    });
+    final review = fixtureJson('morphix-review.json');
+    sub(sub(review, 'axes'), 'visual')['maxPercent'] = 100;
+    final snap = await FixtureHttp(
+      overrides: {
+        'report.json': jsonEncode(data),
+        'morphix-review.json': jsonEncode(review),
+      },
+    ).snapshot();
+    final detail = renderComponent(snap, 'ds_button');
+    expect(detail, contains('Sem versão anterior'));
+    expect(detail, contains('Temas da prévia'));
+    expect(detail, isNot(contains('Diff do componente')));
+    expect(detail, isNot(contains('100.00%')));
+    expect(renderSummary(snap), isNot(contains('100.00%')));
+    final images = findImages(snap, 'ds_button', 'primary', null, [])!;
+    expect(images.base, isNull);
+    expect(images.diff, isNull);
+    expect(images.head, endsWith('/head.png'));
+  });
+
+  test(
+    'a manifest without a comparison does not imply a new component',
+    () async {
+      final snap = await FixtureHttp(
+        missing: {'report.json', 'morphix-review.json'},
+      ).snapshot();
+      expect(renderComponent(snap, 'ds_button'), isNot(contains('🆕')));
+    },
+  );
+
   group('findImages', () {
     late PrSnapshot s;
     setUp(() async => s = await FixtureHttp().snapshot());

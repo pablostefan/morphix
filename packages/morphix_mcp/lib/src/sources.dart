@@ -15,6 +15,7 @@ class PullRequest {
     required this.headRef,
     required this.headSha,
     required this.baseRef,
+    this.baseSha = '',
     this.author = '',
     this.draft = false,
     this.isFork = false,
@@ -34,6 +35,7 @@ class PullRequest {
       headRef: '${head['ref'] ?? ''}',
       headSha: '${head['sha'] ?? ''}',
       baseRef: '${base['ref'] ?? ''}',
+      baseSha: '${base['sha'] ?? ''}',
       author: '${_map(json['user'])['login'] ?? ''}',
       draft: json['draft'] == true,
       // A deleted fork has `head.repo: null`: treat it as a fork too.
@@ -56,6 +58,7 @@ class PullRequest {
   final String headRef;
   final String headSha;
   final String baseRef;
+  final String baseSha;
   final String author;
   final bool draft;
   final bool isFork;
@@ -64,6 +67,9 @@ class PullRequest {
   /// Same as `CiContext.shortSha`: the `?v=` of the published files.
   String get shortSha =>
       headSha.length > 12 ? headSha.substring(0, 12) : headSha;
+
+  String get baseShortSha =>
+      baseSha.length > 12 ? baseSha.substring(0, 12) : baseSha;
 }
 
 /// One entry of `GET /repos/{o}/{r}/pulls/{n}/files`.
