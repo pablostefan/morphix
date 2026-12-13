@@ -1,8 +1,11 @@
 import type {
+  ImpactCutDiff,
+  ImpactCutSnapshot,
   ImpactIndex,
   ImpactInventory,
   ImpactPrDetail,
 } from '../types/morphix';
+import { computeCutDiffClient } from './cutDiffClient';
 import { fetchJsonSafe } from './manifestLoader';
 
 export interface ImpactCenterData {
@@ -425,7 +428,7 @@ export const DEMO_IMPACT_INDEX: ImpactIndex = {
       sha: 'c8718b3',
       createdAt: '2026-12-13T18:00:00Z',
       previousCutId: 'v1-4-0-rc-1',
-      diffFile: 'diffs/v1-4-0-rc-1__v1-4-0-rc-2.json',
+      diffFile: 'v1-4-0-rc-1__v1-4-0-rc-2.json',
       summary: {
         prsCount: 3,
         risk: 'high',
@@ -433,7 +436,7 @@ export const DEMO_IMPACT_INDEX: ImpactIndex = {
         componentsModified: 3,
         componentsRemoved: 0,
         tokensChanged: 1,
-        impactedCount: 5,
+        impactedCount: 4,
       },
     },
     {
@@ -443,8 +446,8 @@ export const DEMO_IMPACT_INDEX: ImpactIndex = {
       refKind: 'tag',
       sha: 'e85cb84',
       createdAt: '2026-12-06T14:00:00Z',
-      previousCutId: null,
-      diffFile: null,
+      previousCutId: 'v1-3-0-rc-4',
+      diffFile: 'v1-3-0-rc-4__v1-4-0-rc-1.json',
       summary: {
         prsCount: 2,
         risk: 'medium',
@@ -452,7 +455,26 @@ export const DEMO_IMPACT_INDEX: ImpactIndex = {
         componentsModified: 2,
         componentsRemoved: 0,
         tokensChanged: 0,
-        impactedCount: 2,
+        impactedCount: 1,
+      },
+    },
+    {
+      id: 'v1-3-0-rc-4',
+      label: 'v1.3.0-rc.4',
+      ref: 'v1.3.0-rc.4',
+      refKind: 'tag',
+      sha: '4a90d12',
+      createdAt: '2026-11-29T16:15:00Z',
+      previousCutId: null,
+      diffFile: null,
+      summary: {
+        prsCount: 0,
+        risk: 'low',
+        componentsAdded: 9,
+        componentsModified: 0,
+        componentsRemoved: 0,
+        tokensChanged: 0,
+        impactedCount: 0,
       },
     },
   ],
@@ -488,6 +510,222 @@ export const DEMO_IMPACT_INDEX: ImpactIndex = {
         maxItems: 8,
       },
     },
+  },
+};
+
+const DEMO_CUT_EDGES = [
+  { from: 'ds_card', to: 'ds_button', kind: 'uses' },
+  { from: 'order_history_page', to: 'ds_card', kind: 'uses' },
+  { from: 'order_history_page', to: 'ds_badge', kind: 'uses' },
+  { from: 'signup_flow', to: 'ds_button', kind: 'uses' },
+  { from: 'signup_flow', to: 'ds_text_field', kind: 'uses' },
+  { from: 'ds_notice', to: 'ds_banner', kind: 'uses' },
+  { from: 'ds_button', to: 'DsSpacing', kind: 'uses' },
+  { from: 'ds_card', to: 'DsSpacing', kind: 'uses' },
+];
+
+export const DEMO_IMPACT_CUT_SNAPSHOTS: Record<string, ImpactCutSnapshot> = {
+  'v1-4-0-rc-2': {
+    schemaVersion: 1,
+    id: 'v1-4-0-rc-2',
+    label: 'v1.4.0-rc.2',
+    ref: 'v1.4.0-rc.2',
+    refKind: 'tag',
+    sha: 'c8718b3',
+    createdAt: '2026-12-13T18:00:00Z',
+    package: 'morphix_ds_playground',
+    components: [
+      { id: 'ds_button', title: 'DsButton', kind: 'component', category: 'Actions', documented: true, storyCount: 5, sourcePaths: ['lib/src/widgets/ds_button.dart'], symbolHashes: { DsButton: 'h_btn_v2' } },
+      { id: 'ds_badge', title: 'DsBadge', kind: 'component', category: 'Display', documented: true, storyCount: 4, sourcePaths: ['lib/src/widgets/ds_badge.dart'], symbolHashes: { DsBadge: 'h_bdg_v2' } },
+      { id: 'ds_card', title: 'DsCard', kind: 'component', category: 'Display', documented: true, storyCount: 3, sourcePaths: ['lib/src/widgets/ds_card.dart'], symbolHashes: { DsCard: 'h_crd_v1' } },
+      { id: 'ds_banner', title: 'DsBanner', kind: 'component', category: 'Feedback', documented: false, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_banner.dart'], symbolHashes: { DsBanner: 'h_bnr_v2' } },
+      { id: 'ds_avatar', title: 'DsAvatar', kind: 'component', category: 'Display', documented: true, storyCount: 0, sourcePaths: ['lib/src/widgets/ds_avatar.dart'], symbolHashes: { DsAvatar: 'h_avr_v0' } },
+      { id: 'ds_notice', title: 'DsNotice', kind: 'component', category: 'Feedback', documented: false, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_notice.dart'], symbolHashes: { DsNotice: 'h_ntc_v0' } },
+      { id: 'ds_text_field', title: 'DsTextField', kind: 'component', category: 'Inputs', documented: true, storyCount: 3, sourcePaths: ['lib/src/widgets/ds_text_field.dart'], symbolHashes: { DsTextField: 'h_txt_v1' } },
+      { id: 'ds_icon_button', title: 'DsIconButton', kind: 'component', category: 'Actions', documented: false, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_icon_button.dart'], symbolHashes: { DsIconButton: 'h_ibtn_v2' } },
+      { id: 'order_history_page', title: 'OrderHistoryPage', kind: 'page', category: 'Pages', documented: true, storyCount: 2, sourcePaths: ['lib/src/pages/order_history_page.dart'], symbolHashes: { OrderHistoryPage: 'h_ord_v0' } },
+      { id: 'signup_flow', title: 'SignupFlow', kind: 'page', category: 'Flows', documented: false, storyCount: 1, sourcePaths: ['lib/src/flows/signup_flow.dart'], symbolHashes: { SignupFlow: 'h_sgn_v0' } },
+    ],
+    tokens: [
+      { id: 'package:morphix_ds_playground/src/tokens/ds_spacing.dart#DsSpacing', name: 'DsSpacing', file: 'lib/src/tokens/ds_spacing.dart', hash: 'tok_sp_v2' },
+      { id: 'package:morphix_ds_playground/src/tokens/ds_radius.dart#DsRadius', name: 'DsRadius', file: 'lib/src/tokens/ds_radius.dart', hash: 'tok_rd_v0' },
+      { id: 'package:morphix_ds_playground/src/tokens/ds_colors.dart#DsColors', name: 'DsColors', file: 'lib/src/tokens/ds_colors.dart', hash: 'tok_cl_v0' },
+    ],
+    edges: DEMO_CUT_EDGES,
+  },
+  'v1-4-0-rc-1': {
+    schemaVersion: 1,
+    id: 'v1-4-0-rc-1',
+    label: 'v1.4.0-rc.1',
+    ref: 'v1.4.0-rc.1',
+    refKind: 'tag',
+    sha: 'e85cb84',
+    createdAt: '2026-12-06T14:00:00Z',
+    package: 'morphix_ds_playground',
+    components: [
+      { id: 'ds_button', title: 'DsButton', kind: 'component', category: 'Actions', documented: true, storyCount: 5, sourcePaths: ['lib/src/widgets/ds_button.dart'], symbolHashes: { DsButton: 'h_btn_v1' } },
+      { id: 'ds_badge', title: 'DsBadge', kind: 'component', category: 'Display', documented: true, storyCount: 4, sourcePaths: ['lib/src/widgets/ds_badge.dart'], symbolHashes: { DsBadge: 'h_bdg_v1' } },
+      { id: 'ds_card', title: 'DsCard', kind: 'component', category: 'Display', documented: true, storyCount: 3, sourcePaths: ['lib/src/widgets/ds_card.dart'], symbolHashes: { DsCard: 'h_crd_v1' } },
+      { id: 'ds_banner', title: 'DsBanner', kind: 'component', category: 'Feedback', documented: false, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_banner.dart'], symbolHashes: { DsBanner: 'h_bnr_v1' } },
+      { id: 'ds_avatar', title: 'DsAvatar', kind: 'component', category: 'Display', documented: true, storyCount: 0, sourcePaths: ['lib/src/widgets/ds_avatar.dart'], symbolHashes: { DsAvatar: 'h_avr_v0' } },
+      { id: 'ds_notice', title: 'DsNotice', kind: 'component', category: 'Feedback', documented: false, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_notice.dart'], symbolHashes: { DsNotice: 'h_ntc_v0' } },
+      { id: 'ds_text_field', title: 'DsTextField', kind: 'component', category: 'Inputs', documented: true, storyCount: 3, sourcePaths: ['lib/src/widgets/ds_text_field.dart'], symbolHashes: { DsTextField: 'h_txt_v1' } },
+      { id: 'order_history_page', title: 'OrderHistoryPage', kind: 'page', category: 'Pages', documented: true, storyCount: 2, sourcePaths: ['lib/src/pages/order_history_page.dart'], symbolHashes: { OrderHistoryPage: 'h_ord_v0' } },
+      { id: 'signup_flow', title: 'SignupFlow', kind: 'page', category: 'Flows', documented: false, storyCount: 1, sourcePaths: ['lib/src/flows/signup_flow.dart'], symbolHashes: { SignupFlow: 'h_sgn_v0' } },
+    ],
+    tokens: [
+      { id: 'package:morphix_ds_playground/src/tokens/ds_spacing.dart#DsSpacing', name: 'DsSpacing', file: 'lib/src/tokens/ds_spacing.dart', hash: 'tok_sp_v1' },
+      { id: 'package:morphix_ds_playground/src/tokens/ds_radius.dart#DsRadius', name: 'DsRadius', file: 'lib/src/tokens/ds_radius.dart', hash: 'tok_rd_v0' },
+      { id: 'package:morphix_ds_playground/src/tokens/ds_colors.dart#DsColors', name: 'DsColors', file: 'lib/src/tokens/ds_colors.dart', hash: 'tok_cl_v0' },
+    ],
+    edges: DEMO_CUT_EDGES,
+  },
+  'v1-3-0-rc-4': {
+    schemaVersion: 1,
+    id: 'v1-3-0-rc-4',
+    label: 'v1.3.0-rc.4',
+    ref: 'v1.3.0-rc.4',
+    refKind: 'tag',
+    sha: '4a90d12',
+    createdAt: '2026-11-29T16:15:00Z',
+    package: 'morphix_ds_playground',
+    components: [
+      { id: 'ds_button', title: 'DsButton', kind: 'component', category: 'Actions', documented: true, storyCount: 5, sourcePaths: ['lib/src/widgets/ds_button.dart'], symbolHashes: { DsButton: 'h_btn_v1' } },
+      { id: 'ds_badge', title: 'DsBadge', kind: 'component', category: 'Display', documented: true, storyCount: 4, sourcePaths: ['lib/src/widgets/ds_badge.dart'], symbolHashes: { DsBadge: 'h_bdg_v1' } },
+      { id: 'ds_card', title: 'DsCard', kind: 'component', category: 'Display', documented: true, storyCount: 3, sourcePaths: ['lib/src/widgets/ds_card.dart'], symbolHashes: { DsCard: 'h_crd_v0' } },
+      { id: 'ds_banner', title: 'DsBanner', kind: 'component', category: 'Feedback', documented: false, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_banner.dart'], symbolHashes: { DsBanner: 'h_bnr_v1' } },
+      { id: 'ds_avatar', title: 'DsAvatar', kind: 'component', category: 'Display', documented: true, storyCount: 0, sourcePaths: ['lib/src/widgets/ds_avatar.dart'], symbolHashes: { DsAvatar: 'h_avr_v0' } },
+      { id: 'ds_notice', title: 'DsNotice', kind: 'component', category: 'Feedback', documented: false, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_notice.dart'], symbolHashes: { DsNotice: 'h_ntc_v0' } },
+      { id: 'ds_text_field', title: 'DsTextField', kind: 'component', category: 'Inputs', documented: true, storyCount: 2, sourcePaths: ['lib/src/widgets/ds_text_field.dart'], symbolHashes: { DsTextField: 'h_txt_v0' } },
+      { id: 'order_history_page', title: 'OrderHistoryPage', kind: 'page', category: 'Pages', documented: true, storyCount: 2, sourcePaths: ['lib/src/pages/order_history_page.dart'], symbolHashes: { OrderHistoryPage: 'h_ord_v0' } },
+      { id: 'signup_flow', title: 'SignupFlow', kind: 'page', category: 'Flows', documented: false, storyCount: 1, sourcePaths: ['lib/src/flows/signup_flow.dart'], symbolHashes: { SignupFlow: 'h_sgn_v0' } },
+    ],
+    tokens: [
+      { id: 'package:morphix_ds_playground/src/tokens/ds_spacing.dart#DsSpacing', name: 'DsSpacing', file: 'lib/src/tokens/ds_spacing.dart', hash: 'tok_sp_v1' },
+      { id: 'package:morphix_ds_playground/src/tokens/ds_radius.dart#DsRadius', name: 'DsRadius', file: 'lib/src/tokens/ds_radius.dart', hash: 'tok_rd_v0' },
+      { id: 'package:morphix_ds_playground/src/tokens/ds_colors.dart#DsColors', name: 'DsColors', file: 'lib/src/tokens/ds_colors.dart', hash: 'tok_cl_v0' },
+    ],
+    edges: DEMO_CUT_EDGES,
+  },
+};
+
+export const DEMO_IMPACT_CUT_DIFFS: Record<string, ImpactCutDiff> = {
+  'v1-4-0-rc-1__v1-4-0-rc-2': {
+    schemaVersion: 1,
+    generatedAt: '2026-12-13T18:00:00Z',
+    from: { id: 'v1-4-0-rc-1', label: 'v1.4.0-rc.1', ref: 'v1.4.0-rc.1', sha: 'e85cb84' },
+    to: { id: 'v1-4-0-rc-2', label: 'v1.4.0-rc.2', ref: 'v1.4.0-rc.2', sha: 'c8718b3' },
+    risk: { level: 'high', reasons: ['global_change', 'changed_components', 'tokens_changed'] },
+    summary: {
+      commitsCount: 14,
+      prsCount: 3,
+      authorsCount: 3,
+      componentsAdded: 1,
+      componentsModified: 3,
+      componentsRemoved: 0,
+      tokensChanged: 1,
+      internalImpacted: 4,
+      pagesImpacted: 2,
+      globalChange: true,
+    },
+    prs: [
+      {
+        number: '42',
+        title: 'feat(button): refine primary CTA padding and radius tokens',
+        author: 'pablostefan',
+        risk: 'high',
+        changedCount: 2,
+        impactedCount: 4,
+        prUrl: 'https://github.com/pablostefan/morphix-ds-playground/pull/42',
+      },
+      {
+        number: '41',
+        title: 'fix(badge): improve dark mode contrast on warning pill',
+        author: 'ana-silva',
+        risk: 'medium',
+        changedCount: 1,
+        impactedCount: 1,
+        prUrl: 'https://github.com/pablostefan/morphix-ds-playground/pull/41',
+      },
+      {
+        number: '39',
+        title: 'docs: add migration notes for DsTextField formatter',
+        author: 'carlos-lima',
+        risk: 'low',
+        changedCount: 0,
+        impactedCount: 0,
+        prUrl: 'https://github.com/pablostefan/morphix-ds-playground/pull/39',
+      },
+    ],
+    components: [
+      { id: 'ds_icon_button', title: 'DsIconButton', kind: 'component', change: 'added', impactedCount: 0, prs: ['42'] },
+      { id: 'ds_button', title: 'DsButton', kind: 'component', change: 'modified', impactedCount: 3, prs: ['42'] },
+      { id: 'ds_banner', title: 'DsBanner', kind: 'component', change: 'modified', impactedCount: 1, prs: ['42'] },
+      { id: 'ds_badge', title: 'DsBadge', kind: 'component', change: 'modified', impactedCount: 1, prs: ['41'] },
+    ],
+    tokens: [
+      { name: 'DsSpacing', change: 'modified', impactedCount: 4 },
+    ],
+    impacted: [
+      { id: 'ds_card', title: 'DsCard', kind: 'component', depth: 1, via: ['ds_button', 'DsSpacing'], chain: ['DsCard', 'DsButton'] },
+      { id: 'ds_notice', title: 'DsNotice', kind: 'component', depth: 1, via: ['ds_banner'], chain: ['DsNotice', 'DsBanner'] },
+      { id: 'signup_flow', title: 'SignupFlow', kind: 'page', depth: 1, via: ['ds_button'], chain: ['SignupFlow', 'DsButton'] },
+      { id: 'order_history_page', title: 'OrderHistoryPage', kind: 'page', depth: 2, via: ['ds_badge', 'ds_button'], chain: ['OrderHistoryPage', 'DsCard', 'DsButton'] },
+    ],
+    globals: [
+      { id: 'morphix:theme', name: 'DsTheme', reason: 'dependent', components: ['ds_badge', 'ds_button', 'ds_card'], feeders: ['DsSpacing'] },
+    ],
+    nonComponentFilesCount: 6,
+  },
+  'v1-3-0-rc-4__v1-4-0-rc-1': {
+    schemaVersion: 1,
+    generatedAt: '2026-12-06T14:00:00Z',
+    from: { id: 'v1-3-0-rc-4', label: 'v1.3.0-rc.4', ref: 'v1.3.0-rc.4', sha: '4a90d12' },
+    to: { id: 'v1-4-0-rc-1', label: 'v1.4.0-rc.1', ref: 'v1.4.0-rc.1', sha: 'e85cb84' },
+    risk: { level: 'medium', reasons: ['changed_components'] },
+    summary: {
+      commitsCount: 7,
+      prsCount: 2,
+      authorsCount: 2,
+      componentsAdded: 0,
+      componentsModified: 2,
+      componentsRemoved: 0,
+      tokensChanged: 0,
+      internalImpacted: 2,
+      pagesImpacted: 2,
+      globalChange: false,
+    },
+    prs: [
+      {
+        number: '38',
+        title: 'feat(card): add subtle elevation border on dark surfaces',
+        author: 'pablostefan',
+        risk: 'medium',
+        changedCount: 1,
+        impactedCount: 1,
+        prUrl: 'https://github.com/pablostefan/morphix-ds-playground/pull/38',
+      },
+      {
+        number: '37',
+        title: 'fix(text-field): preserve cursor position with mask formatter',
+        author: 'ana-silva',
+        risk: 'low',
+        changedCount: 1,
+        impactedCount: 1,
+        prUrl: 'https://github.com/pablostefan/morphix-ds-playground/pull/37',
+      },
+    ],
+    components: [
+      { id: 'ds_card', title: 'DsCard', kind: 'component', change: 'modified', impactedCount: 1, prs: ['38'] },
+      { id: 'ds_text_field', title: 'DsTextField', kind: 'component', change: 'modified', impactedCount: 1, prs: ['37'] },
+    ],
+    tokens: [],
+    impacted: [
+      { id: 'order_history_page', title: 'OrderHistoryPage', kind: 'page', depth: 1, via: ['ds_card'], chain: ['OrderHistoryPage', 'DsCard'] },
+      { id: 'signup_flow', title: 'SignupFlow', kind: 'page', depth: 1, via: ['ds_text_field'], chain: ['SignupFlow', 'DsTextField'] },
+    ],
+    globals: [],
+    nonComponentFilesCount: 2,
   },
 };
 
@@ -546,6 +784,85 @@ export async function fetchImpactPrDetail(
     return null;
   }
   return parsed;
+}
+
+export async function fetchImpactCutSnapshot(
+  cutId: string,
+  options?: { apiUrl?: string; isDemo?: boolean },
+): Promise<ImpactCutSnapshot | null> {
+  if (options?.isDemo) {
+    return DEMO_IMPACT_CUT_SNAPSHOTS[cutId] ?? null;
+  }
+  const base = impactBaseUrl(options?.apiUrl);
+  const encoded = options?.apiUrl
+    ? encodeURIComponent(cutId)
+    : `${safeId(cutId)}.json`;
+  const url = `${base}/cuts/${encoded}`;
+  const parsed = await fetchJsonSafe<ImpactCutSnapshot>(url);
+  if (!parsed || parsed.schemaVersion !== 1 || !parsed.id) {
+    return null;
+  }
+  return parsed;
+}
+
+export async function fetchImpactCutDiff(
+  fromId: string | null,
+  toId: string,
+  options?: {
+    apiUrl?: string;
+    isDemo?: boolean;
+    diffFile?: string | null;
+    mediumImpacted?: number;
+    highImpacted?: number;
+  },
+): Promise<{ diff: ImpactCutDiff | null; computedClientSide: boolean }> {
+  if (options?.isDemo) {
+    const key = fromId ? `${fromId}__${toId}` : '';
+    if (key && DEMO_IMPACT_CUT_DIFFS[key]) {
+      return { diff: DEMO_IMPACT_CUT_DIFFS[key], computedClientSide: false };
+    }
+    const toSnap = DEMO_IMPACT_CUT_SNAPSHOTS[toId];
+    if (!toSnap) return { diff: null, computedClientSide: false };
+    const fromSnap = fromId ? (DEMO_IMPACT_CUT_SNAPSHOTS[fromId] ?? null) : null;
+    return {
+      diff: computeCutDiffClient(fromSnap, toSnap, {
+        mediumImpacted: options?.mediumImpacted,
+        highImpacted: options?.highImpacted,
+      }),
+      computedClientSide: true,
+    };
+  }
+
+  const base = impactBaseUrl(options?.apiUrl);
+  if (fromId) {
+    let url: string;
+    if (options?.apiUrl) {
+      const qs = new URLSearchParams({ from: fromId, to: toId });
+      url = `${base}/cuts/diff?${qs.toString()}`;
+    } else {
+      const cleanFile = options?.diffFile
+        ? options.diffFile.replace(/^diffs\//, '')
+        : `${safeId(fromId)}__${safeId(toId)}.json`;
+      url = `${base}/cuts/diffs/${cleanFile}`;
+    }
+    const precomputed = await fetchJsonSafe<ImpactCutDiff>(url);
+    if (precomputed && precomputed.schemaVersion === 1 && precomputed.to?.id) {
+      return { diff: precomputed, computedClientSide: false };
+    }
+  }
+
+  const [fromSnap, toSnap] = await Promise.all([
+    fromId ? fetchImpactCutSnapshot(fromId, options) : Promise.resolve(null),
+    fetchImpactCutSnapshot(toId, options),
+  ]);
+  if (!toSnap) return { diff: null, computedClientSide: false };
+  return {
+    diff: computeCutDiffClient(fromSnap, toSnap, {
+      mediumImpacted: options?.mediumImpacted,
+      highImpacted: options?.highImpacted,
+    }),
+    computedClientSide: true,
+  };
 }
 
 export async function loadImpactCenterData(options?: {

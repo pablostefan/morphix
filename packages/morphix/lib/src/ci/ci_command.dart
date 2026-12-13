@@ -8,6 +8,7 @@ import 'ci_assets.dart';
 import 'ci_build.dart';
 import 'ci_config.dart';
 import 'ci_context.dart';
+import 'ci_cuts.dart';
 import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_explain.dart';
@@ -29,7 +30,7 @@ import '../generator/morphix_hidden_catalog.dart' show hiddenCatalogPath;
 
 const _usage =
     '''
-Usage: dart run morphix ci [run|prune|context|explain] [options]
+Usage: dart run morphix ci [run|cut|prune|context|explain] [options]
 
   run (default)   Does what the CI event needs:
                     push            build and publish the branch preview
@@ -37,6 +38,8 @@ Usage: dart run morphix ci [run|prune|context|explain] [options]
                                     comment and set the review status
                     PR closed       remove the branch preview
                     label/comment   re-evaluate the review status
+  cut             Records an RC / release cut snapshot and computes its diff
+                  against the previous RC (or --from <ref>) in Impact Center.
   prune           (also what `run` does on a scheduled pipeline)
                   Removes the previews of branches that no longer have an
                   open pull request. Run it on a schedule on Azure DevOps and
@@ -53,6 +56,11 @@ Options:
   --work-dir <path>   scratch folder (default: <root>/.morphix/work)
   --studio-ref <ref>  release tag or branch of the Studio and diff runner
                       (default: release v$morphixAssetsVersion, else main)
+  --from <ref>        cut: base RC ref (default: previous cut or matching tag)
+  --to <ref>          cut: target RC ref (default: current branch/tag or HEAD)
+  --label <name>      cut: display label (default: target ref)
+  --out <file>        cut: write the consolidated cut diff JSON to this path
+  --no-publish        cut: compute locally without publishing to Impact Center
   --explain <file>    explain: explain.json to read
                       (default: <root>/.morphix/explain.json)
   --base <ref>        explain: base of the diff (default: baseSha of explain.json)
@@ -67,6 +75,11 @@ Future<int> runCiCommand(List<String> args) async {
   var dryRun = false;
   String? explainPath;
   String? baseRef;
+  String? cutFrom;
+  String? cutTo;
+  String? cutLabel;
+  String? cutOut;
+  var cutPublish = true;
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     String next() {
@@ -78,7 +91,7 @@ Future<int> runCiCommand(List<String> args) async {
     }
 
     switch (a) {
-      case 'run' || 'context' || 'prune' || 'explain':
+      case 'run' || 'cut' || 'context' || 'prune' || 'explain':
         sub = a;
       case '--config':
         configPath = next();
@@ -86,6 +99,16 @@ Future<int> runCiCommand(List<String> args) async {
         workDir = next();
       case '--studio-ref':
         studioRef = next();
+      case '--from':
+        cutFrom = next();
+      case '--to':
+        cutTo = next();
+      case '--label':
+        cutLabel = next();
+      case '--out':
+        cutOut = next();
+      case '--no-publish':
+        cutPublish = false;
       case '--explain':
         explainPath = next();
       case '--base':
@@ -149,6 +172,15 @@ Future<int> runCiCommand(List<String> args) async {
     workDir: workDir ?? '${config.rootDir}/.morphix/work',
     studioRef: studioRef,
   );
+  if (sub == 'cut') {
+    return runner.cut(
+      fromRef: cutFrom,
+      toRef: cutTo,
+      label: cutLabel,
+      outPath: cutOut,
+      publish: cutPublish,
+    );
+  }
   // A scheduled pipeline (Azure DevOps, GitLab, GitHub) only prunes.
   final scheduled =
       Platform.environment['BUILD_REASON'] == 'Schedule' ||
@@ -675,26 +707,43 @@ class CiRunner {
       }
     }
     final inventory = _buildInventoryForPush(head);
+    final cutSnapshot = _buildCutSnapshotForPush(head);
     final configSummary = config.impactCenter.enabled
         ? buildPublicConfigSummary(config)
         : null;
+    final repoRoot =
+        runCapture(
+          'git',
+          ['rev-parse', '--show-toplevel'],
+          workingDirectory: config.rootDir,
+        )?.trim() ??
+        config.rootDir;
     logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
     await target.publish(
       site: head,
       slug: ctx.branchSlug,
       studio: await _studio(),
-      impactUpdate: inventory == null
+      impactUpdate: (inventory == null && cutSnapshot == null)
           ? null
-          : _safeStaticImpact(
-              (store) => store.writeInventory(
-                title: config.title,
-                defaultBranch: config.defaultBranch,
-                retentionDays: config.impactCenter.retentionDays,
-                inventory: inventory,
-                configSummary: configSummary,
-              ),
-              null,
-            ),
+          : _safeStaticImpact((store) async {
+              if (inventory != null) {
+                await store.writeInventory(
+                  title: config.title,
+                  defaultBranch: config.defaultBranch,
+                  retentionDays: config.impactCenter.retentionDays,
+                  inventory: inventory,
+                  configSummary: configSummary,
+                );
+              }
+              if (cutSnapshot != null) {
+                await _computeAndPersistCut(
+                  snapshot: cutSnapshot,
+                  repoRoot: repoRoot,
+                  staticStore: store,
+                  configSummary: configSummary,
+                );
+              }
+            }, null),
     );
     if (inventory != null) {
       await _runApiImpact(
@@ -708,6 +757,17 @@ class CiRunner {
         null,
       );
     }
+    if (cutSnapshot != null) {
+      await _runApiImpact(
+        (store) => _computeAndPersistCut(
+          snapshot: cutSnapshot,
+          repoRoot: repoRoot,
+          apiStore: store,
+          configSummary: configSummary,
+        ),
+        null,
+      );
+    }
     await _autoPrune(null);
     _checkSiteSize(null);
     final url = target.baseUrl;
@@ -716,6 +776,143 @@ class CiRunner {
       '${url.isEmpty ? 'Saved as the `morphix-site` artifact.' : '- Studio: $url/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}'}',
     );
     return 0;
+  }
+
+  /// Records an RC / release cut snapshot and computes the consolidated diff
+  /// against the previous RC (or [fromRef] when explicitly passed).
+  Future<int> cut({
+    String? fromRef,
+    String? toRef,
+    String? label,
+    String? outPath,
+    bool publish = true,
+  }) async {
+    try {
+      Directory(workDir).createSync(recursive: true);
+      final repoRoot =
+          runCapture(
+            'git',
+            ['rev-parse', '--show-toplevel'],
+            workingDirectory: config.rootDir,
+          )?.trim() ??
+          config.rootDir;
+      final resolvedTo = (toRef != null && toRef.trim().isNotEmpty)
+          ? toRef.trim()
+          : (ctx.branch.isNotEmpty ? ctx.branch : 'HEAD');
+      final resolvedLabel = (label != null && label.trim().isNotEmpty)
+          ? label.trim()
+          : resolvedTo;
+      final resolvedSha =
+          runCapture(
+            'git',
+            ['rev-parse', '--short', resolvedTo],
+            workingDirectory: repoRoot,
+          )?.trim() ??
+          ctx.shortSha;
+      final isTag =
+          ctx.refType == 'tag' ||
+          runCapture(
+                'git',
+                ['tag', '-l', resolvedTo],
+                workingDirectory: repoRoot,
+              )?.trim() ==
+              resolvedTo;
+      final refKind = isTag ? 'tag' : 'branch';
+
+      final head = await _buildHead(Directory('$workDir/cut-head'));
+      if (config.graph.enabled) {
+        try {
+          await _buildGraph(
+            packageRoot: config.commandDir,
+            sha: resolvedSha,
+            outFile: '${head.path}/$graphDirName/$graphFileName',
+          );
+        } on Object catch (e) {
+          logWarn('${MorphixCiCode.graphFailed.code}: $e');
+        }
+      }
+      final manifest = _readJsonObject('${head.path}/morphix_manifest.json');
+      if (manifest == null) {
+        throw MorphixCiError.of(
+          MorphixCiCode.impactCenterFailed,
+          detail: 'Missing morphix_manifest.json in built cut catalog.',
+        );
+      }
+      final graph = _readJsonObject(
+        '${head.path}/$graphDirName/$graphFileName',
+      );
+      final snapshot = buildCutSnapshot(
+        label: resolvedLabel,
+        ref: resolvedTo,
+        refKind: refKind,
+        sha: resolvedSha,
+        manifestJson: manifest,
+        graphJson: graph,
+      );
+      final configSummary = buildPublicConfigSummary(config);
+      ImpactCutDiff? diff;
+
+      if (publish &&
+          config.impactCenter.enabled &&
+          config.impactCenter.storage == ImpactCenterStorage.staticSite) {
+        await target.updateImpactCenter(
+          (store) async {
+            diff = await _computeAndPersistCut(
+              snapshot: snapshot,
+              explicitFromRef: fromRef,
+              repoRoot: repoRoot,
+              staticStore: store,
+              configSummary: configSummary,
+            );
+          },
+          message: 'record impact center cut ${snapshot.label}',
+        );
+      } else if (publish &&
+          config.impactCenter.enabled &&
+          config.impactCenter.storage == ImpactCenterStorage.api) {
+        final apiStore = _apiImpactStore();
+        diff = await _computeAndPersistCut(
+          snapshot: snapshot,
+          explicitFromRef: fromRef,
+          repoRoot: repoRoot,
+          apiStore: apiStore,
+          configSummary: configSummary,
+        );
+      } else {
+        diff = await _computeAndPersistCut(
+          snapshot: snapshot,
+          explicitFromRef: fromRef,
+          repoRoot: repoRoot,
+          configSummary: configSummary,
+        );
+      }
+
+      if (diff != null) {
+        final payload =
+            '${const JsonEncoder.withIndent('  ').convert(diff!.toJson())}\n';
+        if (outPath != null && outPath.trim().isNotEmpty) {
+          final f = File(outPath);
+          f.parent.createSync(recursive: true);
+          f.writeAsStringSync(payload);
+          logInfo('Cut diff written to ${f.path}');
+        } else {
+          final fromLabel = diff!.from?.label ?? '(initial)';
+          stdout.writeln(
+            'RC Cut ${diff!.to.label} (from $fromLabel): '
+            'risk=${diff!.risk.level}, prs=${diff!.summary.prsCount}, '
+            'components=+${diff!.summary.componentsAdded}/'
+            '~${diff!.summary.componentsModified}/'
+            '-${diff!.summary.componentsRemoved}, '
+            'tokens=${diff!.summary.tokensChanged}, '
+            'impacted=${diff!.summary.internalImpacted}',
+          );
+        }
+      }
+      return 0;
+    } on MorphixCiError catch (e) {
+      stderr.writeln('\n$e');
+      return 1;
+    }
   }
 
   /// Removes the previews whose branch has no open PR any more.
@@ -1746,6 +1943,186 @@ class CiRunner {
       logWarn(err.toString());
       return null;
     }
+  }
+
+  ImpactCutSnapshot? _buildCutSnapshotForPush(Directory headDir) {
+    if (!config.impactCenter.enabled || !config.impactCenter.cuts.enabled) {
+      return null;
+    }
+    if (!matchesCutRefPattern(
+      ctx.branch,
+      config.impactCenter.cuts.refPatterns,
+    )) {
+      return null;
+    }
+    try {
+      final manifest = _readJsonObject(
+        '${headDir.path}/morphix_manifest.json',
+      );
+      if (manifest == null) return null;
+      final graph = _readJsonObject(
+        '${headDir.path}/$graphDirName/$graphFileName',
+      );
+      return buildCutSnapshot(
+        label: ctx.branch,
+        ref: ctx.branch,
+        refKind: ctx.refType == 'tag' ? 'tag' : 'branch',
+        sha: ctx.shortSha,
+        manifestJson: manifest,
+        graphJson: graph,
+      );
+    } on Object catch (e) {
+      final err = MorphixCiError.of(
+        MorphixCiCode.impactCenterFailed,
+        detail: '$e',
+      );
+      logWarn(err.toString());
+      return null;
+    }
+  }
+
+  Future<ImpactCutDiff> _computeAndPersistCut({
+    required ImpactCutSnapshot snapshot,
+    String? explicitFromRef,
+    required String repoRoot,
+    StaticImpactStore? staticStore,
+    ApiImpactStore? apiStore,
+    Map<String, Object?>? configSummary,
+  }) async {
+    final existingIndex = staticStore != null
+        ? staticStore.readIndexSync()
+        : (apiStore != null ? await apiStore.readIndex() : null);
+
+    Map<String, Object?>? prevEntry;
+    if (existingIndex != null && existingIndex.cuts.isNotEmpty) {
+      if (explicitFromRef != null && explicitFromRef.trim().isNotEmpty) {
+        final targetSlug = cutSlugify(explicitFromRef);
+        for (final c in existingIndex.cuts) {
+          if ('${c['ref'] ?? ''}' == explicitFromRef.trim() ||
+              '${c['id'] ?? ''}' == targetSlug ||
+              '${c['label'] ?? ''}' == explicitFromRef.trim()) {
+            prevEntry = c;
+            break;
+          }
+        }
+      } else {
+        for (final c in existingIndex.cuts) {
+          if ('${c['id'] ?? ''}' != snapshot.id) {
+            prevEntry = c;
+            break;
+          }
+        }
+      }
+    }
+
+    final fromRef = (explicitFromRef != null && explicitFromRef.trim().isNotEmpty)
+        ? explicitFromRef.trim()
+        : ('${prevEntry?['ref'] ?? ''}'.isNotEmpty
+            ? '${prevEntry!['ref']}'
+            : findPreviousMatchingGitTag(
+                repoRoot: repoRoot,
+                currentRef: snapshot.ref,
+                patterns: config.impactCenter.cuts.refPatterns,
+              ));
+
+    ImpactCutSnapshot? fromSnapshot;
+    final prevId = '${prevEntry?['id'] ?? ''}';
+    if (prevId.isNotEmpty) {
+      final raw = staticStore != null
+          ? staticStore.readCutSnapshotJsonSync(prevId)
+          : (apiStore != null
+              ? await apiStore.readCutSnapshotJson(prevId)
+              : null);
+      if (raw != null) {
+        try {
+          fromSnapshot = ImpactCutSnapshot.fromJson(raw);
+        } on Object catch (e) {
+          logWarn(
+            MorphixCiError.of(
+              MorphixCiCode.cutRefUnavailable,
+              detail: 'Could not parse saved cut "$prevId": $e',
+            ).toString(),
+          );
+        }
+      }
+    } else if (fromRef != null && fromRef.isNotEmpty) {
+      logWarn(
+        MorphixCiError.of(
+          MorphixCiCode.cutRefUnavailable,
+          detail:
+              'Previous ref "$fromRef" has no saved cut snapshot yet; '
+              'PRs and changed files are extracted from Git history.',
+        ).toString(),
+      );
+    }
+
+    final knownPrs = staticStore?.readAllPrDetailsSync() ?? const {};
+    final range = extractCutGitRange(
+      repoRoot: repoRoot,
+      fromRef: fromRef,
+      toRef: snapshot.sha.isNotEmpty ? snapshot.sha : snapshot.ref,
+      knownPrs: knownPrs,
+    );
+
+    final prsByComponent = <String, List<String>>{};
+    for (final pr in range.prs) {
+      final detail = knownPrs[pr.number];
+      if (detail == null) continue;
+      for (final comp in detail.changedComponents) {
+        final list = prsByComponent[comp.id] ??= <String>[];
+        if (!list.contains(pr.number)) list.add(pr.number);
+      }
+    }
+
+    final diff = buildCutDiff(
+      from: fromSnapshot,
+      to: snapshot,
+      riskConfig: config.impactCenter.risk,
+      prs: range.prs,
+      commitsCount: range.commitsCount,
+      authorsCount: range.authors.length,
+      changedFiles: range.changedFiles,
+      prsByComponent: prsByComponent,
+    );
+
+    final diffFile = fromSnapshot != null
+        ? '${fromSnapshot.id}__${snapshot.id}.json'
+        : null;
+    final indexEntry = diff.toIndexEntry(
+      refKind: snapshot.refKind,
+      createdAt: snapshot.createdAt,
+      diffFile: diffFile,
+    );
+
+    if (staticStore != null) {
+      await staticStore.writeCut(
+        title: config.title,
+        defaultBranch: config.defaultBranch,
+        retentionDays: config.impactCenter.retentionDays,
+        maxCuts: config.impactCenter.cuts.maxCuts,
+        cutId: snapshot.id,
+        snapshotJson: snapshot.toJson(),
+        indexEntry: indexEntry,
+        diffJson: diffFile != null ? diff.toJson() : null,
+        diffFile: diffFile,
+        configSummary: configSummary,
+      );
+    }
+    if (apiStore != null) {
+      await apiStore.writeCut(
+        title: config.title,
+        defaultBranch: config.defaultBranch,
+        retentionDays: config.impactCenter.retentionDays,
+        maxCuts: config.impactCenter.cuts.maxCuts,
+        cutId: snapshot.id,
+        snapshotJson: snapshot.toJson(),
+        indexEntry: indexEntry,
+        diffJson: diffFile != null ? diff.toJson() : null,
+        diffFile: diffFile,
+        configSummary: configSummary,
+      );
+    }
+    return diff;
   }
 
   ImpactPrDetail? _buildPrForReview({

@@ -704,8 +704,101 @@
   line-height: 1.5;
 }
 
+/* RC Cut comparator controls & sub-tabs */
+.impact-kpi-grid-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.impact-cut-selector-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.impact-cut-ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.impact-cut-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.impact-cut-dot.base {
+  background: var(--accent-base);
+}
+
+.impact-cut-dot.head {
+  background: var(--accent-primary);
+}
+
+.impact-cut-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.impact-cut-arrow {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.impact-subtabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  overflow-x: auto;
+}
+
+.impact-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.impact-subtab:hover {
+  color: var(--text-primary);
+}
+
+.impact-subtab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-primary);
+}
+
+.impact-subtab.active .impact-nav-count {
+  background: var(--accent-primary-soft);
+  color: var(--accent-primary);
+  border-color: rgba(255, 90, 31, 0.28);
+}
+
 @media (max-width: 1180px) {
-  .impact-kpi-grid {
+  .impact-kpi-grid,
+  .impact-kpi-grid-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .impact-settings-grid {

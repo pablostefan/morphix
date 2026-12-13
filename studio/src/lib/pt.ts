@@ -517,4 +517,20 @@ export const PT: Record<string, string> = {
   'Download CSV (.csv)': 'Baixar CSV (.csv)',
   'Markdown report copied!': 'Relatório Markdown copiado!',
   'Report downloaded!': 'Relatório baixado!',
+  // Impact Center — Comparador de RCs e Cortes
+  'Comparing previous RC to current by default': 'Por padrão compara da RC anterior até a atual',
+  'Select two RCs to compare': 'Selecione duas RCs para comparar',
+  'Commits & authors': 'Commits e autores',
+  '{commits} commits · {authors} authors': '{commits} commits · {authors} autores',
+  'Tokens & Globals': 'Tokens e globais',
+  'No PRs linked in this cut range.': 'Nenhuma PR vinculada neste intervalo de corte.',
+  'No component changes in this cut.': 'Nenhuma alteração de componente neste corte.',
+  'No token or global changes in this cut.': 'Nenhuma alteração de token ou global neste corte.',
+  'View PR': 'Ver PR',
+  'Related PRs': 'PRs relacionadas',
+  'Cut history': 'Histórico de cortes',
+  'Diff computed in browser (PR list available for CI-generated cut pairs).':
+    'Diff calculado no navegador (lista completa de PRs disponível nos pares gerados pela CI).',
+  'First cut (no previous RC)': 'Primeiro corte (sem RC anterior)',
+  'Copy Release Notes (MD)': 'Copiar Release Notes (MD)',
 };

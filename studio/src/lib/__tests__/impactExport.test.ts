@@ -4,6 +4,8 @@ import {
   downloadTextFile,
   escapeCsvCell,
   escapeMarkdownCell,
+  exportCutDiffCsv,
+  exportCutDiffMarkdown,
   exportInventoryCsv,
   exportInventoryMarkdown,
   exportJson,
@@ -14,6 +16,7 @@ import {
   toCsv,
 } from '../impactExport';
 import type {
+  ImpactCutDiff,
   ImpactInventory,
   ImpactPrDetail,
   ImpactPrIndexEntry,
@@ -414,5 +417,252 @@ describe('exportJson & downloadTextFile', () => {
     expect(click).toHaveBeenCalledTimes(1);
     expect(removeChild).toHaveBeenCalledWith(link);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
+  });
+});
+
+const sampleCutDiff: ImpactCutDiff = {
+  schemaVersion: 1,
+  generatedAt: '2026-12-13T18:00:00Z',
+  from: {
+    id: 'v1-4-0-rc-1',
+    label: 'v1.4.0-rc.1',
+    ref: 'refs/tags/v1.4.0-rc.1',
+    sha: '1234567890abcdef',
+  },
+  to: {
+    id: 'v1-4-0-rc-2',
+    label: 'v1.4.0-rc.2',
+    ref: 'refs/tags/v1.4.0-rc.2',
+    sha: 'fedcba0987654321',
+  },
+  risk: {
+    level: 'high',
+    reasons: ['removed_components', 'impacted_high_threshold'],
+  },
+  summary: {
+    commitsCount: 14,
+    prsCount: 2,
+    authorsCount: 3,
+    componentsAdded: 1,
+    componentsModified: 1,
+    componentsRemoved: 1,
+    tokensChanged: 2,
+    internalImpacted: 2,
+    pagesImpacted: 1,
+    globalChange: true,
+  },
+  prs: [
+    {
+      number: '101',
+      title: 'Button | spacing\nfix <script>xss</script>',
+      author: 'alice',
+      risk: 'high',
+      changedCount: 2,
+      impactedCount: 4,
+      prUrl: 'https://github.com/acme/ui/pull/101',
+    },
+    {
+      number: '102',
+      title: '=CMD|calc',
+      author: '@bob',
+      risk: 'low',
+      changedCount: 1,
+      impactedCount: 0,
+      prUrl: 'javascript:alert(1)',
+    },
+  ],
+  components: [
+    {
+      id: 'ds_badge',
+      title: 'Badge | New',
+      kind: 'component',
+      change: 'added',
+      impactedCount: 0,
+      prs: ['101'],
+    },
+    {
+      id: 'ds_button',
+      title: 'Button\nPrimary',
+      kind: 'component',
+      change: 'modified',
+      impactedCount: 2,
+      prs: ['101', '#102'],
+    },
+    {
+      id: 'ds_legacy',
+      title: 'LegacyTag',
+      kind: 'component',
+      change: 'removed',
+      impactedCount: 0,
+      prs: [],
+    },
+  ],
+  tokens: [
+    {
+      name: 'color | Primary\nMain',
+      change: 'modified',
+      impactedCount: 5,
+    },
+    {
+      name: '+1',
+      change: 'added',
+      impactedCount: 0,
+    },
+  ],
+  impacted: [
+    {
+      id: 'ds_card',
+      title: 'Card | Header',
+      kind: 'component',
+      depth: 1,
+      via: ['DsButton'],
+      chain: ['DsCard', 'DsButton\nBase'],
+    },
+    {
+      id: 'checkout_page',
+      title: '-1',
+      kind: 'page',
+      depth: 2,
+      via: ['DsCard', '@SUM'],
+      chain: ['CheckoutPage', 'DsCard', 'DsButton'],
+    },
+  ],
+  globals: [
+    {
+      id: 'morphix:theme',
+      name: 'AppTheme',
+      reason: 'changed',
+      components: ['ds_button', 'ds_card'],
+    },
+  ],
+  nonComponentFilesCount: 4,
+};
+
+describe('exportCutDiffMarkdown & exportCutDiffCsv', () => {
+  it('renders cut diff markdown with all sections, short SHAs, and escaped cells', () => {
+    const md = exportCutDiffMarkdown(sampleCutDiff);
+
+    expect(md).toContain('# Release Cut Impact: v1.4.0-rc.1 → v1.4.0-rc.2');
+    expect(md).toContain('- **From:** `refs/tags/v1.4.0-rc.1` (`1234567`)');
+    expect(md).toContain('- **To:** `refs/tags/v1.4.0-rc.2` (`fedcba0`)');
+    expect(md).toContain(
+      '- **Risk:** high (removed_components; impacted_high_threshold)',
+    );
+    expect(md).toContain('- **Generated:** 2026-12-13T18:00:00Z');
+    expect(md).toContain('- **Commits & authors:** 14 commits · 3 authors');
+    expect(md).toContain('- **PRs included:** 2');
+    expect(md).toContain('- **Components:** +1 / ~1 / -1');
+    expect(md).toContain('- **Tokens changed:** 2');
+    expect(md).toContain('- **Internal impacted:** 2');
+
+    expect(md).toContain('## Included Pull Requests');
+    expect(md).toContain('[#101](https://github.com/acme/ui/pull/101)');
+    expect(md).toContain(
+      'Button \\| spacing fix &lt;script&gt;xss&lt;/script&gt;',
+    );
+    expect(md).toContain('| #102 |');
+    expect(md).not.toContain('javascript:');
+
+    expect(md).toContain('## Component Changes');
+    expect(md).toContain('| + added | Badge \\| New (`ds_badge`) | component | 0 | #101 |');
+    expect(md).toContain('| ~ modified | Button Primary (`ds_button`) | component | 2 | #101, #102 |');
+    expect(md).toContain('| - removed | LegacyTag (`ds_legacy`) | component | 0 | — |');
+
+    expect(md).toContain('## Token & Global Changes');
+    expect(md).toContain('| ~ modified | color \\| Primary Main | 5 |');
+    expect(md).toContain('AppTheme');
+
+    expect(md).toContain('## Consolidated Blast Radius');
+    expect(md).toContain(
+      '| Card \\| Header (`ds_card`) | component | 1 | DsButton | DsCard → DsButton Base |',
+    );
+    expect(md).toContain('CheckoutPage → DsCard → DsButton');
+
+    expect(md).not.toContain('<script>');
+    expect(md).not.toContain('undefined');
+  });
+
+  it('handles initial cut, empty label fallback, and empty sections cleanly', () => {
+    const emptyCut: ImpactCutDiff = {
+      schemaVersion: 1,
+      generatedAt: '2026-12-13T18:00:00Z',
+      from: null,
+      to: {
+        id: 'v1-0-0-rc-1',
+        label: '',
+        ref: 'refs/tags/v1.0.0-rc.1',
+        sha: 'abcdef123456',
+      },
+      risk: { level: 'low', reasons: [] },
+      summary: {
+        commitsCount: 0,
+        prsCount: 0,
+        authorsCount: 0,
+        componentsAdded: 0,
+        componentsModified: 0,
+        componentsRemoved: 0,
+        tokensChanged: 0,
+        internalImpacted: 0,
+        pagesImpacted: 0,
+        globalChange: false,
+      },
+      prs: [],
+      components: [],
+      tokens: [],
+      impacted: [],
+      globals: [],
+      nonComponentFilesCount: 0,
+    };
+
+    const md = exportCutDiffMarkdown(emptyCut);
+    expect(md).toContain(
+      '# Release Cut Impact: Initial → refs/tags/v1.0.0-rc.1',
+    );
+    expect(md).toContain('- **From:** Initial');
+    expect(md).toContain('- **To:** `refs/tags/v1.0.0-rc.1` (`abcdef1`)');
+    expect(md).toContain('- **Risk:** low');
+    expect(md).toContain('_No pull requests detected in this range._');
+    expect(md).toContain('_No component changes._');
+    expect(md).not.toContain('## Token & Global Changes');
+    expect(md).not.toContain('## Consolidated Blast Radius');
+    expect(md).not.toContain('undefined');
+  });
+
+  it('renders cut diff CSV with UTF-8 BOM, all four sections, and formula neutralization', () => {
+    const csv = exportCutDiffCsv(sampleCutDiff);
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv.endsWith('\r\n')).toBe(true);
+
+    const lines = csv.slice(1, -2).split('\r\n');
+    expect(lines[0]).toBe(
+      'section,status,id,title,category_or_kind,author_or_depth,risk_or_via,prs_or_chain,impacted_count',
+    );
+    expect(lines[1]).toBe(
+      'pr,,101,"Button | spacing\nfix <script>xss</script>",,alice,high,https://github.com/acme/ui/pull/101,4',
+    );
+    expect(lines[2]).toBe(
+      "pr,,102,'=CMD|calc,,'@bob,low,javascript:alert(1),0",
+    );
+    expect(lines[3]).toBe(
+      'component,added,ds_badge,Badge | New,component,,,101,0',
+    );
+    expect(lines[4]).toBe(
+      'component,modified,ds_button,"Button\nPrimary",component,,,"101, #102",2',
+    );
+    expect(lines[5]).toBe(
+      'component,removed,ds_legacy,LegacyTag,component,,,,0',
+    );
+    expect(lines[6]).toBe(
+      'token,modified,"color | Primary\nMain","color | Primary\nMain",token,,,,5',
+    );
+    expect(lines[7]).toBe(
+      "token,added,'+1,'+1,token,,,,0",
+    );
+    expect(lines[8]).toBe(
+      'impacted,,ds_card,Card | Header,component,1,DsButton,"DsCard → DsButton\nBase",',
+    );
+    expect(lines[9]).toBe(
+      'impacted,,checkout_page,\'-1,page,2,"DsCard, @SUM",CheckoutPage → DsCard → DsButton,',
+    );
   });
 });

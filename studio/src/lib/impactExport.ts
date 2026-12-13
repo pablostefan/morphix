@@ -1,4 +1,5 @@
 import type {
+  ImpactCutDiff,
   ImpactInventory,
   ImpactPrDetail,
   ImpactPrIndexEntry,
@@ -368,6 +369,219 @@ export function exportPrDetailCsv(pr: ImpactPrDetail): string {
     dep.visualStatus ?? '',
   ]);
   return toCsv(headers, [...changedRows, ...impactedRows]);
+}
+
+function formatCutChangeStatus(change: 'added' | 'modified' | 'removed'): string {
+  switch (change) {
+    case 'added':
+      return '+ added';
+    case 'modified':
+      return '~ modified';
+    case 'removed':
+      return '- removed';
+  }
+}
+
+function shortSha(sha?: string | null): string {
+  return (sha ?? '').trim().slice(0, 7);
+}
+
+export function exportCutDiffMarkdown(diff: ImpactCutDiff): string {
+  const fromLabel = diff.from
+    ? diff.from.label.trim() || diff.from.ref.trim() || 'Initial'
+    : 'Initial';
+  const toLabel = diff.to.label.trim() || diff.to.ref.trim();
+
+  const lines: string[] = [
+    `# Release Cut Impact: ${escapeMarkdownText(fromLabel)} → ${escapeMarkdownText(toLabel)}`,
+    '',
+  ];
+
+  if (diff.from) {
+    const fromSha = shortSha(diff.from.sha);
+    const fromShaPart = fromSha ? ` (\`${escapeInlineCode(fromSha)}\`)` : '';
+    lines.push(`- **From:** \`${escapeInlineCode(diff.from.ref)}\`${fromShaPart}`);
+  } else {
+    lines.push('- **From:** Initial');
+  }
+
+  const toSha = shortSha(diff.to.sha);
+  const toShaPart = toSha ? ` (\`${escapeInlineCode(toSha)}\`)` : '';
+  lines.push(`- **To:** \`${escapeInlineCode(diff.to.ref)}\`${toShaPart}`);
+
+  const riskReasons =
+    diff.risk.reasons.length > 0
+      ? ` (${diff.risk.reasons.map((r) => escapeMarkdownText(r)).join('; ')})`
+      : '';
+  lines.push(
+    `- **Risk:** ${escapeMarkdownText(diff.risk.level)}${riskReasons}`,
+    `- **Generated:** ${escapeMarkdownText(diff.generatedAt)}`,
+    `- **Commits & authors:** ${diff.summary.commitsCount} commits · ${diff.summary.authorsCount} authors`,
+    `- **PRs included:** ${diff.summary.prsCount}`,
+    `- **Components:** +${diff.summary.componentsAdded} / ~${diff.summary.componentsModified} / -${diff.summary.componentsRemoved}`,
+    `- **Tokens changed:** ${diff.summary.tokensChanged}`,
+    `- **Internal impacted:** ${diff.summary.internalImpacted}`,
+    '',
+    '## Included Pull Requests',
+    '',
+  );
+
+  if (diff.prs.length === 0) {
+    lines.push('_No pull requests detected in this range._');
+  } else {
+    lines.push(
+      '| # | Title | Author | Risk | Changed Components | Impacted |',
+      '| --- | --- | --- | --- | --- | --- |',
+    );
+    for (const pr of diff.prs) {
+      const safeUrl = safeHttpsUrl(pr.prUrl);
+      const prLabel = `#${escapeMarkdownCell(pr.number)}`;
+      const prCell = safeUrl ? `[${prLabel}](${safeUrl})` : prLabel;
+      lines.push(
+        `| ${prCell} | ${escapeMarkdownCell(pr.title)} | ${escapeMarkdownCell(pr.author)} | ${escapeMarkdownCell(pr.risk)} | ${pr.changedCount} | ${pr.impactedCount} |`,
+      );
+    }
+  }
+
+  lines.push('', '## Component Changes', '');
+  if (diff.components.length === 0) {
+    lines.push('_No component changes._');
+  } else {
+    lines.push(
+      '| Status | Component | Kind | Impacted | PRs |',
+      '| --- | --- | --- | --- | --- |',
+    );
+    for (const comp of diff.components) {
+      const prsCell =
+        comp.prs.length > 0
+          ? comp.prs
+              .map((p) => `#${escapeMarkdownCell(p.replace(/^#/, ''))}`)
+              .join(', ')
+          : '—';
+      lines.push(
+        `| ${escapeMarkdownCell(formatCutChangeStatus(comp.change))} | ${formatComponentLabel(comp.title, comp.id)} | ${escapeMarkdownCell(comp.kind)} | ${comp.impactedCount} | ${prsCell} |`,
+      );
+    }
+  }
+
+  if (diff.tokens.length > 0 || diff.globals.length > 0) {
+    lines.push('', '## Token & Global Changes', '');
+    if (diff.tokens.length > 0) {
+      lines.push(
+        '| Status | Token | Impacted |',
+        '| --- | --- | --- |',
+      );
+      for (const token of diff.tokens) {
+        lines.push(
+          `| ${escapeMarkdownCell(formatCutChangeStatus(token.change))} | ${escapeMarkdownCell(token.name)} | ${token.impactedCount} |`,
+        );
+      }
+    }
+    if (diff.globals.length > 0) {
+      if (diff.tokens.length > 0) {
+        lines.push('');
+      }
+      for (const globalItem of diff.globals) {
+        lines.push(
+          `- **${escapeMarkdownText(globalItem.name)}** (\`${escapeInlineCode(globalItem.id)}\`) — ${escapeMarkdownText(globalItem.reason)} (${globalItem.components.length} components)`,
+        );
+      }
+    }
+  }
+
+  if (diff.impacted.length > 0) {
+    lines.push(
+      '',
+      '## Consolidated Blast Radius',
+      '',
+      '| Component | Kind | Depth | Via | Chain |',
+      '| --- | --- | --- | --- | --- |',
+    );
+    for (const dep of diff.impacted) {
+      const viaCell =
+        dep.via.length > 0
+          ? dep.via.map((v) => escapeMarkdownCell(v)).join(', ')
+          : '—';
+      const chainCell =
+        dep.chain.length > 0
+          ? dep.chain.map((step) => escapeMarkdownCell(step)).join(' → ')
+          : '—';
+      lines.push(
+        `| ${formatComponentLabel(dep.title, dep.id)} | ${escapeMarkdownCell(dep.kind)} | ${dep.depth} | ${viaCell} | ${chainCell} |`,
+      );
+    }
+  }
+
+  return `${lines.join('\n')}\n`;
+}
+
+export function exportCutDiffCsv(diff: ImpactCutDiff): string {
+  const headers = [
+    'section',
+    'status',
+    'id',
+    'title',
+    'category_or_kind',
+    'author_or_depth',
+    'risk_or_via',
+    'prs_or_chain',
+    'impacted_count',
+  ];
+
+  const prRows = diff.prs.map((pr) => [
+    'pr',
+    '',
+    pr.number,
+    pr.title,
+    '',
+    pr.author,
+    pr.risk,
+    pr.prUrl ?? '',
+    pr.impactedCount,
+  ]);
+
+  const componentRows = diff.components.map((comp) => [
+    'component',
+    comp.change,
+    comp.id,
+    comp.title,
+    comp.kind,
+    '',
+    '',
+    comp.prs.join(', '),
+    comp.impactedCount,
+  ]);
+
+  const tokenRows = diff.tokens.map((token) => [
+    'token',
+    token.change,
+    token.name,
+    token.name,
+    'token',
+    '',
+    '',
+    '',
+    token.impactedCount,
+  ]);
+
+  const impactedRows = diff.impacted.map((dep) => [
+    'impacted',
+    '',
+    dep.id,
+    dep.title,
+    dep.kind,
+    dep.depth,
+    dep.via.join(', '),
+    dep.chain.join(' → '),
+    '',
+  ]);
+
+  return toCsv(headers, [
+    ...prRows,
+    ...componentRows,
+    ...tokenRows,
+    ...impactedRows,
+  ]);
 }
 
 export function exportJson(data: unknown): string {

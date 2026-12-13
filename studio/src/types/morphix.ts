@@ -680,3 +680,109 @@ export interface ImpactIndex {
   config?: ImpactPublicConfig | null;
 }
 
+export interface ImpactCutComponentSnapshot {
+  id: string;
+  title: string;
+  kind: string;
+  category: string;
+  documented: boolean;
+  storyCount: number;
+  sourcePaths: string[];
+  symbolHashes: Record<string, string>;
+}
+
+export interface ImpactCutTokenSnapshot {
+  id: string;
+  name: string;
+  file: string;
+  hash: string;
+}
+
+export interface ImpactCutEdgeSnapshot {
+  from: string;
+  to: string;
+  kind: string;
+}
+
+export interface ImpactCutSnapshot {
+  schemaVersion: number;
+  id: string;
+  label: string;
+  ref: string;
+  refKind: string;
+  sha: string;
+  createdAt: string;
+  package?: string;
+  components: ImpactCutComponentSnapshot[];
+  tokens: ImpactCutTokenSnapshot[];
+  edges: ImpactCutEdgeSnapshot[];
+}
+
+export interface ImpactCutRefMeta {
+  id: string;
+  label: string;
+  ref: string;
+  sha: string;
+}
+
+export interface ImpactCutDiffSummary {
+  commitsCount: number;
+  prsCount: number;
+  authorsCount: number;
+  componentsAdded: number;
+  componentsModified: number;
+  componentsRemoved: number;
+  tokensChanged: number;
+  internalImpacted: number;
+  pagesImpacted: number;
+  globalChange: boolean;
+}
+
+export interface ImpactCutDiffPr {
+  number: string;
+  title: string;
+  author: string;
+  risk: ImpactRiskLevel;
+  changedCount: number;
+  impactedCount: number;
+  prUrl?: string;
+}
+
+export interface ImpactCutDiffComponent {
+  id: string;
+  title: string;
+  kind: string;
+  change: 'added' | 'modified' | 'removed';
+  impactedCount: number;
+  prs: string[];
+}
+
+export interface ImpactCutDiffToken {
+  name: string;
+  change: 'added' | 'modified' | 'removed';
+  impactedCount: number;
+}
+
+export interface ImpactCutDiffDependent {
+  id: string;
+  title: string;
+  kind: string;
+  depth: number;
+  via: string[];
+  chain: string[];
+}
+
+export interface ImpactCutDiff {
+  schemaVersion: number;
+  generatedAt: string;
+  from: ImpactCutRefMeta | null;
+  to: ImpactCutRefMeta;
+  risk: ImpactRiskResult;
+  summary: ImpactCutDiffSummary;
+  prs: ImpactCutDiffPr[];
+  components: ImpactCutDiffComponent[];
+  tokens: ImpactCutDiffToken[];
+  impacted: ImpactCutDiffDependent[];
+  globals: ImpactPrGlobal[];
+  nonComponentFilesCount: number;
+}

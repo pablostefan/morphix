@@ -19,11 +19,7 @@ import type {
   MorphixReview,
 } from '../../types/morphix';
 import '../../styles/impact.css';
-import {
-  formatRelativeDate,
-  riskLabelKey,
-  riskTone,
-} from '../../lib/impactFormat';
+import { ImpactCutsView } from './ImpactCutsView';
 import { ImpactOverview } from './ImpactOverview';
 import { ImpactPrDetail } from './ImpactPrDetail';
 import { ImpactPrList } from './ImpactPrList';
@@ -34,6 +30,8 @@ const GraphView = React.lazy(() => import('../GraphView'));
 export interface ImpactCenterViewProps {
   section: ImpactSection;
   selectedPrNumber?: string;
+  cutFrom?: string;
+  cutTo?: string;
   sidebarOpen: boolean;
   isStandaloneDemo: boolean;
   graphBranch: string;
@@ -45,6 +43,7 @@ export interface ImpactCenterViewProps {
   focusSymbol: string;
   onChangeSection: (section: ImpactSection) => void;
   onSelectPr: (prNumber?: string) => void;
+  onChangeCuts: (fromId?: string, toId?: string) => void;
   onFocusGraph: (componentId?: string, symbol?: string) => void;
   onOpenCompareFromPr: (pr: ImpactPrDetailType, componentId?: string) => void;
   onOpenComponentFromGraph: (componentId: string, view: 'catalog' | 'compare') => void;
@@ -55,6 +54,8 @@ export interface ImpactCenterViewProps {
 export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   section,
   selectedPrNumber,
+  cutFrom,
+  cutTo,
   sidebarOpen,
   isStandaloneDemo,
   graphBranch,
@@ -66,6 +67,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   focusSymbol,
   onChangeSection,
   onSelectPr,
+  onChangeCuts,
   onFocusGraph,
   onOpenCompareFromPr,
   onOpenComponentFromGraph,
@@ -296,84 +298,24 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
       );
     }
 
-    // section === 'cuts' (list of published cuts; full RC comparator arrives in IC3–IC4)
+    const trackedPrNumbers = new Set(index.prs.map((p) => p.number));
     return (
       <div className="impact-scroll">
-        <div className="impact-container">
-          <div className="impact-page-head">
-            <div className="impact-page-title-wrap">
-              <h2 className="impact-page-title">{t('RC Cuts')}</h2>
-              <p className="impact-page-sub">
-                {t('Release cuts & RC comparisons')}
-              </p>
-            </div>
-          </div>
-
-          <div className="impact-card">
-            {index.cuts.length === 0 ? (
-              <div className="impact-empty">
-                <h3>{t('No RC cuts recorded yet.')}</h3>
-                <p>
-                  {t(
-                    'Run dart run morphix ci cut or push a tag matching ref_patterns to compare cuts.',
-                  )}
-                </p>
-              </div>
-            ) : (
-              <div className="impact-table-wrap">
-                <table className="impact-table">
-                  <thead>
-                    <tr>
-                      <th>{t('Target RC')}</th>
-                      <th>{t('Base RC')}</th>
-                      <th>{t('Risk')}</th>
-                      <th>{t('PRs included')}</th>
-                      <th>{t('Changed')}</th>
-                      <th>{t('Impacted')}</th>
-                      <th>{t('Updated')}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {index.cuts.map((cut) => (
-                      <tr key={cut.id}>
-                        <td className="impact-cell-num">
-                          <span className="ic-pill info">{cut.label}</span>
-                        </td>
-                        <td className="impact-cell-num impact-cell-muted">
-                          {cut.previousCutId ?? '—'}
-                        </td>
-                        <td>
-                          {cut.summary ? (
-                            <span className={`ic-pill ${riskTone(cut.summary.risk)}`}>
-                              <span className="ic-pill-dot" />
-                              {t(riskLabelKey(cut.summary.risk))}
-                            </span>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                        <td className="impact-cell-num">
-                          {cut.summary?.prsCount ?? 0}
-                        </td>
-                        <td className="impact-cell-num">
-                          {cut.summary
-                            ? `+${cut.summary.componentsAdded} / ~${cut.summary.componentsModified} / -${cut.summary.componentsRemoved}`
-                            : '—'}
-                        </td>
-                        <td className="impact-cell-num">
-                          {cut.summary?.impactedCount ?? 0}
-                        </td>
-                        <td className="impact-cell-num impact-cell-muted">
-                          {formatRelativeDate(cut.createdAt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
+        <ImpactCutsView
+          cuts={index.cuts}
+          trackedPrNumbers={trackedPrNumbers}
+          fromCutId={cutFrom}
+          toCutId={cutTo}
+          isDemo={data?.isDemo ?? false}
+          config={index.config}
+          onChangeCuts={onChangeCuts}
+          onSelectPr={(num) => onSelectPr(num)}
+          onOpenGraph={(compId, symbol) => {
+            onFocusGraph(compId, symbol);
+            onChangeSection('graph');
+          }}
+          onNotify={onNotify}
+        />
       </div>
     );
   };

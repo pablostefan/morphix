@@ -708,6 +708,8 @@ export const App: React.FC = () => {
               <ImpactCenterView
                 section={impactSection}
                 selectedPrNumber={urlState.impactPr}
+                cutFrom={urlState.cutFrom}
+                cutTo={urlState.cutTo}
                 sidebarOpen={sidebarOpen}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
                 graphBranch={graphBranch}
@@ -738,6 +740,15 @@ export const App: React.FC = () => {
                     view: 'impact',
                     impactSection: 'prs',
                     impactPr: prNum,
+                  }))
+                }
+                onChangeCuts={(fromId, toId) =>
+                  setUrlState((prev) => ({
+                    ...prev,
+                    view: 'impact',
+                    impactSection: 'cuts',
+                    cutFrom: fromId,
+                    cutTo: toId,
                   }))
                 }
                 onFocusGraph={(componentId, symbol) =>

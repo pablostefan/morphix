@@ -27,6 +27,7 @@ const impactIndexFileName = 'index.json';
 const impactInventoryFileName = 'inventory.json';
 const impactPrsDirName = 'prs';
 const impactCutsDirName = 'cuts';
+const impactCutsDiffsDirName = 'diffs';
 
 /// Risk levels assigned deterministically to PRs and RC cuts.
 abstract final class ImpactRiskLevels {
@@ -1304,6 +1305,22 @@ abstract interface class ImpactStore {
   });
 
   Future<void> pruneExpiredPrs({required int retentionDays, DateTime? now});
+
+  Future<Map<String, Object?>?> readCutSnapshotJson(String cutId);
+
+  Future<void> writeCut({
+    required String title,
+    required String defaultBranch,
+    required int retentionDays,
+    required int maxCuts,
+    required String cutId,
+    required Map<String, Object?> snapshotJson,
+    required Map<String, Object?> indexEntry,
+    Map<String, Object?>? diffJson,
+    String? diffFile,
+    Map<String, Object?>? configSummary,
+    DateTime? now,
+  });
 }
 
 /// Static JSON persistence under `<siteRoot>/_morphix/impact/`.
@@ -1317,6 +1334,12 @@ class StaticImpactStore implements ImpactStore {
   File get inventoryFile => File('${impactDir.path}/$impactInventoryFileName');
   File prFile(String prNumber) =>
       File('${impactDir.path}/$impactPrsDirName/${_safeId(prNumber)}.json');
+  File cutSnapshotFile(String cutId) =>
+      File('${impactDir.path}/$impactCutsDirName/${_safeId(cutId)}.json');
+  File cutDiffFile(String fileName) => File(
+    '${impactDir.path}/$impactCutsDirName/$impactCutsDiffsDirName/'
+    '${_safeId(fileName)}',
+  );
 
   @override
   Future<ImpactIndex?> readIndex() async => readIndexSync();
@@ -1339,6 +1362,39 @@ class StaticImpactStore implements ImpactStore {
       final decoded = jsonDecode(file.readAsStringSync());
       if (decoded is! Map) return null;
       return ImpactPrDetail.fromJson(_map(decoded));
+    } on Object {
+      return null;
+    }
+  }
+
+  Map<String, ImpactPrDetail> readAllPrDetailsSync() {
+    final dir = Directory('${impactDir.path}/$impactPrsDirName');
+    if (!dir.existsSync()) return const {};
+    final out = <String, ImpactPrDetail>{};
+    for (final entity in dir.listSync()) {
+      if (entity is! File || !entity.path.endsWith('.json')) continue;
+      try {
+        final decoded = jsonDecode(entity.readAsStringSync());
+        if (decoded is! Map) continue;
+        final pr = ImpactPrDetail.fromJson(_map(decoded));
+        if (pr.number.isNotEmpty) out[pr.number] = pr;
+      } on Object {
+        // Ignore malformed legacy files.
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<Map<String, Object?>?> readCutSnapshotJson(String cutId) async =>
+      readCutSnapshotJsonSync(cutId);
+
+  Map<String, Object?>? readCutSnapshotJsonSync(String cutId) {
+    final file = cutSnapshotFile(cutId);
+    if (!file.existsSync()) return null;
+    try {
+      final decoded = jsonDecode(file.readAsStringSync());
+      return decoded is Map ? _map(decoded) : null;
     } on Object {
       return null;
     }
@@ -1593,6 +1649,77 @@ class StaticImpactStore implements ImpactStore {
     );
   }
 
+  @override
+  Future<void> writeCut({
+    required String title,
+    required String defaultBranch,
+    required int retentionDays,
+    required int maxCuts,
+    required String cutId,
+    required Map<String, Object?> snapshotJson,
+    required Map<String, Object?> indexEntry,
+    Map<String, Object?>? diffJson,
+    String? diffFile,
+    Map<String, Object?>? configSummary,
+    DateTime? now,
+  }) async {
+    final timestamp = _isoUtc(now);
+    _writeJson(cutSnapshotFile(cutId), snapshotJson);
+    if (diffJson != null && diffFile != null && diffFile.isNotEmpty) {
+      _writeJson(cutDiffFile(diffFile), diffJson);
+    }
+
+    final existing = readIndexSync();
+    final cutsById = <String, Map<String, Object?>>{
+      for (final c in existing?.cuts ?? const <Map<String, Object?>>[])
+        if ('${c['id'] ?? ''}'.isNotEmpty) '${c['id']}': c,
+    };
+    cutsById[cutId] = indexEntry;
+    final sorted = cutsById.values.toList()
+      ..sort((a, b) {
+        final dateCmp = '${b['createdAt'] ?? ''}'.compareTo(
+          '${a['createdAt'] ?? ''}',
+        );
+        if (dateCmp != 0) return dateCmp;
+        return '${b['id'] ?? ''}'.compareTo('${a['id'] ?? ''}');
+      });
+
+    final limit = maxCuts > 0 ? maxCuts : 1;
+    final kept = sorted.take(limit).toList();
+    for (final dropped in sorted.skip(limit)) {
+      final droppedId = '${dropped['id'] ?? ''}';
+      if (droppedId.isNotEmpty) {
+        final snap = cutSnapshotFile(droppedId);
+        if (snap.existsSync()) snap.deleteSync();
+      }
+      final droppedDiff = dropped['diffFile'] as String?;
+      if (droppedDiff != null && droppedDiff.isNotEmpty) {
+        final df = cutDiffFile(droppedDiff);
+        if (df.existsSync()) df.deleteSync();
+      }
+    }
+
+    final prs = _prunePrList(
+      existing?.prs ?? const [],
+      retentionDays: retentionDays,
+      now: now,
+    );
+
+    final next = ImpactIndex(
+      generatedAt: timestamp,
+      title: title.isNotEmpty ? title : (existing?.title ?? ''),
+      defaultBranch: defaultBranch.isNotEmpty
+          ? defaultBranch
+          : (existing?.defaultBranch ?? 'main'),
+      retentionDays: retentionDays,
+      inventory: existing?.inventory,
+      prs: prs,
+      cuts: kept,
+      config: configSummary ?? existing?.config,
+    );
+    _writeJson(indexFile, next.toJson());
+  }
+
   List<ImpactPrIndexEntry> _prunePrList(
     List<ImpactPrIndexEntry> entries, {
     required int retentionDays,
@@ -1790,6 +1917,37 @@ class ApiImpactStore implements ImpactStore {
       'closedSlugs': const <String>[],
       'retentionDays': retentionDays,
       'timestamp': _isoUtc(now),
+    });
+  }
+
+  @override
+  Future<Map<String, Object?>?> readCutSnapshotJson(String cutId) async =>
+      _request('GET', '/v1/impact/cuts/${Uri.encodeComponent(cutId)}');
+
+  @override
+  Future<void> writeCut({
+    required String title,
+    required String defaultBranch,
+    required int retentionDays,
+    required int maxCuts,
+    required String cutId,
+    required Map<String, Object?> snapshotJson,
+    required Map<String, Object?> indexEntry,
+    Map<String, Object?>? diffJson,
+    String? diffFile,
+    Map<String, Object?>? configSummary,
+    DateTime? now,
+  }) async {
+    await _request('PUT', '/v1/impact/cuts/${Uri.encodeComponent(cutId)}', {
+      'title': title,
+      'defaultBranch': defaultBranch,
+      'retentionDays': retentionDays,
+      'maxCuts': maxCuts,
+      'snapshot': snapshotJson,
+      'indexEntry': indexEntry,
+      if (diffJson != null) 'diff': diffJson,
+      if (diffFile != null && diffFile.isNotEmpty) 'diffFile': diffFile,
+      if (configSummary != null) 'config': configSummary,
     });
   }
 }
