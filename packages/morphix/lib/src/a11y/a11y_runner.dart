@@ -40,14 +40,14 @@ class A11yStoryResult {
   final String? error;
 
   Map<String, Object?> toJson({String lang = 'pt'}) => {
-    'component': component,
-    'story': story,
-    'textScale': textScale,
-    if (error != null) 'error': error,
-    'reading': readingScript(nodes, lang: lang),
-    'nodes': [for (final n in nodes) n.toJson()],
-    'findings': [for (final f in findings) f.toJson()],
-  };
+        'component': component,
+        'story': story,
+        'textScale': textScale,
+        if (error != null) 'error': error,
+        'reading': readingScript(nodes, lang: lang),
+        'nodes': [for (final n in nodes) n.toJson()],
+        'findings': [for (final f in findings) f.toJson()],
+      };
 }
 
 /// What the a11y run found.
@@ -107,32 +107,33 @@ class A11yResult {
   }
 
   Map<String, Object?> toJson({String lang = 'pt'}) => {
-    'schemaVersion': 1,
-    'stories': [for (final s in stories) s.toJson(lang: lang)],
-    'summary': {
-      'stories': stories.length,
-      'findings': findingCount,
-      'byKind': countsByKind,
-    },
-  };
+        'schemaVersion': 1,
+        'stories': [for (final s in stories) s.toJson(lang: lang)],
+        'summary': {
+          'stories': stories.length,
+          'findings': findingCount,
+          'byKind': countsByKind,
+        },
+      };
 }
 
 /// Input of the generated test, written by the CLI.
 Map<String, Object?> a11yInput({
   required List<String>? components,
   required List<double> textScales,
-}) => {
-  'schemaVersion': 1,
-  if (components != null) 'components': components,
-  'textScales': textScales,
-  'width': a11ySurfaceWidth,
-  'height': a11ySurfaceHeight,
-};
+}) =>
+    {
+      'schemaVersion': 1,
+      if (components != null) 'components': components,
+      'textScales': textScales,
+      'width': a11ySurfaceWidth,
+      'height': a11ySurfaceHeight,
+    };
 
 /// Runs the generated a11y test in the catalog app at [catalogPath]
 /// (already resolved by `flutter pub get`) and returns what it read.
 ///
-/// Throws `MX-901` when the test fails without writing a result.
+/// Throws `MX-901` when the test fails or does not write a result.
 Future<A11yResult> runA11y({
   required String catalogPath,
   List<String>? components,
@@ -148,16 +149,18 @@ Future<A11yResult> runA11y({
     );
   if (result.existsSync()) result.deleteSync();
 
-  MorphixCiError? failure;
   try {
     await (runTest ?? _flutterTest)(catalogPath);
   } on MorphixCiError catch (e) {
-    failure = e;
+    if (e.code == MorphixCiCode.a11yFailed) rethrow;
+    throw MorphixCiError.of(MorphixCiCode.a11yFailed, detail: e.message);
+  } on Object catch (e) {
+    throw MorphixCiError.of(MorphixCiCode.a11yFailed, detail: '$e');
   }
   if (!result.existsSync()) {
     throw MorphixCiError.of(
       MorphixCiCode.a11yFailed,
-      detail: failure?.detail ?? 'The test wrote no result.',
+      detail: 'The test wrote no result.',
     );
   }
   final Object? json;
@@ -179,12 +182,12 @@ Future<A11yResult> runA11y({
 }
 
 Future<void> _flutterTest(String catalogPath) => runStreaming(
-  'flutter',
-  ['test', 'test/$a11yTestName', '--reporter', 'compact'],
-  workingDirectory: catalogPath,
-  failCode: MorphixCiCode.a11yFailed,
-  timeout: const Duration(minutes: 10),
-);
+      'flutter',
+      ['test', 'test/$a11yTestName', '--reporter', 'compact'],
+      workingDirectory: catalogPath,
+      failCode: MorphixCiCode.a11yFailed,
+      timeout: const Duration(minutes: 10),
+    );
 
 /// The report printed by the CLI: per story, the reading script and the
 /// findings. [lang] only changes the spoken roles (`pt` or `en`).

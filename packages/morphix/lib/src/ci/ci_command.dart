@@ -1305,6 +1305,7 @@ class CiRunner {
         workingDirectory: config.rootDir,
         failCode: MorphixCiCode.baseBuildFailed,
       );
+      final baseConfig = catalogConfigForRoot(config, tree);
       final web = await buildCatalogWeb(
         catalogPath: prepareCatalog(config, rootDir: tree),
         baseHref: target.baseHref(ctx.baseSlug),
@@ -1315,9 +1316,9 @@ class CiRunner {
       if (config.graph.enabled) {
         try {
           await _buildGraph(
-            packageRoot: config.packageDir.isEmpty
+            packageRoot: baseConfig.packageDir.isEmpty
                 ? tree
-                : '$tree/${config.packageDir}',
+                : '$tree/${baseConfig.packageDir}',
             sha: sha,
             outFile: '${dest.path}/$graphDirName/$graphFileName',
           );

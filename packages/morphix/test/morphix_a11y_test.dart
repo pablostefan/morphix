@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/a11y/a11y_rules.dart';
 import 'package:morphix/src/a11y/a11y_runner.dart';
+import 'package:morphix/src/ci/ci_errors.dart';
+import 'package:morphix/src/generator/morphix_hidden_catalog.dart';
 
 A11yNode button(
   String label, {
@@ -9,24 +13,63 @@ A11yNode button(
   double width = 120,
   double height = 48,
   Set<String> flags = const {A11yFlags.button},
-}) => A11yNode(
-  label: label,
-  flags: flags,
-  actions: const {'tap'},
-  left: left,
-  top: top,
-  width: width,
-  height: height,
-);
+}) =>
+    A11yNode(
+      label: label,
+      flags: flags,
+      actions: const {'tap'},
+      left: left,
+      top: top,
+      width: width,
+      height: height,
+    );
 
 List<String> kinds(List<A11yFinding> findings) => [
-  for (final f in findings) f.kind,
-];
+      for (final f in findings) f.kind,
+    ];
 
 const phone = A11yViewport(width: 390, height: 844);
 const phoneLarge = A11yViewport(width: 390, height: 844, textScale: 2);
 
 void main() {
+  group('runA11y', () {
+    late Directory catalog;
+
+    setUp(() {
+      catalog = Directory.systemTemp.createTempSync('morphix_a11y_test_');
+    });
+
+    tearDown(() => catalog.deleteSync(recursive: true));
+
+    test('fails when the test exits unsuccessfully after writing a result',
+        () async {
+      await expectLater(
+        runA11y(
+          catalogPath: catalog.path,
+          runTest: (path) async {
+            final result = File('$path/$a11yResultPath')
+              ..parent.createSync(recursive: true)
+              ..writeAsStringSync('{"schemaVersion":1,"stories":[]}');
+            expect(result.existsSync(), isTrue);
+            throw MorphixCiError.of(
+              MorphixCiCode.a11yFailed,
+              detail: 'flutter test exited with 1',
+            );
+          },
+        ),
+        throwsA(
+          isA<MorphixCiError>()
+              .having((error) => error.code, 'code', MorphixCiCode.a11yFailed)
+              .having(
+                (error) => error.detail,
+                'detail',
+                'flutter test exited with 1',
+              ),
+        ),
+      );
+    });
+  });
+
   group('checkA11y', () {
     test('a clean story has no findings', () {
       final nodes = [button('Pagar', top: 100), button('Cancelar', top: 160)];
@@ -116,7 +159,8 @@ void main() {
       expect(findings.single.positions, [2]);
     });
 
-    test('reading order: left to right in one row is fine, right to left is '
+    test(
+        'reading order: left to right in one row is fine, right to left is '
         'flagged unless the layout is RTL', () {
       final ltr = [
         button('A', left: 0, top: 100, width: 100),

@@ -339,8 +339,7 @@ const knobFuzzResultPath = 'build/morphix_fuzz_result.json';
 String renderKnobFuzzTest(List<DiscoveredThemeFunction> themes) {
   // Same light theme the catalog opens with: the unnamed one, else the
   // first brand.
-  final light =
-      themes.where((t) => t.name == null && !t.dark).firstOrNull ??
+  final light = themes.where((t) => t.name == null && !t.dark).firstOrNull ??
       themes.where((t) => !t.dark).firstOrNull;
   final import = light == null
       ? ''
@@ -658,8 +657,7 @@ const a11yResultPath = 'build/morphix_a11y_result.json';
 /// on and writes the accessibility traversal (what VoiceOver visits, in
 /// order) as JSON. The rules run in the CLI, in plain Dart.
 String renderA11yTest(List<DiscoveredThemeFunction> themes) {
-  final light =
-      themes.where((t) => t.name == null && !t.dark).firstOrNull ??
+  final light = themes.where((t) => t.name == null && !t.dark).firstOrNull ??
       themes.where((t) => !t.dark).firstOrNull;
   final import = light == null
       ? ''
@@ -804,71 +802,77 @@ void main() {
 
   testWidgets('morphix voiceover reading', (tester) async {
     final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
-    addTearDown(tester.view.reset);
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(width, height);
+    try {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, height);
 
-    final byId = {for (final c in morphixGeneratedComponents) c.id: c};
-    final ids = only ?? byId.keys.toList();
-    final stories = <Map<String, Object?>>[];
+      final byId = {for (final c in morphixGeneratedComponents) c.id: c};
+      final ids = only ?? byId.keys.toList();
+      final stories = <Map<String, Object?>>[];
 
-    for (final id in ids) {
-      final component = byId[id];
-      if (component == null) continue;
-      for (final story in component.stories) {
-        for (final scale in scales) {
-          final entry = <String, Object?>{
-            'component': component.id,
-            'story': story.id,
-            'textScale': scale,
-          };
-          final original = FlutterError.onError;
-          FlutterError.onError = (_) {};
-          try {
-            await tester.pumpWidget(
-              MaterialApp(
-                key: UniqueKey(),
-                debugShowCheckedModeBanner: false,
-                theme: _theme(),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(
-                    context,
-                  ).copyWith(textScaler: TextScaler.linear(scale)),
-                  child: child!,
-                ),
-                home: Scaffold(
-                  body: Align(
-                    alignment: Alignment.topLeft,
-                    child: Builder(
-                      builder: (context) =>
-                          story.buildWidget(context, MorphixKnobs()),
+      for (final id in ids) {
+        final component = byId[id];
+        if (component == null) continue;
+        for (final story in component.stories) {
+          for (final scale in scales) {
+            final entry = <String, Object?>{
+              'component': component.id,
+              'story': story.id,
+              'textScale': scale,
+            };
+            final original = FlutterError.onError;
+            FlutterError.onError = (_) {};
+            try {
+              await tester.pumpWidget(
+                MaterialApp(
+                  key: UniqueKey(),
+                  debugShowCheckedModeBanner: false,
+                  theme: _theme(),
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: TextScaler.linear(scale)),
+                    child: child!,
+                  ),
+                  home: Scaffold(
+                    body: Align(
+                      alignment: Alignment.topLeft,
+                      child: Builder(
+                        builder: (context) =>
+                            story.buildWidget(context, MorphixKnobs()),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            );
-            await tester.pump(const Duration(milliseconds: 50));
-            entry['nodes'] = [
-              for (final n in tester.semantics.simulatedAccessibilityTraversal())
-                _node(n),
-            ];
-          } catch (e) {
-            entry['error'] = '${'$e'.split('\n').first}';
-            entry['nodes'] = const <Object>[];
-          } finally {
-            FlutterError.onError = original;
+              );
+              await tester.pump(const Duration(milliseconds: 50));
+              entry['nodes'] = [
+                for (final n
+                    in tester.semantics.simulatedAccessibilityTraversal())
+                  _node(n),
+              ];
+            } catch (e) {
+              entry['error'] = '${'$e'.split('\n').first}';
+              entry['nodes'] = const <Object>[];
+            } finally {
+              FlutterError.onError = original;
+            }
+            stories.add(entry);
           }
-          stories.add(entry);
         }
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(minutes: 1));
       }
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(minutes: 1));
-    }
 
-    File(_resultPath)
-      ..parent.createSync(recursive: true)
-      ..writeAsStringSync(jsonEncode({'schemaVersion': 1, 'stories': stories}));
+      File(_resultPath)
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync(
+          jsonEncode({'schemaVersion': 1, 'stories': stories}),
+        );
+    } finally {
+      handle.dispose();
+      tester.view.reset();
+    }
   }, timeout: const Timeout(Duration(minutes: 10)));
 }
 ''';
@@ -886,8 +890,7 @@ String _escapeHtml(String v) => v
     .replaceAll('<', '&lt;')
     .replaceAll('"', '&quot;');
 
-String _indexHtml(String title) =>
-    '''
+String _indexHtml(String title) => '''
 <!DOCTYPE html>
 <html>
 <head>
@@ -905,8 +908,7 @@ String _indexHtml(String title) =>
 </html>
 ''';
 
-String _manifestJson(String title) =>
-    '''
+String _manifestJson(String title) => '''
 {
   "name": "${title.replaceAll('"', '')}",
   "short_name": "${title.replaceAll('"', '')}",

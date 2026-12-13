@@ -27,12 +27,16 @@ class BuildStamp {
 /// config root) under `.dart_tool/morphix/catalog` and returns its path.
 String prepareCatalog(MorphixCiConfig config, {String? rootDir}) {
   final root = rootDir ?? config.rootDir;
-  logStep('Generating the catalog from ${config.widgetsDirs.join(', ')}');
+  final checkoutConfig = catalogConfigForRoot(config, root);
+  logStep(
+    'Generating the catalog from ${checkoutConfig.widgetsDirs.join(', ')}',
+  );
   try {
     final hidden = materializeHiddenCatalog(
       rootDir: root,
-      widgetsDirs: config.widgetsDirs,
-      title: config.title,
+      widgetsDirs: checkoutConfig.widgetsDirs,
+      title: checkoutConfig.title,
+      morphixPackageRoot: _morphixPackageRootAt(root),
     );
     logInfo('${hidden.result.components.length} component(s) found.');
     return hidden.dir.path;
@@ -42,6 +46,20 @@ String prepareCatalog(MorphixCiConfig config, {String? rootDir}) {
       detail: e.message,
     );
   }
+}
+
+/// Reads the catalog settings from the checkout being built when it has its
+/// own `morphix.yaml`. A local Base worktree must use its historical paths and
+/// title instead of the Head checkout's configuration.
+MorphixCiConfig catalogConfigForRoot(MorphixCiConfig config, String root) {
+  if (root == config.rootDir) return config;
+  final path = '$root/morphix.yaml';
+  return File(path).existsSync() ? MorphixCiConfig.load(path) : config;
+}
+
+String? _morphixPackageRootAt(String root) {
+  final packageRoot = '$root/packages/morphix';
+  return File('$packageRoot/pubspec.yaml').existsSync() ? packageRoot : null;
 }
 
 /// Builds the catalog app at [catalogPath] for the web and prepares the
