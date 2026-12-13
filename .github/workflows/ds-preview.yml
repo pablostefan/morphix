@@ -44,15 +44,32 @@ jobs:
           flutter test test/morphix_ci_graph_test.dart test/morphix_hidden_catalog_test.dart
           flutter test test/morphix_page_test.dart --plain-name 'materializes fakes through the isolated Dart tool'
 
-  # Tests of this repository (the Morphix SDK, the example design system,
-  # the Studio and the diff runner). Teams using Morphix keep their own.
+  # Tests of this repository (the Morphix SDK, the external DS playground,
+  # the Studio and the diff runner). The pinned DS uses this SDK checkout.
   checks:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.action != 'labeled' && github.event.action != 'unlabeled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the external DS playground
+        uses: actions/checkout@v4
+        with:
+          repository: pablostefan/morphix-ds-playground
+          ref: 03ad232a0bbe41fdf06b40f15a155d49cd5d813f
+          path: playground
+          persist-credentials: false
+      - name: Use this checkout of Morphix in the external playground
+        run: |
+          cat > playground/pubspec_overrides.yaml <<'EOF'
+          dependency_overrides:
+            morphix:
+              path: ../packages/morphix
+            morphix_annotations:
+              path: ../packages/morphix_annotations
+          EOF
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.2'
           channel: stable
           cache: true
       - uses: actions/setup-node@v4
@@ -62,16 +79,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for dir in packages/morphix_annotations packages/morphix morphix_design_system; do
+          for dir in packages/morphix_annotations packages/morphix; do
             echo "::group::$dir"
             (cd "$dir" && flutter pub get && flutter analyze)
             if [[ -d "$dir/test" ]]; then (cd "$dir" && flutter test); fi
             echo "::endgroup::"
           done
-          (cd morphix_design_system && dart run morphix generate)
+          echo "::group::external playground"
+          (cd playground && flutter pub get && flutter analyze --no-fatal-infos && flutter test && dart run morphix generate)
+          echo "::endgroup::"
       - name: VoiceOver reading (morphix a11y)
         shell: bash
-        working-directory: morphix_design_system
+        working-directory: playground
         run: |
           set -euo pipefail
           dart run morphix a11y
@@ -113,7 +132,7 @@ jobs:
         shell: bash
         run: |
           (cd packages/morphix_catalog && dart pub get && dart analyze && dart test)
-          bash tools/ci/check-agent-catalog.sh
+          bash tools/ci/check-agent-catalog.sh playground
       - name: Lint and test (Studio, visual diff)
         shell: bash
         run: |
@@ -131,6 +150,23 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Check out the external DS playground
+        uses: actions/checkout@v4
+        with:
+          repository: pablostefan/morphix-ds-playground
+          ref: 03ad232a0bbe41fdf06b40f15a155d49cd5d813f
+          path: playground
+          persist-credentials: false
+      - name: Use this checkout of Morphix in the external playground
+        run: |
+          cat > playground/pubspec_overrides.yaml <<'EOF'
+          dependency_overrides:
+            morphix:
+              path: ../packages/morphix
+            morphix_annotations:
+              path: ../packages/morphix_annotations
+          EOF
       - uses: ./
         with:
+          flutter-version: '3.50.2'
           ai-api-key: ${{ secrets.MORPHIX_AI_KEY }}

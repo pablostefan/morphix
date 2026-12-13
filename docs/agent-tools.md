@@ -56,11 +56,11 @@ dart run morphix catalog search "button" --kind component --limit 10 --json
 dart run morphix catalog show ds_button --json
 ```
 
-No monorepo do Morphix, é possível reproduzir o exemplo a partir de `morphix_design_system/`. O `ds_button` é um ID retornado por essa busca, não uma convenção a presumir para qualquer DS. O detalhe expõe `package:morphix_design_system/morphix_design_system.dart`, `label`, `onPressed`, `variant`, `isLoading` e stories como `primary` e `loading`. Embora esse detalhe retorne `partial`, há evidência textual da API. Conferir o [componente](../morphix_design_system/lib/src/widgets/actions/ds_button.dart) e o [token](../morphix_design_system/lib/src/tokens/ds_spacing.dart) declarado/exportado no DS antes de implementar. Por exemplo, após confirmar ambos:
+O exemplo pode ser reproduzido no [playground externo](https://github.com/pablostefan/morphix-ds-playground). Consulte o resultado da busca para obter o ID e a API atuais; confirme o componente e o token nas fontes do pacote antes de implementar. Por exemplo, com a versão atual do playground:
 
 ```dart
 import 'package:flutter/material.dart';
-import 'package:morphix_design_system/morphix_design_system.dart';
+import 'package:morphix_ds_playground/morphix_ds_playground.dart';
 
 // Dentro de build, com isLoading e onConfirm definidos pela tela:
 Padding(
@@ -68,7 +68,7 @@ Padding(
   child: DsButton(
     label: 'Confirmar',
     onPressed: onConfirm,
-    isLoading: isLoading,
+    loading: isLoading,
   ),
 )
 ```

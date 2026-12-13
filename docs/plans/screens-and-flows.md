@@ -1,5 +1,7 @@
 # Telas, estados e fluxos (Screen & Flow Review)
 
+> Nota: referências ao antigo DS interno neste plano descrevem o contexto da época. O exemplo atual fica no [playground externo](https://github.com/pablostefan/morphix-ds-playground).
+
 **Estado:** S0 com app, fixtures, testes e experimento Playwright implementados localmente. Análise limpa, 20 widget tests aprovados e build Web aprovado; smoke test interativo e identificadores semânticos conferidos no navegador integrado; aceite de captura/estabilidade em Chromium automatizado pendente; não iniciar S1 como se a estabilidade Web já estivesse comprovada. S1–S4 permanecem planejadas.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0), e G1/G2 de [impact-graph.md](impact-graph.md) para execução seletiva quando o grafo for confiável. O primeiro MVP pode rodar sem grafo.
 **Complementa:** [agent-platform.md](agent-platform.md), que expõe o catálogo, as capturas e os resultados para IA.

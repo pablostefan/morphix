@@ -1,5 +1,7 @@
 # Fuzz de knobs: overflow e erros de layout
 
+> Nota: referências ao antigo DS interno neste plano descrevem o contexto da época. O exemplo atual fica no [playground externo](https://github.com/pablostefan/morphix-ds-playground).
+
 **Estado:** K1 implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; testes de unidade (K1.S1), `docs/ci.md` (K1.S2) e tipos do Studio (K1.S3) feitos; revisão da fase feita. Falta a validação em PR (aceite no `morphix_design_system` e no playground). K2 planejado.
 **Origem:** ideia 3 de IA/qualidade do Pablo. Sem doc de discussão.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Não depende de grafo nem de IA.

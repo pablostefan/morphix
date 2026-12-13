@@ -125,15 +125,11 @@ void main() {
       expect(table.tokens.single.category, TokenCategories.spacing);
     });
 
-    test('loadTokenTable scans lib/ of the real morphix_design_system', () {
-      final repo = Directory.current.parent.parent.path;
-      if (!Directory('$repo/morphix_design_system/lib').existsSync()) {
-        markTestSkipped('morphix_design_system not found');
-        return;
-      }
+    test('loadTokenTable scans lib/ of a local app fixture', () {
+      final repo = Directory.current.path;
       final table = loadTokenTable(
         repoRoot: repo,
-        packageDir: 'morphix_design_system',
+        packageDir: 'fixtures/sample_ds',
       );
       expect(
         table.of(TokenCategories.spacing).map((t) => t.ref),

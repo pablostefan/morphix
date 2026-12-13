@@ -142,17 +142,21 @@ packages:
   morphix_annotations:
     dependency: transitive
     description:
-      path: "../../packages/morphix_annotations"
-      relative: true
-    source: path
+      path: "packages/morphix_annotations"
+      ref: "88f85230df9c8ac007305dc0f04e6b825f31489c"
+      resolved-ref: "88f85230df9c8ac007305dc0f04e6b825f31489c"
+      url: "https://github.com/pablostefan/morphix.git"
+    source: git
     version: "0.4.0"
-  morphix_design_system:
+  morphix_ds_playground:
     dependency: "direct main"
     description:
-      path: "../../morphix_design_system"
-      relative: true
-    source: path
-    version: "0.1.0"
+      path: "."
+      ref: "03ad232a0bbe41fdf06b40f15a155d49cd5d813f"
+      resolved-ref: "03ad232a0bbe41fdf06b40f15a155d49cd5d813f"
+      url: "https://github.com/pablostefan/morphix-ds-playground.git"
+    source: git
+    version: "0.0.0"
   path:
     dependency: transitive
     description:

@@ -56,7 +56,7 @@ void main() {
     final fixture = DemoFixture.fromUri(
       Uri.parse(
         'http://localhost/?state=error&theme=dark&textScale=2&'
-        'brand=plum&failFirst=true&regression=padding',
+        'brand=ember&failFirst=true&regression=padding',
       ),
     );
     expect(fixture.state, CatalogState.error);
@@ -89,9 +89,9 @@ void main() {
       expect(target('catalog.email'), findsNothing);
       final button = find.descendant(
         of: target('catalog.submit'),
-        matching: find.byType(ElevatedButton),
+        matching: find.byType(FilledButton),
       );
-      expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
       expect(tester.takeException(), isNull);
     });
   }
@@ -233,7 +233,7 @@ void main() {
     );
     final choose = find.descendant(
       of: product,
-      matching: find.byType(ElevatedButton),
+      matching: find.byType(OutlinedButton),
     );
     await tester.ensureVisible(choose);
     await tester.pumpAndSettle();

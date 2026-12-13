@@ -296,11 +296,11 @@ Para Azure Pipelines e GitLab CI há templates prontos em `templates/`. Os previ
 ## Configuração (`morphix.yaml`)
 
 ```yaml
-package_dir: morphix_design_system   # pacote com morphix em dev_dependencies (onde roda "dart run morphix")
+package_dir: meu_design_system   # pacote com morphix em dev_dependencies (onde roda "dart run morphix")
 title: Morphix DS Catalog
 default_branch: main
 widgets_dirs:
-  - morphix_design_system/lib
+  - meu_design_system/lib
 diff:
   themes:
     - light
@@ -338,8 +338,6 @@ morphix/
 ├── packages/morphix/        # SDK Flutter (MorphixApp, MorphixKnobs, MorphixThemePreset) e CLI generate/serve/init/doctor/ci
 ├── studio/                  # Morphix Studio (React + TypeScript + Vite)
 ├── tools/visual-diff/       # Runner headless Playwright + pixelmatch (multi-tema + bounding-box contentDiffPercent)
-├── morphix_design_system/   # Design system de exemplo usado para dogfooding (DsButton, DsBadge)
-├── morphix.yaml             # Configuração do Morphix deste repositório
 ├── action.yml               # GitHub Action (roda dart run morphix ci)
 ├── templates/               # Pipelines para Azure DevOps e GitLab CI
 ├── .github/workflows/
@@ -362,12 +360,30 @@ Para executar todos os exemplos e ferramentas deste repositório, use **Flutter 
 
 ### Catálogo Flutter para desenvolvimento diário
 
+O exemplo está no repositório externo. Ele usa uma versão publicada do Morphix fixada no seu `pubspec.yaml`; consulte o README do playground para atualizar a integração.
+
 ```bash
-cd morphix_design_system
+git clone https://github.com/pablostefan/morphix-ds-playground.git
+cd morphix-ds-playground
 flutter pub get
 flutter test
 dart run morphix serve
 ```
+
+Para testar alterações locais do SDK com a configuração `morphix.yaml` da raiz,
+clone o playground em `playground/` e crie `playground/pubspec_overrides.yaml`:
+
+```yaml
+dependency_overrides:
+  morphix:
+    path: ../packages/morphix
+  morphix_annotations:
+    path: ../packages/morphix_annotations
+```
+
+O CI fixa um commit do playground e usa esses mesmos overrides. A reconstrução
+local da Base ainda não inclui o repositório externo na worktree: se não houver
+uma prévia da Base publicada, a comparação visual pode ser ignorada.
 
 ### Morphix Studio em modo demo
 

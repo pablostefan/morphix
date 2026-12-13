@@ -14,7 +14,7 @@ import 'package:morphix/src/ci/ci_triage.dart';
 /// `morphix_design_system` (`test/fixtures/explain_scenarios/`).
 
 const _fixtures = 'test/fixtures/explain_scenarios';
-const _root = 'morphix_design_system/lib/src';
+const _root = 'fixtures/sample_ds/lib/src';
 const _button = '$_root/widgets/actions/ds_button.dart';
 const _stories = '$_root/widgets/ds_button_stories.dart';
 const _card = '$_root/widgets/surfaces/ds_card.dart';
@@ -92,7 +92,7 @@ ExplainResult _scenario({
     report: report ? _report(pixels, percent) : null,
     changedFiles: [for (final f in files) f.path],
     impact: impact == null ? null : GraphImpact.fromJson(impact),
-    graphPrefix: 'morphix_design_system',
+    graphPrefix: 'fixtures/sample_ds',
     triageOptions: triage,
     tokens: tokens,
     loadDiffs: (paths) => diffFails
@@ -412,15 +412,11 @@ void main() {
   });
 
   group('token check', () {
-    test('real DsSpacing: off the scale, on the scale, skipped files', () {
-      final repo = Directory.current.parent.parent.path;
-      if (!Directory('$repo/morphix_design_system/lib').existsSync()) {
-        markTestSkipped('morphix_design_system not found');
-        return;
-      }
+    test('fixture DsSpacing: off the scale, on the scale, skipped files', () {
+      final repo = Directory.current.path;
       final table = loadTokenTable(
         repoRoot: repo,
-        packageDir: 'morphix_design_system',
+        packageDir: 'fixtures/sample_ds',
       );
       final r = _scenario(
         diff: 'token_values.diff',

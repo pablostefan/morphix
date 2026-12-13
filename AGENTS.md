@@ -15,7 +15,7 @@ Morphix: SDK Flutter (`@Morphix`, `@Story`, knobs, CLI `generate | init | doctor
 | `packages/morphix_mcp/` | Servidor MCP só leitura (stdio) e `report`; isolado, não é dependência de `packages/morphix` |
 | `studio/` | Morphix Studio (Vite + React + TypeScript) |
 | `tools/visual-diff/` | Runner Node (Playwright + pixelmatch) que gera `morphix-diff/report.json` |
-| `morphix_design_system/` | DS de exemplo usado para dogfooding |
+| [morphix-ds-playground](https://github.com/pablostefan/morphix-ds-playground) | DS externo para integração e prévias |
 | `templates/` | Pipelines para Azure DevOps e GitLab |
 | `docs/` | Documentação (em português). `docs/ci.md` tem config, códigos `MX-xxx` e segurança |
 | `docs/plans/` | **Planos de evolução auditados e executáveis. Comece por [docs/plans/README.md](docs/plans/README.md); a divisão por modelo está em [docs/plans/execution.md](docs/plans/execution.md).** |
@@ -24,7 +24,6 @@ Morphix: SDK Flutter (`@Morphix`, `@Story`, knobs, CLI `generate | init | doctor
 
 ```bash
 cd packages/morphix && flutter pub get && flutter analyze && flutter test
-cd morphix_design_system && flutter pub get && flutter test && dart run morphix generate
 cd studio && npm ci && npm test && npm run build
 cd tools/visual-diff && npm ci && npm test
 cd packages/morphix_mcp && dart pub get && dart analyze && dart test

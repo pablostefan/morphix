@@ -1,6 +1,6 @@
 # Morphix Demo App — POC S0
 
-App Flutter separado, que consome `morphix_design_system` por path e demonstra um catálogo de produtos fictícios, reserva com formulário e confirmação. O repositório é em memória, a fixture controla todos os estados, falhas e perfis, e nenhuma operação de rede ou dado pessoal real é necessário. Esta POC não altera o SDK, não é um runner de flows de produção e não implementa um gate de PR.
+App Flutter separado, que consome o pacote `morphix_ds_playground` do repositório externo [morphix-ds-playground](https://github.com/pablostefan/morphix-ds-playground), fixado a um commit no `pubspec.yaml`. Demonstra um catálogo de produtos fictícios, reserva com formulário e confirmação. O repositório é em memória, a fixture controla todos os estados, falhas e perfis, e nenhuma operação de rede ou dado pessoal real é necessário. Esta POC não altera o SDK, não é um runner de flows de produção e não implementa um gate de PR.
 
 ## Executar
 

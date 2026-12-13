@@ -6,7 +6,6 @@ on:
   pull_request:
     paths:
       - examples/morphix_demo_app/**
-      - morphix_design_system/**
       - tools/visual-diff/**
       - .github/workflows/screen-flow-probe.yml
 
