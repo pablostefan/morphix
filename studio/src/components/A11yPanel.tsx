@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { useT } from '../lib/i18n';
+import React, { useEffect, useRef, useState } from 'react';
+import { Play, Square } from 'lucide-react';
+import { useI18n } from '../lib/i18n';
 import {
   A11Y_SURFACE,
   a11yMapBoxes,
@@ -13,16 +14,77 @@ interface A11yPanelProps {
   onChangeScale: (scale: number) => void;
 }
 
+function useReading(lines: string[], language: string) {
+  const supported = typeof window !== 'undefined' && !!window.speechSynthesis &&
+    typeof window.SpeechSynthesisUtterance === 'function';
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const [index, setIndex] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  function cancel() {
+    if (!utteranceRef.current) return;
+    utteranceRef.current = null;
+    window.speechSynthesis.cancel();
+  }
+
+  // Inspector remounts this panel when the component, story, scale or language changes.
+  useEffect(() => cancel, []);
+
+  function read(i: number) {
+    if (i >= lines.length) {
+      setIndex(null);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(lines[i]);
+    utterance.lang = language;
+    utteranceRef.current = utterance;
+    setIndex(i);
+    utterance.onend = () => {
+      if (utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
+      read(i + 1);
+    };
+    utterance.onerror = () => {
+      if (utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
+      setFailed(true);
+      setIndex(null);
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function toggle() {
+    if (utteranceRef.current) {
+      cancel();
+      setIndex(null);
+    } else if (supported) {
+      setFailed(false);
+      read(0);
+    }
+  }
+
+  return { supported, failed, index, toggle };
+}
+
 export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onChangeScale }) => {
-  const t = useT();
+  const { t, lang } = useI18n();
+  const lines = model.lines.map(({ position, text }) => {
+    const prefix = `${position}. `;
+    return text.startsWith(prefix) ? text.slice(prefix.length) : text;
+  });
+  const speech = useReading(lines, lang === 'pt' ? 'pt-BR' : 'en-US');
   const [highlight, setHighlight] = useState<number | null>(null);
+  const activePosition = speech.index === null ? highlight : model.lines[speech.index]?.position;
   const withProblem = new Set(model.findings.flatMap((f) => f.positions ?? []));
-  const boxes = a11yMapBoxes(model.nodes, withProblem);
+  const boxes = a11yMapBoxes(model.nodes, withProblem).filter(b => b.w > 0 && b.h > 0);
+  const top = Math.min(100, ...boxes.map(b => b.y));
+  const bottom = Math.max(0, ...boxes.map(b => b.y + b.h));
+  const mapHeight = Math.max(10, bottom - top) + 4;
 
   return (
     <div className="a11y-panel">
       <p className="impact-note">
-        {t('Simulated from the Flutter semantics tree. It does not run the real VoiceOver.')}
+        {t('Browser speech simulates the reading order. The actual VoiceOver may sound different.')}
       </p>
 
       <div className="a11y-controls">
@@ -65,7 +127,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
         <>
           {!model.hasBase && (
             <p className="impact-note">
-              {t('No Base reading to compare with yet. The Base needs a run with a11y enabled.')}
+              {t('No previous reading to compare yet.')}
             </p>
           )}
 
@@ -83,20 +145,32 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
           )}
 
           <div className="changes-list">
-            <div className="changes-list-label">{t('Reading order')}</div>
+            <div className="a11y-reading-header">
+              <div className="changes-list-label">{t('Reading order')}</div>
+              {lines.length > 0 && speech.supported && (
+                <button type="button" className="a11y-play" onClick={speech.toggle}>
+                  {speech.index === null ? <Play size={14} /> : <Square size={14} />}
+                  {speech.index === null ? t('Listen') : t('Stop reading')}
+                </button>
+              )}
+            </div>
+            {lines.length > 0 && (!speech.supported || speech.failed) && (
+              <p role="status" className="impact-note">{t('Speech is unavailable in this browser.')}</p>
+            )}
             {model.lines.length === 0 && (
               <div className="inspector-empty">{t('VoiceOver would read nothing here.')}</div>
             )}
             <ol className="a11y-reading">
-              {model.lines.map((line) => (
+              {model.lines.map((line, i) => (
                 <li
                   key={line.position}
+                  aria-current={speech.index === i ? 'step' : undefined}
                   className={`a11y-line ${line.change ? 'is-new' : ''} ${line.problems.length ? 'has-problem' : ''}`}
                   onMouseEnter={() => setHighlight(line.position)}
                   onMouseLeave={() => setHighlight(null)}
                 >
                   <span className="a11y-pos">{line.position}</span>
-                  <span className="a11y-text">{line.text}</span>
+                  <span className="a11y-text">{lines[i]}</span>
                   {line.change && <span className="impact-pill tone-danger">{t('New')}</span>}
                 </li>
               ))}
@@ -113,15 +187,15 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
             )}
           </div>
 
-          {boxes.length > 0 && (
+          {model.lines.length > 1 && boxes.length > 1 && (
             <details className="a11y-map-details">
               <summary>{t('Show reading positions')}</summary>
-              <p className="impact-note">{t('Numbers match the reading order above and show approximate positions, without the component image. Red marks a reported issue.')}</p>
+              <p className="impact-note">{t('Approximate positions in reading order. Red indicates an issue.')}</p>
               <svg
                 className="a11y-map"
-                viewBox="0 0 100 100"
+                viewBox={`-2 ${top - 2} 104 ${mapHeight}`}
                 preserveAspectRatio="none"
-                style={{ aspectRatio: `${A11Y_SURFACE.width} / ${A11Y_SURFACE.height}` }}
+                style={{ aspectRatio: `${104 * A11Y_SURFACE.width} / ${mapHeight * A11Y_SURFACE.height}` }}
                 role="img"
                 aria-label={t('Numbered elements in the order VoiceOver reads them')}
               >
@@ -132,7 +206,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
                       y={b.y}
                       width={b.w}
                       height={b.h}
-                      className={`a11y-box ${b.hasProblem ? 'problem' : ''} ${highlight === b.position ? 'hover' : ''}`}
+                      className={`a11y-box ${b.hasProblem ? 'problem' : ''} ${activePosition === b.position ? 'hover' : ''}`}
                     />
                     <text x={b.x + 1} y={b.y + 4} className="a11y-box-num">
                       {b.position}

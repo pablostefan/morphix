@@ -639,6 +639,8 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       >
                         <button
                           id="diff-layout-triptych"
+                          title={t('Triptych')}
+                          aria-label={t('Triptych')}
                           type="button"
                           role="tab"
                           aria-selected={diffLayout === 'triptych'}
@@ -646,10 +648,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           onClick={() => setDiffLayout('triptych')}
                         >
                           <Columns3 size={13} />
-                          {t('Triptych')}
+                          <span className="seg-label">{t('Triptych')}</span>
                         </button>
                         <button
                           id="diff-layout-heatmap"
+                          title={t('Heatmap')}
+                          aria-label={t('Heatmap')}
                           type="button"
                           role="tab"
                           aria-selected={diffLayout === 'heatmap'}
@@ -657,10 +661,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           onClick={() => setDiffLayout('heatmap')}
                         >
                           <Flame size={13} />
-                          {t('Heatmap')}
+                          <span className="seg-label">{t('Heatmap')}</span>
                         </button>
                         <button
                           id="diff-layout-curtain"
+                          title={t('Swipe')}
+                          aria-label={t('Swipe')}
                           type="button"
                           role="tab"
                           aria-selected={diffLayout === 'curtain'}
@@ -668,10 +674,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           onClick={() => setDiffLayout('curtain')}
                         >
                           <MoveHorizontal size={13} />
-                          {t('Swipe')}
+                          <span className="seg-label">{t('Swipe')}</span>
                         </button>
                         <button
                           id="diff-layout-blink"
+                          title={t('Blink')}
+                          aria-label={t('Blink')}
                           type="button"
                           role="tab"
                           aria-selected={diffLayout === 'blink'}
@@ -679,7 +687,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                           onClick={() => setDiffLayout('blink')}
                         >
                           <Eye size={13} />
-                          {t('Blink')}
+                          <span className="seg-label">{t('Blink')}</span>
                         </button>
                       </div>
                     </div>

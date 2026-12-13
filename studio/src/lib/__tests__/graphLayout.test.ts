@@ -5,6 +5,7 @@ import {
   findCycles,
   graphHealth,
   indexGraph,
+  layoutImpact,
   layoutGraph,
   prOverlay,
   resolveFocus,
@@ -155,6 +156,83 @@ describe('layoutGraph', () => {
       const to = layout.byId.get(e.edge.to)!;
       expect(from.y).toBe(to.y);
     }
+  });
+});
+
+describe('layoutImpact', () => {
+  function impactGraph(): MorphixGraph {
+    return {
+      schemaVersion: 1,
+      nodes: [
+        node('Focus', 'widget', { component: 'focus' }),
+        node('DirectToken', 'token'),
+        node('_DirectHelper', 'symbol'),
+        node('DeepToken', 'token'),
+        node('_DeepHelper', 'symbol'),
+        node('SignupFlow', 'widget', { component: 'signup_flow' }),
+        node('_SignupFlowState', 'symbol', { component: 'signup_flow' }),
+        node('_Intermediate', 'symbol'),
+        node('DeepConsumer', 'widget', { component: 'deep_consumer' }),
+      ],
+      edges: [
+        edge('Focus', 'DirectToken'),
+        edge('Focus', '_DirectHelper'),
+        edge('_DirectHelper', 'DeepToken'),
+        edge('_DirectHelper', '_DeepHelper'),
+        edge('SignupFlow', 'Focus'),
+        edge('_SignupFlowState', 'Focus'),
+        edge('_Intermediate', 'Focus'),
+        edge('DeepConsumer', '_Intermediate'),
+      ],
+    };
+  }
+
+  it('uses three fixed columns and summarizes indirect paths to visible cards', () => {
+    const index = indexGraph(impactGraph());
+    const radius = blastRadius(index, id('Focus'))!;
+    const layout = layoutImpact(index, radius, false);
+    const get = (name: string) => layout.byId.get(id(name))!;
+    const focus = get('Focus');
+    const directDependency = get('DirectToken');
+    const impact = get('DeepConsumer');
+
+    expect([directDependency.layer, focus.layer, impact.layer]).toEqual([0, 1, 2]);
+    expect(focus.x - (directDependency.x + directDependency.width)).toBe(70);
+    expect(impact.x - (focus.x + focus.width)).toBe(70);
+    expect(new Set(layout.nodes.map((n) => `${n.x},${n.y}`)).size).toBe(layout.nodes.length);
+    expect(layout.nodes.every((n) => n.width === 212 && n.height === 68)).toBe(true);
+
+    // All indirect dependencies are hidden by default; direct technical nodes remain.
+    expect(layout.byId.has(id('DeepToken'))).toBe(false);
+    expect(layout.byId.has(id('_DeepHelper'))).toBe(false);
+    expect(layout.byId.has(id('_DirectHelper'))).toBe(true);
+
+    // DeepConsumer gets one focus-to-card summary edge even though its path passes through _Intermediate.
+    const summary = layout.edges.find((e) => e.edge.from === id('DeepConsumer'))!;
+    expect(summary.edge.to).toBe(id('Focus'));
+    expect(summary.edge.uncertain).toBe(false);
+    expect(radius.edges.has(summary.index)).toBe(true);
+    expect(summary.back).toBe(false);
+    expect(summary.path.startsWith(`M${focus.x + focus.width},`)).toBe(true);
+    expect(summary.path).toContain(' C');
+    expect(summary.path.endsWith(` ${impact.x},${impact.y + impact.height / 2}`)).toBe(true);
+
+    const dependencySummary = layout.edges.find((e) => e.edge.to === id('DirectToken'))!;
+    expect(dependencySummary.edge.from).toBe(id('Focus'));
+    expect(dependencySummary.path.startsWith(`M${directDependency.x + directDependency.width},`)).toBe(true);
+    expect(dependencySummary.path.endsWith(` ${focus.x},${focus.y + focus.height / 2}`)).toBe(true);
+  });
+
+  it('expands technical dependencies and prefers a component widget over its symbol', () => {
+    const index = indexGraph(impactGraph());
+    const radius = blastRadius(index, id('Focus'))!;
+    const layout = layoutImpact(index, radius, true);
+
+    expect(layout.byId.has(id('_DeepHelper'))).toBe(true);
+    expect(layout.byId.has(id('DeepToken'))).toBe(true);
+    expect(layout.byId.has(id('SignupFlow'))).toBe(true);
+    expect(layout.byId.has(id('_SignupFlowState'))).toBe(false);
+    expect(layout.edges.some((e) => e.edge.from === id('SignupFlow') && e.edge.to === id('Focus'))).toBe(true);
   });
 });
 

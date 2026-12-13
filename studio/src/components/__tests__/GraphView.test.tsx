@@ -55,8 +55,24 @@ describe('GraphPanel', () => {
     expect(classesOf(html, id('DsCard'))).toContain('dependent');
     expect(classesOf(html, id('DsButton'))).toContain('dependent');
     expect(classesOf(html, id('DsTheme'))).toContain('global');
-    expect(classesOf(html, id('DsBadge'))).toContain('dimmed');
+    expect(classesOf(html, id('DsBadge'))).toBe('');
     expect(classesOf(html, id('DsCard'))).not.toContain('dimmed');
+  });
+
+  it('summarizes catalog screens and flows without counting their State twice', () => {
+    const entry = (id: string, category: string) => ({
+      id, category, title: id, description: '', tags: [], sourcePaths: [], previewFiles: [], stories: [],
+    });
+    const html = render({
+      focusSymbol: 'DsSpacing',
+      manifest: { schemaVersion: 1, components: [entry('ds_button', 'Flows'), entry('ds_card', 'Pages')] },
+    });
+    expect(html).toContain('<strong>1</strong>Fluxo<');
+    expect(html).toContain('<strong>1</strong>Tela<');
+    expect(html).toContain('<strong>0</strong>Componentes');
+    expect(html).toContain('aria-label="Comparar DsCard"');
+    expect(html).toContain(PT['Full graph']);
+    expect(html).toContain(PT['Potential impact']);
   });
 
   it('colours nodes with the PR impact', () => {

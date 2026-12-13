@@ -4,6 +4,24 @@ export const PT: Record<string, string> = {
   Review: 'Revisar',
   Catalog: 'Catálogo',
   Graph: 'Grafo',
+  'Full graph': 'Grafo completo',
+  'Select a component to see its impact': 'Selecione um componente para ver seu impacto',
+  'Show indirect dependencies': 'Mostrar dependências indiretas',
+  'Hide indirect dependencies': 'Ocultar dependências indiretas',
+  'Potential impact': 'Impacto potencial',
+  'Compare {name}': 'Comparar {name}',
+  'Select a card with an arrow to compare it.': 'Clique em um cartão com seta para abrir a comparação.',
+  'Technical details': 'Detalhes técnicos',
+  Dependencies: 'Dependências',
+  Selection: 'Seleção',
+  Affected: 'Impactados',
+  Component: 'Componente',
+  Example: 'Exemplo',
+  Indirect: 'Indireto',
+  Flow: 'Fluxo',
+  Flows: 'Fluxos',
+  Screen: 'Tela',
+  Screens: 'Telas',
   'Dependency graph (G)': 'Grafo de dependências (G)',
   'Dependency graph': 'Grafo de dependências',
   'Toggle the dependency graph': 'Alternar o grafo de dependências',
@@ -34,13 +52,15 @@ export const PT: Record<string, string> = {
   'Open keyboard shortcuts': 'Abrir atalhos de teclado',
   // Aba VoiceOver
   VoiceOver: 'VoiceOver',
-  'Simulated from the Flutter semantics tree. It does not run the real VoiceOver.':
-    'Simulado a partir da árvore semântica do Flutter. Não roda o VoiceOver de verdade.',
+  'Browser speech simulates the reading order. The actual VoiceOver may sound different.':
+    'A voz do navegador simula a leitura. O VoiceOver real pode soar diferente.',
+  Listen: 'Ouvir',
+  'Stop reading': 'Parar',
+  'Speech is unavailable in this browser.': 'A reprodução de voz está indisponível neste navegador.',
   'Text size': 'Tamanho do texto',
   'This story could not be rendered, so it was not read: {error}':
     'Esta story não pôde ser renderizada e não foi lida: {error}',
-  'No Base reading to compare with yet. The Base needs a run with a11y enabled.':
-    'Ainda não há leitura da Base para comparar. A Base precisa rodar com a11y ligado.',
+  'No previous reading to compare yet.': 'Ainda não há leitura anterior para comparar.',
   Findings: 'Achados',
   New: 'Novo',
   'Reading order': 'Ordem de leitura',
@@ -48,8 +68,8 @@ export const PT: Record<string, string> = {
   'No longer read': 'Não é mais lido',
   'Reading map': 'Mapa de leitura',
   'Show reading positions': 'Ver posições de leitura',
-  'Numbers match the reading order above and show approximate positions, without the component image. Red marks a reported issue.':
-    'Os números correspondem à ordem de leitura acima e mostram posições aproximadas, sem a imagem do componente. Em vermelho estão os pontos com problemas identificados.',
+  'Approximate positions in reading order. Red indicates an issue.':
+    'Posições aproximadas na ordem de leitura. Vermelho indica um problema.',
   'Numbered elements in the order VoiceOver reads them':
     'Elementos numerados na ordem em que o VoiceOver os lê',
   // Barra lateral
@@ -326,7 +346,7 @@ export const PT: Record<string, string> = {
   'Component: {title}': 'Componente: {title}',
   'Visual: {status}': 'Visual: {status}',
   'Open in Review': 'Abrir na revisão',
-  'Open story': 'Abrir story',
+  'Open in catalog': 'Abrir no catálogo',
   'Used by': 'Usado por',
   'Uses': 'Usa',
   'Reaches {names}: a global change. Theme consumers are not listed.': 'Alcança {names}: uma mudança global. Os consumidores do tema não são listados.',

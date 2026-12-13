@@ -33,7 +33,7 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `
 
 ## Regras
 
-- Na orquestração Codex, use a versão mais recente de cada família, Sol/medium por padrão e Luna/high sempre. A meta de economia de 20% é experimental e mantém a qualidade como prioridade.
+- Na orquestração Codex, use a versão mais recente de cada família e a skill `orchestrate` como padrão em todas as tarefas do projeto. Delegue trabalhos muito simples ao Luna/high. Para as demais tarefas, use Sol/medium por padrão. Sempre que usar Luna, escolha esforço alto. A meta de economia de 20% é experimental e mantém a qualidade como prioridade.
 
 - **Preflight Git obrigatório, sem exceção:** antes de investigar ou modificar código, criar branches, delegar, commitar ou publicar, confira `git status -sb`, execute `git fetch --prune origin` e compare a branch atual com seu upstream remoto e com `origin/main` (ou a branch padrão do repositório). Atualize a branch de trabalho de forma segura, preservando mudanças locais; não use reset destrutivo, force-push nem sobrescreva trabalho alheio. Se houver divergência, conflitos, trabalho local não salvo ou restrição de acesso, resolva/avise antes de implementar. Repita a conferência antes de publicar.
 

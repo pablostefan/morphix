@@ -112,7 +112,7 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
       <div className="toolbar-group">
         {view === 'compare' && comparisonAvailable && (
           <>
-            <div className="segmented" aria-label={t('Compare mode')}>
+            <div className="segmented" role="group" aria-label={t('Compare mode')}>
               {PRIMARY_MODES.map(({ id, label, shortcut, Icon }) => (
                 <button
                   key={id}
@@ -120,12 +120,13 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
                   type="button"
                   className={`seg-btn ${urlState.mode === id ? 'active' : ''}`}
                   title={`${t(label)} (${shortcut})`}
+                  aria-label={t(label)}
+                  aria-keyshortcuts={shortcut}
                   aria-pressed={urlState.mode === id}
                   onClick={() => onChangeMode(id)}
                 >
                   <Icon size={13} />
                   <span className="seg-label">{t(label)}</span>
-                  <kbd className="seg-kbd">{shortcut}</kbd>
                 </button>
               ))}
               {moreActive && (
@@ -183,9 +184,11 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
       </div>
 
       <div className="toolbar-group">
-        <div className="segmented" aria-label={t('Component theme')}>
+        <div className="segmented" role="group" aria-label={t('Component theme')}>
           <button
             id="stage-theme-light"
+            aria-label={t('Light')}
+            aria-pressed={urlState.stageTheme === 'light'}
             type="button"
             className={`seg-btn ${urlState.stageTheme === 'light' ? 'active' : ''}`}
             title={t('Light theme (T)')}
@@ -196,6 +199,8 @@ export const CompareToolbar: React.FC<CompareToolbarProps> = ({
           </button>
           <button
             id="stage-theme-dark"
+            aria-label={t('Dark')}
+            aria-pressed={urlState.stageTheme === 'dark'}
             type="button"
             className={`seg-btn ${urlState.stageTheme === 'dark' ? 'active' : ''}`}
             title={t('Dark theme (T)')}

@@ -146,20 +146,20 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <nav className="view-tabs" aria-label={t('Studio view')}>
           <button
-            id="view-tab-compare"
-            type="button"
-            className={`view-tab ${view === 'compare' ? 'active' : ''}`}
-            onClick={() => onChangeView('compare')}
-          >
-            {t('Review')}
-          </button>
-          <button
             id="view-tab-catalog"
             type="button"
             className={`view-tab ${view === 'catalog' ? 'active' : ''}`}
             onClick={() => onChangeView('catalog')}
           >
             {t('Catalog')}
+          </button>
+          <button
+            id="view-tab-compare"
+            type="button"
+            className={`view-tab ${view === 'compare' ? 'active' : ''}`}
+            onClick={() => onChangeView('compare')}
+          >
+            {t('Review')}
           </button>
           <button
             id="view-tab-graph"
@@ -169,7 +169,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={() => onChangeView('graph')}
           >
             <Network size={14} />
-            {t('Graph')}
+            {t('Impact')}
           </button>
         </nav>
 
@@ -241,7 +241,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <BranchPicker
               id="select-catalog-branch"
               role="head"
-              label={view === 'graph' ? t('Graph') : t('Catalog')}
+              label={view === 'graph' ? t('Impact') : t('Catalog')}
               value={headBranch}
               version={headVersion}
               branches={branches}

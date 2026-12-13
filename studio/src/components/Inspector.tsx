@@ -1,6 +1,6 @@
-import { useT } from '../lib/i18n';
+import { useI18n } from '../lib/i18n';
 import React from 'react';
-import { X } from 'lucide-react';
+import { AudioLines, GitCompare, Network, PenTool, SlidersHorizontal, X } from 'lucide-react';
 import { isSafeFigmaUrl } from '../lib/figma';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
 import {
@@ -67,6 +67,10 @@ const STATUS_LABEL: Record<string, string> = {
   unchanged: 'Unchanged',
 };
 
+const tabIcons = {
+  props: SlidersHorizontal, changes: GitCompare, impact: Network, a11y: AudioLines, figma: PenTool,
+};
+
 export const Inspector: React.FC<InspectorProps> = ({
   view,
   comparisonAvailable = true,
@@ -89,7 +93,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   onKnobsReset,
   onClose,
 }) => {
-  const t = useT();
+  const { t, lang } = useI18n();
   const [a11yScale, setA11yScale] = React.useState<number | undefined>(undefined);
   const [a11yStory, setA11yStory] = React.useState<string | undefined>(undefined);
   const component = entry?.component ?? null;
@@ -133,25 +137,40 @@ export const Inspector: React.FC<InspectorProps> = ({
     <aside className="inspector" aria-label={t('Inspector')}>
       <div className="inspector-tabs">
         <div className="inspector-tab-list" role="tablist">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            id={`inspector-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            className={`inspector-tab ${activeTab === tab.id ? 'active' : ''}`}
-            onClick={() => onChangeTab(tab.id)}
-          >
-            {t(tab.label)}
-            {tab.id === 'props' && knobs.length > 0 && (
-              <span className="tab-count">{knobs.length}</span>
-            )}
-            {tab.id === 'a11y' && a11yCount > 0 && (
-              <span className="tab-count">{a11yCount}</span>
-            )}
-          </button>
-        ))}
+          {tabs.map(({ id, label }, index) => {
+            const Icon = tabIcons[id];
+            const active = activeTab === id;
+            const count = id === 'props' ? knobs.length : id === 'a11y' ? a11yCount : 0;
+            const title = count ? `${label} (${count})` : label;
+            return (
+              <button
+                key={id}
+                id={`inspector-tab-${id}`}
+                type="button"
+                role="tab"
+                title={title}
+                aria-label={title}
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                className={`inspector-tab ${active ? 'active' : ''}`}
+                onClick={() => onChangeTab(id)}
+                onKeyDown={(event) => {
+                  const next = event.key === 'ArrowRight' ? index + 1
+                    : event.key === 'ArrowLeft' ? index - 1
+                    : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
+                  if (next === null) return;
+                  event.preventDefault();
+                  const target = tabs[(next + tabs.length) % tabs.length].id;
+                  onChangeTab(target);
+                  document.getElementById(`inspector-tab-${target}`)?.focus();
+                }}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {active && <span>{label}</span>}
+                {id === 'a11y' && count > 0 && <span className="tab-alert" aria-hidden="true" />}
+              </button>
+            );
+          })}
         </div>
         <button
           id="inspector-close-btn"
@@ -330,6 +349,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
         {activeTab === 'a11y' && a11yModel && (
           <A11yPanel
+            key={JSON.stringify([component?.id, a11yModel.story, a11yModel.scale, lang])}
             model={a11yModel}
             onChangeStory={setA11yStory}
             onChangeScale={setA11yScale}

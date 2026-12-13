@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, Maximize2, Search, ChevronDown, ChevronRight } from 'lucide-react';
+import { Minus, Plus, Maximize2, Search, ChevronDown, ChevronRight, Component, Palette, FileCode, Route, Smartphone, Braces, BookOpen, SwatchBook, ArrowUpRight, Network, Waypoints } from 'lucide-react';
 
 import '../styles/graph.css';
 import { useT, type TFn } from '../lib/i18n';
@@ -9,6 +9,7 @@ import {
   graphHealth,
   indexGraph,
   layoutGraph,
+  layoutImpact,
   prOverlay,
   resolveFocus,
   searchNodes,
@@ -48,7 +49,7 @@ export interface GraphViewProps {
   focusSymbol: string;
   /** Selection changed in the page; `{ componentId: '', symbol: '' }` clears it. */
   onFocusChange: (focus: { componentId: string; symbol: string }) => void;
-  /** "Open in Review" / "Open story": leave the graph for that component. */
+  /** "Open in Review" / "Open in catalog": leave the graph for that component. */
   onOpenComponent: (componentId: string, view: 'compare' | 'catalog') => void;
 }
 
@@ -60,10 +61,9 @@ export type GraphPanelProps = {
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
-const FIT_MIN_ZOOM = 0.7;
-const FOCUS_ZOOM = 1;
+const FIT_MIN_ZOOM = 0.78;
 const LIST_LIMIT = 200;
-const NAME_LIMIT = 22;
+const NAME_LIMIT = 18;
 const KINDS = ['token', 'theme', 'widget', 'symbol', 'story', 'file'] as const;
 const DEPTHS: Array<number | null> = [1, 2, 3, null];
 const PR_STATUSES: PrStatus[] = ['changed', 'dependent', 'global', 'uncertain'];
@@ -98,6 +98,16 @@ function kindLabel(t: TFn, kind: string): string {
       return kind;
   }
 }
+
+function productType(component?: ManifestComponent) {
+  const type = (component?.kind || component?.category || '').trim().toLowerCase();
+  if (/^(flows?|fluxos?)$/.test(type)) return 'Flow';
+  if (/^(pages?|screens?|telas?|páginas?)$/.test(type)) return 'Screen';
+  return 'Component';
+}
+
+const icons = { Component, Screen: Smartphone, Flow: Route, theme: Palette, token: SwatchBook,
+  story: BookOpen, file: FileCode, symbol: Braces };
 
 function statusLabel(t: TFn, status: PrStatus): string {
   switch (status) {
@@ -176,14 +186,16 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   const [maxDepth, setMaxDepth] = useState<number | null>(null);
   const [throughGlobals, setThroughGlobals] = useState(false);
   const [showPr, setShowPr] = useState(true);
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [full, setFull] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [hover, setHover] = useState<string | null>(null);
+  const catalog = useMemo(() => new Map(manifest?.components.map(c => [c.id, c])), [manifest]);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
-  const [view, setView] = useState<View>({ tx: 0, ty: 0, k: 1 });
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [centerRequest, setCenterRequest] = useState<{ id: string } | null>(null);
 
-  const layout = useMemo(() => (index ? layoutGraph(index, { kinds }) : null), [index, kinds]);
+
   const overlay = useMemo(() => (index ? prOverlay(index, impact, review) : null), [index, impact, review]);
   const health = useMemo(() => (index ? graphHealth(index) : null), [index]);
   const symbolMissing = useMemo(
@@ -200,10 +212,17 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   const radius = useMemo(
     () =>
       index && selectedId
-        ? blastRadius(index, selectedId, { maxDepth: maxDepth ?? undefined, throughGlobals })
+        ? blastRadius(index, selectedId, { maxDepth: full ? maxDepth ?? undefined : undefined, throughGlobals })
         : null,
-    [index, selectedId, maxDepth, throughGlobals],
+    [index, selectedId, maxDepth, throughGlobals, full],
   );
+  const focused = !full && !!radius;
+  const focusRadius = focused ? radius : null;
+  const layout = useMemo(() => {
+    if (!index) return null;
+    return focusRadius ? layoutImpact(index, focusRadius, expanded) : layoutGraph(index, { kinds });
+  }, [index, kinds, focusRadius, expanded]);
+  const hasIndirect = focused && [...radius.dependencies.values()].some(r => r.depth > 1);
   const results = useMemo(() => (index ? searchNodes(index, query, 8) : []), [index, query]);
 
   const onFocusRef = useRef(onFocusChange);
@@ -212,6 +231,8 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   }, [onFocusChange]);
   const select = useCallback(
     (node: GraphNode) => {
+      setHover(null);
+      setExpanded(false);
       const symbol =
         index && resolveFocus(index, { symbol: node.name }) === node.id ? node.name : node.id;
       onFocusRef.current({ componentId: node.component ?? '', symbol });
@@ -230,20 +251,18 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   // Pan / zoom ------------------------------------------------------------
   const canvasRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const sizeRef = useRef(size);
-  useEffect(() => {
-    sizeRef.current = size;
-  }, [size]);
-  const fittedFor = useRef<GraphIndex | null>(null);
-
-  const fit = useCallback(() => {
-    if (!layout || layout.width === 0) return;
-    const { w, h } = sizeRef.current;
-    const fitK = Math.min(1, w / layout.width, h / layout.height);
-    // Never shrink below a legible size: wide graphs are aligned left and can be panned.
-    const k = Math.max(FIT_MIN_ZOOM, fitK);
-    setView({ k, tx: k === fitK ? (w - layout.width * k) / 2 : 0, ty: (h - layout.height * k) / 2 });
-  }, [layout]);
+  const fit = useCallback((all = false): View => {
+    if (!layout || !layout.width || !size.w || !size.h) return { k: 1, tx: 0, ty: 0 };
+    const k = Math.max(all ? MIN_ZOOM : FIT_MIN_ZOOM,
+      Math.min(focused ? 1.18 : 1, size.w / layout.width, (size.h - 60) / layout.height));
+    const target = !all && selectedId ? layout.byId.get(selectedId) : null;
+    const tx = size.w < layout.width * k && !focused
+      ? target ? size.w / 2 - (target.x + target.width / 2) * k : 0
+      : (size.w - layout.width * k) / 2;
+    const ty = size.h < layout.height * k && target
+      ? size.h / 2 - (target.y + target.height / 2) * k : (size.h - layout.height * k) / 2;
+    return { k, tx, ty };
+  }, [layout, focused, size, selectedId]);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -255,42 +274,19 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
     return () => observer.disconnect();
   }, [graph, loading]);
 
-  useEffect(() => {
-    if (!index || !layout || size.w === 0 || fittedFor.current === index) return;
-    fittedFor.current = index;
-    fit();
-  }, [index, layout, size.w, fit]);
-
-  const centerOn = useCallback(
-    (id: string) => {
-      const target = layout?.byId.get(id);
-      if (!target) return;
-      setView((v) => {
-        const k = Math.max(v.k, FOCUS_ZOOM);
-        return {
-          k,
-          tx: sizeRef.current.w / 2 - (target.x + target.width / 2) * k,
-          ty: sizeRef.current.h / 2 - (target.y + target.height / 2) * k,
-        };
-      });
-    },
-    [layout],
-  );
-  const centeredFor = useRef<unknown>(null);
-  useEffect(() => {
-    if (!centerRequest || centeredFor.current === centerRequest || !layout?.byId.has(centerRequest.id)) {
-      return;
-    }
-    centeredFor.current = centerRequest;
-    centerOn(centerRequest.id);
-  }, [centerRequest, layout, centerOn]);
+  // A new selection or canvas size starts with its own framing.
+  const [manual, setManual] = useState<{ frame: typeof fit; view: View }>();
+  const view = manual?.frame === fit ? manual.view : fit();
+  const setView = useCallback((update: (v: View) => View) => {
+    setManual(prev => ({ frame: fit, view: update(prev?.frame === fit ? prev.view : fit()) }));
+  }, [fit]);
 
   const zoomAt = useCallback((factor: number, cx: number, cy: number) => {
     setView((v) => {
       const k = clampZoom(v.k * factor);
       return { k, tx: cx - ((cx - v.tx) * k) / v.k, ty: cy - ((cy - v.ty) * k) / v.k };
     });
-  }, []);
+  }, [setView]);
 
   const hasCanvas = !!layout && layout.nodes.length > 0;
   useEffect(() => {
@@ -323,7 +319,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   const onPointerUp = () => {
     const d = drag.current;
     drag.current = null;
-    if (d && !d.moved) clear();
+    if (d && !d.moved && !focused) clear();
   };
 
   // Esc clears the selection ---------------------------------------------
@@ -344,17 +340,21 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   const drawing = useMemo(() => {
     if (!layout || !overlay) return null;
     const edges = layout.edges.map((e) => {
-      const highlighted = radius?.edges.has(e.index) ?? false;
+      const highlighted = hover
+        ? e.edge.from === hover || e.edge.to === hover
+        : focused || radius?.edges.has(e.index);
+      const muted = (hover || radius) && !highlighted;
       return (
         <path
-          key={e.index}
+          key={e.index + '-' + e.edge.from + '-' + e.edge.to}
           d={e.path}
           className={[
             'graph-edge',
             e.edge.uncertain ? 'uncertain' : '',
             e.back ? 'back' : '',
             highlighted ? 'highlighted' : '',
-            radius && !highlighted ? 'dimmed' : '',
+            muted ? 'dimmed' : '',
+            hover && highlighted ? 'hot' : '',
           ]
             .filter(Boolean)
             .join(' ')}
@@ -368,6 +368,15 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
       const reach: Reach | undefined = dependent ?? dependency;
       const pr = prOn ? overlay.status.get(node.id) : undefined;
       const isSelected = node.id === selectedId;
+      const component = node.component ? catalog.get(node.component) : undefined;
+      const type = node.kind === 'widget' ? productType(component) : node.kind;
+      const Icon = Object.hasOwn(icons, type) ? icons[type as keyof typeof icons] : Component;
+      const label = node.kind === 'widget' ? t(type) : node.kind === 'story' ? t('Example') : kindLabel(t, node.kind);
+      const canCompare = !!component && node.kind === 'widget';
+      const activate = () => {
+        if (focused && canCompare) onOpenComponent(component.id, 'compare');
+        else select(node);
+      };
       const classes = [
         'graph-node',
         `kind-${node.kind}`,
@@ -382,42 +391,47 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
       ];
       return (
         <g
-          key={node.id}
+          key={ln.layer + '-' + node.id}
           className={classes.filter(Boolean).join(' ')}
           data-node-id={node.id}
           role="button"
           tabIndex={0}
-          aria-pressed={isSelected}
-          aria-label={`${node.name}, ${kindLabel(t, node.kind)}`}
+          aria-pressed={focused && canCompare ? undefined : isSelected}
+          aria-label={focused && canCompare ? t('Compare {name}', { name: node.name }) : `${node.name}, ${label}`}
+          onMouseEnter={() => setHover(node.id)}
+          onMouseLeave={() => setHover(null)}
+          onFocus={() => setHover(node.id)}
+          onBlur={() => setHover(null)}
           transform={`translate(${ln.x},${ln.y})`}
-          onClick={() => select(node)}
+          onClick={activate}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              select(node);
+              activate();
             }
           }}
         >
-          <title>{node.file ? `${node.name} (${node.file})` : node.name}</title>
-          <rect className="graph-node-box" width={ln.width} height={ln.height} rx={6} />
-          <rect className="graph-node-band" width={4} height={ln.height} rx={2} />
-          <text className="graph-node-label" x={14} y={ln.height / 2}>
+          <title>{focused && canCompare ? t('Compare {name}', { name: node.name }) : node.name + (node.file ? ` (${node.file})` : '')}</title>
+          <rect className="graph-node-surface" width={ln.width} height={ln.height} rx={11} />
+          <rect className="graph-node-box" width={ln.width} height={ln.height} rx={11} />
+          <rect className="graph-node-band" x={12} y={17} width={34} height={34} rx={9} />
+          <Icon x={20} y={25} size={18} aria-hidden="true" />
+          <text className="graph-node-label" x={56} y={24}>
             {truncate(node.name)}
           </text>
-          {dependent && (
-            <text className="graph-node-depth" x={ln.width - 10} y={ln.height / 2}>
-              {dependent.depth}
-            </text>
-          )}
+          <text className="graph-node-depth" x={56} y={45}>
+            {label}{focused && reach && reach.depth > 1 ? ' · ' + t('Indirect') : ''}
+          </text>
+          {focused && canCompare && <ArrowUpRight x={ln.width - 24} y={10} size={14} aria-hidden="true" />}
         </g>
       );
     });
     return { edges, nodes };
-  }, [layout, overlay, radius, selectedId, prOn, select, t]);
+  }, [layout, overlay, radius, selectedId, prOn, select, t, hover, catalog, focused, onOpenComponent]);
 
   const chooseResult = (node: GraphNode) => {
     if (!kinds.has(node.kind)) setKinds(new Set([...kinds, node.kind]));
-    setCenterRequest({ id: node.id });
+    if (selectedId === node.id) setManual(undefined);
     setQuery('');
     setActive(0);
     select(node);
@@ -479,6 +493,13 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
   return (
     <div className="graph-view">
       <div className="graph-toolbar">
+        <div className="graph-group graph-modes">
+          <button type="button" className="graph-chip" aria-pressed={focused} disabled={!radius}
+            title={!radius ? t('Select a component to see its impact') : undefined}
+            onClick={() => setFull(false)}><Waypoints size={15} />{t('Impact')}</button>
+          <button type="button" className="graph-chip" aria-pressed={!focused}
+            onClick={() => setFull(true)}><Network size={15} />{t('Full graph')}</button>
+        </div>
         <div className="graph-search">
           <Search size={14} aria-hidden="true" />
           <input
@@ -517,6 +538,12 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             </ul>
           )}
         </div>
+        {focused && hasIndirect && (
+          <button type="button" className="graph-chip" aria-pressed={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? t('Hide indirect dependencies') : t('Show indirect dependencies')}
+          </button>
+        )}
+        {!focused && <>
         <div className="graph-group" role="group" aria-label={t('Node types')}>
           {KINDS.map((kind) => (
             <button
@@ -563,6 +590,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             {t('PR impact')}
           </button>
         )}
+        </>}
         <div className="graph-group graph-zoom">
           <button
             type="button"
@@ -580,14 +608,15 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           >
             <Plus size={14} aria-hidden="true" />
           </button>
-          <button type="button" className="graph-chip" onClick={fit}>
+          <span className="graph-muted">{Math.round(view.k * 100)}%</span>
+          <button type="button" className="graph-chip" onClick={() => setView(() => fit(true))}>
             <Maximize2 size={14} aria-hidden="true" />
             {t('Fit')}
           </button>
         </div>
       </div>
 
-      <div className="graph-main">
+      <div className={focused ? 'graph-main graph-focused' : 'graph-main'}>
         <div className="graph-canvas" ref={canvasRef}>
           {layout.nodes.length === 0 ? (
             <div className="graph-empty">
@@ -619,6 +648,12 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
                 </marker>
               </defs>
               <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
+                {focused && ['Dependencies', 'Selection', 'Affected'].map((title, i) => {
+                  const col = layout.nodes.filter(n => n.layer === i);
+                  if (!col.length) return null;
+                  return <text key={title} className="graph-column" x={col[0].x + col[0].width / 2}
+                    y={Math.min(...col.map(n => n.y)) - 16}>{t(title)}</text>;
+                })}
                 {drawing.edges}
                 {drawing.nodes}
               </g>
@@ -629,7 +664,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               {t('“{name}” is not in this graph', { name: focusSymbol })}
             </div>
           )}
-          <GraphLegend t={t} open={legendOpen} onToggle={() => setLegendOpen(!legendOpen)} showPr={prOn} />
+          {!focused && <GraphLegend t={t} open={legendOpen} onToggle={() => setLegendOpen(!legendOpen)} showPr={prOn} />}
         </div>
 
         <aside className="graph-side" aria-label={t('Graph details')}>
@@ -637,16 +672,14 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
             <GraphSelection
               t={t}
               index={index}
+              focused={focused}
               nodeId={selectedId}
               radius={radius}
               overlay={overlay}
               components={components}
               throughGlobals={throughGlobals}
               onThroughGlobals={() => setThroughGlobals(true)}
-              onSelect={(node) => {
-                setCenterRequest({ id: node.id });
-                select(node);
-              }}
+              onSelect={chooseResult}
               onOpenComponent={onOpenComponent}
             />
           ) : (
@@ -658,10 +691,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               overlay={overlay}
               prOn={prOn}
               components={components}
-              onSelect={(node) => {
-                setCenterRequest({ id: node.id });
-                select(node);
-              }}
+              onSelect={chooseResult}
             />
           )}
         </aside>
@@ -843,6 +873,7 @@ const GraphOverview: React.FC<{
 const GraphSelection: React.FC<{
   t: TFn;
   index: GraphIndex;
+  focused: boolean;
   nodeId: string;
   radius: Radius;
   overlay: Overlay;
@@ -855,6 +886,7 @@ const GraphSelection: React.FC<{
   t,
   index,
   nodeId,
+  focused,
   radius,
   overlay,
   components,
@@ -870,6 +902,18 @@ const GraphSelection: React.FC<{
   const visual = overlay.visual.get(node.id);
   const name = (id: string) => index.nodes.get(id)?.name ?? id;
 
+  const counts = { Component: 0, Screen: 0, Flow: 0 };
+  const seen = new Set([node.component ?? node.id]);
+  const catalog = new Map(components.map(c => [c.id, c]));
+  for (const id of radius.dependents.keys()) {
+    const other = index.nodes.get(id);
+    if (!other || other.kind !== 'widget') continue;
+    const key = other.component ?? id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    counts[productType(catalog.get(key))]++;
+  }
+
   const rows = (reaches: Map<string, Reach>) =>
     [...reaches.entries()]
       .map(([id, reach]) => ({ id, reach, node: index.nodes.get(id) }))
@@ -877,7 +921,8 @@ const GraphSelection: React.FC<{
       .sort((a, b) => a.reach.depth - b.reach.depth || a.node.name.localeCompare(b.node.name));
 
   const list = (reaches: Map<string, Reach>, title: string) => {
-    const all = rows(reaches);
+    const all = rows(reaches).filter(({ node: other }) =>
+      !focused || other.kind !== 'symbol' || !other.component || !seen.has(other.component));
     return (
       <section>
         <h3>{`${title} (${all.length})`}</h3>
@@ -890,11 +935,12 @@ const GraphSelection: React.FC<{
                   <span className="graph-row-main">
                     <span className={`graph-dot kind-${other.kind}`} aria-hidden="true" />
                     <span className="graph-row-name">{other.name}</span>
-                    <span className="graph-muted">{kindLabel(t, other.kind)}</span>
-                    <span className="graph-badge">{`d${reach.depth}`}</span>
+                    <span className="graph-muted">{focused && other.kind === 'widget'
+                      ? t(productType(catalog.get(other.component ?? ''))) : focused && other.kind === 'story' ? t('Example') : kindLabel(t, other.kind)}</span>
+                    {!focused && <span className="graph-badge">{`d${reach.depth}`}</span>}
                     {reach.uncertain && <span className="graph-badge uncertain">{t('uncertain')}</span>}
                   </span>
-                  {via.length > 0 && (
+                  {!focused && via.length > 0 && (
                     <span className="graph-muted">{t('via {names}', { names: via.map(name).join(', ') })}</span>
                   )}
                 </button>
@@ -911,19 +957,25 @@ const GraphSelection: React.FC<{
 
   return (
     <div className="graph-side-body">
-      <h2>{node.name}</h2>
-      <p className="graph-muted">
+      <div className="graph-selection-title">
+        <h2>{node.name}</h2>
+        {status && <span className={`graph-status pr-${status}`}>{statusLabel(t, status)}</span>}
+      </div>
+      {focused && <section className="graph-summary">
+        <h3>{t('Potential impact')}</h3>
+        <div>{Object.entries(counts).map(([key, count]) => <span key={key}>
+          <strong>{count}</strong>{t(count === 1 ? key : key + 's')}
+        </span>)}</div>
+      </section>}
+      {!focused && <p className="graph-muted">
         {kindLabel(t, node.kind)}
         {node.file ? ` · ${node.file}` : ''}
-      </p>
-      {node.component && (
+      </p>}
+      {!focused && node.component && (
         <p className="graph-muted">{t('Component: {title}', { title: component?.title ?? node.component })}</p>
       )}
-      <div className="graph-badges">
-        {node.global && <span className="graph-badge pr-global">{t('Global')}</span>}
-        {status && <span className={`graph-badge pr-${status}`}>{statusLabel(t, status)}</span>}
-        {visual && <span className="graph-badge">{t('Visual: {status}', { status: visual })}</span>}
-      </div>
+      {node.global && status !== 'global' && <span className="graph-muted">{t('Global')}</span>}
+      {visual && <span className="graph-muted">{t('Visual: {status}', { status: visual })}</span>}
       {component && (
         <div className="graph-actions">
           <button type="button" className="graph-btn" onClick={() => onOpenComponent(component.id, 'compare')}>
@@ -931,11 +983,12 @@ const GraphSelection: React.FC<{
           </button>
           {component.stories.length > 0 && (
             <button type="button" className="graph-btn" onClick={() => onOpenComponent(component.id, 'catalog')}>
-              {t('Open story')}
+              {t('Open in catalog')}
             </button>
           )}
         </div>
       )}
+      {focused && <p className="graph-muted">{t('Select a card with an arrow to compare it.')}</p>}
       {list(radius.dependents, t('Used by'))}
       {radius.globals.length > 0 && !throughGlobals && (
         <p className="graph-note">
@@ -947,7 +1000,9 @@ const GraphSelection: React.FC<{
           </button>
         </p>
       )}
-      {list(radius.dependencies, t('Uses'))}
+      {focused ? <details><summary>{t('Technical details')}</summary>
+        <p className="graph-muted">{node.file}</p>{list(radius.dependencies, t('Uses'))}
+      </details> : list(radius.dependencies, t('Uses'))}
     </div>
   );
 };
