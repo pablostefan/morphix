@@ -456,7 +456,7 @@ Uma mudança global (tema) aparece como uma linha só, como no grafo: componente
 
 Onde o veredito aparece:
 
-- **Comentário:** uma linha `- Triage: **review**: …`, `- Triage: likely intentional: …` ou `- Triage: unknown: …` logo abaixo do cabeçalho de cada componente, com no máximo dois motivos. O título do bloco ganha ", K to review" quando há algum `review`, por exemplo "What changed in the code (2 components, 1 to review)". O texto do comentário fica em inglês, como o resto do bloco.
+- **Comentário:** uma linha `- Triagem: **revisar**: …`, `- Triagem: provavelmente intencional: …` ou `- Triagem: desconhecido: …` logo abaixo do cabeçalho de cada componente, com no máximo dois motivos. O título do bloco indica quantos componentes precisam de revisão, por exemplo "O que mudou no código (2 componentes, 1 para revisar)". Os motivos gerados pela análise ainda podem aparecer em inglês.
 - **`explain.json`:** `reasons` de cada componente, com `code`, `effect`, `text` e, quando houver, `story`, `file` e `line`.
 - **`morphix-review.json`:** só os códigos, em `components.<id>.explain.reasons`.
 
@@ -547,7 +547,7 @@ ai:
 | `model` | `""` | Nome do modelo enviado ao provedor. Vazio = sem IA. |
 | `api_key_env` | `MORPHIX_AI_KEY` | Só o **nome** da variável. Um valor que não parece nome de variável é erro MX-102, e a mensagem não repete o valor. |
 | `base_url` | `""` | Proxy da empresa ou modelo local. Precisa ser `https` sem credenciais; `http` só para `localhost`. |
-| `language` | `pt-BR` | Idioma do texto narrado (a estrutura do comentário continua em inglês). |
+| `language` | `pt-BR` | Idioma do texto narrado pela IA (a estrutura do comentário está em português do Brasil). |
 | `images` | `false` | Ainda não usado: o A1 envia só texto, e o `doctor` avisa. |
 | `max_components` | `8` | Componentes narrados por PR, do maior diff visual para o menor. |
 | `max_input_tokens` | `40000` | Orçamento de entrada por PR (mínimo `2000`). Estimativa de 4 caracteres por token; o que passa é cortado. |

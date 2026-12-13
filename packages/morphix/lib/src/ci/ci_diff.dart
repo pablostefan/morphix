@@ -13,6 +13,7 @@ Map<String, ComponentChange> detectChangedComponents({
   required List<Map<String, Object?>> head,
   required List<Map<String, Object?>> base,
   required List<String> changedFiles,
+  bool baseAvailable = true,
 }) {
   final headById = {for (final c in head) '${c['id']}': c};
   final baseById = {for (final c in base) '${c['id']}': c};
@@ -22,7 +23,7 @@ Map<String, ComponentChange> detectChangedComponents({
   for (final entry in headById.entries) {
     final id = entry.key;
     final comp = entry.value;
-    if (baseById.isNotEmpty && !baseById.containsKey(id)) {
+    if (baseAvailable && !baseById.containsKey(id)) {
       result[id] = ComponentChange.added;
       continue;
     }

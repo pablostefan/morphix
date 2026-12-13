@@ -36,9 +36,10 @@ List<String>? a11yTargets({
 File writeA11yReport(String headDir, A11yResult result) {
   final file = File('$headDir/$a11yDirName/$a11yFileName');
   file.parent.createSync(recursive: true);
-  return file..writeAsStringSync(
-    const JsonEncoder.withIndent('  ').convert(result.toJson()),
-  );
+  return file
+    ..writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert(result.toJson()),
+    );
 }
 
 /// The published reading at [path]; null when it is missing or unreadable
@@ -152,9 +153,8 @@ A11yComparison compareA11y(A11yResult head, A11yResult? base) {
                 for (final f in s.findings)
                   if (!baseIds.contains(_identity(f, s.nodes))) f,
               ],
-        fixedFindings: b == null
-            ? 0
-            : baseIds.where((id) => !headIds.contains(id)).length,
+        fixedFindings:
+            b == null ? 0 : baseIds.where((id) => !headIds.contains(id)).length,
         removedLines: _minus(baseLines, headLines),
         addedLines: _minus(headLines, baseLines),
       ),
@@ -168,8 +168,8 @@ String _key(A11yStoryResult s) => '${s.component}/${s.story}@${s.textScale}';
 /// Spoken lines of a story without the position number, so moving an
 /// element does not look like a change of its text.
 List<String> _lines(A11yStoryResult s) => [
-  for (final n in s.nodes) readingLine(n),
-];
+      for (final n in s.nodes) readingLine(n),
+    ];
 
 /// [a] minus [b], counting repeated lines.
 List<String> _minus(List<String> a, List<String> b) {
@@ -204,9 +204,8 @@ ReviewAxis a11yReviewAxis(A11yComparison? comparison, A11yConfig a11y) {
       A11yAxisKeys.readingChanges: comparison.readingChanges,
       A11yAxisKeys.components: comparison.byComponent.length,
       A11yAxisKeys.baseAvailable: comparison.baseAvailable,
-      A11yAxisKeys.blocking: a11y.blocks && comparison.baseAvailable
-          ? newFindings
-          : 0,
+      A11yAxisKeys.blocking:
+          a11y.blocks && comparison.baseAvailable ? newFindings : 0,
     },
   );
 }
@@ -214,15 +213,18 @@ ReviewAxis a11yReviewAxis(A11yComparison? comparison, A11yConfig a11y) {
 /// `components.<id>.a11y` of `morphix-review.json`.
 Map<String, Map<String, Object?>> a11yReviewComponents(
   A11yComparison comparison,
-) => {
-  for (final e in comparison.byComponent.entries)
-    e.key: {
-      'findings': e.value.fold<int>(0, (n, s) => n + s.head.findings.length),
-      'newFindings': e.value.fold<int>(0, (n, s) => n + s.newFindings.length),
-      'readingChanges': e.value.where((s) => s.readingChanged).length,
-      'headline': _headline(e.value, comparison.baseAvailable),
-    },
-};
+) =>
+    {
+      for (final e in comparison.byComponent.entries)
+        e.key: {
+          'findings':
+              e.value.fold<int>(0, (n, s) => n + s.head.findings.length),
+          'newFindings':
+              e.value.fold<int>(0, (n, s) => n + s.newFindings.length),
+          'readingChanges': e.value.where((s) => s.readingChanged).length,
+          'headline': _headline(e.value, comparison.baseAvailable),
+        },
+    };
 
 String _headline(List<A11yStoryDiff> stories, bool baseAvailable) {
   for (final s in stories) {
@@ -342,9 +344,11 @@ String? buildA11yNote(
     final shown = by.take(3).join(', ');
     final more = by.length > 3 ? ' +${by.length - 3}' : '';
     parts.add(
-      '${a11y.blocks ? '⛔' : '⚠️'} VoiceOver: '
-      '${problems.length} new problem(s) in ${by.length} '
-      'component(s) ($shown$more). See "VoiceOver" below.',
+      '${a11y.blocks ? '⛔' : '⚠️'} Acessibilidade (VoiceOver): '
+      '${problems.length} ${problems.length == 1 ? 'novo' : 'novos'} '
+      'problema${problems.length == 1 ? '' : 's'} '
+      'em ${by.length} componente${by.length == 1 ? '' : 's'} ($shown$more). '
+      'Veja "Acessibilidade (VoiceOver)" abaixo.',
     );
   }
   return parts.isEmpty ? null : parts.join(' ');
@@ -372,16 +376,20 @@ CommentDetails? buildA11yDetails(
   final readings = [
     for (final c in changes)
       '**${title(c.component)}** / ${_storyList(c.stories)}\n```diff\n'
-          '${[for (final l in c.removed.take(6)) '- ${_fence(l)}', for (final l in c.added.take(6)) '+ ${_fence(l)}'].join('\n')}'
+          '${[
+        for (final l in c.removed.take(6)) '- ${_fence(l)}',
+        for (final l in c.added.take(6)) '+ ${_fence(l)}'
+      ].join('\n')}'
           '\n```',
   ];
   final total = entries.length + readings.length;
   final summary = comparison.baseAvailable
-      ? 'VoiceOver (${problems.length} new, '
-            '${changes.length} reading change'
-            '${changes.length == 1 ? '' : 's'})'
-      : 'VoiceOver (${problems.length} problem'
-            '${problems.length == 1 ? '' : 's'})';
+      ? 'Acessibilidade (VoiceOver) (${problems.length} '
+          '${problems.length == 1 ? 'novo' : 'novos'}, '
+          '${changes.length} alteração de leitura'
+          '${changes.length == 1 ? '' : 's'})'
+      : 'Acessibilidade (VoiceOver) (${problems.length} problema'
+          '${problems.length == 1 ? '' : 's'})';
   return CommentDetails(
     block: CommentBlock.a11y,
     summary: summary,
@@ -390,11 +398,11 @@ CommentDetails? buildA11yDetails(
       final out = StringBuffer();
       var used = 0;
       void tooLong() => out.write(
-        '\n+${total - used} more, see them with `dart run morphix a11y`.',
-      );
+            '\n+mais ${total - used}; veja com `dart run morphix a11y`.',
+          );
       if (entries.isNotEmpty) {
         out
-          ..writeln('| Component | Stories | Problem |')
+          ..writeln('| Componente | Variações | Problema |')
           ..writeln('| --- | --- | --- |');
         for (final line in entries) {
           if (out.length + line.length + 60 > budget) {
@@ -422,16 +430,13 @@ CommentDetails? buildA11yDetails(
 
 // Labels come from the pull request's code: no table breaks, no HTML, no
 // links, one line.
-String _md(String s) =>
-    _clip(
-          s
-              .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
-              .replaceAll(
-                RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'),
-                '',
-              ),
-          200,
-        )
+String _md(String s) => _clip(
+      s.replaceAll(RegExp(r'[\r\n\t]+'), ' ').replaceAll(
+            RegExp(r'[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'),
+            '',
+          ),
+      200,
+    )
         .replaceAll('|', r'\|')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;')

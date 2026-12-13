@@ -27,7 +27,6 @@ interface PixelDiffViewProps {
   /** Device pixel ratio of the captures (1 when the report predates it). */
   scale?: number;
   isDefaultStageState: boolean;
-  onSwitchToLiveDiff: () => void;
 }
 
 /** Frame that shows only the cropped part of a capture, at its display size. */
@@ -75,7 +74,6 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   headVersion,
   scale = 1,
   isDefaultStageState,
-  onSwitchToLiveDiff,
 }) => {
   const t = useT();
   const [curtainPercent, setCurtainPercent] = useState(50);
@@ -145,18 +143,9 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           <div className="diff-info-banner-text">
             <Sparkles size={14} />
             <span>
-              CI captured these snapshots in {capturedThemesLabel} at text 1.0× and
-              zoom 100%. To inspect the current theme, scale, brand or props ({activeTheme}), switch to Live.
+              {t('CI captured these images in {themes}. Changes to properties and display settings are not reflected here. Use the side-by-side view to inspect them.', { themes: capturedThemesLabel })}
             </span>
           </div>
-          <button
-            id="switch-to-live-diff-btn"
-            type="button"
-            className="action-btn primary"
-            onClick={onSwitchToLiveDiff}
-          >
-            {t('Switch to Live')}
-          </button>
         </div>
       )}
 

@@ -91,8 +91,8 @@ describe('Inspector impact tab', () => {
     expect(html).toContain('Card description');
     expect(html).toContain('Primary');
     expect(html).toContain('Playground');
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain('scenario-select-0');
+    expect(html).toContain('value="primary" selected');
   });
 
   it('separates identified variations from examples while keeping legacy stories visible', () => {

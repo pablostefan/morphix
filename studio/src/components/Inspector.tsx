@@ -27,6 +27,7 @@ export type InspectorTab = 'props' | 'changes' | 'impact' | 'a11y' | 'figma';
 
 interface InspectorProps {
   view: StudioView;
+  comparisonAvailable?: boolean;
   tab: InspectorTab;
   entry: ComponentWithDiff | null;
   storyId: string;
@@ -68,6 +69,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export const Inspector: React.FC<InspectorProps> = ({
   view,
+  comparisonAvailable = true,
   tab,
   entry,
   storyId,
@@ -106,7 +108,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   const a11yCount = component ? a11yFindingCount(a11yHead, component.id) : 0;
   const tabs: Array<{ id: InspectorTab; label: string }> = [
     { id: 'props', label: t('Props') },
-    ...(view === 'compare'
+    ...(view === 'compare' && comparisonAvailable
       ? [{ id: 'changes' as const, label: t('Changes') }]
       : []),
     ...(impactModel ? [{ id: 'impact' as const, label: t('Impact') }] : []),
@@ -129,7 +131,8 @@ export const Inspector: React.FC<InspectorProps> = ({
 
   return (
     <aside className="inspector" aria-label={t('Inspector')}>
-      <div className="inspector-tabs" role="tablist">
+      <div className="inspector-tabs">
+        <div className="inspector-tab-list" role="tablist">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -149,6 +152,7 @@ export const Inspector: React.FC<InspectorProps> = ({
             )}
           </button>
         ))}
+        </div>
         <button
           id="inspector-close-btn"
           type="button"
@@ -169,38 +173,32 @@ export const Inspector: React.FC<InspectorProps> = ({
               {component.description && <p>{component.description}</p>}
               {component.stories.length > 0 && (
                 <>
-                  {storyGroups.filter((group) => group.stories.length > 0).map((group) => (
-                  <React.Fragment key={group.label}>
-                  <div className="inspector-scenarios-label">{t(group.label)}</div>
-                  <div className="inspector-scenario-list" role="group" aria-label={t(group.label)}>
-                    {group.stories.map((story) => {
-                      const diff = componentDiff?.stories?.[story.id];
-                      const variant = diff?.variants?.[stageTheme];
-                      const percent = variant?.contentDiffPercent ?? diff?.contentDiffPercent ?? variant?.diffPercent ?? diff?.diffPercent ?? 0;
-                      const viewportPercent = variant?.diffPercent ?? diff?.diffPercent ?? 0;
-                      const showDiff = view === 'compare' && (variant?.status ?? diff?.status) === 'changed' && percent > 0;
-                      return (
-                        <button key={story.id} type="button" aria-pressed={story.id === storyId}
-                          className={`story-chip-btn ${story.id === storyId ? 'active' : ''}`}
-                          title={showDiff && diff?.contentDiffPercent !== undefined ? t('Component: {c}% · Screen: {s}%', { c: percent.toFixed(1), s: viewportPercent.toFixed(2) }) : undefined}
-                          onClick={() => onSelectStory(story.id)}>
-                          <span>{story.kind === 'playground' ? t('Customize') : story.name}</span>
-                          {showDiff && <span className="story-diff-chip-pct">{formatDiffBadge(percent)}</span>}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  </React.Fragment>
-                  ))}
-                  {component.stories.length > 1 && (
-                    <div className="inspector-scenario-list">
-                      <button type="button" aria-pressed={storyId === ALL_STORIES_ID}
-                        className={`story-chip-btn ${storyId === ALL_STORIES_ID ? 'active' : ''}`}
-                        onClick={() => onSelectStory(ALL_STORIES_ID)}>
-                        {t('All ({count})', { count: component.stories.length })}
-                      </button>
+                  {storyGroups.filter((group) => group.stories.length > 0).map((group, index) => (
+                    <div key={group.label}>
+                      <label className="inspector-scenarios-label" htmlFor={`scenario-select-${index}`}>
+                        {t(group.label)}
+                      </label>
+                      <select
+                        id={`scenario-select-${index}`}
+                        className="knob-select"
+                        value={group.stories.some((story) => story.id === storyId) || (index === 0 && storyId === ALL_STORIES_ID) ? storyId : ''}
+                        onChange={(event) => onSelectStory(event.target.value)}
+                      >
+                        <option value="" disabled>{t('Select a variation or example')}</option>
+                        {group.stories.map((story) => {
+                          const diff = componentDiff?.stories?.[story.id];
+                          const variant = diff?.variants?.[stageTheme];
+                          const percent = variant?.contentDiffPercent ?? diff?.contentDiffPercent ?? variant?.diffPercent ?? diff?.diffPercent ?? 0;
+                          const showDiff = view === 'compare' && comparisonAvailable && (variant?.status ?? diff?.status) === 'changed' && percent > 0;
+                          const name = story.kind === 'playground' ? t('Customize') : story.name;
+                          return <option key={story.id} value={story.id}>{name}{showDiff ? ` · ${formatDiffBadge(percent)}` : ''}</option>;
+                        })}
+                        {index === 0 && component.stories.length > 1 && (
+                          <option value={ALL_STORIES_ID}>{t('All ({count})', { count: component.stories.length })}</option>
+                        )}
+                      </select>
                     </div>
-                  )}
+                  ))}
                 </>
               )}
             </div>

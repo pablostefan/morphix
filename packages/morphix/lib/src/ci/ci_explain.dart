@@ -90,12 +90,13 @@ class FileDiff {
     String patch, {
     String change = FileChangeKinds.modified,
     String? oldPath,
-  }) => FileDiff(
-    path: path,
-    oldPath: oldPath,
-    change: change,
-    hunks: _parseHunks(const LineSplitter().convert(patch), 0).hunks,
-  );
+  }) =>
+      FileDiff(
+        path: path,
+        oldPath: oldPath,
+        change: change,
+        hunks: _parseHunks(const LineSplitter().convert(patch), 0).hunks,
+      );
 
   final String path;
   final String? oldPath;
@@ -322,14 +323,14 @@ class CodeLiteral {
   final String after;
 
   Map<String, Object?> toJson() => {
-    'file': file,
-    if (line != null) 'line': line,
-    if (baseLine != null) 'baseLine': baseLine,
-    'kind': kind,
-    if (name != null) 'name': name,
-    'before': before,
-    'after': after,
-  };
+        'file': file,
+        if (line != null) 'line': line,
+        if (baseLine != null) 'baseLine': baseLine,
+        'kind': kind,
+        if (name != null) 'name': name,
+        'before': before,
+        'after': after,
+      };
 }
 
 /// What the diff of one file says.
@@ -357,12 +358,12 @@ class FileExplanation {
   final bool binary;
 
   Map<String, Object?> toJson() => {
-    'path': path,
-    'change': change,
-    'cosmetic': cosmetic,
-    if (otherChanges) 'otherChanges': true,
-    if (binary) 'binary': true,
-  };
+        'path': path,
+        'change': change,
+        'cosmetic': cosmetic,
+        if (otherChanges) 'otherChanges': true,
+        if (binary) 'binary': true,
+      };
 }
 
 /// Literals kept per file (the rest is summarized as [FileExplanation.otherChanges]).
@@ -584,8 +585,7 @@ class _Tokenizer {
       }
       // Strings, including r'' and the closing quote; a string not closed on
       // this line runs to its end.
-      final raw =
-          (c == 'r' || c == 'R') &&
+      final raw = (c == 'r' || c == 'R') &&
           i + 1 < text.length &&
           (text[i + 1] == "'" || text[i + 1] == '"');
       if (c == "'" || c == '"' || raw) {
@@ -606,8 +606,7 @@ class _Tokenizer {
       }
       // A unary minus belongs to its number (`-0.5 → 0.5` is a value, not a
       // lone operator); after an operand it stays a binary operator.
-      final unary =
-          c == '-' &&
+      final unary = c == '-' &&
           i + 1 < text.length &&
           _digit.hasMatch(text[i + 1]) &&
           _unaryAfter(out.isEmpty ? null : out.last);
@@ -644,15 +643,16 @@ class _Tokenizer {
 /// `const`/`new` and trailing commas, the ones added or removed by
 /// `dart format` (before a closing bracket or at the end of the block).
 List<_Tok> _withoutFormatNoise(List<_Tok> toks) => [
-  for (var i = 0; i < toks.length; i++)
-    if (!(toks[i].type == 'i' &&
-            (toks[i].text == 'const' || toks[i].text == 'new')) &&
-        !(toks[i].type == 'p' &&
-            toks[i].text == ',' &&
-            (i + 1 == toks.length ||
-                (toks[i + 1].type == 'p' && ')]}'.contains(toks[i + 1].text)))))
-      toks[i],
-];
+      for (var i = 0; i < toks.length; i++)
+        if (!(toks[i].type == 'i' &&
+                (toks[i].text == 'const' || toks[i].text == 'new')) &&
+            !(toks[i].type == 'p' &&
+                toks[i].text == ',' &&
+                (i + 1 == toks.length ||
+                    (toks[i + 1].type == 'p' &&
+                        ')]}'.contains(toks[i + 1].text)))))
+          toks[i],
+    ];
 
 bool _sameTexts(List<_Tok> a, List<_Tok> b) {
   if (a.length != b.length) return false;
@@ -825,8 +825,8 @@ List<CodeLiteral> _literalsOf(String file, List<_Tok> a, List<_Tok> b) {
 /// `library` statement: its first token follows the previous `;`, `{` or `}`.
 bool _inDirective(List<_Tok> toks, int index) {
   var k = index;
-  while (k > 0 &&
-      !(toks[k - 1].type == 'p' && ';{}'.contains(toks[k - 1].text))) {
+  while (
+      k > 0 && !(toks[k - 1].type == 'p' && ';{}'.contains(toks[k - 1].text))) {
     k--;
   }
   return k < toks.length && _directives.contains(toks[k].text);
@@ -869,8 +869,7 @@ List<List<_Tok>> _splitTopLevel(List<_Tok> toks) {
 }
 
 /// `name: value` → `name`.
-String? _propName(List<_Tok> part) =>
-    part.length >= 2 &&
+String? _propName(List<_Tok> part) => part.length >= 2 &&
         part[0].isIdent &&
         !part[0].text.contains('.') &&
         part[1].text == ':'
@@ -909,8 +908,7 @@ void _expandToValueCall(_Region r, List<_Tok> a, List<_Tok> b) {
   final bc = _enclosingCall(b, r.bStart, r.bEnd);
   if (ac == null || bc == null) return;
   // A lone token reference (`DsRadius.md`) reads better alone.
-  final singleToken =
-      r.aEnd - r.aStart == 1 &&
+  final singleToken = r.aEnd - r.aStart == 1 &&
       r.bEnd - r.bStart == 1 &&
       a[r.aStart].isIdent &&
       b[r.bStart].isIdent &&
@@ -1066,9 +1064,8 @@ String _render(List<_Tok> toks) {
     if (isP(t, ',') && next != null && isP(next, ')]}')) continue;
     if (prev != null) {
       final newLine = t.line != prev.line;
-      final space = newLine
-          ? !isP(prev, '([{') && !isP(t, ')]},.;')
-          : t.spaceBefore;
+      final space =
+          newLine ? !isP(prev, '([{') && !isP(t, ')]},.;') : t.spaceBefore;
       if (space) out.write(' ');
     }
     out.write(t.text);
@@ -1131,11 +1128,11 @@ class StoryFact {
   final List<String> themes;
 
   Map<String, Object?> toJson() => {
-    'id': id,
-    'name': name,
-    'percent': percent,
-    'themes': themes,
-  };
+        'id': id,
+        'name': name,
+        'percent': percent,
+        'themes': themes,
+      };
 }
 
 /// Deterministic explanation of one component.
@@ -1221,9 +1218,8 @@ class ComponentExplanation {
         return 'Code diff not available';
     }
     final all = literals;
-    final prefix = outcome == ExplainOutcomes.codeOnly
-        ? 'No visual change; code: '
-        : '';
+    final prefix =
+        outcome == ExplainOutcomes.codeOnly ? 'No visual change; code: ' : '';
     if (all.isEmpty) {
       final changed = [
         for (final f in files)
@@ -1245,60 +1241,61 @@ class ComponentExplanation {
   /// The `explain` sub-object of `morphix-review.json`. `reasons` holds
   /// only the signal codes; the full reasons are in `explain.json`.
   Map<String, Object?> toReviewJson() => {
-    'verdict': verdict,
-    'confidence': confidence,
-    'headline': headline,
-    if (triage != null) 'reasons': [for (final r in triage!.reasons) r.code],
-  };
+        'verdict': verdict,
+        'confidence': confidence,
+        'headline': headline,
+        if (triage != null)
+          'reasons': [for (final r in triage!.reasons) r.code],
+      };
 
   /// The component entry of `explain.json`.
   Map<String, Object?> toJson() => {
-    ...toReviewJson(),
-    'causes': [
-      for (final l in literals)
-        {
-          'file': l.file,
-          // Head line; a value that was only removed cites its Base line
-          // (the "LEFT" side of a review comment), never as `line`.
-          if (l.line != null) 'line': l.line,
-          if (l.line == null && l.baseLine != null) 'baseLine': l.baseLine,
-          'before': l.before,
-          'after': l.after,
+        ...toReviewJson(),
+        'causes': [
+          for (final l in literals)
+            {
+              'file': l.file,
+              // Head line; a value that was only removed cites its Base line
+              // (the "LEFT" side of a review comment), never as `line`.
+              if (l.line != null) 'line': l.line,
+              if (l.line == null && l.baseLine != null) 'baseLine': l.baseLine,
+              'before': l.before,
+              'after': l.after,
+            },
+        ],
+        'affects': [for (final s in stories) s.id],
+        'note': '',
+        if (triage != null)
+          'reasons': [for (final r in triage!.reasons) r.toJson()],
+        'deterministic': {
+          'outcome': outcome,
+          'evidence': evidence,
+          'partial': partial,
+          if (change != null) 'change': change,
+          if (visualStatus != null)
+            'visual': {
+              'status': visualStatus,
+              if (maxPercent != null) 'maxContentDiffPercent': maxPercent,
+            },
+          'stories': [for (final s in stories) s.toJson()],
+          'path': path,
+          'files': [for (final f in files) f.toJson()],
+          'literals': [for (final l in literals) l.toJson()],
         },
-    ],
-    'affects': [for (final s in stories) s.id],
-    'note': '',
-    if (triage != null)
-      'reasons': [for (final r in triage!.reasons) r.toJson()],
-    'deterministic': {
-      'outcome': outcome,
-      'evidence': evidence,
-      'partial': partial,
-      if (change != null) 'change': change,
-      if (visualStatus != null)
-        'visual': {
-          'status': visualStatus,
-          if (maxPercent != null) 'maxContentDiffPercent': maxPercent,
-        },
-      'stories': [for (final s in stories) s.toJson()],
-      'path': path,
-      'files': [for (final f in files) f.toJson()],
-      'literals': [for (final l in literals) l.toJson()],
-    },
-  };
+      };
 }
 
 String _base(String path) => path.split('/').last;
 
 String _plainLiteral(CodeLiteral l) => switch (l.kind) {
-  LiteralKinds.propAdded =>
-    '${l.name} added${l.after.isEmpty ? '' : ': ${l.after}'}',
-  LiteralKinds.propRemoved =>
-    '${l.name} removed${l.before.isEmpty ? '' : ' (was ${l.before})'}',
-  _ when l.before.isEmpty => 'added ${l.after}',
-  _ when l.after.isEmpty => 'removed ${l.before}',
-  _ => '${l.name == null ? '' : '${l.name} '}${l.before} → ${l.after}',
-};
+      LiteralKinds.propAdded =>
+        '${l.name} added${l.after.isEmpty ? '' : ': ${l.after}'}',
+      LiteralKinds.propRemoved =>
+        '${l.name} removed${l.before.isEmpty ? '' : ' (was ${l.before})'}',
+      _ when l.before.isEmpty => 'added ${l.after}',
+      _ when l.after.isEmpty => 'removed ${l.before}',
+      _ => '${l.name == null ? '' : '${l.name} '}${l.before} → ${l.after}',
+    };
 
 /// Result of the explain step: one entry per explained component.
 class ExplainResult {
@@ -1328,13 +1325,13 @@ class ExplainResult {
 
   /// Same result with the AI narration merged in.
   ExplainResult withAi(AiExplainResult? ai) => ExplainResult(
-    sha: sha,
-    baseSha: baseSha,
-    evidence: evidence,
-    components: components,
-    tokenCheck: tokenCheck,
-    ai: ai,
-  );
+        sha: sha,
+        baseSha: baseSha,
+        evidence: evidence,
+        components: components,
+        tokenCheck: tokenCheck,
+        ai: ai,
+      );
 
   bool get narrated => ai?.hasNarrations ?? false;
 
@@ -1345,19 +1342,19 @@ class ExplainResult {
 
   /// `axes.explain` of `morphix-review.json`.
   ReviewAxis reviewAxis() => ReviewAxis(
-    enabled: true,
-    data: {'mode': _mode, 'components': components.length},
-  );
+        enabled: true,
+        data: {'mode': _mode, 'components': components.length},
+      );
 
   /// `components.<id>.explain` of `morphix-review.json`. The verdict and the
   /// confidence stay deterministic; a narration only replaces the headline.
   Map<String, Map<String, Object?>> reviewComponents() => {
-    for (final c in components)
-      c.id: {
-        ...c.toReviewJson(),
-        if (narrationOf(c.id) case final n?) 'headline': n.headline,
-      },
-  };
+        for (final c in components)
+          c.id: {
+            ...c.toReviewJson(),
+            if (narrationOf(c.id) case final n?) 'headline': n.headline,
+          },
+      };
 
   /// Contents of `morphix-explain/explain.json`.
   Map<String, Object?> toJson() {
@@ -1419,13 +1416,13 @@ class TokenCheckResult {
   final List<TokenFinding> findings;
 
   Map<String, Object?> toJson() => {
-    'tokens': table.tokens.length,
-    'owners': {
-      for (final c in TokenCategories.all)
-        if (table.ownersOf(c).isNotEmpty) c: table.ownersOf(c),
-    },
-    'findings': [for (final f in findings) f.toJson()],
-  };
+        'tokens': table.tokens.length,
+        'owners': {
+          for (final c in TokenCategories.all)
+            if (table.ownersOf(c).isNotEmpty) c: table.ownersOf(c),
+        },
+        'findings': [for (final f in findings) f.toJson()],
+      };
 }
 
 /// Builds the deterministic explanation of the PR.
@@ -1553,9 +1550,8 @@ ExplainResult explainChanges({
         id: id,
         title: '${comp['title'] ?? id}',
         outcome: outcome,
-        evidence: impact != null
-            ? EvidenceSources.graph
-            : EvidenceSources.imports,
+        evidence:
+            impact != null ? EvidenceSources.graph : EvidenceSources.imports,
         partial: impact == null,
         change: change,
         visualStatus: status,
@@ -1643,10 +1639,10 @@ String _norm(String p) =>
     p.replaceAll(r'\', '/').replaceFirst(RegExp(r'^\./'), '').trim();
 
 Set<String> _componentFiles(Map<Object?, Object?> comp) => {
-  for (final key in ['sourcePaths', 'previewFiles'])
-    if (comp[key] case final List list)
-      for (final p in list) _norm('$p'),
-};
+      for (final key in ['sourcePaths', 'previewFiles'])
+        if (comp[key] case final List list)
+          for (final p in list) _norm('$p'),
+    };
 
 /// Files of the changed symbols that reach component [id] in the graph:
 /// its own changed symbols, the ones in `via`, and the feeders of the
@@ -1719,17 +1715,16 @@ List<String> _resolveUri(String from, String uri, Set<String> changed) {
     final local = from.contains('/lib/')
         ? '${from.substring(0, from.indexOf('/lib/'))}/$rest'
         : from.startsWith('lib/')
-        ? rest
-        : null;
+            ? rest
+            : null;
     return {
       for (final c in changed)
         if (c == rest || c.endsWith('/$rest')) c,
       if (local != null) local,
     }.toList();
   }
-  final dir = from.contains('/')
-      ? from.substring(0, from.lastIndexOf('/'))
-      : '';
+  final dir =
+      from.contains('/') ? from.substring(0, from.lastIndexOf('/')) : '';
   final parts = <String>[if (dir.isNotEmpty) ...dir.split('/')];
   for (final seg in uri.split('/')) {
     if (seg == '..') {
@@ -1788,25 +1783,23 @@ CommentDetails? buildExplainDetails(ExplainResult? result) {
   final comps = result.components;
   final quiet = comps.every((c) => c.outcome == ExplainOutcomes.noVisualChange);
   final n = comps.length;
-  final toReview = comps
-      .where((c) => c.verdict == TriageVerdicts.review)
-      .length;
+  final toReview =
+      comps.where((c) => c.verdict == TriageVerdicts.review).length;
   final notes = result.tokenCheck?.findings ?? const <TokenFinding>[];
   final extra = [
-    if (toReview > 0) '$toReview to review',
-    if (notes.isNotEmpty)
-      '${notes.length} token note${notes.length == 1 ? '' : 's'}',
+    if (toReview > 0) '$toReview para revisar',
+    if (notes.isNotEmpty) '${notes.length} observação(ões) de token',
   ];
   final tail = extra.isEmpty ? '' : ', ${extra.join(', ')}';
   final summary = quiet
-      ? 'What changed in the code (no visual change$tail)'
-      : 'What changed in the code ($n component${n == 1 ? '' : 's'}$tail)';
+      ? 'O que mudou no código (sem alteração visual$tail)'
+      : 'O que mudou no código ($n componente${n == 1 ? '' : 's'}$tail)';
   final entries = [for (final c in comps) _entry(c, result.narrationOf(c.id))];
   final tokens = notes.isEmpty ? null : _tokenSection(notes);
   final partialNote = comps.any((c) => c.partial)
-      ? '_Partial evidence: without the impact graph only the files each '
-            'component imports directly were read. Enable `graph` for the '
-            'full path._'
+      ? '_Evidências parciais: sem o grafo de impacto, foram lidos apenas os '
+          'arquivos importados diretamente por cada componente. Ative `graph` '
+          'para ver o caminho completo._'
       : null;
   final aiNote = _aiFooter(result.ai);
   final partial = partialNote == null && aiNote == null
@@ -1827,15 +1820,13 @@ CommentDetails? buildExplainDetails(ExplainResult? result) {
 String? _aiFooter(AiExplainResult? ai) {
   if (ai == null) return null;
   final parts = [
-    '_AI reading by ${ai.provider} `${ai.model.replaceAll('`', "'")}`: '
-        'a suggestion written from the facts above; it never approves or '
-        'blocks. ${ai.inputTokens} input / ${ai.outputTokens} output '
-        'tokens${ai.cached ? ' (cached)' : ''}._',
+    '_Análise de IA por ${ai.provider} `${ai.model.replaceAll('`', "'")}`: '
+        'sugestão baseada nos fatos acima; nunca aprova nem bloqueia. '
+        '${ai.inputTokens} tokens de entrada / ${ai.outputTokens} de saída'
+        '${ai.cached ? ' (em cache)' : ''}._',
     if (ai.discarded.isNotEmpty)
-      '_${ai.discarded.length} AI reading'
-          '${ai.discarded.length == 1 ? ' was' : 's were'} discarded '
-          '(${MorphixCiCode.aiOutputInvalid.code}): the deterministic text is '
-          'shown._',
+      '_${ai.discarded.length} análise(s) de IA descartada(s) '
+          '(${MorphixCiCode.aiOutputInvalid.code}); o texto determinístico é exibido._',
   ];
   return parts.join(' ');
 }
@@ -1850,9 +1841,9 @@ String buildAiSummary(ExplainResult? result) {
   ];
   final (c, n) = narrated.first;
   final more = narrated.length > 1
-      ? ' (+${narrated.length - 1} more under "What changed in the code")'
+      ? ' (+${narrated.length - 1} em "O que mudou no código")'
       : '';
-  return '**AI reading** (suggestion, never approves or blocks): '
+  return '**Análise de IA** (sugestão, nunca aprova nem bloqueia): '
       '**${mdAiText(c.title)}**: ${mdAiText(n.headline)}$more';
 }
 
@@ -1877,45 +1868,46 @@ String _entry(ComponentExplanation c, [AiNarration? narration]) {
   if (c.visualStatus == null &&
       c.outcome != ExplainOutcomes.added &&
       c.outcome != ExplainOutcomes.removed) {
-    facts.add('no visual comparison');
+    facts.add('sem comparação visual');
   } else if (c.visualStatus == 'changed') {
     final stories = [
       for (final s in c.stories.take(_maxCommentStories))
         '${s.name}${s.themes.isEmpty ? '' : ' (${s.themes.join(', ')})'}',
     ];
     final more = c.stories.length > _maxCommentStories
-        ? ', +${c.stories.length - _maxCommentStories} more'
+        ? ', +${c.stories.length - _maxCommentStories} variações'
         : '';
     facts.add(
-      '${c.maxPercent == null ? 'changed' : _pctText(c.maxPercent!)}'
-      '${stories.isEmpty ? '' : ' in ${stories.join(', ')}$more'}',
+      '${c.maxPercent == null ? 'alterado' : _pctText(c.maxPercent!)}'
+      '${stories.isEmpty ? '' : ' em ${stories.join(', ')}$more'}',
     );
   }
   switch (c.outcome) {
     case ExplainOutcomes.added:
-      facts.add('new component');
+      facts.add('novo componente');
     case ExplainOutcomes.removed:
-      facts.add('component removed');
+      facts.add('componente removido');
     case ExplainOutcomes.noVisualChange:
       final names = [for (final f in c.files) '`${_base(f.path)}`'];
       facts.add(
         names.isEmpty
-            ? 'no visual change'
-            : 'no visual change, only comments or formatting changed in '
-                  '${names.join(', ')}',
+            ? 'sem alteração visual'
+            : 'sem alteração visual; apenas comentários ou formatação mudaram em '
+                '${names.join(', ')}',
       );
     case ExplainOutcomes.codeOnly:
-      facts.add('no pixel changed in the captured stories');
+      facts.add('nenhum pixel mudou nas variações capturadas');
     case ExplainOutcomes.noCause:
       facts.add(
         c.files.isEmpty
-            ? 'no cause found in the code (fonts, assets, an external '
-                  'package or a file outside the evidence)'
-            : 'no cause found in the code: the files below only changed '
-                  'comments or formatting',
+            ? 'nenhuma causa encontrada no código (fontes, recursos, pacote '
+                'externo ou arquivo fora das evidências)'
+            : 'nenhuma causa encontrada no código: os arquivos abaixo tiveram '
+                'apenas mudanças em comentários ou formatação',
       );
     case ExplainOutcomes.noDiff:
-      facts.add('the code diff is not available (Base commit unknown)');
+      facts.add(
+          'o diff do código não está disponível (commit Base desconhecido)');
   }
   head.write(': ${facts.join('; ')}');
 
@@ -1924,12 +1916,13 @@ String _entry(ComponentExplanation c, [AiNarration? narration]) {
   if (triage != null) lines.add(triage);
   if (narration != null) {
     lines.add(
-      '- AI reading: ${mdAiText(narration.headline)}'
+      '- Análise de IA: ${mdAiText(narration.headline)}'
       '${narration.note.isEmpty ? '' : '. ${mdAiText(narration.note)}'}',
     );
   }
   if (c.path.isNotEmpty) {
-    lines.add('- Changed via ${c.path.map((v) => '`$v`').join(' → ')}');
+    lines.add(
+        '- Caminho da alteração: ${c.path.map((v) => '`$v`').join(' → ')}');
   }
   final literals = c.literals;
   for (final l in literals.take(_maxCommentLiterals)) {
@@ -1938,7 +1931,7 @@ String _entry(ComponentExplanation c, [AiNarration? narration]) {
   }
   if (literals.length > _maxCommentLiterals) {
     lines.add(
-      '- +${literals.length - _maxCommentLiterals} more values in '
+      '- +${literals.length - _maxCommentLiterals} valores adicionais em '
       '`$explainDirName/$explainFileName`',
     );
   }
@@ -1946,11 +1939,12 @@ String _entry(ComponentExplanation c, [AiNarration? narration]) {
     for (final f in c.files) {
       if (f.cosmetic || (f.literals.isNotEmpty && !f.otherChanges)) continue;
       final what = switch (f.change) {
-        FileChangeKinds.added => 'new file',
-        FileChangeKinds.removed => 'file removed',
-        _ when f.binary => 'binary file changed',
-        _ when f.literals.isEmpty => 'code changed, no literal value to show',
-        _ => 'more code changed',
+        FileChangeKinds.added => 'novo arquivo',
+        FileChangeKinds.removed => 'arquivo removido',
+        _ when f.binary => 'arquivo binário alterado',
+        _ when f.literals.isEmpty =>
+          'código alterado, sem valor literal para exibir',
+        _ => 'mais código alterado',
       };
       lines.add('- `${f.path}`: $what');
     }
@@ -1966,9 +1960,9 @@ String? _triageLine(ComponentExplanation c) {
   final shown = t.shown;
   if (shown.isEmpty) return null;
   final label = switch (t.verdict) {
-    TriageVerdicts.review => '**review**',
-    TriageVerdicts.intentional => 'likely intentional',
-    _ => 'unknown',
+    TriageVerdicts.review => '**revisar**',
+    TriageVerdicts.intentional => 'provavelmente intencional',
+    _ => 'desconhecido',
   };
   // The reasons that decided the verdict first, then context.
   final ordered = [
@@ -1977,7 +1971,7 @@ String? _triageLine(ComponentExplanation c) {
     for (final r in shown)
       if (r.effect != t.verdict) r,
   ];
-  return '- Triage: $label: ${ordered.take(2).map((r) => r.text).join('; ')}';
+  return '- Triagem: $label: ${ordered.take(2).map((r) => r.text).join('; ')}';
 }
 
 /// Token notes shown in the comment; the rest is in `explain.json`.
@@ -1985,11 +1979,11 @@ const _maxCommentTokenNotes = 8;
 
 String _tokenSection(List<TokenFinding> notes) {
   final lines = [
-    '**Token check** (notes only, never blocks)',
+    '**Verificação de tokens** (apenas observações, nunca bloqueia)',
     for (final f in notes.take(_maxCommentTokenNotes))
       '- `${f.file}:${f.line}` ${f.message}',
     if (notes.length > _maxCommentTokenNotes)
-      '- +${notes.length - _maxCommentTokenNotes} more in '
+      '- +${notes.length - _maxCommentTokenNotes} observações adicionais em '
           '`$explainDirName/$explainFileName`',
   ];
   return lines.join('\n');
@@ -2001,11 +1995,11 @@ String _mdLiteral(CodeLiteral l) {
   final name = l.name == null ? '' : '${l.name}: ';
   return switch (l.kind) {
     LiteralKinds.propAdded =>
-      '`${l.name}` added${l.after.isEmpty ? '' : ' (${_md(l.after)})'}',
+      '`${l.name}` adicionado${l.after.isEmpty ? '' : ' (${_md(l.after)})'}',
     LiteralKinds.propRemoved =>
-      '`${l.name}` removed${l.before.isEmpty ? '' : ' (was ${_md(l.before)})'}',
-    _ when l.before.isEmpty => '${name}added ${_md(l.after)}',
-    _ when l.after.isEmpty => '${name}removed ${_md(l.before)}',
+      '`${l.name}` removido${l.before.isEmpty ? '' : ' (antes: ${_md(l.before)})'}',
+    _ when l.before.isEmpty => '${name}adicionado ${_md(l.after)}',
+    _ when l.after.isEmpty => '${name}removido ${_md(l.before)}',
     _ => '$name${_md(l.before)} → ${_md(l.after)}',
   };
 }
@@ -2023,13 +2017,13 @@ String _renderExplain(
   String? tokens,
 ]) {
   String compose(int n, String? tokens) => [
-    ...entries.take(n),
-    if (n < entries.length)
-      '…and ${entries.length - n} more, see '
-          '`$explainDirName/$explainFileName` in the preview.',
-    if (tokens != null) tokens,
-    if (partial != null) partial,
-  ].join('\n\n');
+        ...entries.take(n),
+        if (n < entries.length)
+          '…e mais ${entries.length - n}; veja '
+              '`$explainDirName/$explainFileName` na prévia.',
+        if (tokens != null) tokens,
+        if (partial != null) partial,
+      ].join('\n\n');
   // Components first: the token notes are dropped before any entry.
   for (var n = entries.length; n > 0; n--) {
     if (tokens != null) {
@@ -2045,7 +2039,8 @@ String _renderExplain(
 /// Writes `<dir>/morphix-explain/explain.json` and returns the file.
 File writeExplain(String dir, ExplainResult result) {
   final folder = Directory('$dir/$explainDirName')..createSync(recursive: true);
-  return File('${folder.path}/$explainFileName')..writeAsStringSync(
-    const JsonEncoder.withIndent('  ').convert(result.toJson()),
-  );
+  return File('${folder.path}/$explainFileName')
+    ..writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert(result.toJson()),
+    );
 }

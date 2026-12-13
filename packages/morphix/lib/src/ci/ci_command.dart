@@ -857,9 +857,10 @@ class CiRunner {
         notes.add('${e.message} ${e.code.fix}');
       }
     }
-    final baseComps = hasBase
-        ? readManifestComponents('${baseDir.path}/morphix_manifest.json')
-        : const <Map<String, Object?>>[];
+    final baseManifestComponents = hasBase
+        ? readManifestComponentsIfValid('${baseDir.path}/morphix_manifest.json')
+        : null;
+    final baseComps = baseManifestComponents ?? const <Map<String, Object?>>[];
     if (ctx.baseSha.isEmpty && hasBase) {
       ctx = ctx.copyWith(baseSha: _manifestSha(baseDir));
     }
@@ -870,6 +871,7 @@ class CiRunner {
       head: headComps,
       base: baseComps,
       changedFiles: files,
+      baseAvailable: baseManifestComponents != null,
     );
 
     // Impact graph. Runs before the visual diff, never stops it.

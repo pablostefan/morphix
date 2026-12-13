@@ -46,12 +46,12 @@ CommentDetails? buildImpactDetails(
   final affected = affectedIds.length;
   final parts = [
     impact.hasGlobal
-        ? '${_plural(affected, 'component')} affected, global change'
-        : _plural(affected, 'dependent'),
+        ? '${_plural(affected, 'componente')} ${affected == 1 ? 'afetado' : 'afetados'}, alteração global'
+        : _plural(affected, 'dependente'),
     if (cross != null) ...[
       '${affectedIds.where((id) => cross.visual[id] == ImpactVisuals.changed).length} '
-          'with pixel changes',
-      if (unexpected.isNotEmpty) '${unexpected.length} without a graph edge',
+          'com alteração nos pixels',
+      if (unexpected.isNotEmpty) '${unexpected.length} sem relação no grafo',
     ],
   ];
   final globals = [
@@ -68,10 +68,13 @@ CommentDetails? buildImpactDetails(
         for (final e in dependents)
           if (!e.value.uncertain) line(e),
       ]),
-      _Group(_uncertainSummary, [
-        for (final e in dependents)
-          if (e.value.uncertain) line(e),
-      ], folded: true),
+      _Group(
+          _uncertainSummary,
+          [
+            for (final e in dependents)
+              if (e.value.uncertain) line(e),
+          ],
+          folded: true),
     ];
   } else {
     String visualOf(String id) => cross.visual[id] ?? ImpactVisuals.unverified;
@@ -83,17 +86,17 @@ CommentDetails? buildImpactDetails(
         ];
     groups = [
       _Group.counted(
-        'Visually affected',
+        'Afetados visualmente',
         pick((e) => visualOf(e.key) == ImpactVisuals.changed),
       ),
       _Group.counted(
-        'No visual change',
+        'Sem alteração visual',
         pick(
           (e) => !e.value.uncertain && visualOf(e.key) == ImpactVisuals.same,
         ),
       ),
       _Group.counted(
-        'Not compared',
+        'Não comparados',
         pick(
           (e) =>
               !e.value.uncertain &&
@@ -114,18 +117,18 @@ CommentDetails? buildImpactDetails(
     if (unexpected.isNotEmpty) _unexpectedLine(unexpected, titles),
     ...globals,
   ];
-  final diagram = mermaid
-      ? buildImpactMermaid(impact, cross: cross, titles: titles)
-      : null;
+  final diagram =
+      mermaid ? buildImpactMermaid(impact, cross: cross, titles: titles) : null;
   return CommentDetails(
     block: CommentBlock.impact,
-    summary: 'Impact (${parts.join(', ')})',
+    summary: 'Impacto (${parts.join(', ')})',
     items: affected + unexpected.length,
     render: (budget) => _renderImpact(lead, changed, groups, diagram, budget),
   );
 }
 
-const _uncertainSummary = 'Possibly affected (widget picked at runtime)';
+const _uncertainSummary =
+    'Possivelmente afetados (widget selecionado em tempo de execução)';
 
 /// A list of the Impact block: plain (no heading), with a bold heading and
 /// its count, or folded in a nested `<details>`.
@@ -133,8 +136,8 @@ class _Group {
   const _Group(this.heading, this.lines, {this.folded = false});
 
   _Group.counted(String title, this.lines)
-    : heading = '**$title (${lines.length}):**',
-      folded = false;
+      : heading = '**$title (${lines.length}):**',
+        folded = false;
 
   final String? heading;
   final List<String> lines;
@@ -152,10 +155,10 @@ class _Group {
 
 String _unexpectedLine(List<String> ids, Map<String, String> titles) {
   final names = [for (final id in ids) '**${titles[id] ?? id}** (`$id`)'];
-  return '**Pixels changed without a graph edge:** '
-      '${_joinCapped(names, _maxChangedNames)}. Nothing this PR changed '
-      'reaches ${ids.length == 1 ? 'it' : 'them'} in the graph: possible '
-      'regression (font, asset, external package or rendering).';
+  return '**Pixels alterados sem relação no grafo:** '
+      '${_joinCapped(names, _maxChangedNames)}. Nenhuma alteração desta PR '
+      'alcança ${ids.length == 1 ? 'este componente' : 'estes componentes'} '
+      'no grafo: possível regressão (fonte, recurso, pacote externo ou renderização).';
 }
 
 int _byDepthThenId(
@@ -174,7 +177,7 @@ const _maxGlobalComponents = 6;
 /// The first [max] of [items] joined, then ", and K more".
 String _joinCapped(List<String> items, int max) {
   final more = items.length - max;
-  return '${items.take(max).join(', ')}${more > 0 ? ', and $more more' : ''}';
+  return '${items.take(max).join(', ')}${more > 0 ? ', e mais $more' : ''}';
 }
 
 String _globalLine(
@@ -183,36 +186,39 @@ String _globalLine(
   ImpactCross? cross,
 ) {
   final components = g.components.isEmpty
-      ? 'no components'
+      ? 'nenhum componente'
       : _joinCapped([
           for (final id in g.components) titles[id] ?? id,
         ], _maxGlobalComponents);
   final pixels = cross == null
       ? ''
       : '; ${g.components.where((id) => cross.visual[id] == ImpactVisuals.changed).length} '
-            'with pixel changes';
-  final affecting = 'affecting $components$pixels.';
+          'com alteração nos pixels';
+  final affecting = 'afetando $components$pixels.';
   if (g.reason == 'dependent' && g.path.length > 1) {
-    return '**Global change:** `${g.name}` reaches `${g.path.last}` '
+    return '**Alteração global:** `${g.name}` alcança `${g.path.last}` '
         '(${g.path.join(' ← ')}), $affecting';
   }
   final fedBy = g.feeders.isEmpty
       ? ''
-      : ' (fed by ${_joinCapped([for (final f in g.feeders) '`$f`'], _maxChangedNames)})';
-  return '**Global change:** `${g.name}` changed$fedBy, $affecting';
+      : ' (alimentado por ${_joinCapped([
+              for (final f in g.feeders) '`$f`'
+            ], _maxChangedNames)})';
+  return '**Alteração global:** `${g.name}` foi alterado$fedBy, $affecting';
 }
 
 String _changedLine(List<ImpactChangedSymbol> changed) =>
-    'Changed: ${_joinCapped([for (final c in changed) '`${c.name}`'], _maxChangedNames)}';
+    'Alterado: ${_joinCapped([
+          for (final c in changed) '`${c.name}`'
+        ], _maxChangedNames)}';
 
 String _componentLine(String id, ImpactComponent c, String? title) {
-  final via = c.via.isEmpty ? '' : ' via ${c.via.join(', ')}';
+  final via = c.via.isEmpty ? '' : ' por ${c.via.join(', ')}';
   final path = c.path.isEmpty ? '' : ': ${c.path.join(' → ')}';
   return '- **${title ?? id}** (`$id`)$via$path';
 }
 
-String _impactTail(int hidden) =>
-    '…and $hidden more, see them in Morphix Studio.';
+String _impactTail(int hidden) => '…e mais $hidden; veja no Morphix Studio.';
 
 /// Entries are the [lead] lines (change without an edge, globals), then the
 /// lines of each group in order; the "Changed:" paragraph always follows the
@@ -261,10 +267,10 @@ String _renderImpact(
 /// `graph.comment_mermaid`: `always`, `never`, or `auto` (GitHub and GitLab
 /// render Mermaid in PR comments; Azure DevOps does not).
 bool impactMermaidEnabled(String mode, CiProvider provider) => switch (mode) {
-  'always' => true,
-  'never' => false,
-  _ => provider == CiProvider.github || provider == CiProvider.gitlab,
-};
+      'always' => true,
+      'never' => false,
+      _ => provider == CiProvider.github || provider == CiProvider.gitlab,
+    };
 
 /// Most nodes in the Impact diagram, the "+K more" node included.
 const maxMermaidNodes = 15;
@@ -297,11 +303,11 @@ String? buildImpactMermaid(
   if (dependents.isEmpty && unexpected.isEmpty) return null;
 
   String? visualClass(String id) => switch (cross?.visual[id]) {
-    ImpactVisuals.changed => 'pixels',
-    ImpactVisuals.same => 'same',
-    ImpactVisuals.unverified => 'unverified',
-    _ => null,
-  };
+        ImpactVisuals.changed => 'pixels',
+        ImpactVisuals.same => 'same',
+        ImpactVisuals.unverified => 'unverified',
+        _ => null,
+      };
   String key(String via) => comps.containsKey(via) ? 'c:$via' : 's:$via';
   final nodes = <String, _MermaidNode>{};
   void add(String k, String label, List<String> classes) =>
@@ -319,12 +325,13 @@ String? buildImpactMermaid(
   }
   final causes = {
     for (final d in dependents) ...d.value.via,
-  }.where((v) => !comps.containsKey(v)).toList()..sort();
+  }.where((v) => !comps.containsKey(v)).toList()
+    ..sort();
   for (final name in causes) {
     add('s:$name', titles[name] ?? name, ['source']);
   }
   for (final id in unexpected) {
-    add('c:$id', '${titles[id] ?? id} (no edge)', ['unexpected']);
+    add('c:$id', '${titles[id] ?? id} (sem relação)', ['unexpected']);
   }
   bool pixels(MapEntry<String, ImpactComponent> e) =>
       cross?.visual[e.key] == ImpactVisuals.changed;
@@ -334,7 +341,7 @@ String? buildImpactMermaid(
   for (final g in impact.globals) {
     add(
       'g:${g.id}',
-      '${g.name} (global, ${_plural(g.components.length, 'component')})',
+      '${g.name} (global, ${_plural(g.components.length, 'componente')})',
       ['source'],
     );
   }
@@ -355,7 +362,7 @@ String? buildImpactMermaid(
   for (final k in keys) {
     lines.add('  ${idOf[k]}["${mermaidLabel(nodes[k]!.label)}"]');
   }
-  if (hidden > 0) lines.add('  more["+$hidden more"]');
+  if (hidden > 0) lines.add('  more["+mais $hidden"]');
   for (final e in dependents) {
     final to = idOf['c:${e.key}'];
     if (to == null) continue;
@@ -381,9 +388,9 @@ String? buildImpactMermaid(
     if (ids != null) lines.add('  class ${ids.join(',')} $c');
   }
   final legend = cross == null
-      ? 'Thick border: changed in this PR.'
-      : 'Thick border: changed in this PR · red: pixels changed · gray: no '
-            'visual change · dashed: not compared.';
+      ? 'Borda grossa: alterado nesta PR.'
+      : 'Borda grossa: alterado nesta PR · vermelho: pixels alterados · cinza: '
+          'sem alteração visual · tracejado: não comparado.';
   return '```mermaid\n${lines.join('\n')}\n```\n\n$legend';
 }
 
@@ -401,8 +408,7 @@ const _mermaidClasses = {
   'same': 'fill:#f6f8fa,stroke:#8c959f,color:#57606a',
   'unverified':
       'fill:#ffffff,stroke:#8c959f,color:#57606a,stroke-dasharray:4 3',
-  'unexpected':
-      'fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-width:3px,'
+  'unexpected': 'fill:#ffebe9,stroke:#cf222e,color:#1f2328,stroke-width:3px,'
       'stroke-dasharray:4 3',
 };
 
@@ -524,13 +530,13 @@ class ImpactGlobal {
   });
 
   factory ImpactGlobal.fromJson(Map<String, Object?> json) => ImpactGlobal(
-    id: '${json['id'] ?? ''}',
-    name: '${json['name'] ?? json['id'] ?? ''}',
-    reason: '${json['reason'] ?? ''}',
-    path: _strings(json['path']),
-    components: _strings(json['components']),
-    feeders: _strings(json['feeders']),
-  );
+        id: '${json['id'] ?? ''}',
+        name: '${json['name'] ?? json['id'] ?? ''}',
+        reason: '${json['reason'] ?? ''}',
+        path: _strings(json['path']),
+        components: _strings(json['components']),
+        feeders: _strings(json['feeders']),
+      );
 
   final String id;
   final String name;
@@ -576,12 +582,12 @@ class ImpactComponent {
 
   /// The `impact` sub-object written to `morphix-review.json`.
   Map<String, Object?> toReviewJson() => {
-    'role': role,
-    'via': via,
-    'path': path,
-    'depth': depth,
-    if (uncertain) 'uncertain': true,
-  };
+        'role': role,
+        'via': via,
+        'path': path,
+        'depth': depth,
+        if (uncertain) 'uncertain': true,
+      };
 }
 
 /// Parsed `impact.json` (output of `morphix_graph impact`).
@@ -644,35 +650,35 @@ class GraphImpact {
   /// names every public widget, not only Morphix components. Lists of
   /// global changes keep only those ids too.
   GraphImpact onlyComponents(Set<String> ids) => GraphImpact(
-    baseAvailable: baseAvailable,
-    maxDepth: maxDepth,
-    changed: changed,
-    dependents: dependents,
-    globals: [
-      for (final g in globals)
-        ImpactGlobal(
-          id: g.id,
-          name: g.name,
-          reason: g.reason,
-          path: g.path,
-          components: [
-            for (final c in g.components)
-              if (ids.contains(c)) c,
-          ],
-          feeders: g.feeders,
-        ),
-    ],
-    components: {
-      for (final e in components.entries)
-        if (ids.contains(e.key)) e.key: e.value,
-    },
-  );
+        baseAvailable: baseAvailable,
+        maxDepth: maxDepth,
+        changed: changed,
+        dependents: dependents,
+        globals: [
+          for (final g in globals)
+            ImpactGlobal(
+              id: g.id,
+              name: g.name,
+              reason: g.reason,
+              path: g.path,
+              components: [
+                for (final c in g.components)
+                  if (ids.contains(c)) c,
+              ],
+              feeders: g.feeders,
+            ),
+        ],
+        components: {
+          for (final e in components.entries)
+            if (ids.contains(e.key)) e.key: e.value,
+        },
+      );
 
   /// Components with role `dependent`.
   Iterable<String> get dependentComponents => [
-    for (final e in components.entries)
-      if (e.value.role == ImpactRoles.dependent) e.key,
-  ];
+        for (final e in components.entries)
+          if (e.value.role == ImpactRoles.dependent) e.key,
+      ];
 
   /// Whether a global node (theme, `graph.globals`) changed or was reached.
   bool get hasGlobal => globals.isNotEmpty;
@@ -681,16 +687,16 @@ class GraphImpact {
 int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
 List<String> _strings(Object? v) => [
-  if (v is List)
-    for (final s in v) '$s',
-];
+      if (v is List)
+        for (final s in v) '$s',
+    ];
 
 Map<String, Object?> _map(Map m) => {
-  for (final e in m.entries) '${e.key}': e.value,
-};
+      for (final e in m.entries) '${e.key}': e.value,
+    };
 
 List<Map<String, Object?>> _maps(Object? v) => [
-  if (v is List)
-    for (final m in v)
-      if (m is Map) _map(m),
-];
+      if (v is List)
+        for (final m in v)
+          if (m is Map) _map(m),
+    ];

@@ -50,9 +50,9 @@ GraphImpact _tokenImpact({List<Map<String, Object?>> globals = const []}) =>
     });
 
 Map<String, Object?> _report(Map<String, Map<String, Object?>> comps) => {
-  'schemaVersion': 1,
-  'components': comps,
-};
+      'schemaVersion': 1,
+      'components': comps,
+    };
 
 void main() {
   group('crossImpact', () {
@@ -288,16 +288,16 @@ void main() {
   group('Impact block', () {
     test('without cross-check and diagram it is the G1 block', () {
       final d = buildImpactDetails(_tokenImpact())!;
-      expect(d.summary, 'Impact (4 dependents)');
+      expect(d.summary, 'Impacto (4 dependentes)');
       expect(
         d.render(60000),
-        'Changed: `DsSpacing`\n\n'
-        '- **ds_button** (`ds_button`) via DsSpacing: DsButton → DsSpacing\n'
-        '- **ds_card** (`ds_card`) via DsSpacing: DsCard → DsSpacing\n'
-        '- **ds_chip** (`ds_chip`) via DsSpacing: DsChip → DsSpacing\n\n'
-        '<details><summary>Possibly affected (widget picked at runtime): 1'
+        'Alterado: `DsSpacing`\n\n'
+        '- **ds_button** (`ds_button`) por DsSpacing: DsButton → DsSpacing\n'
+        '- **ds_card** (`ds_card`) por DsSpacing: DsCard → DsSpacing\n'
+        '- **ds_chip** (`ds_chip`) por DsSpacing: DsChip → DsSpacing\n\n'
+        '<details><summary>Possivelmente afetados (widget selecionado em tempo de execução): 1'
         '</summary>\n\n'
-        '- **ds_menu** (`ds_menu`) via DsSpacing: DsMenu → DsSpacing\n\n'
+        '- **ds_menu** (`ds_menu`) por DsSpacing: DsMenu → DsSpacing\n\n'
         '</details>',
       );
     });
@@ -320,29 +320,29 @@ void main() {
       )!;
       expect(
         d.summary,
-        'Impact (4 dependents, 2 with pixel changes, 1 without a graph edge)',
+        'Impacto (4 dependentes, 2 com alteração nos pixels, 1 sem relação no grafo)',
       );
       final body = d.render(60000);
       expect(
         body,
-        startsWith('**Pixels changed without a graph edge:** **Badge** '),
+        startsWith('**Pixels alterados sem relação no grafo:** **Badge** '),
       );
       expect(
         body,
         contains(
-          '**Visually affected (2):**\n'
-          '- **ds_button** (`ds_button`) via DsSpacing: DsButton → DsSpacing\n'
-          '- **ds_menu** (`ds_menu`) via DsSpacing: DsMenu → DsSpacing',
+          '**Afetados visualmente (2):**\n'
+          '- **ds_button** (`ds_button`) por DsSpacing: DsButton → DsSpacing\n'
+          '- **ds_menu** (`ds_menu`) por DsSpacing: DsMenu → DsSpacing',
         ),
       );
       expect(
         body,
         contains(
-          '**No visual change (1):**\n'
-          '- **ds_card** (`ds_card`) via DsSpacing: DsCard → DsSpacing',
+          '**Sem alteração visual (1):**\n'
+          '- **ds_card** (`ds_card`) por DsSpacing: DsCard → DsSpacing',
         ),
       );
-      expect(body, contains('**Not compared (1):**\n- **ds_chip**'));
+      expect(body, contains('**Não comparados (1):**\n- **ds_chip**'));
       // The uncertain dependent whose pixels changed is no longer folded.
       expect(body, isNot(contains('Possibly affected')));
     });
@@ -356,7 +356,7 @@ void main() {
         }),
       );
       final d = buildImpactDetails(impact, cross: cross)!;
-      expect(d.summary, contains('1 without a graph edge'));
+      expect(d.summary, contains('1 sem relação no grafo'));
       expect(buildImpactDetails(impact), isNull);
     });
 
@@ -381,7 +381,7 @@ void main() {
       final d = buildImpactDetails(impact, cross: cross)!;
       expect(
         d.summary,
-        'Impact (5 components affected, global change, 2 with pixel changes)',
+        'Impacto (5 componentes afetados, alteração global, 2 com alteração nos pixels)',
       );
     });
 
@@ -404,10 +404,10 @@ void main() {
       expect(short.length, lessThan(full.length));
       expect(
         short,
-        startsWith('**Pixels changed without a graph edge:** **Badge** '),
+        startsWith('**Pixels alterados sem relação no grafo:** **Badge** '),
       );
-      expect(short, contains('Changed: `DsSpacing`'));
-      expect(short, contains('…and'));
+      expect(short, contains('Alterado: `DsSpacing`'));
+      expect(short, contains('…e mais'));
       expect(short, isNot(contains('ds_chip')));
     });
 
@@ -441,7 +441,7 @@ void main() {
         '```mermaid\n'
         'flowchart LR\n'
         '  n0["DsSpacing"]\n'
-        '  n1["ds_badge (no edge)"]\n'
+        '  n1["ds_badge (sem rela#231;#227;o)"]\n'
         '  n2["Button"]\n'
         '  n3["ds_card"]\n'
         '  n4["ds_menu"]\n'
@@ -463,8 +463,8 @@ void main() {
         '  class n4,n5 unverified\n'
         '  class n1 unexpected\n'
         '```\n\n'
-        'Thick border: changed in this PR · red: pixels changed · gray: no '
-        'visual change · dashed: not compared.',
+        'Borda grossa: alterado nesta PR · vermelho: pixels alterados · cinza: '
+        'sem alteração visual · tracejado: não comparado.',
       );
     });
 
@@ -483,7 +483,7 @@ void main() {
       final text = buildImpactMermaid(impact)!;
       final nodes = RegExp(r'^  (n\d+|more)\[', multiLine: true);
       expect(nodes.allMatches(text), hasLength(15));
-      expect(text, contains('  more["+17 more"]'));
+      expect(text, contains('  more["+mais 17"]'));
     });
 
     test('the unexpected node survives the 15-node cap', () {
@@ -507,8 +507,8 @@ void main() {
       final text = buildImpactMermaid(impact, cross: cross)!;
       final nodes = RegExp(r'^  (n\d+|more)\[', multiLine: true);
       expect(nodes.allMatches(text), hasLength(15));
-      expect(text, contains('["zz_badge (no edge)"]'));
-      expect(text, contains('  more["+18 more"]'));
+      expect(text, contains('["zz_badge (sem rela#231;#227;o)"]'));
+      expect(text, contains('  more["+mais 18"]'));
       expect(text, contains('classDef unexpected'));
     });
 
@@ -524,12 +524,12 @@ void main() {
         ],
       );
       final text = buildImpactMermaid(impact)!;
-      expect(text, contains('["Theme (global, 2 components)"]'));
+      expect(text, contains('["Theme (global, 2 componentes)"]'));
     });
 
     test('the legend without a cross-check only explains the border', () {
       final text = buildImpactMermaid(_tokenImpact())!;
-      expect(text, endsWith('```\n\nThick border: changed in this PR.'));
+      expect(text, endsWith('```\n\nBorda grossa: alterado nesta PR.'));
     });
 
     test('only global nodes give no diagram', () {

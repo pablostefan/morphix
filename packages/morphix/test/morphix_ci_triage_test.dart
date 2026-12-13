@@ -26,27 +26,27 @@ diff --git a/lib/src/ds_badge.dart b/lib/src/ds_badge.dart
 ''';
 
 Map<String, Object?> _comp(String id, String path) => {
-  'id': id,
-  'title': id,
-  'sourcePaths': [path],
-  'stories': [
-    {'id': 'primary', 'name': 'Primary'},
-  ],
-};
+      'id': id,
+      'title': id,
+      'sourcePaths': [path],
+      'stories': [
+        {'id': 'primary', 'name': 'Primary'},
+      ],
+    };
 
 Map<String, Object?> _visual(String status, double pct) => {
-  'status': status,
-  'maxContentDiffPercent': pct,
-  'stories': {
-    'primary': {
       'status': status,
-      'contentDiffPercent': pct,
-      'variants': {
-        'light': {'status': status},
+      'maxContentDiffPercent': pct,
+      'stories': {
+        'primary': {
+          'status': status,
+          'contentDiffPercent': pct,
+          'variants': {
+            'light': {'status': status},
+          },
+        },
       },
-    },
-  },
-};
+    };
 
 final _head = [
   _comp('ds_card', 'lib/src/ds_card.dart'),
@@ -127,8 +127,8 @@ ComponentExplanation _of(ExplainResult r, String id) =>
     r.components.firstWhere((c) => c.id == id);
 
 List<String> _codes(ComponentExplanation c) => [
-  for (final r in c.triage!.reasons) r.code,
-];
+      for (final r in c.triage!.reasons) r.code,
+    ];
 
 FileExplanation _file(String path, {List<CodeLiteral> literals = const []}) =>
     FileExplanation(
@@ -354,28 +354,28 @@ void main() {
     });
 
     Triage one(String kind, String before, String after) => triageComponent(
-      outcome: ExplainOutcomes.explained,
-      visualStatus: 'changed',
-      files: [
-        _file(
-          'lib/a.dart',
-          literals: [
-            CodeLiteral(
-              file: 'lib/a.dart',
-              kind: kind,
-              before: before,
-              after: after,
-              line: 4,
-              baseLine: 4,
-              name: 'padding',
+          outcome: ExplainOutcomes.explained,
+          visualStatus: 'changed',
+          files: [
+            _file(
+              'lib/a.dart',
+              literals: [
+                CodeLiteral(
+                  file: 'lib/a.dart',
+                  kind: kind,
+                  before: before,
+                  after: after,
+                  line: 4,
+                  baseLine: 4,
+                  name: 'padding',
+                ),
+              ],
             ),
           ],
-        ),
-      ],
-      stories: const [StoryFact(id: 's', name: 'S', percent: 62)],
-      graph: true,
-      role: ImpactRoles.changed,
-    );
+          stories: const [StoryFact(id: 's', name: 'S', percent: 62)],
+          graph: true,
+          role: ImpactRoles.changed,
+        );
 
     test('a value call is small when only its numbers changed', () {
       final edge = one(
@@ -418,8 +418,7 @@ void main() {
   group('comment block', () {
     test('triage lines, review count and token notes', () {
       final tokens = parseTokenSources({
-        'lib/src/tokens.dart':
-            'abstract final class DsSpacing {\n'
+        'lib/src/tokens.dart': 'abstract final class DsSpacing {\n'
             '  static const double sm = 8;\n'
             '  static const double lg = 19;\n'
             '}\n',
@@ -427,12 +426,15 @@ void main() {
       final details = buildExplainDetails(_explain(tokens: tokens))!;
       expect(
         details.summary,
-        'What changed in the code (4 components, 1 to review, 1 token note)',
+        'O que mudou no código (4 componentes, 1 para revisar, 1 observação(ões) de token)',
       );
       final body = details.render(60000);
-      expect(body, contains('- Triage: **review**: pixels changed'));
-      expect(body, contains('- Triage: likely intentional: '));
-      expect(body, contains('**Token check** (notes only, never blocks)'));
+      expect(body, contains('- Triagem: **revisar**: pixels changed'));
+      expect(body, contains('- Triagem: provavelmente intencional: '));
+      expect(
+          body,
+          contains(
+              '**Verificação de tokens** (apenas observações, nunca bloqueia)'));
       expect(
         body,
         contains(
@@ -450,8 +452,9 @@ void main() {
       final details = buildExplainDetails(_explain(tokens: tokens))!;
       final full = details.render(60000);
       // Room for every entry, not for the token section.
-      final body = details.render(full.indexOf('**Token check**') + 20);
-      expect(body, isNot(contains('**Token check**')));
+      final body =
+          details.render(full.indexOf('**Verificação de tokens**') + 20);
+      expect(body, isNot(contains('**Verificação de tokens**')));
       expect(body, isNot(contains('…and')));
     });
 

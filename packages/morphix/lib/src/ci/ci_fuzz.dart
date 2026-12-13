@@ -65,12 +65,12 @@ class FuzzFinding {
   }
 
   Map<String, Object?> toJson() => {
-    'kind': kind,
-    'message': message,
-    if (location.isNotEmpty) 'location': location,
-    'cases': cases,
-    'example': example,
-  };
+        'kind': kind,
+        'message': message,
+        if (location.isNotEmpty) 'location': location,
+        'cases': cases,
+        'example': example,
+      };
 }
 
 /// Result of the fuzz of one story.
@@ -96,11 +96,11 @@ class FuzzStory {
   final List<FuzzFinding> findings;
 
   Map<String, Object?> toJson() => {
-    'cases': cases,
-    if (skippedCases > 0) 'skippedCases': skippedCases,
-    'invalid': invalid,
-    'findings': [for (final f in findings) f.toJson()],
-  };
+        'cases': cases,
+        if (skippedCases > 0) 'skippedCases': skippedCases,
+        'invalid': invalid,
+        'findings': [for (final f in findings) f.toJson()],
+      };
 }
 
 /// What the knob fuzz found in one run.
@@ -134,8 +134,7 @@ class FuzzResult {
         if (!kinds.contains(kind)) continue;
         final message = '${p['message'] ?? ''}';
         final location = _relative('${p['location'] ?? ''}', rootDir);
-        final key =
-            '$kind|${message.replaceAll(RegExp(r'\d+(\.\d+)?'), 'N')}'
+        final key = '$kind|${message.replaceAll(RegExp(r'\d+(\.\d+)?'), 'N')}'
             '|$location';
         groups.putIfAbsent(key, () => []).add({
           'kind': kind,
@@ -204,9 +203,9 @@ class FuzzResult {
   int get findings => stories.fold(0, (sum, s) => sum + s.findings.length);
 
   int count(String kind) => stories.fold(
-    0,
-    (sum, s) => sum + s.findings.where((f) => f.kind == kind).length,
-  );
+        0,
+        (sum, s) => sum + s.findings.where((f) => f.kind == kind).length,
+      );
 
   /// Contents of `morphix-fuzz/fuzz.json`.
   Map<String, Object?> toJson() {
@@ -235,18 +234,19 @@ Map<String, Object?> fuzzInput({
   required FuzzConfig fuzz,
   required DiffConfig diff,
   required List<String>? components,
-}) => {
-  'schemaVersion': 1,
-  'components': components,
-  'maxStories': fuzz.maxStories,
-  'maxCases': fuzz.maxCases,
-  'deadlineMs': fuzz.timeoutSeconds * 1000,
-  'width': diff.width,
-  'height': fuzzSurfaceHeight,
-  'narrowWidth': fuzz.narrowWidth,
-  'textScale': fuzz.textScale,
-  'longTextLength': fuzz.longTextLength,
-};
+}) =>
+    {
+      'schemaVersion': 1,
+      'components': components,
+      'maxStories': fuzz.maxStories,
+      'maxCases': fuzz.maxCases,
+      'deadlineMs': fuzz.timeoutSeconds * 1000,
+      'width': diff.width,
+      'height': fuzzSurfaceHeight,
+      'narrowWidth': fuzz.narrowWidth,
+      'textScale': fuzz.textScale,
+      'longTextLength': fuzz.longTextLength,
+    };
 
 /// The components the fuzz covers: with `scope: changed`, the ones of
 /// [changed] that exist in the Head ([headIds]), in that order; with `all`,
@@ -318,20 +318,21 @@ Future<FuzzResult> runKnobFuzz({
 }
 
 Future<void> _flutterTest(String catalogPath, Duration timeout) => runStreaming(
-  'flutter',
-  ['test', 'test/$knobFuzzTestName', '--reporter', 'compact'],
-  workingDirectory: catalogPath,
-  failCode: MorphixCiCode.fuzzFailed,
-  timeout: timeout,
-);
+      'flutter',
+      ['test', 'test/$knobFuzzTestName', '--reporter', 'compact'],
+      workingDirectory: catalogPath,
+      failCode: MorphixCiCode.fuzzFailed,
+      timeout: timeout,
+    );
 
 /// Writes `<headDir>/morphix-fuzz/fuzz.json`, published with the preview.
 File writeFuzzReport(String headDir, FuzzResult result) {
   final file = File('$headDir/$fuzzDirName/$fuzzFileName');
   file.parent.createSync(recursive: true);
-  return file..writeAsStringSync(
-    const JsonEncoder.withIndent('  ').convert(result.toJson()),
-  );
+  return file
+    ..writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert(result.toJson()),
+    );
 }
 
 /// `axes.fuzz` of `morphix-review.json`. [result] is null when the fuzz
@@ -360,20 +361,19 @@ ReviewAxis fuzzReviewAxis(FuzzResult? result, FuzzConfig fuzz) {
 /// `components.<id>.fuzz` of `morphix-review.json`, only for components
 /// with findings.
 Map<String, Map<String, Object?>> fuzzReviewComponents(FuzzResult result) => {
-  for (final e in result.byComponent.entries)
-    e.key: {
-      'findings': e.value.length,
-      'kinds': [
-        for (final k in _kindOrder)
-          if (e.value.any((x) => x.$2.kind == k)) k,
-      ],
-      'headline': _headline(e.value),
-    },
-};
+      for (final e in result.byComponent.entries)
+        e.key: {
+          'findings': e.value.length,
+          'kinds': [
+            for (final k in _kindOrder)
+              if (e.value.any((x) => x.$2.kind == k)) k,
+          ],
+          'headline': _headline(e.value),
+        },
+    };
 
 String _headline(List<(FuzzStory, FuzzFinding)> items) {
-  final sorted = [...items]
-    ..sort(
+  final sorted = [...items]..sort(
       (a, b) => _kindOrder.indexOf(a.$2.kind) - _kindOrder.indexOf(b.$2.kind),
     );
   final (story, f) = sorted.first;
@@ -396,16 +396,16 @@ String? buildFuzzNote(
     final shown = names.take(3).join(', ');
     final more = names.length > 3 ? ' +${names.length - 3}' : '';
     parts.add(
-      '${fuzz.blocks ? '⛔' : '⚠️'} Knob fuzz: ${result.findings} layout '
-      'problem(s) in ${by.length} component(s) ($shown$more). See "Knob '
-      'fuzz" below.',
+      '${fuzz.blocks ? '⛔' : '⚠️'} Teste de combinações: '
+      '${result.findings} problema${result.findings == 1 ? '' : 's'} de layout '
+      'em ${by.length} componente${by.length == 1 ? '' : 's'} ($shown$more). '
+      'Veja "Teste de combinações" abaixo.',
     );
   }
   if (result.truncated) {
     final e = MorphixCiError.of(
       MorphixCiCode.fuzzTruncated,
-      detail:
-          '${result.storiesRun} stories, ${result.casesRun} cases in '
+      detail: '${result.storiesRun} stories, ${result.casesRun} cases in '
           '${(result.elapsedMs / 1000).round()} s.',
     );
     parts.add('${e.message} ${e.code.fix}');
@@ -425,11 +425,11 @@ CommentDetails? buildFuzzDetails(
   final total = result.findings;
   return CommentDetails(
     block: CommentBlock.fuzz,
-    summary: 'Knob fuzz ($total problem${total == 1 ? '' : 's'})',
+    summary: 'Teste de combinações ($total problema${total == 1 ? '' : 's'})',
     items: total,
     render: (budget) {
       final out = StringBuffer()
-        ..writeln('| Component | Story | Problem | Case | Cases |')
+        ..writeln('| Componente | Variação | Problema | Caso | Casos |')
         ..writeln('| --- | --- | --- | --- | :---: |');
       var shown = 0;
       for (final e in by.entries) {
@@ -444,11 +444,9 @@ CommentDetails? buildFuzzDetails(
               '${f.kind}: ${_md(f.message)}$where | '
               '${_md(f.caseLabel)}${_md(knobText)} | ${f.cases} |\n';
           final rest = total - shown - 1;
-          final tail = rest > 0
-              ? '\n+$rest more, see them in Morphix Studio.'
-              : '';
+          final tail = rest > 0 ? '\n+mais $rest; veja no Morphix Studio.' : '';
           if (out.length + line.length + tail.length > budget) {
-            out.write('\n+${total - shown} more, see them in Morphix Studio.');
+            out.write('\n+mais ${total - shown}; veja no Morphix Studio.');
             return out.toString();
           }
           out.write(line);
@@ -463,16 +461,13 @@ CommentDetails? buildFuzzDetails(
 // Text from the pull request's code (error messages, knob values) goes into
 // Markdown: no table breaks, no HTML, no links, one line. Clipped before
 // escaping, so the cut never splits an escape (`\|`, `&lt;`).
-String _md(String s) =>
-    _clip(
-          s
-              .replaceAll(RegExp(r'[\r\n\t]+'), ' ')
-              .replaceAll(
-                RegExp('[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'),
-                '',
-              ),
-          200,
-        )
+String _md(String s) => _clip(
+      s.replaceAll(RegExp(r'[\r\n\t]+'), ' ').replaceAll(
+            RegExp('[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]'),
+            '',
+          ),
+      200,
+    )
         .replaceAll('|', r'\|')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;')

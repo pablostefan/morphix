@@ -19,28 +19,30 @@ Map<String, Object?> _node(
   double width = 120,
   double height = 48,
   List<String> flags = const ['button'],
-}) => {
-  'label': label,
-  'flags': flags,
-  'actions': ['tap'],
-  'rect': [0, top, width, height],
-};
+}) =>
+    {
+      'label': label,
+      'flags': flags,
+      'actions': ['tap'],
+      'rect': [0, top, width, height],
+    };
 
 A11yResult _result(
   Map<String, List<Map<String, Object?>>> stories, {
   double scale = 1,
-}) => A11yResult.fromTestJson({
-  'schemaVersion': 1,
-  'stories': [
-    for (final e in stories.entries)
-      {
-        'component': e.key.split('/').first,
-        'story': e.key.split('/').last,
-        'textScale': scale,
-        'nodes': e.value,
-      },
-  ],
-});
+}) =>
+    A11yResult.fromTestJson({
+      'schemaVersion': 1,
+      'stories': [
+        for (final e in stories.entries)
+          {
+            'component': e.key.split('/').first,
+            'story': e.key.split('/').last,
+            'textScale': scale,
+            'nodes': e.value,
+          },
+      ],
+    });
 
 void main() {
   group('a11y config', () {
@@ -143,7 +145,7 @@ void main() {
           cmp,
           const A11yConfig(enabled: true, gate: A11yGates.block),
         ),
-        startsWith('⛔ VoiceOver: 1 new problem(s)'),
+        startsWith('⛔ Acessibilidade (VoiceOver): 1 novo problema'),
       );
     });
 
@@ -156,7 +158,7 @@ void main() {
       expect(axis.count(A11yAxisKeys.blocking), 0);
       expect(
         buildA11yNote(cmp, const A11yConfig(enabled: true)),
-        startsWith('⚠️ VoiceOver'),
+        startsWith('⚠️ Acessibilidade (VoiceOver)'),
       );
     });
 
@@ -227,11 +229,11 @@ void main() {
 
   group('review and gate', () {
     ReviewAxes axes(int blocking) => ReviewAxes(
-      a11y: ReviewAxis(
-        enabled: true,
-        data: {A11yAxisKeys.blocking: blocking, A11yAxisKeys.components: 1},
-      ),
-    );
+          a11y: ReviewAxis(
+            enabled: true,
+            data: {A11yAxisKeys.blocking: blocking, A11yAxisKeys.components: 1},
+          ),
+        );
     const diff = DiffConfig();
 
     test('blocking new findings block with MX-902', () {
@@ -311,7 +313,8 @@ void main() {
         titles: {'ds_button': 'Ds Button'},
       )!;
       expect(details.block, CommentBlock.a11y);
-      expect(details.summary, 'VoiceOver (1 new, 1 reading change)');
+      expect(details.summary,
+          'Acessibilidade (VoiceOver) (1 novo, 1 alteração de leitura)');
       final body = details.render(5000);
       expect(body, contains('| **Ds Button** | primary | missing_label:'));
       expect(body, contains('```diff'));
@@ -321,12 +324,12 @@ void main() {
 
     test('the same problem in many stories and scales is listed once', () {
       Map<String, List<Map<String, Object?>>> stories(String label) => {
-        'ds_button/primary': [_node(label)],
-        'ds_button/secondary': [_node(label)],
-        'ds_button/danger': [_node(label)],
-        'ds_button/loading': [_node(label)],
-        'ds_button/disabled': [_node(label)],
-      };
+            'ds_button/primary': [_node(label)],
+            'ds_button/secondary': [_node(label)],
+            'ds_button/danger': [_node(label)],
+            'ds_button/loading': [_node(label)],
+            'ds_button/disabled': [_node(label)],
+          };
       final head = A11yResult.fromTestJson({
         'stories': [
           for (final scale in [1.0, 2.0])
@@ -358,13 +361,15 @@ void main() {
       expect(groupA11yProblems(cmp).single.stories, hasLength(5));
       expect(groupA11yReadingChanges(cmp), hasLength(1));
       final details = buildA11yDetails(cmp)!;
-      expect(details.summary, 'VoiceOver (1 new, 1 reading change)');
+      expect(details.summary,
+          'Acessibilidade (VoiceOver) (1 novo, 1 alteração de leitura)');
       final body = details.render(5000);
       expect(body, contains('primary, secondary, danger +2'));
       expect('redundant_role'.allMatches(body), hasLength(1));
       expect(
         buildA11yNote(cmp, const A11yConfig(enabled: true)),
-        startsWith('⚠️ VoiceOver: 1 new problem(s) in 1 component(s)'),
+        startsWith(
+            '⚠️ Acessibilidade (VoiceOver): 1 novo problema em 1 componente'),
       );
     });
 
@@ -407,7 +412,7 @@ void main() {
       )!;
       final body = details.render(600);
       expect(body.length, lessThan(800));
-      expect(body, contains('more, see them with'));
+      expect(body, contains('veja com `dart run morphix a11y`'));
     });
   });
 }

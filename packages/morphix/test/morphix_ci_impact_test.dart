@@ -17,43 +17,45 @@ Map<String, Object?> _dependent(
   String via, {
   int depth = 1,
   bool uncertain = false,
-}) => {
-  'role': 'dependent',
-  'via': [via],
-  'path': ['Dep', 'DsButton'],
-  'depth': depth,
-  if (uncertain) 'uncertain': true,
-};
+}) =>
+    {
+      'role': 'dependent',
+      'via': [via],
+      'path': ['Dep', 'DsButton'],
+      'depth': depth,
+      if (uncertain) 'uncertain': true,
+    };
 
 GraphImpact _impact({
   List<Map<String, Object?>> changed = const [_button],
   List<Map<String, Object?>> globals = const [],
   Map<String, Object?> components = const {},
-}) => GraphImpact.fromJson({
-  'schemaVersion': 1,
-  'baseAvailable': true,
-  'maxDepth': 3,
-  'changed': changed,
-  'dependents': <Object?>[],
-  'globals': globals,
-  'components': components,
-});
+}) =>
+    GraphImpact.fromJson({
+      'schemaVersion': 1,
+      'baseAvailable': true,
+      'maxDepth': 3,
+      'changed': changed,
+      'dependents': <Object?>[],
+      'globals': globals,
+      'components': components,
+    });
 
 GraphImpact _cardImpact() => _impact(
-  components: {
-    'ds_button': {
-      'role': 'changed',
-      'path': ['DsButton'],
-      'depth': 0,
-    },
-    'ds_card': {
-      'role': 'dependent',
-      'via': ['ds_button'],
-      'path': ['DsCard', 'DsButton'],
-      'depth': 1,
-    },
-  },
-);
+      components: {
+        'ds_button': {
+          'role': 'changed',
+          'path': ['DsButton'],
+          'depth': 0,
+        },
+        'ds_card': {
+          'role': 'dependent',
+          'via': ['ds_button'],
+          'path': ['DsCard', 'DsButton'],
+          'depth': 1,
+        },
+      },
+    );
 
 void main() {
   test('null without impact, dependent or global change', () {
@@ -73,17 +75,17 @@ void main() {
   test('DsButton changed lists DsCard via ds_button', () {
     final d = buildImpactDetails(_cardImpact(), titles: {'ds_card': 'Card'})!;
     expect(d.block, CommentBlock.impact);
-    expect(d.summary, 'Impact (1 dependent)');
+    expect(d.summary, 'Impacto (1 dependente)');
     expect(d.items, 1);
     final body = d.render(2000);
-    expect(body, contains('Changed: `DsButton`'));
+    expect(body, contains('Alterado: `DsButton`'));
     expect(
       body,
-      contains('- **Card** (`ds_card`) via ds_button: DsCard → DsButton'),
+      contains('- **Card** (`ds_card`) por ds_button: DsCard → DsButton'),
     );
     expect(
       buildImpactDetails(_cardImpact())!.render(2000),
-      contains('- **ds_card** (`ds_card`) via ds_button'),
+      contains('- **ds_card** (`ds_card`) por ds_button'),
     );
   });
 
@@ -105,10 +107,13 @@ void main() {
         },
       ),
     )!;
-    expect(d.summary, 'Impact (3 components affected, global change)');
+    expect(d.summary, 'Impacto (3 componentes afetados, alteração global)');
     expect(d.items, 3);
     final body = d.render(2000);
-    expect(body, '**Global change:** `DsTheme` changed, affecting a, b, c.');
+    expect(
+      body,
+      '**Alteração global:** `DsTheme` foi alterado, afetando a, b, c.',
+    );
     expect(body, isNot(contains('- **')));
   });
 
@@ -130,13 +135,13 @@ void main() {
         },
       ),
     )!;
-    expect(d.summary, 'Impact (2 components affected, global change)');
+    expect(d.summary, 'Impacto (2 componentes afetados, alteração global)');
     final body = d.render(2000);
     expect(
       body,
       contains(
-        '**Global change:** `DsTheme` reaches `DsSpacing` '
-        '(DsTheme ← DsSpacing), affecting ds_badge, ds_card.',
+        '**Alteração global:** `DsTheme` alcança `DsSpacing` '
+        '(DsTheme ← DsSpacing), afetando ds_badge, ds_card.',
       ),
     );
     expect(body, contains('(`ds_card`)'));
@@ -179,14 +184,14 @@ void main() {
 
     test('the global line names the feeders and every component', () {
       final d = buildImpactDetails(impact, titles: titles)!;
-      expect(d.summary, 'Impact (3 components affected, global change)');
+      expect(d.summary, 'Impacto (3 componentes afetados, alteração global)');
       expect(d.items, 3);
       expect(
         d.render(2000),
-        '**Global change:** `DsTheme` changed (fed by `DsRadius`, '
-        '`DsSpacing`), affecting Ds Badge, Ds Button, Ds Card.\n\n'
-        'Changed: `DsButton`, `DsTheme`, `DsRadius`, `DsSpacing`\n\n'
-        '- **Ds Card** (`ds_card`) via DsSpacing, ds_button: '
+        '**Alteração global:** `DsTheme` foi alterado (alimentado por `DsRadius`, '
+        '`DsSpacing`), afetando Ds Badge, Ds Button, Ds Card.\n\n'
+        'Alterado: `DsButton`, `DsTheme`, `DsRadius`, `DsSpacing`\n\n'
+        '- **Ds Card** (`ds_card`) por DsSpacing, ds_button: '
         'DsCard → DsSpacing',
       );
     });
@@ -215,11 +220,12 @@ void main() {
             for (final id in ids) id: {'role': 'global', 'depth': 1},
           },
         ),
-      )!.render(2000);
+      )!
+          .render(2000);
       expect(
         body,
-        '**Global change:** `DsTheme` changed, affecting '
-        'c1, c2, c3, c4, c5, c6, and 2 more.',
+        '**Alteração global:** `DsTheme` foi alterado, afetando '
+        'c1, c2, c3, c4, c5, c6, e mais 2.',
       );
     });
   });
@@ -232,9 +238,10 @@ void main() {
           'ds_helper': _dependent('ds_button', uncertain: true),
         },
       ),
-    )!.render(2000);
+    )!
+        .render(2000);
     final fold = body.indexOf(
-      '<details><summary>Possibly affected (widget picked at runtime): 1'
+      '<details><summary>Possivelmente afetados (widget selecionado em tempo de execução): 1'
       '</summary>',
     );
     expect(fold, greaterThan(0));
@@ -251,10 +258,10 @@ void main() {
         },
       ),
     )!;
-    expect(d.summary, 'Impact (300 dependents)');
+    expect(d.summary, 'Impacto (300 dependentes)');
     final body = d.render(2000);
     expect(body.length, lessThanOrEqualTo(2000));
-    expect(body, endsWith('see them in Morphix Studio.'));
+    expect(body, endsWith('veja no Morphix Studio.'));
     expect(d.render(10).length, greaterThan(10));
     expect(d.render(0), isNotNull);
   });
@@ -292,37 +299,38 @@ void main() {
       List<CommentDetails> details = const [],
       List<String> notes = const [],
       int maxLength = maxCommentLength,
-    }) => buildPrComment(
-      ctx: ctx,
-      config: config,
-      head: [
-        {'id': 'button', 'title': 'Button', 'stories': []},
-      ],
-      base: [
-        {'id': 'button', 'title': 'Button', 'stories': []},
-      ],
-      changes: {'button': ComponentChange.modified},
-      report: report,
-      verdict: evaluateGate(
-        diff: config.diff,
-        summary: DiffSummary.fromReport(report),
-        approved: false,
-      ),
-      links: StudioLinks(
-        siteUrl: 'https://cdn.example.com/ds',
-        ctx: ctx,
-        changedIds: const ['button'],
-      ),
-      notes: notes,
-      details: details,
-      maxLength: maxLength,
-    );
+    }) =>
+        buildPrComment(
+          ctx: ctx,
+          config: config,
+          head: [
+            {'id': 'button', 'title': 'Button', 'stories': []},
+          ],
+          base: [
+            {'id': 'button', 'title': 'Button', 'stories': []},
+          ],
+          changes: {'button': ComponentChange.modified},
+          report: report,
+          verdict: evaluateGate(
+            diff: config.diff,
+            summary: DiffSummary.fromReport(report),
+            approved: false,
+          ),
+          links: StudioLinks(
+            siteUrl: 'https://cdn.example.com/ds',
+            ctx: ctx,
+            changedIds: const ['button'],
+          ),
+          notes: notes,
+          details: details,
+          maxLength: maxLength,
+        );
 
     test('the block comes after the table and before the notes', () {
       final details = [buildImpactDetails(_cardImpact())!];
       final md = comment(details: details, notes: ['a note']);
-      expect(md, contains('<details>\n<summary>Impact (1 dependent)'));
-      expect(md, contains('<summary>Impact (1 dependent)</summary>'));
+      expect(md, contains('<details>\n<summary>Impacto (1 dependente)'));
+      expect(md, contains('<summary>Impacto (1 dependente)</summary>'));
       expect(md.indexOf('<summary>Impact'), lessThan(md.indexOf('> a note')));
       expect(md.indexOf('<summary>Impact'), greaterThan(md.indexOf('Button')));
     });
@@ -331,7 +339,7 @@ void main() {
       final details = [buildImpactDetails(_cardImpact())!];
       final full = comment(details: details);
       final stub = comment(details: details, maxLength: full.length - 20);
-      expect(stub, contains('1 items, see them in Morphix Studio.'));
+      expect(stub, contains('1 item(ns), veja no Morphix Studio.'));
       expect(stub, isNot(contains('via ds_button')));
     });
 
@@ -357,7 +365,7 @@ void main() {
       ];
       final full = comment(details: details);
       final stub = comment(details: details, maxLength: full.length - 20);
-      expect(stub, contains('3 items, see them in Morphix Studio.'));
+      expect(stub, contains('3 item(ns), veja no Morphix Studio.'));
     });
 
     test('without details the comment is unchanged', () {

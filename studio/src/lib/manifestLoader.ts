@@ -339,7 +339,11 @@ export function mergeAndDiffComponents(
     const visualDiff = diffReport?.components?.[id];
 
     let status: ComponentDiffStatus = 'unchanged';
-    if (baseComp && headComp) {
+    if (!baseManifest) {
+      // Without a base manifest, presence in Head does not establish that a
+      // component is new; there is no comparison baseline.
+      status = 'unchanged';
+    } else if (baseComp && headComp) {
       const storiesChanged =
         JSON.stringify(baseComp.stories) !== JSON.stringify(headComp.stories) ||
         baseComp.title !== headComp.title ||

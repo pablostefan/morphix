@@ -38,6 +38,7 @@ interface CompareStageProps {
   diffReport: VisualDiffReport | null;
   reloadKey: number;
   isStandaloneDemo: boolean;
+  headOnlyReason?: 'base-unavailable' | 'new-component' | null;
   blinkShowHead: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
@@ -100,6 +101,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   diffReport,
   reloadKey,
   isStandaloneDemo,
+  headOnlyReason = null,
   blinkShowHead,
   knobValues,
   onKnobsDiscovered,
@@ -119,11 +121,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   const [curtainPercent, setCurtainPercent] = useState(50);
   const [onionOpacity, setOnionOpacity] = useState(50);
   const [autoBlink, setAutoBlink] = useState(false);
-  const [diffSourceByKey, setDiffSourceByKey] = useState<
-    Record<string, 'snapshot' | 'live'>
-  >({});
   const [diffLayout, setDiffLayout] = useState<DiffLayout>('triptych');
-  const [liveContrastBoost, setLiveContrastBoost] = useState<1 | 2 | 4>(2);
 
   const [draggingKind, setDraggingKind] = useState<'curtain' | 'resize' | null>(
     null,
@@ -298,9 +296,6 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     </div>
   );
 
-  const isSplitGridMode =
-    urlState.mode === 'side-by-side' || urlState.mode === 'stacked';
-
   const componentDiff = diffReport?.components?.[component.id];
   const storyDiff =
     effectiveStoryId !== ALL_STORIES_ID
@@ -316,11 +311,9 @@ export const CompareStage: React.FC<CompareStageProps> = ({
           activeSnapshot.baseImage ||
           activeSnapshot.headImage),
     );
-  const diffKey = `${component.id}::${effectiveStoryId}`;
-  const effectiveDiffSource: 'snapshot' | 'live' =
-    hasSnapshot && (diffSourceByKey[diffKey] ?? 'snapshot') === 'snapshot'
-      ? 'snapshot'
-      : 'live';
+  const missingSnapshot = urlState.mode === 'diff' && !hasSnapshot;
+  const isSplitGridMode =
+    urlState.mode === 'side-by-side' || urlState.mode === 'stacked' || missingSnapshot;
   const snapshotThemeMatched =
     Boolean(themeVariant) ||
     urlState.stageTheme === (diffReport?.theme ?? 'light');
@@ -338,8 +331,41 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     <div className="stage-canvas-area">
       {draggingKind && <div className="drag-shield" />}
 
-      {isSplitGridMode ? (
-        <div className={`panes-grid ${urlState.mode}`}>
+      {!headOnlyReason && missingSnapshot && (
+        <div className="diff-info-banner" role="status">
+          {t('No CI images are available for this example. Showing the interactive previews side by side.')}
+        </div>
+      )}
+      {headOnlyReason ? (
+        <>
+          <div className="diff-info-banner" role="status">
+            {headOnlyReason === 'new-component'
+              ? t('This component is new in Head and has no Base preview. Showing its preview and properties.')
+              : t('The Base manifest is unavailable. Showing the Head preview and component properties without a comparison.')}
+          </div>
+          <div className="head-only-stage">
+            <section className="compare-pane" aria-label={t('Head pane')}>
+              <div className="pane-header">
+                <div className="pane-header-left">
+                  <span className="pane-role-tag head">{t('Head')}</span>
+                  <span className="pane-branch-name">{urlState.headBranch}</span>
+                  {urlState.headVersion !== 'latest' && (
+                    <span className="sha-chip">{urlState.headVersion.slice(0, 7)}</span>
+                  )}
+                </div>
+                <div className="pane-header-right"><StatusPill info={headInfo} /></div>
+              </div>
+              <div className="pane-stage-body" ref={measurePaneRef}>
+                {renderViewportWrapper(
+                  'head', urlState.headBranch, urlState.headUrlOverride,
+                  urlState.headVersion, headInfo, setHeadInfo, true,
+                )}
+              </div>
+            </section>
+          </div>
+        </>
+      ) : isSplitGridMode ? (
+        <div className={`panes-grid ${missingSnapshot ? 'side-by-side' : urlState.mode}`}>
           <section className="compare-pane" aria-label={t('Before pane')}>
             <div className="pane-header">
               <div className="pane-header-left">
@@ -566,48 +592,6 @@ export const CompareStage: React.FC<CompareStageProps> = ({
               return (
                 <>
                   <div className="toolbar-group">
-                    <div className="segmented" aria-label={t('Diff source')}>
-                      <button
-                        id="diff-source-snapshot"
-                        type="button"
-                        className={`seg-btn ${effectiveDiffSource === 'snapshot' ? 'active' : ''}`}
-                        disabled={!hasSnapshot}
-                        title={
-                          hasSnapshot
-                            ? 'Snapshots captured and compared in CI'
-                            : t('CI saved no snapshot for this story')
-                        }
-                        onClick={() =>
-                          setDiffSourceByKey((prev) => ({
-                            ...prev,
-                            [diffKey]: 'snapshot',
-                          }))
-                        }
-                      >
-                        {t('CI snapshot')}
-                      </button>
-                      <button
-                        id="diff-source-live"
-                        type="button"
-                        className={`seg-btn ${effectiveDiffSource === 'live' ? 'active' : ''}`}
-                        title={t('Live difference of Base and Head using CSS blend modes')}
-                        onClick={() =>
-                          setDiffSourceByKey((prev) => ({
-                            ...prev,
-                            [diffKey]: 'live',
-                          }))
-                        }
-                      >
-                        {t('Live')}
-                      </button>
-                    </div>
-
-                    {effectiveDiffSource === 'snapshot' && hasSnapshot && (
-                      <>
-                        <span
-                          className="overlay-controls-divider"
-                          aria-hidden="true"
-                        />
                         <div className="diff-inline-metrics">
                           <span className={`diff-status-pill ${meta.className}`}>
                             {t(meta.label)}
@@ -642,11 +626,11 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                             </span>
                           )}
                         </div>
-                      </>
-                    )}
                   </div>
 
-                  {effectiveDiffSource === 'snapshot' && hasSnapshot && (
+                  <span className="diff-source-description">{t('Images generated by CI to compare before and after.')}</span>
+
+                  {hasSnapshot && (
                     <div className="toolbar-group">
                       <div
                         className="segmented"
@@ -701,39 +685,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     </div>
                   )}
 
-                  {effectiveDiffSource === 'live' && (
-                    <div className="toolbar-group">
-                      <div
-                        className="segmented"
-                        aria-label={t('Live diff contrast')}
-                      >
-                        {([1, 2, 4] as const).map((boost) => (
-                          <button
-                            key={boost}
-                            id={`live-diff-boost-${boost}`}
-                            type="button"
-                            className={`seg-btn ${liveContrastBoost === boost ? 'active' : ''}`}
-                            onClick={() => setLiveContrastBoost(boost)}
-                          >
-                            {boost}x
-                          </button>
-                        ))}
-                      </div>
-                      <span className="live-diff-legend">
-                        {t('Black = identical · Color = different')}
-                      </span>
-                      <StatusPill info={baseInfo} />
-                      <StatusPill info={headInfo} />
-                    </div>
-                  )}
                 </>
               );
             })()}
           </div>
 
-          {urlState.mode === 'diff' &&
-          effectiveDiffSource === 'snapshot' &&
-          hasSnapshot ? (
+          {urlState.mode === 'diff' ? (
             <div className="overlay-stage-well" ref={measurePaneRef}>
               <PixelDiffView
                 component={component}
@@ -749,12 +706,6 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 headVersion={urlState.headVersion}
                 scale={diffReport?.scale}
                 isDefaultStageState={snapshotMatchesStage}
-                onSwitchToLiveDiff={() =>
-                  setDiffSourceByKey((prev) => ({
-                    ...prev,
-                    [diffKey]: 'live',
-                  }))
-                }
               />
             </div>
           ) : (
@@ -764,14 +715,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
                 style={frameBoxStyle}
               >
-                <div
-                  className={`overlay-stack ${urlState.mode === 'diff' ? 'live-diff' : ''}`}
-                  style={
-                    urlState.mode === 'diff' && liveContrastBoost > 1
-                      ? { filter: `contrast(${liveContrastBoost})` }
-                      : undefined
-                  }
-                >
+                <div className="overlay-stack">
                   <div
                     className="overlay-layer"
                     style={{
@@ -824,12 +768,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                               opacity: onionOpacity / 100,
                               pointerEvents: 'none',
                             }
-                          : urlState.mode === 'diff'
-                            ? {
-                                mixBlendMode: 'difference',
-                                pointerEvents: 'none',
-                              }
-                            : {
+                          : {
                                 opacity: blinkShowHead ? 1 : 0,
                                 visibility: blinkShowHead ? 'visible' : 'hidden',
                                 pointerEvents: blinkShowHead ? 'auto' : 'none',

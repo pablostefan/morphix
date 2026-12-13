@@ -204,14 +204,24 @@ List<Map<String, Object?>> readInvalidStories(String manifestPath) {
 
 /// Reads the component list of a built manifest (empty when missing).
 List<Map<String, Object?>> readManifestComponents(String manifestPath) {
+  return readManifestComponentsIfValid(manifestPath) ?? const [];
+}
+
+/// Reads components when the manifest exists and has a `components` list.
+/// A valid empty list is distinct from an unavailable or invalid manifest.
+List<Map<String, Object?>>? readManifestComponentsIfValid(String manifestPath) {
   final file = File(manifestPath);
-  if (!file.existsSync()) return const [];
+  if (!file.existsSync()) return null;
   try {
     final json = jsonDecode(file.readAsStringSync());
     final list = json is Map ? json['components'] : null;
-    if (list is! List) return const [];
-    return list.whereType<Map<String, Object?>>().toList();
+    if (list is! List || list.any((component) => component is! Map)) {
+      return null;
+    }
+    return [
+      for (final component in list) Map<String, Object?>.from(component as Map),
+    ];
   } on FormatException {
-    return const [];
+    return null;
   }
 }
