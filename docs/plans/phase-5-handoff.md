@@ -69,11 +69,11 @@ Executado neste ambiente (Node 22, Dart 3.14.3):
 | `cd studio && npm test` | 195 testes, 19 arquivos, 0 falhas |
 | `cd studio && npm run build` | ok (`tsc -b` e vite) |
 | `cd packages/morphix_mcp && dart analyze` | sem problemas |
-| `dart test` do MCP | **não executado**: o hook do ambiente proíbe `dart test`/`very_good test` por shell. Teste `review threads tool groups conversation, lifecycle and filters` foi adicionado e depende do CI da PR. |
+| `dart test` do MCP | não executado localmente (o hook do ambiente proíbe `dart test` por shell); **passou no CI da PR** (job `checks`, commit `ba9397e`), incluindo o teste novo `review threads tool groups conversation, lifecycle and filters`. |
 
 Capturas do componente real renderizado com dados fictícios (Playwright, tokens do Studio): `/mnt/project-files/morphix-phase5/implementado/` (lista escura, detalhe escuro e claro, celular). A proposta aprovada está em `/mnt/project-files/morphix-phase5/`. Essas capturas **não** são do Studio completo com um convite real.
 
-CI da PR: https://github.com/pablostefan/morphix/pull/46/checks (resultado registrado na seção 8 quando concluído).
+CI da PR no commit `ba9397e`: `checks` (inclui `dart test` do MCP), `flutter-minimum`, `morphix` e `Morphix Visual Review` concluídos com sucesso (a primeira rodada falhou só em `dart format`, corrigido). Os commits seguintes (adaptador de armazenamento e docs) rodam o CI de novo: https://github.com/pablostefan/morphix/pull/46/checks
 
 ## 5. Roteiro de reprodução
 
@@ -116,7 +116,7 @@ CI da PR: https://github.com/pablostefan/morphix/pull/46/checks (resultado regis
 ## 8. Pendências
 
 - **Implementado e validado (local):** ciclo e papéis no Worker, resumo, evidência com mock, emissor, lógica e build do Studio, captura visual do painel.
-- **Implementado sem validação:** `morphix_review_threads` (só `dart analyze`; testes dependem do CI), integração do painel no Studio completo (build e tipos, sem navegador com convite real), deep link `request`.
+- **Implementado sem validação:** `morphix_review_threads` (`dart analyze` e testes Dart no CI; sem uso real com GitHub), integração do painel no Studio completo (build e tipos, sem navegador com convite real), deep link `request`.
 - **Parcialmente implementado:** acessibilidade por teclado e leitor de tela (usa `<dialog>` modal, botões e rótulos, sem teste manual); filtro por página e fluxo (só pelo seletor de componente).
 - **Não implementado:** notificação a quem revisa; remoção automática de evidências; escrita pelo MCP (fora de escopo por decisão).
 - **Dependente de decisão:** armazenamento e retenção das imagens originais (adiado, ver decisão registrada); papel `developer` por convite separado confirmado pelo Pablo; piloto com Produto e Design.
