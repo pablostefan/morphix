@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sha": "b274e727855906bbc91a34a53d15228a41803b7c",
+  "sha": "a3101d35cf5cf0f56cbe1b8376f1dff3d0ec96f3",
   "baseSha": "4b2c351c1660de9f854bb51c7e9236c679b34389",
   "axes": {
     "visual": {
@@ -8,7 +8,7 @@
       "changedComponents": 0,
       "changedStories": 0,
       "totalStories": 36,
-      "maxPercent": 1.68
+      "maxPercent": 1.23
     },
     "impact": {
       "enabled": true,
@@ -97,7 +97,7 @@
     "ds_button": {
       "visual": {
         "status": "unchanged",
-        "maxContentDiffPercent": 1.68
+        "maxContentDiffPercent": 1.23
       },
       "impact": null,
       "explain": null,
