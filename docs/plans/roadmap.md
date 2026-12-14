@@ -43,6 +43,12 @@ Planos relacionados — [Impact Center](impact-center.md), [versões](impacto-re
 
 #### Adoção independente por time
 
+**Primeira entrega local** — [seleção por escopo na CI](../ci.md#equipes-em-um-monorepo). O comando `ci scopes` monta uma matriz a partir das configurações de cada equipe e dos caminhos alterados. A action aceita o escopo para distinguir artefatos, comentários e status. Testes locais com Git cobrem alterações exclusivas, compartilhadas, renomeações e consumidores sem adesão. O exemplo de workflow ainda precisa de validação remota.
+
+**Segunda entrega local** — identificação da equipe no Studio e no MCP a partir do manifesto e do índice de impacto. A CI valida prefixos de publicação e protege o histórico estático contra gravações com escopo divergente. Testes locais cobrem a tentativa de sobrescrever a mesma RC por outra equipe.
+
+**Próximos passos** — validar a publicação por equipe em CI remota com consumidores de outros pacotes. A seleção por caminhos não determina o alcance do grafo.
+
 Uma organização pode distribuir um plugin do Design System a todos os times. Abrir um suporte deve funcionar mesmo sem Morphix instalado ou configurado no projeto consumidor. O plugin pode distribuir o MCP do Morphix independentemente da adoção do SDK, Studio ou CI por cada time.
 
 A proposta é permitir que cada time opte pelo Morphix para um ou mais pacotes ou diretórios. Partir do suporte atual a pacote e `--config` no CI e validar as regras a seguir antes de definir um novo formato de configuração.
@@ -56,7 +62,7 @@ A proposta é permitir que cada time opte pelo Morphix para um ou mais pacotes o
 
 #### Grafo e localização de usos depreciados
 
-Mapear consumidores entre módulos e pacotes do monorepo com Dart Analyzer, inclusive em código sem anotações do Morphix.
+**Terceira entrega local** — [grafo de consumidores e usos depreciados](../ci.md#consumidores-e-usos-depreciados). O Dart Analyzer percorre os módulos de `graph.consumers`, inclusive sem anotações do Morphix. O Studio agrupa e filtra ocorrências. O MCP lê o JSON local ou o de uma PR. Com cobertura equivalente, a PR destaca aumentos por declaração e símbolo. A validação local incluiu dois pacotes sem CI e uma consulta MCP por stdio. Falta validar a publicação em um monorepo remoto e a identificação individual de chamadas adicionadas entre ocorrências iguais.
 
 - Reconhecer `@Deprecated` e `@deprecated` em classes, construtores, métodos e propriedades. Associar cada uso à declaração correta.
 - Mostrar módulo, pacote, arquivo, linha e coluna, com contagem por módulo e filtro de depreciados no grafo.

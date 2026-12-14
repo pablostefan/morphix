@@ -6,6 +6,16 @@ import 'sources.dart';
 /// `packages/morphix/lib/src/ci/ci_report.dart`).
 const reviewCheckName = 'Morphix Visual Review';
 
+final _teamScopePattern = RegExp(r'^[a-z0-9][a-z0-9_-]*$');
+
+/// Returns a team scope only when it is a safe, canonical identifier.
+String? validatedTeamScope(Object? value) =>
+    value is String && _teamScopePattern.hasMatch(value) ? value : null;
+
+/// Name of the review check for the requested team scope, if any.
+String reviewCheckNameForScope(String? teamScope) =>
+    teamScope == null ? reviewCheckName : '$reviewCheckName ($teamScope)';
+
 /// Published files read by the MCP (paths inside the branch preview).
 abstract final class PublishedFiles {
   static const manifest = 'morphix_manifest.json';
@@ -131,6 +141,14 @@ class PrSnapshot {
   /// `sha` of the published review (or report), when present.
   String get publishedSha =>
       '${review?['sha'] ?? report?['headSha'] ?? _map(manifest?['build'])['sha'] ?? ''}';
+
+  /// Team scope from the published manifest, when it has a valid identifier.
+  String? get teamScope {
+    final value = _map(manifest?['build'])['teamScope'];
+    return validatedTeamScope(value);
+  }
+
+  String get expectedCheckName => reviewCheckNameForScope(teamScope);
 
   Set<Gap> get gaps => {
     if (pr.isFork) Gap.fork,
@@ -367,8 +385,14 @@ class PrLoader {
               version: info.baseShortSha,
               problemKey: 'Base ${PublishedFiles.a11y}',
             ),
-      github.reviewCheck(project.repo, info.headSha, reviewCheckName),
     ]);
+    final manifest = results[1] as Map<String, Object?>?;
+    final teamScope = validatedTeamScope(_map(manifest?['build'])['teamScope']);
+    final check = await github.reviewCheck(
+      project.repo,
+      info.headSha,
+      reviewCheckNameForScope(teamScope),
+    );
     A11yReport? parseA11y(Object? value, String source) {
       if (value == null) return null;
       try {
@@ -383,14 +407,14 @@ class PrLoader {
       project: project,
       pr: info,
       files: results[0]! as List<PullFile>,
-      manifest: results[1] as Map<String, Object?>?,
+      manifest: manifest,
       review: results[2] as Map<String, Object?>?,
       report: results[3] as Map<String, Object?>?,
       impact: results[4] as Map<String, Object?>?,
       explain: results[5] as Map<String, Object?>?,
       a11y: parseA11y(results[6], PublishedFiles.a11y),
       baseA11y: parseA11y(results[7], 'Base ${PublishedFiles.a11y}'),
-      check: results[8] as ReviewCheck?,
+      check: check,
       store: store,
       problems: problems,
     );

@@ -194,6 +194,129 @@
   padding: 14px;
 }
 
+.graph-deprecated {
+  margin: 0 10px 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+
+.graph-deprecated summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.graph-deprecated-summary-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+.graph-deprecated-summary-count strong {
+  color: var(--color-warning, var(--accent));
+  font-size: 10px;
+}
+
+.graph-deprecated-filter {
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11px;
+}
+
+.graph-deprecated > details > p {
+  margin: 8px 0 0;
+  font-size: 11px;
+}
+
+.graph-deprecated-warning {
+  color: var(--color-warning, var(--text-secondary));
+}
+
+.graph-deprecated-modules,
+.graph-deprecated-locations {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.graph-deprecated-modules > li + li {
+  margin-top: 8px;
+}
+
+.graph-deprecated-module {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.graph-deprecated-locations {
+  margin: 3px 0 0 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-subtle);
+}
+
+.graph-deprecated-locations li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 2px 0;
+}
+
+.graph-deprecated-location,
+.graph-deprecated-symbol {
+  max-width: 100%;
+  padding: 1px 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 10px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.graph-deprecated-package {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-tertiary, var(--text-secondary));
+  font-size: 9px;
+  text-overflow: ellipsis;
+}
+
+.graph-deprecated-symbol {
+  color: var(--text-primary);
+}
+
+.graph-deprecated-location:hover:not(:disabled),
+.graph-deprecated-symbol:hover:not(:disabled) {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.graph-deprecated-location:disabled,
+.graph-deprecated-symbol:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
 .graph-side h2 {
   margin: 0;
   font-size: 15px;

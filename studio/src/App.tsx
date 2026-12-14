@@ -624,6 +624,7 @@ export const App: React.FC = () => {
         studioTheme={studioTheme}
         sidebarOpen={sidebarOpen}
         isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+        teamScope={studioData?.headManifest?.build?.teamScope}
         branches={branches}
         baseBranch={urlState.baseBranch}
         headBranch={urlState.headBranch}

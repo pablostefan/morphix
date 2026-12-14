@@ -14,6 +14,7 @@ import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
 import 'package:crypto/crypto.dart';
+import 'package:package_config/package_config.dart';
 import 'package:path/path.dart' as p;
 
 import 'model.dart';
@@ -37,33 +38,107 @@ class GraphInputException implements Exception {
 /// declaration names (or ids) reported as global changes besides the theme.
 Future<Graph> buildGraph({
   required String rootDir,
+  String? workspaceRoot,
+  List<String> consumers = const [],
   List<String> include = const ['lib'],
   List<String> globals = const [],
   String sha = '',
   String? sdkPath,
 }) async {
   final root = p.normalize(p.absolute(rootDir));
-  final pubspec = File(p.join(root, 'pubspec.yaml'));
-  if (!pubspec.existsSync()) {
+  final workspace = p.normalize(p.absolute(workspaceRoot ?? root));
+  if (workspace != root && !p.isWithin(workspace, root)) {
+    throw GraphInputException('Package root must be inside the workspace.');
+  }
+  if (!File(p.join(root, 'pubspec.yaml')).existsSync()) {
     throw GraphInputException('No pubspec.yaml in $root.');
   }
-  if (!File(p.join(root, '.dart_tool', 'package_config.json')).existsSync()) {
-    throw GraphInputException(
-      'No .dart_tool/package_config.json in $root. Run `flutter pub get` '
-      'there first.',
-    );
+  final physicalRoot = Directory(workspace).resolveSymbolicLinksSync();
+  bool contained(String path) {
+    final resolved = Directory(path).resolveSymbolicLinksSync();
+    return resolved == physicalRoot || p.isWithin(physicalRoot, resolved);
   }
-  final dirs = [
-    for (final d in include.isEmpty ? const ['lib'] : include)
-      p.normalize(p.join(root, d)),
-  ].where((d) => Directory(d).existsSync()).toList();
 
+  // A parent config may belong to an unrelated app. Only accept actual
+  // members of the resolved workspace, including packages with quoted names.
+  final configs = <String, PackageConfig>{};
+  Future<String?> packageName(String path) async {
+    var dir = path;
+    while (true) {
+      final file = File(p.join(dir, '.dart_tool', 'package_config.json'));
+      if (file.existsSync()) {
+        try {
+          final config = configs[dir] ??= await loadPackageConfigUri(file.uri);
+          final uri = Directory(path).uri;
+          final package = config.packageOf(uri);
+          return package?.root == uri ? package?.name : null;
+        } on FormatException {
+          return null;
+        } on FileSystemException {
+          return null;
+        }
+      }
+      if (dir == workspace) return null;
+      dir = p.dirname(dir);
+    }
+  }
+
+  final dirs = <String>{};
+  final packages = <String, String>{};
+  final skipped = <String>[];
+  for (final path in {
+    root,
+    ...consumers.map((entry) {
+      if (entry.trim().isEmpty ||
+          p.isAbsolute(entry) ||
+          p.split(entry).contains('..')) {
+        throw GraphInputException('Invalid consumer path: $entry');
+      }
+      return p.normalize(p.join(workspace, entry));
+    }),
+  }) {
+    final module = _relative(path, workspace);
+    final spec = File(p.join(path, 'pubspec.yaml'));
+    if (Directory(path).existsSync() && !contained(path)) {
+      throw GraphInputException('Package outside workspace: $module');
+    }
+    final folders = path == root && include.isNotEmpty
+        ? include
+        : const ['lib'];
+    final sources = <String>[];
+    for (final folder in folders) {
+      final dir = p.normalize(p.join(path, folder));
+      if ((dir != path && !p.isWithin(path, dir)) ||
+          (Directory(dir).existsSync() && !contained(dir))) {
+        throw GraphInputException('Invalid source folder: $folder');
+      }
+      if (Directory(dir).existsSync()) sources.add(dir);
+    }
+    final name = spec.existsSync() ? await packageName(path) : null;
+    if (name == null || packages.containsValue(name) || sources.isEmpty) {
+      if (path == root) {
+        throw GraphInputException(
+          'Check source folders and .dart_tool/package_config.json in $root. Run `flutter pub get` there first.',
+        );
+      }
+      skipped.add(module);
+      continue;
+    }
+    packages[path] = name;
+    dirs.addAll(sources);
+  }
+  final extractor = _Extractor(
+    root: root,
+    workspace: workspace,
+    packages: packages,
+    globals: globals.toSet(),
+  );
   final collection = AnalysisContextCollection(
-    includedPaths: dirs,
+    includedPaths: dirs.toList(),
     sdkPath: sdkPath,
   );
   final units = <ResolvedUnitResult>[];
-  var errors = 0;
+  final seen = <String>{};
   try {
     for (final context in collection.contexts) {
       final files =
@@ -74,10 +149,18 @@ Future<Graph> buildGraph({
               .toList()
             ..sort();
       for (final file in files) {
+        if (!seen.add(file)) continue;
+        if (!contained(p.dirname(file)) || FileSystemEntity.isLinkSync(file)) {
+          extractor.errorFiles.add(file);
+          continue;
+        }
         final result = await context.currentSession.getResolvedUnit(file);
-        if (result is! ResolvedUnitResult) continue;
+        if (result is! ResolvedUnitResult) {
+          extractor.errorFiles.add(file);
+          continue;
+        }
         if (result.diagnostics.any((d) => d.severity == Severity.error)) {
-          errors++;
+          extractor.errorFiles.add(file);
         }
         units.add(result);
       }
@@ -86,18 +169,13 @@ Future<Graph> buildGraph({
     await collection.dispose();
   }
 
-  final extractor = _Extractor(root: root, globals: globals.toSet());
   for (final unit in units) {
     extractor.declare(unit);
   }
   for (final unit in units) {
     extractor.link(unit);
   }
-  return extractor.finish(
-    sha: sha,
-    package: _packageName(pubspec.readAsStringSync()),
-    errors: errors,
-  );
+  return extractor.finish(sha: sha, skipped: skipped);
 }
 
 /// Version of `package:analyzer` this tool runs with, `unknown` if its
@@ -122,10 +200,6 @@ String analyzerVersion() {
     return 'unknown';
   }
 }
-
-String _packageName(String pubspec) =>
-    RegExp(r'^name:\s*(\S+)', multiLine: true).firstMatch(pubspec)?.group(1) ??
-    '';
 
 /// `DsButton` -> `ds_button`, same rule as `componentIdFromClassName` in
 /// `packages/morphix/lib/src/generator/morphix_generator.dart`.
@@ -201,10 +275,27 @@ class _Decl {
   final String? stateOf;
 }
 
+String _relative(String path, String base) =>
+    p.posix.joinAll(p.split(p.relative(path, from: base)));
+
 class _Extractor {
-  _Extractor({required this.root, required this.globals});
+  _Extractor({
+    required this.root,
+    required this.workspace,
+    required this.packages,
+    required this.globals,
+  });
 
   final String root;
+  final String workspace;
+  final Map<String, String> packages;
+  final errorFiles = <String>{};
+  final _libraries = <String, String>{};
+  final _primary = <String>{};
+  final _usages = <(String, int, String), Map<String, Object?>>{};
+  String packageOf(String file) => packages.keys
+      .where((dir) => p.isWithin(dir, file))
+      .reduce((a, b) => a.length > b.length ? a : b);
   final Set<String> globals;
   final _decls = <String, _Decl>{};
   final _files = <String, GraphNode>{};
@@ -240,6 +331,7 @@ class _Extractor {
       unit.libraryElement.firstFragment.source.fullName,
     );
 
+    _libraries[libId] = unit.libraryElement.firstFragment.source.fullName;
     for (final member in cu.declarations) {
       if (member is TopLevelVariableDeclaration) {
         final list = member.variables;
@@ -289,6 +381,9 @@ class _Extractor {
 
   void _add(_Decl decl) {
     // Same name twice (a part re-declaring, invalid code): keep the first.
+    if (packageOf(p.normalize(p.join(root, decl.file))) == root) {
+      _primary.add(decl.id);
+    }
     _decls.putIfAbsent(decl.id, () => decl);
   }
 
@@ -311,7 +406,7 @@ class _Extractor {
       }
       for (final (id, node) in nodes) {
         if (!_decls.containsKey(id)) continue;
-        final visitor = _RefVisitor(this, id);
+        final visitor = _RefVisitor(this, id, unit);
         if (node is TopLevelVariableDeclaration && nodes.length > 1) {
           // `const a = 1, b = a;`: visit the type and this variable only.
           node.variables.type?.accept(visitor);
@@ -330,7 +425,7 @@ class _Extractor {
 
   /// Id of the graph node for a referenced [element], null when it is not
   /// a top-level declaration of the analyzed files.
-  String? nodeIdOf(Element? element) {
+  String? nodeIdOf(Element? element, String file) {
     final top = _topLevel(element);
     if (top == null) return null;
     final library = top.library;
@@ -339,6 +434,11 @@ class _Extractor {
     final libId = uri.scheme == 'package'
         ? '$uri'
         : _rel(library.firstFragment.source.fullName);
+    if (_libraries.containsKey(libId) &&
+        _libraries[libId] != library.firstFragment.source.fullName) {
+      errorFiles.add(file);
+      return null;
+    }
     final id = '$libId#${_declName(top)}';
     return _decls.containsKey(id) ? id : null;
   }
@@ -367,11 +467,7 @@ class _Extractor {
     _ => EdgeKind.uses,
   };
 
-  Graph finish({
-    required String sha,
-    required String package,
-    required int errors,
-  }) {
+  Graph finish({required String sha, required List<String> skipped}) {
     // Components of State classes and stories come from their widget.
     for (final d in _decls.values) {
       final owner = d.stateOf ?? d.storyTarget;
@@ -381,7 +477,7 @@ class _Extractor {
     }
     final themeIds = [
       for (final d in _decls.values)
-        if (d.kind == NodeKind.theme) d.id,
+        if (_primary.contains(d.id) && d.kind == NodeKind.theme) d.id,
     ];
     final nodes = <GraphNode>[
       ..._files.values,
@@ -391,9 +487,11 @@ class _Extractor {
           kind: d.kind,
           name: d.name,
           file: d.file,
-          component: d.component,
+          component: _primary.contains(d.id) ? d.component : null,
           hash: d.hash,
-          global: d.kind == NodeKind.theme || _isGlobalName(d.id, d.name),
+          global:
+              _primary.contains(d.id) &&
+              (d.kind == NodeKind.theme || _isGlobalName(d.id, d.name)),
         ),
     ];
     if (_readsTheme || themeIds.isNotEmpty) {
@@ -421,8 +519,13 @@ class _Extractor {
     return Graph(
       sha: sha,
       analyzer: analyzerVersion(),
-      package: package,
-      errors: errors,
+      package: packages[root]!,
+      errors: errorFiles.length,
+      analyzedPackages:
+          packages.keys.map((dir) => _relative(dir, workspace)).toList()
+            ..sort(),
+      skippedPackages: skipped..sort(),
+      deprecatedUsages: _usages.values.toList(),
       nodes: nodes,
       edges: edges,
     );
@@ -594,7 +697,8 @@ Element? _topLevel(Element? element) {
 }
 
 class _RefVisitor extends RecursiveAstVisitor<void> {
-  _RefVisitor(this.x, this.from);
+  _RefVisitor(this.x, this.from, this.unit);
+  final ResolvedUnitResult unit;
 
   final _Extractor x;
   final String from;
@@ -605,8 +709,37 @@ class _RefVisitor extends RecursiveAstVisitor<void> {
       x.readsTheme(from);
       return;
     }
-    final to = x.nodeIdOf(element);
+    final to = x.nodeIdOf(element, unit.path);
     if (to == null) return;
+    if (x._primary.contains(to) &&
+        (element.metadata.hasDeprecated ||
+            element is PropertyAccessorElement &&
+                element.variable.metadata.hasDeprecated)) {
+      final offset = switch (node) {
+        ConstructorName() => node.name?.offset ?? node.type.name.offset,
+        NamedType() => node.name.offset,
+        _ => node.offset,
+      };
+      final owner = x._decls[to]!.name;
+      final name = element.displayName;
+      final symbol = element is ConstructorElement
+          ? (element.name == 'new' ? owner : '$owner.${element.name}')
+          : element.enclosingElement is LibraryElement
+          ? owner
+          : '$owner.$name';
+      final location = unit.lineInfo.getLocation(offset);
+      final dir = x.packageOf(unit.path);
+      x._usages[(unit.path, offset, to)] = {
+        'from': from,
+        'to': to,
+        'symbol': symbol,
+        'package': x.packages[dir],
+        'module': _relative(dir, x.workspace),
+        'file': _relative(unit.path, x.workspace),
+        'line': location.lineNumber,
+        'column': location.columnNumber,
+      };
+    }
     final kind = _inHeritage(node) ? EdgeKind.extendsKind : x.edgeKindTo(to);
     x.addEdge(from, to, kind, uncertain: typeLiteral);
   }

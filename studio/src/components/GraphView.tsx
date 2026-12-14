@@ -698,9 +698,123 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               onSelect={chooseResult}
             />
           )}
+          <DeprecatedUsagePanel t={t} graph={graph} index={index} onSelect={chooseResult} />
         </aside>
       </div>
     </div>
+  );
+};
+
+const DeprecatedUsagePanel: React.FC<{
+  t: TFn;
+  graph: MorphixGraph;
+  index: GraphIndex;
+  onSelect: (node: GraphNode) => void;
+}> = ({ t, graph, index, onSelect }) => {
+  const [filter, setFilter] = useState('');
+  const usages = graph.deprecatedUsages ?? [];
+  const analyzed = graph.analyzedPackages;
+  const skipped = graph.skippedPackages ?? [];
+  const hasMetadata = graph.deprecatedUsages !== undefined;
+  if (!hasMetadata) return null;
+
+  const modules = new Map<string, typeof usages>();
+  for (const usage of usages) {
+    const module = usage.module || t('Unknown module');
+    const rows = modules.get(module) ?? [];
+    rows.push(usage);
+    modules.set(module, rows);
+  }
+  const orderedModules = [...modules].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  const normalizedFilter = filter.trim().toLocaleLowerCase();
+  const filteredModules = orderedModules.map(([module, rows]) => [module, rows.filter((usage) =>
+    `${module} ${usage.symbol} ${usage.file} ${usage.package}`.toLocaleLowerCase().includes(normalizedFilter))] as const)
+    .filter(([, rows]) => rows.length > 0);
+  const incomplete = skipped.length > 0 || (graph.errors ?? 0) > 0;
+  const pick = (id: string) => {
+    const node = index.nodes.get(id);
+    if (node) onSelect(node);
+  };
+
+  return (
+    <section className="graph-deprecated" aria-label={t('Deprecated usages')}>
+      <details>
+        <summary>
+          <span>{t('Deprecated usages')}</span>
+          <span className="graph-deprecated-summary-count">
+            {usages.length}
+            {typeof graph.addedDeprecatedUsageCount === 'number' && graph.addedDeprecatedUsageCount > 0 && (
+              <strong>{t('+{n} usages compared with base', { n: graph.addedDeprecatedUsageCount })}</strong>
+            )}
+          </span>
+        </summary>
+        {incomplete && (
+          <p className="graph-deprecated-warning" role="status">
+            {t('Analysis incomplete')}
+            {skipped.length > 0 && <> · {t('{n} skipped packages', { n: skipped.length })}</>}
+            {(graph.errors ?? 0) > 0 && <> · {t('{n} analysis errors', { n: graph.errors ?? 0 })}</>}
+          </p>
+        )}
+        {analyzed && <p className="graph-muted">{t('Analysis covers {n} packages', { n: analyzed.length })}</p>}
+        {skipped.length > 0 && <p className="graph-muted">{t('Skipped packages: {names}', { names: skipped.join(', ') })}</p>}
+        {usages.length > 0 && (
+          <input
+            className="graph-deprecated-filter"
+            type="search"
+            aria-label={t('Filter deprecated usages')}
+            placeholder={t('Filter by module or symbol')}
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+        )}
+        {usages.length === 0 ? (
+          <p className="graph-muted">{t('No deprecated usages found')}</p>
+        ) : filteredModules.length === 0 ? (
+          <p className="graph-muted">{t('No matching deprecated usages')}</p>
+        ) : (
+          <>
+            <ul className="graph-deprecated-modules">
+              {filteredModules.map(([module, rows]) => (
+                <li key={module}>
+                  <span className="graph-deprecated-module">
+                    <span>{module}</span><span className="graph-muted">{rows.length}</span>
+                  </span>
+                  <ul className="graph-deprecated-locations">
+                    {rows.map((usage, i) => {
+                      const source = index.nodes.get(usage.from);
+                      const target = index.nodes.get(usage.to);
+                      return (
+                        <li key={`${usage.file}:${usage.line}:${usage.column}:${usage.symbol}:${i}`}>
+                          <button
+                            type="button"
+                            className="graph-deprecated-location"
+                            disabled={!source}
+                            aria-label={t('Navigate to {location}', { location: `${usage.file}:${usage.line}:${usage.column}` })}
+                            onClick={() => pick(usage.from)}
+                          >
+                            {usage.file}:{usage.line}:{usage.column}
+                          </button>
+                          <button
+                            type="button"
+                            className="graph-deprecated-symbol"
+                            disabled={!target}
+                            aria-label={t('Navigate to deprecated symbol {symbol}', { symbol: usage.symbol })}
+                            onClick={() => pick(usage.to)}
+                          >
+                            {usage.symbol}
+                          </button>
+                          <span className="graph-deprecated-package">{t('Package {name}', { name: usage.package })}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </details>
+    </section>
   );
 };
 

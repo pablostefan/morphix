@@ -171,8 +171,10 @@ Future<GraphTool> prepareGraphTool({
 Future<void> buildStructuralGraph(
   GraphTool tool, {
   required String packageRoot,
+  required String workspaceRoot,
   required String sha,
   required List<String> globals,
+  List<String> consumers = const [],
   required String outFile,
 }) async {
   final watch = Stopwatch()..start();
@@ -190,16 +192,18 @@ Future<void> buildStructuralGraph(
     );
   }
 
-  final key = graphCacheKey(
-    toolDir: tool.dir,
-    packageRoot: root,
-    globals: globals,
-    toolSourcesDir: tool.localPath,
-    toolDartVersion: tool.dart.version,
-  );
   final cacheDir = Directory('${tool.dir}/cache');
-  final cached = File('${cacheDir.path}/$key.json');
-  if (cached.existsSync()) {
+  final key = consumers.isEmpty
+      ? graphCacheKey(
+          toolDir: tool.dir,
+          packageRoot: root,
+          globals: globals,
+          toolSourcesDir: tool.localPath,
+          toolDartVersion: tool.dart.version,
+        )
+      : null;
+  final cached = key == null ? null : File('${cacheDir.path}/$key.json');
+  if (cached != null && cached.existsSync()) {
     try {
       final json = jsonDecode(cached.readAsStringSync());
       if (json is Map<String, Object?>) {
@@ -223,18 +227,23 @@ Future<void> buildStructuralGraph(
       'build',
       '--root',
       root,
+      '--workspace-root',
+      Directory(workspaceRoot).absolute.path,
       '--sha',
       sha,
       for (final g in globals) ...['--global', g],
+      for (final consumer in consumers) ...['--consumer', consumer],
       '--out',
       out.path,
     ],
     workingDirectory: tool.dir,
     failCode: MorphixCiCode.graphFailed,
   );
-  cacheDir.createSync(recursive: true);
-  out.copySync(cached.path);
-  _pruneCache(cacheDir);
+  if (cached != null) {
+    cacheDir.createSync(recursive: true);
+    out.copySync(cached.path);
+    _pruneCache(cacheDir);
+  }
   logInfo('Graph built in ${watch.elapsedMilliseconds} ms.');
 }
 

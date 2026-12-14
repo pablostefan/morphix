@@ -167,6 +167,9 @@ class Graph {
     this.analyzer = '',
     this.package = '',
     this.errors = 0,
+    this.deprecatedUsages,
+    this.analyzedPackages = const [],
+    this.skippedPackages = const [],
   });
 
   factory Graph.fromJson(Map<String, Object?> json) {
@@ -184,6 +187,13 @@ class Graph {
       analyzer: '${json['analyzer'] ?? ''}',
       package: '${json['package'] ?? ''}',
       errors: json['errors'] is int ? json['errors'] as int : 0,
+      deprecatedUsages: json['deprecatedUsages'] is List
+          ? maps(json['deprecatedUsages'])
+          : null,
+      analyzedPackages:
+          (json['analyzedPackages'] as List?)?.cast<String>() ?? const [],
+      skippedPackages:
+          (json['skippedPackages'] as List?)?.cast<String>() ?? const [],
       nodes: [for (final m in maps(json['nodes'])) GraphNode.fromJson(m)],
       edges: [for (final m in maps(json['edges'])) GraphEdge.fromJson(m)],
     );
@@ -202,6 +212,11 @@ class Graph {
   /// with errors is still usable but may miss edges.
   final int errors;
 
+  /// Null for older graphs which did not scan deprecated references.
+  final List<Map<String, Object?>>? deprecatedUsages;
+  final List<String> analyzedPackages;
+  final List<String> skippedPackages;
+
   /// Sorted by id.
   final List<GraphNode> nodes;
 
@@ -216,6 +231,11 @@ class Graph {
     'analyzer': analyzer,
     'package': package,
     'errors': errors,
+    if (deprecatedUsages != null) ...{
+      'deprecatedUsages': deprecatedUsages,
+      'analyzedPackages': analyzedPackages,
+      'skippedPackages': skippedPackages,
+    },
     'nodes': [for (final n in nodes) n.toJson()],
     'edges': [for (final e in edges) e.toJson()],
   };

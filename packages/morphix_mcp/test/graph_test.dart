@@ -149,4 +149,52 @@ void main() {
     expect(graph.filesOf('ds_card'), ['lib/src/widgets/ds_card.dart']);
     expect(graph.sha, startsWith('abcdef'));
   });
+
+  test(
+    'reads optional deprecated usages and analysis completeness metadata',
+    () {
+      final graph = GraphIndex.fromJson({
+        'schemaVersion': 1,
+        'deprecatedUsages': [
+          {
+            'from': 'callsite',
+            'to': 'old-api',
+            'symbol': 'OldButton',
+            'package': 'design_system',
+            'module': 'widgets/buttons',
+            'file': 'lib/buttons.dart',
+            'line': 8,
+            'column': 4,
+          },
+        ],
+        'analyzedPackages': ['design_system'],
+        'skippedPackages': [],
+        'errors': 0,
+      });
+      expect(graph.hasDeprecatedUsages, isTrue);
+      expect(graph.deprecatedUsages.single.symbol, 'OldButton');
+      expect(graph.analyzedPackages, ['design_system']);
+      expect(graph.skippedPackages, isEmpty);
+      expect(graph.errors, 0);
+    },
+  );
+
+  test('accepts graph v1 without optional deprecated usage fields', () {
+    final graph = GraphIndex.fromJson({'schemaVersion': 1});
+    expect(graph.hasDeprecatedUsages, isFalse);
+    expect(graph.deprecatedUsages, isEmpty);
+  });
+
+  test('rejects malformed deprecated usage entries', () {
+    expect(
+      () => GraphIndex.fromJson({
+        'deprecatedUsages': [{}],
+      }),
+      throwsFormatException,
+    );
+    expect(
+      () => GraphIndex.fromJson({'deprecatedUsages': 'invalid'}),
+      throwsFormatException,
+    );
+  });
 }

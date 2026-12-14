@@ -101,7 +101,7 @@ String renderNotices(PrSnapshot s) {
 String _verdict(PrSnapshot s) {
   final c = s.check;
   if (c == null) {
-    return 'indisponível (check `$reviewCheckName` não encontrado)';
+    return 'indisponível (check `${s.expectedCheckName}` não encontrado)';
   }
   final icon = switch (c.conclusion) {
     'success' => '✅',
@@ -266,6 +266,9 @@ String renderSummary(PrSnapshot s) {
     ..writeln();
   final visual = s.axis('visual');
   final impact = s.axis('impact');
+  if (s.teamScope case final scope?) {
+    out.writeln('- Escopo de equipe: ${mdCode(scope)}');
+  }
   out.writeln(
     '- Arquivos alterados na PR: ${s.files.length}'
     '${s.pr.changedFiles > s.files.length ? ' (de ${s.pr.changedFiles}; a API lista até ${GitHubApi.maxFilePages * 100})' : ''}',

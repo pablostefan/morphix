@@ -17,6 +17,7 @@ import '../../styles/impact.css';
 import { ImpactCutsView } from './ImpactCutsView';
 import { ImpactPrDetail } from './ImpactPrDetail';
 import { ImpactPrList } from './ImpactPrList';
+import { TeamScopeBadge } from '../TeamScopeBadge';
 
 const GraphView = React.lazy(() => import('../GraphView'));
 
@@ -290,6 +291,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
           </button>
         ))}
         {data?.isDemo && <span className="impact-mode-pill demo">{t('Demo data')}</span>}
+        {index && <TeamScopeBadge scope={index.teamScope} />}
       </nav>
       {section === 'graph' && origin && (
         <div className="impact-graph-context">

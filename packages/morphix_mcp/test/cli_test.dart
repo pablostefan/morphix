@@ -117,6 +117,19 @@ void main() {
     expect(code, 65);
   });
 
+  test(
+    'graph-only server project can start without inventing a repository',
+    () {
+      final project = MorphixProject.load(
+        root: root.path,
+        env: const {},
+        allowMissingRepo: true,
+      );
+      expect(project.repo, isEmpty);
+      expect(project.previewsUrl, isEmpty);
+    },
+  );
+
   test('redactUrl drops user info, query and fragment', () {
     expect(
       redactUrl('https://user:pass@acme.github.io:8443/ds?x=1#frag'),

@@ -53,6 +53,7 @@ class MorphixProject {
     String? repoOverride,
     String? previewsUrlOverride,
     String? gitRemote,
+    bool allowMissingRepo = false,
   }) {
     final e = env ?? Platform.environment;
     final file = File('$root/morphix.yaml');
@@ -68,6 +69,17 @@ class MorphixProject {
       e['GITHUB_REPOSITORY'],
       repoFromRemote(gitRemote ?? _originRemote(root)),
     ]);
+    if (repo.isEmpty && allowMissingRepo) {
+      return MorphixProject(
+        repo: '',
+        previewsUrl: '',
+        target: PreviewKind.artifact,
+        defaultBranch: _str(yaml['default_branch'], 'main'),
+        apiUrl: _trimSlash(
+          _firstNonEmpty([e['GITHUB_API_URL'], apiUrlDefault]),
+        ),
+      );
+    }
     if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(repo)) {
       throw MorphixMcpException(
         'Repositório do GitHub não encontrado. Rode na pasta do projeto '

@@ -1,5 +1,6 @@
 import type {
   ComponentImpact,
+  DeprecatedUsage,
   GraphEdge,
   GraphNode,
   ImpactChangedSymbol,
@@ -67,12 +68,33 @@ export function normalizeGraph(raw: unknown): MorphixGraph | null {
       uncertain: item.uncertain === true,
     });
   }
+  const deprecatedUsages: DeprecatedUsage[] = [];
+  for (const item of Array.isArray(raw.deprecatedUsages) ? raw.deprecatedUsages : []) {
+    if (!isRecord(item) || typeof item.from !== 'string' || typeof item.to !== 'string'
+      || typeof item.symbol !== 'string' || typeof item.package !== 'string'
+      || typeof item.module !== 'string' || typeof item.file !== 'string'
+      || typeof item.line !== 'number' || typeof item.column !== 'number') continue;
+    deprecatedUsages.push({
+      from: item.from,
+      to: item.to,
+      symbol: item.symbol,
+      package: item.package,
+      module: item.module,
+      file: item.file,
+      line: item.line,
+      column: item.column,
+    });
+  }
   return {
     schemaVersion: 1,
     sha: typeof raw.sha === 'string' ? raw.sha : undefined,
     analyzer: typeof raw.analyzer === 'string' ? raw.analyzer : undefined,
     package: typeof raw.package === 'string' ? raw.package : undefined,
     errors: typeof raw.errors === 'number' ? raw.errors : undefined,
+    deprecatedUsages: Array.isArray(raw.deprecatedUsages) ? deprecatedUsages : undefined,
+    addedDeprecatedUsageCount: typeof raw.addedDeprecatedUsageCount === 'number' ? raw.addedDeprecatedUsageCount : undefined,
+    analyzedPackages: Array.isArray(raw.analyzedPackages) ? strings(raw.analyzedPackages) : undefined,
+    skippedPackages: Array.isArray(raw.skippedPackages) ? strings(raw.skippedPackages) : undefined,
     nodes,
     edges,
   };

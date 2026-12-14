@@ -13,6 +13,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { TeamScopeBadge } from './TeamScopeBadge';
 import type {
   BranchEntry,
   StudioTheme,
@@ -24,6 +25,7 @@ interface TopBarProps {
   studioTheme: StudioTheme;
   sidebarOpen: boolean;
   isStandaloneDemo: boolean;
+  teamScope?: string;
   branches: BranchEntry[];
   baseBranch: string;
   headBranch: string;
@@ -90,6 +92,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   studioTheme,
   sidebarOpen,
   isStandaloneDemo,
+  teamScope,
   branches,
   baseBranch,
   headBranch,
@@ -201,6 +204,10 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             {t('Demo')}
           </span>
+        )}
+
+        {(view === 'catalog' || view === 'compare') && (
+          <TeamScopeBadge scope={teamScope} />
         )}
       </div>
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'ci_context.dart';
+import 'ci_scopes.dart';
 import 'ci_errors.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
@@ -439,7 +440,7 @@ class AzureFeedback implements PrFeedback {
       body: {
         'state': state,
         'description': _clip(verdict.title, 250),
-        'context': {'name': 'visual-review', 'genre': 'morphix'},
+        'context': {'name': 'visual-review$scopeSuffix', 'genre': 'morphix'},
         if (targetUrl.isNotEmpty) 'targetUrl': targetUrl,
       },
     );

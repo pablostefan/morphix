@@ -1709,6 +1709,29 @@ a.pr-context:hover {
   border: none;
 }
 
+.team-scope-pill > svg {
+  flex: none;
+}
+
+.team-scope-pill > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-scope-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: min(15vw, 150px);
+  padding: 2px 7px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
 .ref-group {
   display: flex;
   align-items: center;
