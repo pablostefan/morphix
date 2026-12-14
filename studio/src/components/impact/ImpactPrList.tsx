@@ -1,11 +1,8 @@
 import { Search } from 'lucide-react';
 import { useT } from '../../lib/i18n';
-import { exportJson, exportPrListCsv, exportPrListMarkdown } from '../../lib/impactExport';
 import type { ImpactPrIndexEntry } from '../../types/morphix';
-import { ExportReportMenu } from './ExportReportMenu';
 
 interface Props {
-  title: string;
   prs: ImpactPrIndexEntry[];
   selected?: string;
   query: string;
@@ -13,11 +10,9 @@ interface Props {
   onQuery: (value: string) => void;
   onFilter: (value: string) => void;
   onSelectPr: (number: string) => void;
-  onNotify: (message: string) => void;
 }
 
 export function ImpactPrList({
-  title,
   prs,
   selected,
   query,
@@ -25,7 +20,6 @@ export function ImpactPrList({
   onQuery,
   onFilter,
   onSelectPr,
-  onNotify,
 }: Props) {
   const t = useT();
   const label = t('Title, component or #PR');
@@ -89,15 +83,6 @@ export function ImpactPrList({
           </p>
         )}
       </div>
-      {!!prs.length && (
-        <ExportReportMenu
-          filenameBase="morphix-prs-report"
-          getMarkdown={() => exportPrListMarkdown(prs, { title, filterSummary: filter })}
-          getJson={() => exportJson(prs)}
-          getCsv={() => exportPrListCsv(prs)}
-          onNotify={onNotify}
-        />
-      )}
     </aside>
   );
 }

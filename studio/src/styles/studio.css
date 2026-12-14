@@ -652,6 +652,8 @@ button {
 }
 
 .overlay-controls-bar {
+  position: relative;
+  z-index: 10;
   flex-shrink: 0;
   min-height: 40px;
   display: flex;
@@ -882,7 +884,7 @@ button {
 }
 
 /* Responsive adjustments */
-@media (max-width: 1024px) {
+@media (max-width: 640px) {
   .panes-grid.side-by-side {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1628,7 +1630,8 @@ body {
 }
 
 .topbar-center {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 8px;
 }
 
@@ -1637,12 +1640,6 @@ body {
   min-width: 0;
   justify-content: flex-end;
   gap: 10px;
-}
-
-@media (max-width: 1280px) {
-  .review-progress-text {
-    display: none;
-  }
 }
 
 .brand {
@@ -1741,6 +1738,7 @@ a.pr-context:hover {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .ref-pill {
@@ -1784,7 +1782,8 @@ a.pr-context:hover {
   font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-primary);
-  max-width: 220px;
+  min-width: 0;
+  max-width: clamp(92px, 14vw, 180px);
   text-overflow: ellipsis;
   outline: none;
   cursor: pointer;
@@ -2079,8 +2078,10 @@ a.pr-context:hover {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
 }
 
-.seg-btn:not(.active) .seg-label {
-  display: none;
+@media (max-width: 1180px) {
+  .seg-btn:not(.active) .seg-label {
+    display: none;
+  }
 }
 
 .popover-anchor {
@@ -2091,7 +2092,7 @@ a.pr-context:hover {
 .popover-menu {
   position: absolute;
   top: calc(100% + 6px);
-  z-index: 60;
+  z-index: 70;
   min-width: 200px;
   padding: 4px;
   border-radius: 10px;
@@ -2793,7 +2794,7 @@ a.pr-context:hover {
 }
 
 @media (max-width: 1024px) {
-  .review-progress-text,
+  .review-progress,
   .hide-sm {
     display: none;
   }
@@ -2890,10 +2891,12 @@ a.pr-context:hover {
     scrollbar-width: none;
   }
 
+@media (max-width: 640px) {
   .panes-grid.side-by-side {
     grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(220px, 1fr);
   }
+}
 
   .review-bar {
     padding: 0 10px;

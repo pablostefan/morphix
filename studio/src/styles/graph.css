@@ -28,6 +28,9 @@
 
 .graph-zoom {
   margin-left: auto;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .graph-muted {

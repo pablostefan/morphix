@@ -485,7 +485,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     <button
                       key={val}
                       type="button"
-                      className="story-chip-btn"
+                      className={`story-chip-btn ${curtainPercent === val ? 'active' : ''}`}
                       onClick={() => setCurtainPercent(val)}
                     >
                       {val}%
@@ -565,7 +565,9 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   </button>
                 </div>
                 <div className="toolbar-group">
+                  <span className="pane-role-tag base">{t('Base')}</span>
                   <StatusPill info={baseInfo} />
+                  <span className="pane-role-tag head">{t('Head')}</span>
                   <StatusPill info={headInfo} />
                 </div>
               </>

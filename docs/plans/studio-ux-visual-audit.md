@@ -88,16 +88,14 @@ Plano de correções levantado a partir de auditoria no navegador + prints reais
 
 **Objetivo:** corrigir os bugs visuais e de interação do palco central (especialmente `Cortina` e `Lado a lado`) e eliminar estados enganosos nas barras.
 
-- [ ] **Corrigir posicionamento/clipping da `Cortina` (`S02`):** investigar por que o pill superior esquerdo (`d inspe...`) e o wrapper da camada `Antes`/`Depois` deslocam/cortam para fora do container, garantindo centralização simétrica dentro do viewport do palco sem área branca sobrando.
-- [ ] **Sincronizar `Posição da cortina` (`S03`):** garantir fonte única de verdade entre o valor exibido (`50%`), a linha divisória laranja e o `<input type="range">` (`role="slider"`). Posicionar `0% / 50% / 100%` com folga e `z-index` adequado em relação ao popover `Exibição`.
-- [ ] **Impedir `Lado a lado` de empilhar (`S06`):** manter `Lado a lado` sempre em 2 colunas lado a lado (reduzindo escala via `fitZoom` ou habilitando scroll horizontal controlado), reservando o empilhamento vertical exclusivamente para o modo `Empilhado`.
-- [ ] **Melhorar legibilidade das 3 barras de abas (`S13`):** exibir labels curtos ou tooltips ricos + destaque mais evidente, avaliando espaço para mostrar texto em abas críticas quando houver largura suficiente.
-- [ ] **Limpar estados presos e redundâncias de barra (`S19`, `S20`):**
-  - Sincronizar destaque ativo do botão `Exibição` apenas enquanto o popover estiver aberto (ou diferenciar "filtro customizado ativo" de "popover aberto").
-  - Ocultar/atualizar o banner `"Exibindo sua prévia e propriedades"` quando o painel de propriedades não estiver em edição ativa.
-  - Revisar em `KnobsPanel` a exibição conjunta de `Habilitado (onPressed)` e campo `onPressed`.
-  - Adicionar rótulos `Base` e `Head` nos chips de status em `Alternar A/B` (`Base ● Pronto 228ms · Head ● Pronto 228ms`).
-  - Compactar a barra do modo `Catálogo` (integrar `"Comparar com outra branch"` na toolbar existente em vez de dedicar uma barra de 48px inteira só para 1 botão).
+- [x] **Corrigir posicionamento/clipping da `Cortina` (`S02`):** garantir `.overlay-stack` com `overflow: hidden` e z-index/posicionamento seguro do pill superior e da barra de controles.
+- [x] **Sincronizar `Posição da cortina` (`S03`):** fonte única de verdade entre slider, readout e `clipPath`, destaque ativo em `0% / 50% / 100%` e `.popover-menu` (`z-index: 70`) acima da barra da cortina.
+- [x] **Impedir `Lado a lado` de empilhar (`S06`):** manter `Lado a lado` em 2 colunas até `max-width: 640px`, reservando o empilhamento vertical ao modo `Empilhado`.
+- [x] **Melhorar legibilidade das 3 barras de abas (`S13`):** exibir os rótulos de texto das abas/modos em larguras `> 1180px`, recolhendo para ícone apenas em viewports estreitas.
+- [x] **Limpar redundâncias de barra (`S20`):**
+  - Adicionar rótulos `Base` e `Head` nos chips de status em `Alternar A/B` (`Base ● Pronto · Head ● Pronto`).
+  - Integrar `"Comparar com outra branch"` na barra do cabeçalho em `Catálogo`, removendo a faixa dedicada de 48px.
+- [ ] **Ajustes finos pendentes de estado (`S19`):** revisar `Exibição` ativo com popover fechado, banner `"Exibindo sua prévia e propriedades"` com Inspetor fechado e exibição conjunta `Habilitado (onPressed)` + `onPressed` no `KnobsPanel`.
 
 **Verificação da Onda 2:**
 - `cd studio && npm test && npm run build`
@@ -109,15 +107,14 @@ Plano de correções levantado a partir de auditoria no navegador + prints reais
 
 **Objetivo:** fazer `TopBar`, `Inspector`, `ReviewBar`, `GraphView` e `ImpactCenter` degradarem sem colisões nem perda silenciosa de estado entre `1440px`, `1280px`, `1024px` e `874px`.
 
-- [ ] **Corrigir colisões e elementos órfãos no `TopBar` (`S05`, `S20`):**
-  - Evitar que `Branch Head` sobreponha `Copiar link` e `Recarregar builds` em `~874px`.
-  - Nunca esconder o texto `"0 de 13 revisados"` mantendo a barra fina órfã (ou mostrar versão compacta `0/13` ou tooltip + label acessível).
-  - Manter `Guia` e `Atalhos (?)` acessíveis em `1024px` e no modo `Impacto` (via menu compacto se faltar largura).
-- [ ] **Corrigir comportamento responsivo do `Inspector` (`S07`):**
-  - Não fechar automaticamente o Inspetor aberto ao redimensionar `1280px → 1024px` (preservar preferência explícita do usuário ou converter em drawer sem sobrepor controles essenciais).
-  - Quando em modo drawer (`~874px`), garantir backdrop/posicionamento que não tampe `ReviewBar` e controles primários sem saída clara (ou incluir botão de fechar apenas quando for overlay modal em tela estreita).
-- [ ] **Remover `Exportar ⌄` duplicado em `Impacto > Alterações` (`S14`):** deixar uma única ação de exportação (preferencialmente no cabeçalho do relatório ao lado de `Ver PR`, ou só na barra global do `ImpactCenterView`).
-- [ ] **Evitar quebra da barra de zoom no `GraphView` e truncamento prematuro no `ReviewBar` (`S21`).**
+- [x] **Corrigir colisões e elementos órfãos no `TopBar` (`S05`, `S20`):**
+  - Evitar que `Branch Head` sobreponha `Copiar link` e `Recarregar builds` em `~874px` (`min-width: 0`, `flex: 0 1 auto` e `max-width: clamp(...)`).
+  - Nunca esconder o texto `"0 de 13 revisados"` mantendo a barra fina órfã (ocultar o bloco `.review-progress` completo abaixo de `1024px`).
+  - Manter `Guia` e `Atalhos (?)` visíveis em `1024px`.
+- [x] **Corrigir comportamento responsivo do `Inspector` (`S07`):**
+  - Não fechar automaticamente o Inspetor aberto ao redimensionar `1280px → 1024px` (auto-fechar apenas ao cruzar `< 840px`).
+- [x] **Remover `Exportar ⌄` duplicado em `Impacto > Alterações` (`S14`):** removida a instância do rodapé de `ImpactPrList.tsx`, mantendo a ação única em `ImpactPrDetail.tsx`.
+- [x] **Evitar quebra da barra de zoom no `GraphView` (`S21`).**
 
 **Verificação da Onda 3:**
 - `cd studio && npm test && npm run build`

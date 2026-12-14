@@ -109,20 +109,6 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
 
   return (
     <div className="stage-canvas-area">
-      <div className="stage-context-bar">
-        <div className="toolbar-group">
-          <button
-            id="open-compare-from-catalog-btn"
-            type="button"
-            className="action-btn primary"
-            onClick={onCompareWithOtherBranch}
-          >
-            <Columns2 size={13} />
-            {t('Compare with another branch')}
-          </button>
-        </div>
-      </div>
-
       <section className="compare-pane" style={{ flex: 1 }}>
         <div className="pane-header">
           <div className="pane-header-left">
@@ -136,6 +122,15 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
                 ● {t('Ready')}{loadInfo.latencyMs ? ` ${loadInfo.latencyMs}ms` : ''}
               </span>
             )}
+            <button
+              id="open-compare-from-catalog-btn"
+              type="button"
+              className="action-btn primary"
+              onClick={onCompareWithOtherBranch}
+            >
+              <Columns2 size={13} />
+              {t('Compare with another branch')}
+            </button>
             <a
               className="icon-btn ghost"
               href={directUrl}
