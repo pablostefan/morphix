@@ -8,11 +8,15 @@ import type { ManifestComponent, VisualDiffReport } from '../../types/morphix';
 vi.mock('../PreviewFrame', () => ({ PreviewFrame: ({ role }: { role: string }) => <div data-preview={role} /> }));
 afterEach(() => vi.unstubAllGlobals());
 
-function render(report: VisualDiffReport | null, headOnlyReason: 'base-unavailable' | 'new-component' | null = null) {
+function render(
+  report: VisualDiffReport | null,
+  headOnlyReason: 'base-unavailable' | 'new-component' | null = null,
+  inspectorOpen?: boolean,
+) {
   vi.stubGlobal('window', { location: { href: 'http://localhost/' } });
   const component = { id: 'button', title: 'Button', stories: [{ id: 'default', name: 'Default' }] } as ManifestComponent;
   const noop = () => undefined;
-  return renderToStaticMarkup(<CompareStage component={component} storyId="default" urlState={parseUrlState('?mode=diff')} diffReport={report} reloadKey={0} isStandaloneDemo={false} headOnlyReason={headOnlyReason} blinkShowHead={false} knobValues={{}} onKnobsDiscovered={noop} onToggleBlink={noop} onEffectiveZoomChange={noop} onResizeCustomViewport={noop} onCopyText={noop} onRetryFrames={noop} />);
+  return renderToStaticMarkup(<CompareStage component={component} storyId="default" urlState={parseUrlState('?mode=diff')} diffReport={report} reloadKey={0} isStandaloneDemo={false} headOnlyReason={headOnlyReason} inspectorOpen={inspectorOpen} blinkShowHead={false} knobValues={{}} onKnobsDiscovered={noop} onToggleBlink={noop} onEffectiveZoomChange={noop} onResizeCustomViewport={noop} onCopyText={noop} onRetryFrames={noop} />);
 }
 
 describe('visual difference', () => {
@@ -47,5 +51,11 @@ describe('visual difference', () => {
     expect(html).toContain(PT['This component is new in Head and has no Base preview. Showing its preview and properties.']);
     expect(html).toContain('data-preview="head"');
     expect(html).not.toContain('data-preview="base"');
+  });
+
+  it('omits properties mention when inspector is closed on head-only stages', () => {
+    const html = render(null, 'new-component', false);
+    expect(html).toContain(PT['This component is new in Head and has no Base preview.']);
+    expect(html).not.toContain(PT['This component is new in Head and has no Base preview. Showing its preview and properties.']);
   });
 });

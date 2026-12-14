@@ -60,12 +60,12 @@ describe('GraphPanel', () => {
   });
 
   it('summarizes catalog screens and flows without counting their State twice', () => {
-    const entry = (id: string, category: string) => ({
-      id, category, title: id, description: '', tags: [], sourcePaths: [], previewFiles: [], stories: [],
+    const entry = (id: string, category: string, kind?: string) => ({
+      id, kind, category, title: id, description: '', tags: [], sourcePaths: [], previewFiles: [], stories: [],
     });
     const html = render({
       focusSymbol: 'DsSpacing',
-      manifest: { schemaVersion: 1, components: [entry('ds_button', 'Flows'), entry('ds_card', 'Pages')] },
+      manifest: { schemaVersion: 1, components: [entry('ds_button', 'Flows', 'page'), entry('ds_card', 'Pages', 'page')] },
     });
     expect(html).toContain('<strong>1</strong>Fluxo<');
     expect(html).toContain('<strong>1</strong>Tela<');

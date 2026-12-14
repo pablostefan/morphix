@@ -102,9 +102,11 @@ function kindLabel(t: TFn, kind: string): string {
 }
 
 function productType(node: GraphNode, component?: ManifestComponent) {
-  const type = (component?.kind || component?.category || node.componentKind || '').trim().toLowerCase();
-  if (/^(flows?|fluxos?)$/.test(type)) return 'Flow';
-  if (/^(pages?|screens?|telas?|páginas?)$/.test(type)) return 'Screen';
+  const candidates = [component?.kind, component?.category, node.componentKind]
+    .map((v) => (v ?? '').trim().toLowerCase())
+    .filter(Boolean);
+  if (candidates.some((type) => /^(flows?|fluxos?)$/.test(type))) return 'Flow';
+  if (candidates.some((type) => /^(pages?|screens?|telas?|páginas?)$/.test(type))) return 'Screen';
   return 'Component';
 }
 

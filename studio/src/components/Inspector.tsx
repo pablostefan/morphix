@@ -314,7 +314,11 @@ export const Inspector: React.FC<InspectorProps> = ({
 
             {componentDiff && (
               <div className="changes-list">
-                <div className="changes-list-label">{t('Stories')}</div>
+                <div className="changes-list-label">
+                  {Object.values(componentDiff.stories ?? {}).some((s) => s?.variants)
+                    ? `${t('Stories')} · ${stageTheme === 'dark' ? t('Dark') : t('Light')}`
+                    : t('Stories')}
+                </div>
                 {component.stories.map((story) => {
                   const d = componentDiff.stories?.[story.id];
                   const pct = primaryPercent(d?.variants?.[stageTheme] ?? d);

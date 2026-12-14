@@ -787,6 +787,7 @@ export const App: React.FC = () => {
               items={diffItems}
               selectedComponentId={selectedComponent?.id ?? ''}
               selectedStoryId={selectedStoryId}
+              stageTheme={urlState.stageTheme}
               reviewedIds={reviewedIds}
               review={studioData?.review ?? null}
               titles={componentTitles}
@@ -846,6 +847,7 @@ export const App: React.FC = () => {
                     reloadKey={reloadKey}
                     isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
                     headOnlyReason={headOnlyReason}
+                    inspectorOpen={inspectorOpen}
                     blinkShowHead={blinkShowHead}
                     knobValues={activeKnobValues}
                     onKnobsDiscovered={handleKnobsDiscovered}

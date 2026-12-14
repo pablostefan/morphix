@@ -39,6 +39,7 @@ interface CompareStageProps {
   reloadKey: number;
   isStandaloneDemo: boolean;
   headOnlyReason?: 'base-unavailable' | 'new-component' | null;
+  inspectorOpen?: boolean;
   blinkShowHead: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
@@ -102,6 +103,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   reloadKey,
   isStandaloneDemo,
   headOnlyReason = null,
+  inspectorOpen = true,
   blinkShowHead,
   knobValues,
   onKnobsDiscovered,
@@ -340,8 +342,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         <>
           <div className="diff-info-banner" role="status">
             {headOnlyReason === 'new-component'
-              ? t('This component is new in Head and has no Base preview. Showing its preview and properties.')
-              : t('The Base manifest is unavailable. Showing the Head preview and component properties without a comparison.')}
+              ? inspectorOpen
+                ? t('This component is new in Head and has no Base preview. Showing its preview and properties.')
+                : t('This component is new in Head and has no Base preview.')
+              : inspectorOpen
+                ? t('The Base manifest is unavailable. Showing the Head preview and component properties without a comparison.')
+                : t('The Base manifest is unavailable. Showing the Head preview without a comparison.')}
           </div>
           <div className="head-only-stage">
             <section className="compare-pane" aria-label={t('Head pane')}>

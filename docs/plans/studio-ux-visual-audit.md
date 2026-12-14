@@ -95,7 +95,7 @@ Plano de correções levantado a partir de auditoria no navegador + prints reais
 - [x] **Limpar redundâncias de barra (`S20`):**
   - Adicionar rótulos `Base` e `Head` nos chips de status em `Alternar A/B` (`Base ● Pronto · Head ● Pronto`).
   - Integrar `"Comparar com outra branch"` na barra do cabeçalho em `Catálogo`, removendo a faixa dedicada de 48px.
-- [ ] **Ajustes finos pendentes de estado (`S19`):** revisar `Exibição` ativo com popover fechado, banner `"Exibindo sua prévia e propriedades"` com Inspetor fechado e exibição conjunta `Habilitado (onPressed)` + `onPressed` no `KnobsPanel`.
+- [x] **Ajustes finos pendentes de estado (`S19`):** `Popover` remove o foco residual do gatilho ao fechar por clique fora; `CompareStage` omite menção às propriedades quando o Inspetor está fechado; `KnobsPanel` oculta `knob-id-tag` redundante quando o rótulo já contém o `id`.
 
 **Verificação da Onda 2:**
 - `cd studio && npm test && npm run build`
@@ -128,8 +128,8 @@ Plano de correções levantado a partir de auditoria no navegador + prints reais
 
 - [x] **Corrigir `Converting object to an encodable object failed: Infinity` na Base (`S01`):** sanitizado `double.infinity`/`NaN` em `MorphixKnobDescriptor.toJson()` (`morphix_knobs.dart`) e `_onKnobsDiscovered`/`_onContentSize` (`morphix_embed_stage.dart`), com teste em `morphix_app_test.dart`.
 - [x] **Tratar troca de `Base × Head` sem disparar `404` (`S04`):** em `manifestLoader.ts`, quando `resolvedHeadBranch === defaultBranch && !headOverride`, evita buscar `report.json` e `morphix-review.json` inexistentes na branch padrão.
-- [ ] **Reconciliar porcentagens de diff e badges (`S15`):** alinhar `Banner` (`5.2%` vs `4.2%`) e `Ds Avatar`/`Danger Button` (`Modified` vs `0.00%`).
-- [ ] **Corrigir tipo `Flow` no `Impacto > Grafo` (`S16`):** classificar nós `@MorphixFlow` (`SignupFlow`) em `Fluxos` e não `Tela`.
+- [x] **Reconciliar porcentagens de diff e badges (`S15`):** `ComponentSidebar` e `Inspector` usam a variante do tema ativo (`stageTheme`) nas stories, rótulo `Stories · Claro/Escuro` na aba `Mudanças` e pill neutro `0%` para alterações apenas de código (`0.00%` visual).
+- [x] **Corrigir tipo `Flow` no `Impacto > Grafo` (`S16`):** `productType` em `GraphView.tsx` prioriza `Flow` entre `kind`, `category` e `componentKind`, evitando classificar `Flows` com `kind: 'page'` como `Tela`.
 - [x] **Corrigir `Carregando relatório…` infinito em `Impacto > Versões` (`S17`):** ajustado `loading` em `ImpactCutsView.tsx` quando `resolvedFrom` é nulo e tratado `.catch` em `fetchImpactCutDiff`.
 - [x] **Corrigir recorte de páginas altas em `Tela: Celular` + `100%` (`S22`):** aplicado `safe center` + `margin: auto` em `.pane-stage-body`, `.overlay-stage-well` e `.viewport-frame-wrapper:not(.auto-fill)`.
 
