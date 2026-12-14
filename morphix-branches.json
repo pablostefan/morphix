@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T23:40:57Z",
+  "generatedAt": "2026-12-14T23:42:44Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,13 +14,6 @@
       "branch": "claude/project-thread-8jeqkp",
       "shortSha": "d9aadf605fae",
       "builtAt": "2026-12-14T23:35:49Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-phase6-analytics",
-      "branch": "codex/phase6-analytics",
-      "shortSha": "9f84983a8133",
-      "builtAt": "2026-12-14T23:38:29Z",
       "componentCount": 12
     }
   ]
