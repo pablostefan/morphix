@@ -171,7 +171,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
         ) : (
           grouped.map(([category, groupItems]) => (
             <div key={category}>
-              <div className="category-label">{category}</div>
+              <div className="category-label">{t(category)}</div>
               {groupItems.map(({ component, status, visualDiff }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
@@ -193,7 +193,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                 return (
                   <div key={component.id} className="component-group">
                     <div
-                      className={`component-row ${isSelected ? 'active' : ''}`}
+                      className={`component-row ${isSelected ? (component.stories.length > 0 ? 'expanded' : 'active') : ''}`}
                     >
                       {view === 'compare' && (
                         <button
@@ -226,6 +226,14 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           <span className="component-id-sub">
                             {component.id}
                           </span>
+                          {impact && (
+                            <span
+                              className={`impact-badge component-impact-sub tone-${impact.tone}`}
+                              title={impact.hint}
+                            >
+                              {t(impact.label, impact.params)}
+                            </span>
+                          )}
                         </span>
 
                         {hasVisualChanged ? (
@@ -244,7 +252,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                         ) : status === 'added' || status === 'removed' ? (
                           badgeText && (
                             <span className={`status-badge ${status}`}>
-                              {badgeText}
+                              {t(badgeText)}
                             </span>
                           )
                         ) : showUnchangedZero ? (
@@ -258,17 +266,9 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                         ) : (
                           badgeText && (
                             <span className={`status-badge ${status}`}>
-                              {badgeText}
+                              {t(badgeText)}
                             </span>
                           )
-                        )}
-                        {impact && (
-                          <span
-                            className={`impact-badge tone-${impact.tone}`}
-                            title={impact.hint}
-                          >
-                            {t(impact.label, impact.params)}
-                          </span>
                         )}
                       </button>
                     </div>
@@ -299,15 +299,14 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                                 onSelectComponent(component.id, story.id)
                               }
                             >
-                              <span
-                                className={
-                                  storyChanged ? 'story-diff-dot' : undefined
-                                }
-                              >
-                                •
-                              </span>
+                              {storyChanged && (
+                                <span
+                                  className="story-diff-dot"
+                                  aria-hidden="true"
+                                />
+                              )}
                               <span style={{ flex: 1, textAlign: 'left' }}>
-                                {story.name}
+                                {story.kind === 'playground' ? t('Customize') : story.name}
                               </span>
                               {storyChanged && (
                                 <span
@@ -333,8 +332,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                               onSelectComponent(component.id, '__all__')
                             }
                           >
-                            <span>•</span>
-                            <span>All ({component.stories.length})</span>
+                            <span>{t('All ({count})', { count: component.stories.length })}</span>
                           </button>
                         )}
                       </div>

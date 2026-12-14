@@ -66,6 +66,12 @@ function useReading(lines: string[], language: string) {
   return { supported, failed, index, toggle };
 }
 
+function formatStoryOptionLabel(raw: string): string {
+  const spaced = raw.replace(/_/g, ' ').trim();
+  if (!spaced) return raw;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onChangeScale }) => {
   const { t, lang } = useI18n();
   const lines = model.lines.map(({ position, text }) => {
@@ -97,7 +103,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
           >
             {model.stories.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {formatStoryOptionLabel(s)}
               </option>
             ))}
           </select>

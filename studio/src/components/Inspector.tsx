@@ -1,6 +1,6 @@
 import { useI18n } from '../lib/i18n';
 import React from 'react';
-import { AudioLines, GitCompare, Network, PenTool, SlidersHorizontal, X } from 'lucide-react';
+import { AudioLines, GitCompare, Network, PenTool, SlidersHorizontal } from 'lucide-react';
 import { isSafeFigmaUrl } from '../lib/figma';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
 import {
@@ -91,7 +91,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   onSelectStory,
   onKnobChange,
   onKnobsReset,
-  onClose,
+  onClose: _onClose,
 }) => {
   const { t, lang } = useI18n();
   const [a11yScale, setA11yScale] = React.useState<number | undefined>(undefined);
@@ -141,7 +141,12 @@ export const Inspector: React.FC<InspectorProps> = ({
             const Icon = tabIcons[id];
             const active = activeTab === id;
             const count = id === 'props' ? knobs.length : id === 'a11y' ? a11yCount : 0;
-            const title = count ? `${label} (${count})` : label;
+            const title =
+              id === 'a11y' && count > 0
+                ? t('{label} ({count} semantic changes)', { label, count })
+                : count
+                  ? `${label} (${count})`
+                  : label;
             return (
               <button
                 key={id}
@@ -172,16 +177,6 @@ export const Inspector: React.FC<InspectorProps> = ({
             );
           })}
         </div>
-        <button
-          id="inspector-close-btn"
-          type="button"
-          className="icon-btn ghost inspector-close"
-          aria-label={t('Close inspector')}
-          title={t('Close inspector (I)')}
-          onClick={onClose}
-        >
-          <X size={14} />
-        </button>
       </div>
 
       <div className="inspector-body">
@@ -251,7 +246,7 @@ export const Inspector: React.FC<InspectorProps> = ({
               <span className="changes-stat-label">
                 {themed
                   ? t('pixels changed in this story · {theme}', { theme: stageTheme === 'dark' ? t('Dark') : t('Light') })
-                  : 'largest change across stories'}
+                  : t('largest change across stories')}
               </span>
             </div>
 
@@ -268,7 +263,10 @@ export const Inspector: React.FC<InspectorProps> = ({
                 <div>
                   <dt>{t('Stories changed')}</dt>
                   <dd>
-                    {componentDiff.changedStories} of {componentDiff.totalStories}
+                    {t('{changed} of {total}', {
+                      changed: componentDiff.changedStories,
+                      total: componentDiff.totalStories,
+                    })}
                   </dd>
                 </div>
               )}
@@ -282,7 +280,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                 <div>
                   <dt>{t('Changed area')}</dt>
                   <dd>
-                    {themed.bbox.width} × {themed.bbox.height}
+                    {themed.bbox.width} × {themed.bbox.height} px
                   </dd>
                 </div>
               )}
@@ -290,7 +288,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                 <div>
                   <dt>{t('Captured at')}</dt>
                   <dd>
-                    {diffReport.viewport.width} × {diffReport.viewport.height}
+                    {diffReport.viewport.width} × {diffReport.viewport.height} px
                   </dd>
                 </div>
               )}
@@ -363,8 +361,14 @@ export const Inspector: React.FC<InspectorProps> = ({
               figmaUrl={component.figmaUrl}
             />
           ) : (
-            <div className="inspector-empty">
-              {t('No Figma link for this component. Add figmaUrl to its @Morphix annotation.')}
+            <div className="inspector-empty-card">
+              <span className="inspector-empty-icon" aria-hidden="true">
+                <PenTool size={18} />
+              </span>
+              <div className="inspector-empty-title">{t('No Figma link')}</div>
+              <p className="inspector-empty-text">
+                {t('No Figma link for this component. Add figmaUrl to its @Morphix annotation.')}
+              </p>
             </div>
           ))}
       </div>

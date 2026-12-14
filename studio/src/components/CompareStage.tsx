@@ -621,7 +621,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                               {diffReport.viewport.width}×
                               {diffReport.viewport.height}
                               {activeSnapshotTheme
-                                ? ` · ${activeSnapshotTheme}`
+                                ? ` · ${activeSnapshotTheme === 'dark' ? t('Dark') : t('Light')}`
                                 : ''}
                             </span>
                           )}

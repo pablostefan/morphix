@@ -152,6 +152,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             id="view-tab-catalog"
             type="button"
             className={`view-tab ${view === 'catalog' ? 'active' : ''}`}
+            title={t('Catalog')}
             onClick={() => onChangeView('catalog')}
           >
             {t('Catalog')}
@@ -160,6 +161,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             id="view-tab-compare"
             type="button"
             className={`view-tab ${view === 'compare' ? 'active' : ''}`}
+            title={t('Review')}
             onClick={() => onChangeView('compare')}
           >
             {t('Review')}
