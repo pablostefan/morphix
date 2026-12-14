@@ -112,6 +112,11 @@ jobs:
           done
       - name: Test standalone support intake
         run: dart tools/support_intake_test.dart
+      - name: Verify regression evidence
+        run: |
+          dart analyze tools/regression
+          dart tools/regression/result_test.dart
+          dart tools/regression/integration_test.dart
       - name: Check support sync
         shell: bash
         run: |

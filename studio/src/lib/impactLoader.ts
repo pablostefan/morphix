@@ -1,4 +1,4 @@
-import { parseSupport, type SupportIssue } from './support';
+import { parseRegressionSnapshot, parseSupport, type RegressionEvidence, type SupportIssue } from './support';
 import type {
   MorphixGraph,
   ImpactCutDiff,
@@ -770,6 +770,13 @@ export async function fetchSupportSnapshot(teamScope?: string): Promise<SupportI
   if (response.status === 404) return [];
   if (!response.ok) throw new Error('Support snapshot unavailable');
   return parseSupport(await response.json(), teamScope);
+}
+
+export async function fetchRegressionSnapshot(teamScope?: string): Promise<RegressionEvidence[]> {
+  const response = await fetch(`${impactBaseUrl()}/regressions.json`, { cache: 'no-store' });
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error('Regression snapshot unavailable');
+  return parseRegressionSnapshot(await response.json(), teamScope);
 }
 
 function safeId(raw: string): string {

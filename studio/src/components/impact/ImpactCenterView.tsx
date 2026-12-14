@@ -15,7 +15,8 @@ import type {
 } from '../../types/morphix';
 import '../../styles/impact.css';
 import { ImpactSupport } from './ImpactSupport';
-import type { SupportIssue } from '../../lib/support';
+import { useSupportSource } from './useSupportSource';
+import type { SupportFile } from '../../lib/support';
 import { ImpactCutsView } from './ImpactCutsView';
 import { ImpactPrDetail } from './ImpactPrDetail';
 import { ImpactPrList } from './ImpactPrList';
@@ -95,8 +96,10 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   const [origin, setOrigin] = useState<ImpactSection | null>(null);
   const [localSupport, setLocalSupport] = useState<{
     index: NonNullable<ImpactCenterData['index']>;
-    issues: SupportIssue[];
+    support: SupportFile;
   } | null>(null);
+  const imported = localSupport && localSupport.index === index ? localSupport.support : undefined;
+  const support = useSupportSource(section === 'graph' ? undefined : index, !!data?.isDemo, imported);
   const [fromVersion, setFromVersion] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -201,9 +204,8 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
       return (
         <ImpactSupport
           index={index}
-          demo={data.isDemo}
-          local={localSupport?.index === index ? localSupport.issues : undefined}
-          onImport={(issues) => setLocalSupport(issues ? { index, issues } : null)}
+          source={support}
+          onImport={(support) => setLocalSupport(support ? { index, support } : null)}
           onGraph={openGraph}
           onPr={(pr) => {
             setQuery('');
@@ -257,6 +259,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
             ) : prState?.detail ? (
               <ImpactPrDetail
                 pr={prState.detail}
+                support={support}
                 onOpenCompare={onOpenCompareFromPr}
                 onOpenGraph={openGraph}
                 onNotify={onNotify}
@@ -276,6 +279,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
       <div className="impact-scroll impact-versions">
         <ImpactCutsView
           cuts={index.cuts}
+          support={support}
           trackedPrNumbers={trackedPrNumbers}
           fromCutId={cutFrom}
           toCutId={cutTo}

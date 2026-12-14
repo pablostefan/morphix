@@ -8,6 +8,23 @@ export interface SupportIssue {
   cutId?: string;
 }
 
+export interface RegressionEvidence {
+  issueId: string;
+  componentId: string;
+  scenario: string;
+  fixPr: string;
+  testPath: string;
+  baseSha: string;
+  headSha: string;
+  before: 'failed';
+  after: 'passed';
+}
+
+export interface SupportFile {
+  issues: SupportIssue[];
+  regressions: RegressionEvidence[];
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -91,6 +108,65 @@ export function parseSupport(input: unknown, teamScope?: string): SupportIssue[]
     ids.add(issue.id);
   }
   return issues;
+}
+
+function parseRegression(value: unknown, index: number): RegressionEvidence {
+  const prefix = `regressions[${index}]`;
+  if (!isRecord(value)) throw new Error(`Invalid regression payload: ${prefix} must be an object`);
+  const fields = ['issueId', 'componentId', 'scenario', 'fixPr', 'testPath', 'baseSha', 'headSha'] as const;
+  const parsed = Object.fromEntries(fields.map((field) => [field, field === 'scenario'
+    ? requiredString(value[field], `${prefix}.${field}`)
+    : requiredString(value[field], `${prefix}.${field}`).trim()])) as
+    Pick<RegressionEvidence, typeof fields[number]>;
+  if (!/^[1-9]\d*$/.test(parsed.fixPr)) throw new Error(`Invalid regression payload: ${prefix}.fixPr must be a positive number string`);
+  if (!/^test\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+_test\.dart$/.test(parsed.testPath)) {
+    throw new Error(`Invalid regression payload: ${prefix}.testPath must be a relative test path`);
+  }
+  if (!/^[a-f0-9]{40}$/.test(parsed.baseSha) || !/^[a-f0-9]{40}$/.test(parsed.headSha) || parsed.baseSha === parsed.headSha) {
+    throw new Error(`Invalid regression payload: ${prefix} must contain distinct 40-character git SHAs`);
+  }
+  if (value.before !== 'failed' || value.after !== 'passed') {
+    throw new Error(`Invalid regression payload: ${prefix} must transition from failed to passed`);
+  }
+  return { ...parsed, before: 'failed', after: 'passed' };
+}
+
+export function parseSupportFile(input: unknown, teamScope?: string): SupportFile {
+  const issues = parseSupport(input, teamScope);
+  if (!isRecord(input)) throw new Error('Invalid support payload');
+  return { issues, regressions: parseRegressionList(input.regressions) };
+}
+
+function parseRegressionList(value: unknown): RegressionEvidence[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error('Invalid regression payload: regressions must be an array');
+  const regressions = value.map(parseRegression);
+  const ids = new Set<string>();
+  for (const regression of regressions) {
+    if (ids.has(regression.issueId)) throw new Error(`Invalid regression payload: duplicate issue id ${regression.issueId}`);
+    ids.add(regression.issueId);
+  }
+  return regressions;
+}
+
+export function parseRegressionSnapshot(input: unknown, teamScope?: string): RegressionEvidence[] {
+  if (!isRecord(input) || input.schemaVersion !== 1) {
+    throw new Error('Invalid regression payload: expected schemaVersion 1');
+  }
+  if (input.teamScope !== undefined && typeof input.teamScope !== 'string') {
+    throw new Error('Invalid regression payload: teamScope must be a string');
+  }
+  if (input.teamScope !== teamScope) throw new Error('Invalid regression payload: teamScope does not match');
+  return parseRegressionList(input.regressions);
+}
+
+export function findRegressionEvidence(
+  issue: SupportIssue,
+  regressions: RegressionEvidence[],
+): RegressionEvidence | undefined {
+  if (issue.status !== 'confirmed') return undefined;
+  return regressions.find((evidence) => evidence.issueId === issue.id &&
+    evidence.componentId === issue.componentId && evidence.scenario === issue.scenario && evidence.fixPr === issue.fixPr);
 }
 
 export function summarizeSupport(issues: SupportIssue[]): {
