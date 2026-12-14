@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T07:23:20Z",
+  "generatedAt": "2026-12-14T07:24:44Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,13 +14,6 @@
       "branch": "codex/graph-rendering",
       "shortSha": "8bfdcce13e42",
       "builtAt": "2026-12-14T06:23:27Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "fix-studio-ux-visual-audit",
-      "branch": "fix/studio-ux-visual-audit",
-      "shortSha": "ce71c10fa254",
-      "builtAt": "2026-12-14T07:18:54Z",
       "componentCount": 12
     }
   ]
