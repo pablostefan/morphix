@@ -119,4 +119,5 @@ Abra **Impacto → Analytics** ou use
 aparecem primeiro. Mesmo com todos os eventos presentes, uma propriedade
 incorreta pode reprovar o cenário. Cada problema mostra a etapa, o evento e
 a propriedade quando conhecidos. Sem relatório válido, a aba indica que o
-resultado está indisponível. A consulta pelo MCP está prevista para a etapa 6.5.
+resultado está indisponível. A [consulta pelo MCP](mcp.md#analytics-da-pr)
+usa o mesmo arquivo publicado pelo CI.

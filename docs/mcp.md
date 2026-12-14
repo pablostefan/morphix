@@ -220,6 +220,7 @@ jobs:
         "morphix_explain",
         "morphix_impact_report",
         "morphix_test_plan",
+        "morphix_analytics",
         "morphix_dependents",
         "morphix_get_images"
       ],
@@ -247,6 +248,7 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 | `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
+| `morphix_analytics` | `pr`, com `scenario` e `step` opcionais | Resultado por cenário e violações do contrato de eventos na prévia. | "Quais eventos falharam na entrega expressa da PR 12?" |
 | `morphix_test_plan` | `pr` ou `cut`, com `from` opcional para versões | Sugere verificações em ordem de prioridade e explica o risco potencial. | "O que testar na PR 12 e por quê?" |
 | `morphix_regression_context` | `issueId` (obrigatório) | Contexto mínimo de um chamado confirmado no `support.json`, com componente e cenário anonimizado após validar o escopo. Não retorna links nem consulta o rastreador. | "Consulte o contexto seguro do chamado #107" |
 | `morphix_list_cuts` | sem argumentos | Versões do `_morphix/impact/index.json`, com id, rótulo, SHA e resumo publicado. Lista até 50 itens. | "Quais versões do DS estão publicadas?" |
@@ -316,6 +318,27 @@ Consultadas em 08/12/2026:
 ## Catálogo local para agentes
 
 Gere o snapshot com `dart run morphix catalog build --json`. Inicie o servidor com `--local-catalog --root <projeto>` para expor as duas consultas offline ou use `--catalog` para adicioná-las às ferramentas de PR. Veja [catálogo](agent-catalog.md) e [uso pelos agentes](agent-tools.md).
+
+## Analytics da PR
+
+Peça ao agente para investigar os eventos da PR. Para restringir a consulta,
+informe os identificadores exatos do cenário e da etapa.
+
+```json
+{"pr":"12","scenario":"checkout.express","step":"delivery"}
+```
+
+A ferramenta `morphix_analytics` consulta o [relatório de testes](analytics-testing.md)
+da prévia da PR. Sem filtros, retorna todos os cenários e seus problemas, até
+o limite de resposta indicado quando há truncamento. O filtro `step` restringe
+apenas os problemas. O resultado e as contagens continuam sendo do cenário
+inteiro. Por exemplo, 6/6 eventos podem incluir uma propriedade proibida.
+A ausência de problemas na etapa não comprova sua execução. Eventos fora
+do contrato ficam sem etapa e aparecem na consulta sem esse filtro.
+
+Se a prévia estiver desatualizada, o relatório estiver ausente ou inválido ou
+a PR vier de um fork, a ferramenta informa indisponibilidade. Ela não executa
+testes, não acessa plataformas de analytics e não retorna valores dos eventos.
 
 ## Planos de teste
 

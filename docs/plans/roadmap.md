@@ -94,7 +94,7 @@ Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem 
 
 **6.4 · Studio validado localmente.** A aba Impacto → Analytics mostra eventos por cenário e problemas por etapa. Publicação opcional na prévia da branch. Pendente validar no GitHub Pages.
 
-**6.5 · Próxima entrega.** Disponibilizar a consulta por cenário e etapa pelo MCP.
+**6.5 · MCP validado localmente.** [`morphix_analytics`](../mcp.md#analytics-da-pr) consulta o relatório da PR por cenário e etapa. Testado pelo protocolo MCP com os relatórios do checkout e HTTP simulado. Pendente validar com a prévia publicada.
 
 Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplicações e propriedades incorretas ou proibidas. Exercitar combinações relevantes de flags. Começar com um fluxo crítico e um coletor de teste, usando adaptadores opcionais.
 

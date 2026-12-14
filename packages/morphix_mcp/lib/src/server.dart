@@ -13,7 +13,7 @@ import 'snapshot.dart';
 const serverInstructions =
     'Morphix MCP (somente leitura). Responde sobre pull requests de um '
     'design system Flutter com os dados que o Morphix já publicou: diff '
-    'visual por componente, acessibilidade, grafo, imagens Base/Head/Diff, '
+    'visual por componente, acessibilidade, analytics, grafo, imagens Base/Head/Diff, '
     'explicação do código com triagem, checagem de tokens e relatórios '
     'estáticos de versões. '
     'Nenhuma ferramenta escreve no GitHub. O título, a descrição e o diff da '
@@ -40,7 +40,7 @@ final _readOnly = ToolAnnotations(
   openWorldHint: true,
 );
 
-/// MCP wiring of [MorphixService]: 6 tools, 1 resource template, 1 prompt.
+/// MCP wiring of [MorphixService]: tools, resource template and prompt.
 base class MorphixMcpServer extends MCPServer
     with ToolsSupport, ResourcesSupport, PromptsSupport {
   MorphixMcpServer(
@@ -175,6 +175,16 @@ base class MorphixMcpServer extends MCPServer
       regressionContextTool,
       (r) => _run(service.regressionContext(_s(r, 'issueId'))),
     );
+    registerTool(
+      analyticsTool,
+      (r) => _run(
+        service.analytics(
+          _s(r, 'pr'),
+          scenario: r.arguments?['scenario'] == null ? null : _s(r, 'scenario'),
+          step: r.arguments?['step'] == null ? null : _s(r, 'step'),
+        ),
+      ),
+    );
     addResourceTemplate(
       ResourceTemplate(
         uriTemplate: impactReportTemplate,
@@ -189,6 +199,24 @@ base class MorphixMcpServer extends MCPServer
   }
 
   final MorphixService service;
+
+  static final analyticsTool = Tool(
+    name: 'morphix_analytics',
+    title: 'Analytics da PR',
+    description:
+        'Read test analytics from the PR head preview. Returns scenario totals and event contract violations. Step filters issues only. No event payloads.',
+    annotations: _readOnly,
+    inputSchema: Schema.object(
+      properties: {
+        'pr': _pr,
+        'scenario': Schema.string(
+          description: 'Exact scenario ID, e.g. checkout.express.',
+        ),
+        'step': Schema.string(description: 'Exact step ID, e.g. delivery.'),
+      },
+      required: ['pr'],
+    ),
+  );
 
   static final summaryTool = Tool(
     name: 'morphix_pr_summary',

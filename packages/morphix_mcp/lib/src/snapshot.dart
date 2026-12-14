@@ -24,6 +24,7 @@ abstract final class PublishedFiles {
   static const graph = 'morphix-graph/graph.json';
   static const impact = 'morphix-graph/impact.json';
   static const explain = 'morphix-explain/explain.json';
+  static const analytics = 'morphix-analytics/analytics.json';
   static const a11y = 'morphix-a11y/a11y.json';
 }
 

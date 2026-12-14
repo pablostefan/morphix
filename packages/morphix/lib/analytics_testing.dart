@@ -1,6 +1,10 @@
 /// In-memory analytics contracts for tests. Use synthetic expectations only.
 library;
 
+import 'package:morphix_catalog/analytics_report.dart';
+
+export 'package:morphix_catalog/analytics_report.dart' show AnalyticsProblem;
+
 /// One event per step, with an exact allowlist of required scalar properties.
 class ExpectedEvent {
   ExpectedEvent(this.step, this.name,
@@ -25,15 +29,6 @@ class ExpectedEvent {
   final String step;
   final String name;
   final Map<String, Object?> properties;
-}
-
-enum AnalyticsProblem {
-  missingEvent,
-  duplicateEvent,
-  unexpectedEvent,
-  missingProperty,
-  wrongValue,
-  forbiddenProperty,
 }
 
 /// Only identifiers from the expected contract appear in diagnostics.

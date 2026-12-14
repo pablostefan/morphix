@@ -17,6 +17,37 @@ String textOf(CallToolResult r) => r.content
     .map((c) => (c as TextContent).text)
     .join('\n');
 
+String analyticsReport({bool includeExtraField = false}) => jsonEncode({
+  'schemaVersion': 1,
+  'passed': false,
+  if (includeExtraField) 'privatePayload': 'must-not-be-exposed',
+  'scenarios': [
+    {
+      'id': 'billing-flow',
+      'expectedEvents': 6,
+      'observedEvents': 6,
+      'passed': false,
+      'issues': [
+        {
+          'problem': 'wrongValue',
+          'step': 'Checkout',
+          'event': 'submit',
+          'property': 'status',
+        },
+      ],
+    },
+    {
+      'id': 'settings-flow',
+      'expectedEvents': 6,
+      'observedEvents': 6,
+      'passed': false,
+      'issues': [
+        {'problem': 'duplicateEvent', 'step': 'Save settings', 'event': 'save'},
+      ],
+    },
+  ],
+});
+
 MorphixService serviceOver(
   http_pkg.Client client, {
   String reviewBotLogin = '',
@@ -85,6 +116,7 @@ void main() {
       'morphix_cut_report',
       'morphix_test_plan',
       'morphix_regression_context',
+      'morphix_analytics',
     ]);
     for (final t in tools) {
       expect(t.toolAnnotations?.readOnlyHint, isTrue, reason: t.name);
@@ -108,6 +140,92 @@ void main() {
           .queryParameters['check_name'],
       reviewCheckName,
     );
+  });
+
+  test(
+    'analytics tool reports scenario counts and localized problem codes',
+    () async {
+      http = FixtureHttp(overrides: {'analytics.json': analyticsReport()});
+      server = await connect(http.service());
+
+      final result = await call(server, 'morphix_analytics', {'pr': '12'});
+      final text = textOf(result);
+
+      expect(result.isError, isNot(true));
+      expect(text, contains('billing-flow'));
+      expect(text, contains('settings-flow'));
+      expect(text, contains('6/6'));
+      expect(text, contains('wrongValue'));
+      expect(text, contains('duplicateEvent'));
+      expect(text.toLowerCase(), contains('valor'));
+      expect(text.toLowerCase(), contains('duplicad'));
+      expect(text, isNot(contains('privatePayload')));
+      expect(http.requests.map((request) => request.method).toSet(), {'GET'});
+    },
+  );
+
+  test(
+    'analytics filters exact scenario and step without changing counts',
+    () async {
+      http = FixtureHttp(overrides: {'analytics.json': analyticsReport()});
+      server = await connect(http.service());
+
+      final result = await call(server, 'morphix_analytics', {
+        'pr': '12',
+        'scenario': 'billing-flow',
+        'step': 'Checkout',
+      });
+      final text = textOf(result);
+
+      expect(result.isError, isNot(true));
+      expect(text, contains('billing-flow'));
+      expect(text, contains('6/6'));
+      expect(text, contains('wrongValue'));
+      expect(text, isNot(contains('settings-flow')));
+      expect(text, isNot(contains('duplicateEvent')));
+
+      final noMatch = await call(server, 'morphix_analytics', {
+        'pr': '12',
+        'step': 'checkout',
+      });
+      expect(noMatch.isError, isNot(true));
+      expect(textOf(noMatch), contains('Nenhum problema'));
+    },
+  );
+
+  test('analytics skips the report when the preview is stale', () async {
+    http = FixtureHttp(
+      overrides: {
+        'morphix-review.json': '{"schemaVersion":1,"sha":"deadbeef"}',
+        'analytics.json': analyticsReport(),
+      },
+    );
+    server = await connect(http.service());
+    final result = await call(server, 'morphix_analytics', {'pr': '12'});
+    expect(textOf(result), contains('desatualizada'));
+    expect(
+      http.requests.any((r) => r.url.path.endsWith('/analytics.json')),
+      isFalse,
+    );
+  });
+
+  test('analytics unavailable reports are not tool errors or leaked', () async {
+    http = FixtureHttp(missing: {'analytics.json'});
+    server = await connect(http.service());
+
+    final missing = await call(server, 'morphix_analytics', {'pr': '12'});
+    expect(missing.isError, isNot(true));
+    expect(textOf(missing).toLowerCase(), contains('indisponível'));
+
+    http = FixtureHttp(
+      overrides: {'analytics.json': analyticsReport(includeExtraField: true)},
+    );
+    server = await connect(http.service());
+    final invalid = await call(server, 'morphix_analytics', {'pr': '12'});
+    expect(invalid.isError, isNot(true));
+    expect(textOf(invalid).toLowerCase(), contains('indisponível'));
+    expect(textOf(invalid), isNot(contains('must-not-be-exposed')));
+    expect(textOf(invalid), isNot(contains('privatePayload')));
   });
 
   test(
