@@ -2,6 +2,7 @@ import type { MorphixManifest, UrlState } from '../types/morphix';
 import { resolveBranchBaseUrl } from './iframeBridge';
 
 let inviteToken: string | null = null;
+let linkedRequest: string | null = null;
 
 /** Capture the URL fragment before the app router rewrites the address. */
 export function captureReviewInviteToken(): string | null {
@@ -10,6 +11,10 @@ export function captureReviewInviteToken(): string | null {
   if (token) {
     inviteToken = token;
     const search = new URLSearchParams(window.location.search);
+    // Deep link to one request. The router drops unknown parameters.
+    const request = search.get('request')?.trim() ?? '';
+    linkedRequest = /^\d{1,15}$/.test(request) ? request : null;
+    search.delete('request');
     // Invitation URLs always load the latest preview builds. A copied version
     // pin can otherwise keep the reviewer on builds that have since changed.
     search.delete('vbase');
@@ -28,9 +33,57 @@ export function getReviewInviteToken(): string | null {
   return inviteToken;
 }
 
+/** Request id from a comment or summary link, captured once at load. */
+export function getLinkedReviewRequest(): string | null {
+  return linkedRequest;
+}
+
+export type ReviewRole = 'reviewer' | 'developer';
+export type ThreadStatus = 'open' | 'awaiting' | 'resolved';
+export type ThreadMessageKind = 'reply' | 'fix' | 'resolve' | 'reopen';
+
+export interface ReviewAuthor {
+  role: ReviewRole;
+  /** Typed by the person. Never verified. */
+  name?: string;
+  by?: string;
+}
+
+export interface ReviewThreadMessage {
+  id: string;
+  kind: ThreadMessageKind;
+  text: string;
+  author: ReviewAuthor;
+  headSha: string;
+  baseSha: string;
+  createdAt: string;
+}
+
+/** A request with its conversation. Survives new commits: the context stays the original. */
+export interface ReviewThread {
+  id: string;
+  status: ThreadStatus;
+  component: string;
+  story: string;
+  side: 'head' | 'base';
+  theme?: 'light' | 'dark';
+  region?: { x: number; y: number; width: number; height: number };
+  topic?: 'a11y';
+  text: string;
+  headSha: string;
+  baseSha: string;
+  stale: boolean;
+  evidence?: { sha256: string; bytes: number };
+  author: ReviewAuthor;
+  createdAt: string;
+  updatedAt: string;
+  messages: ReviewThreadMessage[];
+}
+
 export interface ReviewInviteEvent {
   id: string;
   kind: 'request' | 'approve';
+  topic?: 'a11y';
   text: string;
   component: string;
   story: string;
@@ -54,10 +107,22 @@ export interface ReviewInvite {
   expiresAt: string | null;
   events: ReviewInviteEvent[];
   previousRequestComponents?: string[];
+  /** Absent on services that predate conversations. */
+  threads?: ReviewThread[];
+  role?: ReviewRole;
+  /** Whether the service keeps the original captures. */
+  evidence?: boolean;
 }
 
 export interface ReviewInvitePayload {
-  kind: 'request' | 'approve';
+  kind: 'request' | 'approve' | ThreadMessageKind;
+  /** Comment id of the request a reply, fix, resolve or reopen refers to. */
+  target?: string;
+  topic?: 'a11y';
+  /** Capture path in the preview of the chosen side, kept as original evidence. */
+  capture?: string;
+  /** Optional name typed by the person. */
+  name?: string;
   text: string;
   component: string;
   story: string;
@@ -121,7 +186,11 @@ export function validateReviewInvite(
 }
 
 export function validateReviewPayload(payload: ReviewInvitePayload): string | null {
-  if (!payload.text.trim()) return 'Add a message before sending.';
+  const needsText = ['request', 'reply', 'reopen'].includes(payload.kind);
+  if (needsText && !payload.text.trim()) return 'Add a message before sending.';
+  if (payload.name !== undefined && (!payload.name.trim() || payload.name.length > 60)) {
+    return 'Names can be at most 60 characters.';
+  }
   if (payload.text.length > 2000) return 'Messages can be at most 2,000 characters.';
   if (!payload.component || payload.component.length > 200) return 'The component ID is invalid.';
   if (!payload.story || payload.story.length > 200) return 'The story ID is invalid.';
@@ -147,10 +216,32 @@ export async function fetchReviewInvite(token: string): Promise<ReviewInvite> {
   return response.json() as Promise<ReviewInvite>;
 }
 
+export interface ReviewPostResult {
+  id: string;
+  /** `stored`, `skipped` (service keeps no captures) or `failed`. */
+  evidence?: 'stored' | 'skipped' | 'failed';
+  summary?: 'updated' | 'failed' | 'skipped';
+}
+
+/** Original capture kept by the service, as a local blob URL. Null when unavailable. */
+export async function fetchEvidenceImage(token: string, sha256: string): Promise<string | null> {
+  try {
+    const response = await fetch(new URL(`/api/evidence/${sha256}`, window.location.origin).toString(), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      redirect: 'error',
+    });
+    if (!response.ok || !response.headers.get('content-type')?.startsWith('image/png')) return null;
+    return URL.createObjectURL(await response.blob());
+  } catch {
+    return null;
+  }
+}
+
 export async function postReviewInvite(
   token: string,
   payload: ReviewInvitePayload,
-): Promise<{ id: string }> {
+): Promise<ReviewPostResult> {
   const invalid = validateReviewPayload(payload);
   if (invalid) throw new Error(invalid);
   const response = await fetch(reviewApiUrl(), {
@@ -163,7 +254,7 @@ export async function postReviewInvite(
     redirect: 'error',
   });
   if (!response.ok) throw new ReviewInviteHttpError(response.status);
-  return response.json() as Promise<{ id: string }>;
+  return response.json() as Promise<ReviewPostResult>;
 }
 
 export class ReviewInviteHttpError extends Error {
@@ -182,6 +273,8 @@ export function reviewInviteErrorMessage(status: number): string {
     case 403: return 'This review link does not allow that action.';
     case 409: return 'The preview builds are out of date. Refresh both previews, then reopen this same invitation link.';
     case 410: return 'This review invitation has ended because the pull request was closed or merged.';
+    case 404: return 'This request is no longer available. Reload the page.';
+    case 422: return 'This request changed in the meantime. Reload the page to see its current status.';
     case 429: return 'Too many review requests. Try again shortly.';
     case 502: return 'The review service is temporarily unavailable.';
     default: return 'Could not connect to the review service.';
@@ -215,7 +308,12 @@ export function reviewProgress(targets: string[], manual: Set<string>, invite: R
   ) ?? [];
   const requested = new Set(currentRequests.map(event => event.component));
   const reviewedIds = new Set([...manual, ...requested]);
-  const pending = new Set(invite?.previousRequestComponents?.filter(id => !reviewedIds.has(id)));
+  // With conversations, a component awaits re-review while an older request is still
+  // unresolved. A resolved request no longer holds it back.
+  const previous = invite?.threads
+    ? invite.threads.filter(thread => thread.stale && thread.status !== 'resolved').map(thread => thread.component)
+    : invite?.previousRequestComponents;
+  const pending = new Set(previous?.filter(id => !reviewedIds.has(id)));
   const requestedCount = targets.filter(id => requested.has(id)).length;
   const reviewedCount = targets.filter(id => reviewedIds.has(id)).length;
   const pendingCount = targets.filter(id => pending.has(id)).length;
