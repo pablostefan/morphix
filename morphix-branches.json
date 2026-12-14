@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T15:52:35Z",
+  "generatedAt": "2026-12-14T20:29:07Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,6 +14,13 @@
       "branch": "codex/impact-test-plans",
       "shortSha": "4d11fe01ef17",
       "builtAt": "2026-12-14T13:59:53Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "codex-review-invites",
+      "branch": "codex/review-invites",
+      "shortSha": "b75abf0cda4f",
+      "builtAt": "2026-12-14T20:25:34Z",
       "componentCount": 12
     }
   ]
