@@ -82,6 +82,11 @@ steps:
     - bash: |
         set -euo pipefail
         cd "$(MORPHIX_PACKAGE)"
+        if [[ -n "${MORPHIX_TOKEN:-}" && "${MORPHIX_TOKEN}" != '$('*')' ]]; then
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="url.https://x-access-token:${MORPHIX_TOKEN}@github.com/pablostefan/morphix.insteadOf"
+          export GIT_CONFIG_VALUE_0="https://github.com/pablostefan/morphix"
+        fi
         flutter pub get
         args=(ci run --config "$(MORPHIX_CONFIG)")
         if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi
@@ -102,6 +107,11 @@ steps:
         inlineScript: |
           set -euo pipefail
           cd "$(MORPHIX_PACKAGE)"
+          if [[ -n "${MORPHIX_TOKEN:-}" && "${MORPHIX_TOKEN}" != '$('*')' ]]; then
+            export GIT_CONFIG_COUNT=1
+            export GIT_CONFIG_KEY_0="url.https://x-access-token:${MORPHIX_TOKEN}@github.com/pablostefan/morphix.insteadOf"
+            export GIT_CONFIG_VALUE_0="https://github.com/pablostefan/morphix"
+          fi
           flutter pub get
           args=(ci run --config "$(MORPHIX_CONFIG)")
           if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi
