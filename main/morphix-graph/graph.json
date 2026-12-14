@@ -1,9 +1,14 @@
 {
   "schemaVersion": 1,
-  "sha": "bf10535095cb1b769fa17a2f66a24e03b700673e",
+  "sha": "158712b73f973c0ef8722c478a6a76ed6d6791e5",
   "analyzer": "14.7.0",
   "package": "morphix_ds_playground",
   "errors": 0,
+  "deprecatedUsages": [],
+  "analyzedPackages": [
+    "playground"
+  ],
+  "skippedPackages": [],
   "nodes": [
     {
       "id": "morphix:theme",
