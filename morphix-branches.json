@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T05:48:26Z",
+  "generatedAt": "2026-12-14T05:53:28Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "5254b70e4cb6",
       "builtAt": "2026-12-14T02:22:40Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "feat-azure-github-repo",
-      "branch": "feat/azure-github-repo",
-      "shortSha": "d80a64e6e3ff",
-      "builtAt": "2026-12-14T05:44:29Z",
       "componentCount": 12
     }
   ]
