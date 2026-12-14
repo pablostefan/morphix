@@ -86,7 +86,11 @@ Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem 
 
 ### 6. Analytics e feature flags · prioridade média
 
-**6.1 · Piloto local.** [Coletor de teste e checkout com duas configurações](../analytics-testing.md). Pendente validar o fluxo no playground externo.
+**6.1 · Piloto local.** [Coletor de teste e checkout com duas configurações](../analytics-testing.md).
+
+**6.2 · Checkout externo validado localmente.** Seis eventos conferidos com entrega expressa disponível e indisponível no playground. Publicar a revisão do SDK antes de atualizar o playground.
+
+**Próxima entrega.** Gerar relatório de analytics no CI sem expor valores dos eventos. Depois, integrar a consulta ao Studio e ao MCP.
 
 Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplicações e propriedades incorretas ou proibidas. Exercitar combinações relevantes de flags. Começar com um fluxo crítico e um coletor de teste, usando adaptadores opcionais.
 

@@ -43,6 +43,18 @@ flutter pub get
 flutter test test/analytics_testing_test.dart test/analytics_checkout_test.dart
 ```
 
-A cobertura atual é local ao teste Flutter. A integração com o playground
-externo e a apresentação de resultados no Studio e no MCP ainda não fazem parte
-do piloto.
+## Checkout do playground externo
+
+Na raiz do playground, execute `flutter test test/checkout_analytics_test.dart`
+com uma revisão do SDK que inclua `analytics_testing.dart`. O fluxo recebe
+`collector.record` por callback. Só o teste importa o coletor.
+
+O teste percorre carrinho, entrega, revisão e recibo. Confere as quatro
+visualizações, a seleção de entrega e a confirmação do pedido. Com a flag
+`expressDelivery` desligada, só há frete grátis. Com a flag ligada, o teste
+seleciona a entrega expressa e verifica o acréscimo de R$ 15. Uma alteração
+posterior da flag preserva o recibo.
+
+O contrato cobre uma jornada linear. Voltar a uma etapa pode gerar outra
+visualização legítima. O relatório de CI e as consultas pelo Studio e pelo
+MCP ainda estão pendentes.
