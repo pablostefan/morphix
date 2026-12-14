@@ -397,9 +397,23 @@ async function updateSummary(env, path, origin, invite, items, summaryId) {
   }
 }
 
+// Evidence storage is pluggable. An adapter is `{ put(key, bytes), get(key) -> ReadableStream | null }`.
+// Add a new backend (another bucket, S3, KV, an HTTP service) by returning it here; nothing else
+// in the review flow depends on where the bytes live. Today only the optional R2 binding exists.
+function evidenceStore(env) {
+  if (env.EVIDENCE) {
+    return {
+      put: (key, bytes) => env.EVIDENCE.put(key, bytes, { httpMetadata: { contentType: 'image/png' } }),
+      get: async key => (await env.EVIDENCE.get(key))?.body ?? null,
+    };
+  }
+  return null;
+}
+
 // Keep the capture the reviewer marked: the preview branch is overwritten by later commits.
 async function storeEvidence(env, invite, side, capture, expectedSha) {
-  if (!env.EVIDENCE || capture === undefined) return { status: 'skipped' };
+  const store = evidenceStore(env);
+  if (!store || capture === undefined) return { status: 'skipped' };
   try {
     assert(typeof capture === 'string' && /^(?!.*\.\.)(?!\/)[\w./-]{1,300}\.png$/.test(capture));
     const base = side === 'head' ? invite.headUrl : invite.baseUrl;
@@ -420,7 +434,7 @@ async function storeEvidence(env, invite, side, capture, expectedSha) {
     const bytes = Buffer.concat(chunks);
     assert(bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])));
     const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
-    await env.EVIDENCE.put(evidenceKey(invite, sha256), bytes, { httpMetadata: { contentType: 'image/png' } });
+    await store.put(evidenceKey(invite, sha256), bytes);
     return { status: 'stored', evidence: { sha256, bytes: bytes.length } };
   } catch (error) {
     console.warn('review_evidence_failed', error instanceof Response ? error.status : String(error));
@@ -462,15 +476,16 @@ async function api(request, env, url) {
   const invite = { ...grant, ...current };
   const { headSha, baseSha, headUrl, baseUrl } = current;
   if (evidencePath) {
-    assert(env.EVIDENCE, 404);
-    const object = await env.EVIDENCE.get(evidenceKey(invite, evidencePath[1]));
-    assert(object, 404);
-    return new Response(object.body, { headers: {
+    const store = evidenceStore(env);
+    assert(store, 404);
+    const body = await store.get(evidenceKey(invite, evidencePath[1]));
+    assert(body, 404);
+    return new Response(body, { headers: {
       'Content-Type': 'image/png', 'Content-Disposition': 'inline',
       'Content-Security-Policy': "default-src 'none'; sandbox",
     } });
   }
-  const evidence = Boolean(env.EVIDENCE);
+  const evidence = Boolean(evidenceStore(env));
   const history_ = await history(env, path, invite);
   if (submission) {
     const kind = submission.kind;

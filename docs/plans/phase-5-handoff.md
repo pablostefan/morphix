@@ -110,6 +110,7 @@ CI da PR: https://github.com/pablostefan/morphix/pull/46/checks (resultado regis
 
 - **Hoje:** os PNGs do diff ficam só na prévia da branch (`previews.target`: GitHub Pages, bucket ou artifact). A prévia é sobrescrita a cada commit e removida quando a PR fecha. Os comentários guardam apenas texto, coordenadas e SHAs.
 - **Decisão do Pablo:** por enquanto **fica assim**: nenhum armazenamento novo é criado. O binding R2 `EVIDENCE` existe no código, mas é opcional e **não há bucket configurado**; sem ele a imagem original de commits antigos fica indisponível e o painel avisa.
+- **Preparado para qualquer opção:** o armazenamento é um adaptador `{ put(key, bytes), get(key) }` escolhido em `evidenceStore(env)` (`tools/review-worker/worker.mjs`). Trocar para outro bucket, S3, KV ou serviço HTTP é adicionar um adaptador ali; o formato do marcador (`evidence: {sha256, bytes}`), a chave `evidence/<repo>/<pr>/<sha256>.png`, o endpoint `GET /api/evidence/<sha256>` e o Studio não mudam. A opção 3 (não guardar) já é o comportamento sem binding.
 - **A revisitar:** opções (1) R2 próprio com regra de ciclo de vida (sugestão: 90 dias no prefixo `evidence/`), (2) reutilizar o bucket de prévias do projeto, (3) não guardar imagens. Sem prazo definido.
 
 ## 8. Pendências
