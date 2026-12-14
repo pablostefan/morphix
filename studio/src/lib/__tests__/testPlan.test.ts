@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import fixture from '../../../../test/fixtures/impact-test-plan.json';
+import fixture from '../../../test/fixtures/impact-test-plan.json';
 import { parseSupport } from '../support';
 import { buildTestPlan } from '../testPlan';
 
