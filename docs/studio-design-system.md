@@ -1,0 +1,125 @@
+# Padrões Visuais e de UX do Morphix Studio
+
+Guia prático de consistência visual e usabilidade para qualquer alteração na UI do Morphix Studio (`studio/`). Deve ser seguido antes de abrir PRs que adicionem telas, controles, estilos ou textos.
+
+---
+
+## 1. Tokens e Temas (Dark / Light)
+
+- Use **sempre** as variáveis definidas em `studio/src/styles/tokens.css` — nunca fixe cores hexadecimais em componentes ou CSS de módulo (exceto cores semânticas já previstas).
+- Tokens principais de superfície e borda:
+  - `--bg-app`: fundo raiz do shell e inputs base.
+  - `--bg-surface`: barras principais (`TopBar`, `Sidebar`, `Inspector`, cards do `ImpactCenter`).
+  - `--bg-elevated`: superfícies elevadas (`select`, `.ref-pill`, botões secundários, segmented containers).
+  - `--bg-hover`: estado ativo de abas/pills e hover de itens interativos.
+  - `--border-subtle` / `--border-strong`: divisores e bordas de campos/botões.
+  - `--text-primary` / `--text-secondary` / `--text-muted`: hierarquia tipográfica.
+- Toda UI nova precisa ser verificada nos temas **Dark** e **Light** (`[data-studio-theme='dark']` e `[data-studio-theme='light']`), incluindo `<select>` e popovers.
+
+---
+
+## 2. Disciplina da Cor de Acento (`--accent-primary`)
+
+A cor de acento (`--accent-primary`, laranja) deve chamar atenção apenas para o que é primário ou indica alteração:
+
+- **Permitido:**
+  - CTA primário (`.action-btn.primary`, ex.: `Aprovar mudanças`).
+  - Linha divisória da `Cortina` e preset ativo da cortina (`0%`, `50%`, `100%`).
+  - Anel de foco acessível (`:focus-visible`) e foco em inputs (`.knob-text-input:focus`, `.search-input:focus`).
+  - Marcação de alteração/revisão (ponto de mudança semântica no `VoiceOver`, nó alterado no grafo, foco ativo).
+- **Proibido:**
+  - Usar sublinhado laranja (`border-bottom` ou `box-shadow: inset 0 -2px var(--accent-primary)`) dentro de segmented controls, pills arredondados ou abas (`TopBar`, `CompareToolbar`, `Inspector`, `PixelDiffView`). Isso cria duas linguagens visuais concorrentes.
+  - Deixar estado `active` visualmente preso em botão de popover (`Exibição`) depois que o menu fecha por clique fora (`Popover` deve limpar o foco residual via `blur()`).
+
+---
+
+## 3. Segmented Controls e Abas
+
+- O estado ativo de abas e segmented controls usa **superfície elevada (`--bg-hover`)**, texto `--text-primary` e `border-radius: 6px` (ou `var(--radius-md)`), alinhado ao padrão de `.view-tab.active` e `.filter-pill.active`.
+- **Legibilidade responsiva:** em viewports largos (`> 1180px`), os botões exibem ícone + rótulo; em larguras estreitas, recolhem os rótulos para ícone mantendo `title` e `aria-label` completos.
+
+---
+
+## 4. Selects e Controles de Formulário
+
+Para evitar seta dupla (`▼ ⌄`) no Chromium/Electron/WebView e quebras de layout:
+
+- Todo `<select>` customizado (`.knob-select`, `.ref-select`, `.a11y-select`, `.impact-select`) **deve** ter:
+  ```css
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  ```
+- E **sempre** ocultar o pseudo-elemento nativo `::picker-icon`:
+  ```css
+  .<classe-select>::picker-icon {
+    display: none;
+  }
+  ```
+- Use um único chevron SVG como `background-image` com `background-repeat: no-repeat` e `padding-right` suficiente para não encostar no texto.
+- Campos numéricos/texto no `KnobsPanel` só exibem `knob-id-tag` quando o `id` não está já contido no rótulo (evite redundâncias como `Habilitado (onPressed)` + `onPressed`).
+
+---
+
+## 5. Sidebar Esquerda e Árvore de Stories
+
+- **Seleção única:** quando um componente pai possui stories e está selecionado, a linha do pai usa estado `.expanded` (título em semibold, sem card/fundo selecionado competindo com a story filha). Apenas o `.story-item.active` recebe fundo `--bg-hover`.
+- **Árvore legível:** stories aninhadas ficam em `.story-sublist` com linha-guia vertical sutil (`border-left: 1px solid var(--border-subtle)`).
+- **Indicadores pontuais:** use `.story-diff-dot` apenas em stories com mudança visual real (não use bullets `•` soltos em itens sem alteração).
+- **Prevenção de truncamento:** badges secundários como `via <Componente>` (`.component-impact-sub`) devem quebrar para uma sublinha abaixo de `.component-name`, preservando o nome completo do componente ao lado da porcentagem.
+- **Filtros:** pills de filtro no topo da sidebar (`Alterados`, `Pendentes`, `Todos`) devem caber em uma única linha sem reticências nos textos e contadores.
+
+---
+
+## 6. Badges e Pílulas de Status / Diff
+
+- Padrão único em toda a sidebar e painéis: `height: 20px`, `line-height: 20px`, `padding: 0 6px`, `border-radius: 5px`, `font-size: 11px`, `font-weight: 500`, `border: none`.
+- Evite misturar pills com borda e sem borda na mesma lista.
+- **Consistência entre Sidebar, Inspetor e Impacto:**
+  - Porcentagens por story acompanham o tema ativo (`stageTheme`: `Claro` ou `Escuro`).
+  - Componentes marcados como modificados no código, mas com `0.00%` de diferença visual no relatório, exibem o pill neutro `0%` com tooltip explicativo em vez de badge `Modificado` laranja competindo com porcentagens.
+
+---
+
+## 7. Zero Duplicidade, Camadas (`z-index`) e Empty States
+
+- **Controle único por ação:**
+  - Um único toggle `[ | ]` na `CompareToolbar` para abrir/fechar o `Inspector` (sem botão `×` duplicado dentro das abas).
+  - Um único botão `Exportar` em `Impacto > Alterações`.
+- **Camadas (`z-index`):**
+  - Controles flutuantes do palco (`.overlay-controls-bar`): `z-index: 10`.
+  - Popovers (`.popover-menu`): `z-index: 70` (sempre acima de qualquer controle de palco/cortina).
+- **Empty states:** colunas/painéis sem conteúdo usam card estruturado e centralizado (`.inspector-empty-card` com ícone + título + descrição curta) em vez de texto solto no topo de uma coluna vazia.
+- **Indicadores pontuais:** pontos de alerta (como mudanças semânticas na aba `VoiceOver`) precisam de tooltip claro informando o significado e a contagem.
+
+---
+
+## 8. Responsividade e Palco de Comparação
+
+- **TopBar:** `.topbar-center` usa `flex: 1 1 0; min-width: 0; overflow: hidden;` e `.topbar-right` usa `flex: 0 0 auto;` para que seletores de branch encolham com elipse sem colidir com `Compartilhar`, `Recarregar`, `Guia` ou `?` (inclusive em `1024px` e `874px`). Abaixo de `1024px`, `#copy-share-link-btn` recolhe o texto mantendo o ícone; o bloco `.review-progress` é ocultado por completo (nunca deixe a barra órfã sem texto).
+- **Modos de comparação:** `Lado a lado` mantém 2 colunas em desktop e tablet (`max-width: 640px` para empilhar), preservando distinção em relação ao modo `Empilhado`. `Alternar A/B` identifica explicitamente os chips `Base` e `Head`.
+- **Palco sem recorte:** `.pane-stage-body` e `.overlay-stage-well` usam `align-items: safe center; justify-content: safe center;` com `margin: auto` em `.viewport-frame-wrapper:not(.auto-fill)` para que páginas altas em `100%` possam rolar até o topo e o rodapé sem corte.
+- **Inspector responsivo:** só fecha automaticamente quando o viewport cruza de `>= 840px` para `< 840px`, nunca ao passar de `1280px` para `1024px`.
+- **Banners contextuais:** mensagens que mencionam propriedades só exibem esse trecho quando o Inspetor está aberto (`inspectorOpen`).
+
+---
+
+## 9. Textos e Internacionalização (`PT-BR` / `EN`)
+
+- Texto-fonte no JSX fica sempre em inglês e é traduzido via `useT()` com entrada obrigatória em `studio/src/lib/pt.ts`.
+- Não deixe strings cruas de dados na UI (ex.: `light`/`dark`, `snake_case` de IDs de stories no `A11yPanel`), use unidades (`px` em dimensões) e respeite concordância singular/plural (`1 story alterada` vs `N stories alteradas`).
+
+---
+
+## 10. Checklist Rápido de PR (Studio UI)
+
+- [ ] Cores e bordas usam apenas tokens de `tokens.css` (validado em Dark e Light).
+- [ ] Zero sublinhados laranjas em abas ou segmented controls.
+- [ ] Todos os `<select>` incluem `appearance: none` + `::picker-icon { display: none; }` e `white-space: nowrap`.
+- [ ] Novas strings em inglês têm tradução em `studio/src/lib/pt.ts`.
+- [ ] Layout testado em `1440px`, `1024px` e `874px` sem colisão na `TopBar` nem sobreposição de controles.
+- [ ] `cd studio && npm test && npm run build` passando.
