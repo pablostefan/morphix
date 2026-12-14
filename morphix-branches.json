@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T00:48:07Z",
+  "generatedAt": "2026-12-14T00:50:34Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "4b2c351c1660",
       "builtAt": "2026-12-13T22:45:20Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "feat-impact-center",
-      "branch": "feat/impact-center",
-      "shortSha": "d27beea82bf3",
-      "builtAt": "2026-12-14T00:43:42Z",
       "componentCount": 12
     }
   ]
