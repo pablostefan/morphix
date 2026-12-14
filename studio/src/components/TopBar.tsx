@@ -126,7 +126,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <button
+        {view !== 'impact' && view !== 'graph' && <button
           id="toggle-sidebar-btn"
           type="button"
           className="icon-btn ghost"
@@ -135,7 +135,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onToggleSidebar}
         >
           <PanelLeft size={15} />
-        </button>
+        </button>}
 
         <div className="brand">
           <BrandLogo size={22} />
@@ -164,9 +164,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             id="view-tab-graph"
             type="button"
-            className={`view-tab ${view === 'graph' ? 'active' : ''}`}
-            title={t('Dependency graph (G)')}
-            onClick={() => onChangeView('graph')}
+            className={`view-tab ${view === 'graph' || view === 'impact' ? 'active' : ''}`}
+            title={t('Impact Center')}
+            onClick={() => onChangeView('impact')}
           >
             <Network size={14} />
             {t('Impact')}
@@ -241,7 +241,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <BranchPicker
               id="select-catalog-branch"
               role="head"
-              label={view === 'graph' ? t('Impact') : t('Catalog')}
+              label={view === 'graph' || view === 'impact' ? t('Impact') : t('Catalog')}
               value={headBranch}
               version={headVersion}
               branches={branches}

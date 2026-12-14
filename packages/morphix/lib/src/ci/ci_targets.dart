@@ -1,11 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_errors.dart';
+import 'ci_impact_center.dart';
 import 'ci_process.dart';
 import 'ci_runtime.dart';
+
+/// Callback that mutates `_morphix/impact/` on the published site root.
+typedef ImpactStoreUpdate = Future<void> Function(StaticImpactStore store);
 
 /// Where previews are published: the Studio at the root, one folder per
 /// branch slug and `morphix-branches.json` listing them.
@@ -26,16 +31,27 @@ abstract class PreviewTarget {
     required Directory site,
     required String slug,
     required Directory? studio,
+    ImpactStoreUpdate? impactUpdate,
   });
 
   /// Removes the preview of [slug].
-  Future<void> remove(String slug);
+  Future<void> remove(String slug, {ImpactStoreUpdate? impactUpdate});
 
   /// Slugs of every published branch preview.
   Future<List<String>> listSlugs();
 
   /// Removes several previews, ideally in one publish.
-  Future<void> removeAll(Iterable<String> slugs);
+  Future<void> removeAll(
+    Iterable<String> slugs, {
+    ImpactStoreUpdate? impactUpdate,
+  });
+
+  /// Updates `_morphix/impact/` in static mode without publishing a branch
+  /// preview (e.g. RC cut snapshots or standalone retention pruning).
+  Future<void> updateImpactCenter(
+    ImpactStoreUpdate update, {
+    String message = 'update impact center',
+  });
 
   /// Size in bytes of the whole published site after the last publish or
   /// removal of this run, or null when the target does not measure it
@@ -226,16 +242,23 @@ class GhPagesTarget implements PreviewTarget {
     required Directory site,
     required String slug,
     required Directory? studio,
+    ImpactStoreUpdate? impactUpdate,
   }) async {
-    await _commitWith('deploy $slug (${ctx.shortSha})', (root) {
+    await _commitWith('deploy $slug (${ctx.shortSha})', (root) async {
       _placeSite(root, site: site, slug: slug, studio: studio);
+      if (impactUpdate != null) {
+        await impactUpdate(StaticImpactStore(root));
+      }
     });
   }
 
   @override
-  Future<void> remove(String slug) async {
-    await _commitWith('remove $slug', (root) {
+  Future<void> remove(String slug, {ImpactStoreUpdate? impactUpdate}) async {
+    await _commitWith('remove $slug', (root) async {
       deleteIfExists('${root.path}/$slug');
+      if (impactUpdate != null) {
+        await impactUpdate(StaticImpactStore(root));
+      }
     }, createIfMissing: false);
   }
 
@@ -247,19 +270,38 @@ class GhPagesTarget implements PreviewTarget {
   }
 
   @override
-  Future<void> removeAll(Iterable<String> slugs) async {
+  Future<void> removeAll(
+    Iterable<String> slugs, {
+    ImpactStoreUpdate? impactUpdate,
+  }) async {
     final list = slugs.toList();
-    if (list.isEmpty) return;
-    await _commitWith('remove ${list.length} closed previews', (root) {
+    if (list.isEmpty && impactUpdate == null) return;
+    final msg = list.isEmpty
+        ? 'update impact center'
+        : 'remove ${list.length} closed previews';
+    await _commitWith(msg, (root) async {
       for (final slug in list) {
         deleteIfExists('${root.path}/$slug');
+      }
+      if (impactUpdate != null) {
+        await impactUpdate(StaticImpactStore(root));
       }
     }, createIfMissing: false);
   }
 
+  @override
+  Future<void> updateImpactCenter(
+    ImpactStoreUpdate update, {
+    String message = 'update impact center',
+  }) async {
+    await _commitWith(message, (root) async {
+      await update(StaticImpactStore(root));
+    });
+  }
+
   Future<void> _commitWith(
     String message,
-    void Function(Directory root) change, {
+    FutureOr<void> Function(Directory root) change, {
     bool createIfMissing = true,
   }) async {
     final dest = '$workDir/pages-write';
@@ -276,7 +318,7 @@ class GhPagesTarget implements PreviewTarget {
           _branch,
         ], workingDirectory: dest);
       }
-      change(root);
+      await change(root);
       if (config.previews.shareRuntime) {
         // Every preview (also the ones published before this option) keeps
         // its build but loads canvaskit from _morphix/canvaskit/<rev>/.
@@ -551,15 +593,18 @@ class BucketTarget implements PreviewTarget {
     required Directory site,
     required String slug,
     required Directory? studio,
+    ImpactStoreUpdate? impactUpdate,
   }) async {
     await _upload(site.path, '$slug/');
     if (studio != null) await _upload(studio.path, '', delete: false);
+    if (impactUpdate != null) await updateImpactCenter(impactUpdate);
     await _refreshIndex();
   }
 
   @override
-  Future<void> remove(String slug) async {
+  Future<void> remove(String slug, {ImpactStoreUpdate? impactUpdate}) async {
     await _deletePrefix('$slug/');
+    if (impactUpdate != null) await updateImpactCenter(impactUpdate);
     await _refreshIndex();
   }
 
@@ -567,13 +612,41 @@ class BucketTarget implements PreviewTarget {
   Future<List<String>> listSlugs() => _listSlugs();
 
   @override
-  Future<void> removeAll(Iterable<String> slugs) async {
+  Future<void> removeAll(
+    Iterable<String> slugs, {
+    ImpactStoreUpdate? impactUpdate,
+  }) async {
     var any = false;
     for (final slug in slugs) {
       await _deletePrefix('$slug/');
       any = true;
     }
+    if (impactUpdate != null) await updateImpactCenter(impactUpdate);
     if (any) await _refreshIndex();
+  }
+
+  @override
+  Future<void> updateImpactCenter(
+    ImpactStoreUpdate update, {
+    String message = 'update impact center',
+  }) async {
+    final scratch = Directory('$workDir/bucket-impact');
+    deleteIfExists(scratch.path);
+    final impactLocal = Directory('${scratch.path}/$impactCenterDir')
+      ..createSync(recursive: true);
+    await _download('$impactCenterDir/', impactLocal.path);
+    final nested = Directory('${impactLocal.path}/$_prefix$impactCenterDir');
+    if (_b.provider == BucketProvider.azure && nested.existsSync()) {
+      final tmp = Directory('${impactLocal.path}.tmp');
+      deleteIfExists(tmp.path);
+      nested.renameSync(tmp.path);
+      deleteIfExists(impactLocal.path);
+      tmp.renameSync(impactLocal.path);
+    }
+    await update(StaticImpactStore(scratch));
+    if (impactLocal.existsSync()) {
+      await _upload(impactLocal.path, '$impactCenterDir/', delete: true);
+    }
   }
 
   /// Rebuilds morphix-branches.json from the manifests in the bucket.
@@ -600,18 +673,19 @@ class BucketTarget implements PreviewTarget {
 
   Future<List<String>> _listSlugs() async {
     String? out;
+    final List<String> raw;
     switch (_b.provider) {
       case BucketProvider.s3:
       case BucketProvider.r2:
         out = runCapture('aws', ['s3', 'ls', _uri(''), ..._awsExtra]);
-        return [
+        raw = [
           for (final line in (out ?? '').split('\n'))
             if (line.trim().startsWith('PRE '))
               line.trim().substring(4).replaceAll('/', ''),
         ];
       case BucketProvider.gcs:
         out = runCapture('gcloud', ['storage', 'ls', _uri('')]);
-        return [
+        raw = [
           for (final line in (out ?? '').split('\n'))
             if (line.trim().endsWith('/'))
               line.trim().split('/').where((s) => s.isNotEmpty).last,
@@ -636,12 +710,13 @@ class BucketTarget implements PreviewTarget {
           '-o',
           'tsv',
         ]);
-        return [
+        raw = [
           for (final line in (out ?? '').split('\n'))
             if (line.trim().endsWith('/'))
               line.trim().substring(_prefix.length).replaceAll('/', ''),
         ];
     }
+    return [for (final s in raw) if (_isBranchSlug(s)) s];
   }
 }
 
@@ -679,9 +754,13 @@ class ArtifactTarget implements PreviewTarget {
     required Directory site,
     required String slug,
     required Directory? studio,
+    ImpactStoreUpdate? impactUpdate,
   }) async {
     final root = Directory(siteDir);
     _placeSite(root, site: site, slug: slug, studio: studio);
+    if (impactUpdate != null) {
+      await impactUpdate(StaticImpactStore(root));
+    }
     writeBranchesIndex(root, config.defaultBranch);
     logInfo('Site written to $siteDir (upload it as a CI artifact).');
   }
@@ -693,17 +772,41 @@ class ArtifactTarget implements PreviewTarget {
   }
 
   @override
-  Future<void> removeAll(Iterable<String> slugs) async {
+  Future<void> removeAll(
+    Iterable<String> slugs, {
+    ImpactStoreUpdate? impactUpdate,
+  }) async {
     for (final slug in slugs) {
-      await remove(slug);
+      deleteIfExists('$siteDir/$slug');
+    }
+    if (impactUpdate != null) {
+      await impactUpdate(StaticImpactStore(Directory(siteDir)));
     }
   }
 
   @override
-  Future<void> remove(String slug) async {
+  Future<void> remove(String slug, {ImpactStoreUpdate? impactUpdate}) async {
     deleteIfExists('$siteDir/$slug');
+    if (impactUpdate != null) {
+      await impactUpdate(StaticImpactStore(Directory(siteDir)));
+    }
+  }
+
+  @override
+  Future<void> updateImpactCenter(
+    ImpactStoreUpdate update, {
+    String message = 'update impact center',
+  }) async {
+    final root = Directory(siteDir)..createSync(recursive: true);
+    await update(StaticImpactStore(root));
   }
 }
+
+bool _isBranchSlug(String slug) =>
+    slug.isNotEmpty &&
+    !slug.startsWith('_') &&
+    !slug.startsWith('.') &&
+    slug != 'assets';
 
 /// Folders of [root] that hold a published branch build.
 List<String> _slugsIn(Directory root) => [

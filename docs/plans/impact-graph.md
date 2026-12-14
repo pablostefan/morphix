@@ -16,7 +16,7 @@ Quando uma PR muda um widget, um token ou o tema, dizer **quais outros component
 O Pablo ainda não decidiu nada específico deste plano (as perguntas estão abaixo). Valem as decisões gerais do projeto:
 
 - Ferramenta ainda não lançada: sem preocupação com versionamento; `ref: main`.
-- Tudo que roda no repositório do time é open source; multi-repo, histórico e alertas entre times ficam para um eventual Morphix Cloud.
+- Tudo que roda no repositório do time é open source; recursos de histórico, alertas e multi-repo podem usar um backend próprio do Morphix quando necessário.
 - Grafo e IA **nunca** bloqueiam a PR; o gate continua sendo o diff visual.
 
 ## Perguntas em aberto (para o Pablo)

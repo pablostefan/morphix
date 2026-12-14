@@ -734,6 +734,9 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 | MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
+| MX-851 | Falha ao atualizar ou publicar o retrato do Impact Center (`_morphix/impact/` ou API) | Veja o log e confira as permissões de destino ou API; não bloqueia o preview nem o diff visual |
+| MX-852 | Snapshot ou ref Git de corte/RC indisponível | Garanta `fetch-depth: 0` no checkout ou passe `--from`/`--to` válidos |
+| MX-853 | Falha ao enviar notificação para o Microsoft Teams (ou variável `webhook_env` ausente/não HTTPS) | Defina a variável em `webhook_env` com uma URL HTTPS válida e veja o log; não bloqueia a PR nem a RC |
 | MX-901 | A leitura de VoiceOver (`morphix a11y`) falhou | Veja o log do teste; rode `flutter test test/morphix_a11y_test.dart` em `.dart_tool/morphix/catalog` |
 | MX-902 | A PR introduz problemas de VoiceOver (`a11y.gate: block`) | Corrija o achado citado, ou aplique a label de aprovação |
 | MX-903 | Leitura de VoiceOver da Base indisponível | Ligue o `a11y` na branch padrão para publicá-la; até lá nada bloqueia |

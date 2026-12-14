@@ -371,6 +371,83 @@ abstract final class A11yScopes {
   static const values = [changed, all];
 }
 
+/// Values of `impact_center.storage`.
+abstract final class ImpactCenterStorage {
+  static const String staticSite = 'static';
+  static const String api = 'api';
+  static const List<String> values = [staticSite, api];
+}
+
+/// Values of `impact_center.notifications.teams.on_pr`.
+abstract final class TeamsPrNotifyMode {
+  static const String always = 'always';
+  static const String changedOnly = 'changed_only';
+  static const String highRisk = 'high_risk';
+  static const String never = 'never';
+  static const List<String> values = [always, changedOnly, highRisk, never];
+}
+
+class ImpactRiskConfig {
+  const ImpactRiskConfig({
+    this.mediumImpacted = 5,
+    this.highImpacted = 25,
+  });
+
+  final int mediumImpacted;
+  final int highImpacted;
+}
+
+class ImpactCutsConfig {
+  const ImpactCutsConfig({
+    this.enabled = true,
+    this.refPatterns = const ['v*-rc.*', 'rc/*', 'release/*'],
+    this.maxCuts = 30,
+  });
+
+  final bool enabled;
+  final List<String> refPatterns;
+  final int maxCuts;
+}
+
+class TeamsNotificationConfig {
+  const TeamsNotificationConfig({
+    this.enabled = false,
+    this.webhookEnv = 'MORPHIX_TEAMS_WEBHOOK',
+    this.onPr = TeamsPrNotifyMode.always,
+    this.onCut = true,
+    this.maxItems = 8,
+  });
+
+  final bool enabled;
+  final String webhookEnv;
+  final String onPr;
+  final bool onCut;
+  final int maxItems;
+}
+
+/// Impact Center axis (docs/plans/impact-center.md).
+class ImpactCenterConfig {
+  const ImpactCenterConfig({
+    this.enabled = false,
+    this.storage = ImpactCenterStorage.staticSite,
+    this.apiUrl = '',
+    this.apiTokenEnv = 'MORPHIX_IMPACT_TOKEN',
+    this.retentionDays = 90,
+    this.risk = const ImpactRiskConfig(),
+    this.cuts = const ImpactCutsConfig(),
+    this.teams = const TeamsNotificationConfig(),
+  });
+
+  final bool enabled;
+  final String storage;
+  final String apiUrl;
+  final String apiTokenEnv;
+  final int retentionDays;
+  final ImpactRiskConfig risk;
+  final ImpactCutsConfig cuts;
+  final TeamsNotificationConfig teams;
+}
+
 class MorphixCiConfig {
   const MorphixCiConfig({
     required this.rootDir,
@@ -385,6 +462,7 @@ class MorphixCiConfig {
     this.figma = const FigmaConfig(),
     this.fuzz = const FuzzConfig(),
     this.a11y = const A11yConfig(),
+    this.impactCenter = const ImpactCenterConfig(),
   });
 
   /// Repository root (where `morphix.yaml` lives).
@@ -406,6 +484,7 @@ class MorphixCiConfig {
   final FigmaConfig figma;
   final FuzzConfig fuzz;
   final A11yConfig a11y;
+  final ImpactCenterConfig impactCenter;
 
   /// Folder where the CI runs `flutter pub get` and `dart run morphix`.
   String get commandDir =>
@@ -535,6 +614,7 @@ class MorphixCiConfig {
       figma: FigmaConfig(enabled: _axisEnabled(map['figma'], 'figma')),
       fuzz: _fuzzConfig(map['fuzz']),
       a11y: _a11yConfig(map['a11y']),
+      impactCenter: _impactCenterConfig(map['impact_center']),
     );
   }
 }
@@ -865,6 +945,170 @@ TokenCheckConfig _tokenCheckConfig(Object? block) {
         : _flag(enabledRaw, 'ai.token_check.enabled'),
     colorDistance: distance,
     classes: classes,
+  );
+}
+
+ImpactCenterConfig _impactCenterConfig(Object? block) {
+  if (block == null) return const ImpactCenterConfig();
+  final enabled = _axisEnabled(block, 'impact_center');
+  final map = _map(block);
+
+  Map<String, Object?> nestedMap(Object? value, String path) {
+    if (value == null) return const <String, Object?>{};
+    if (value is! Map<String, Object?>) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail: '$path must be a map.',
+      );
+    }
+    return value;
+  }
+
+  int intMin(
+    Map<String, Object?> source,
+    String key,
+    int fallback,
+    int min,
+    String prefix,
+  ) {
+    final raw = _str(source[key]);
+    final v = raw.isEmpty ? fallback : int.tryParse(raw);
+    if (v == null || v < min) {
+      throw MorphixCiError.of(
+        MorphixCiCode.configInvalid,
+        detail: '$prefix.$key "$raw" must be an integer >= $min.',
+      );
+    }
+    return v;
+  }
+
+  final storage = _str(
+    map['storage'],
+    ImpactCenterStorage.staticSite,
+  ).toLowerCase();
+  if (!ImpactCenterStorage.values.contains(storage)) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'impact_center.storage "$storage" must be '
+          '${ImpactCenterStorage.values.join(' or ')}.',
+    );
+  }
+
+  final apiUrl = _str(map['api_url']).replaceAll(RegExp(r'/+$'), '');
+  if (enabled && storage == ImpactCenterStorage.api && apiUrl.isEmpty) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'impact_center.api_url is required when storage is api.',
+    );
+  }
+  if (apiUrl.isNotEmpty &&
+      !apiUrl.startsWith('https://') &&
+      !apiUrl.startsWith('http://')) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'impact_center.api_url "$apiUrl" must start with https:// or '
+          'http://.',
+    );
+  }
+
+  final apiTokenEnv = _str(map['api_token_env'], 'MORPHIX_IMPACT_TOKEN');
+  final retentionDays = intMin(map, 'retention_days', 90, 0, 'impact_center');
+
+  final riskMap = nestedMap(map['risk'], 'impact_center.risk');
+  final mediumImpacted = intMin(
+    riskMap,
+    'medium_impacted',
+    5,
+    0,
+    'impact_center.risk',
+  );
+  final highImpacted = intMin(
+    riskMap,
+    'high_impacted',
+    25,
+    0,
+    'impact_center.risk',
+  );
+  if (highImpacted < mediumImpacted) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'impact_center.risk.high_impacted ($highImpacted) must be >= '
+          'medium_impacted ($mediumImpacted).',
+    );
+  }
+
+  final cutsMap = nestedMap(map['cuts'], 'impact_center.cuts');
+  final cutsEnabledRaw = _str(cutsMap['enabled']);
+  final cutsEnabled = cutsEnabledRaw.isEmpty
+      ? true
+      : _flag(cutsEnabledRaw, 'impact_center.cuts.enabled');
+  final cutsRefPatterns = cutsMap['ref_patterns'] == null
+      ? const ['v*-rc.*', 'rc/*', 'release/*']
+      : _list(cutsMap['ref_patterns']);
+  final maxCuts = intMin(cutsMap, 'max_cuts', 30, 1, 'impact_center.cuts');
+
+  final notificationsMap = nestedMap(
+    map['notifications'],
+    'impact_center.notifications',
+  );
+  final teamsMap = nestedMap(
+    notificationsMap['teams'],
+    'impact_center.notifications.teams',
+  );
+  final teamsEnabledRaw = _str(teamsMap['enabled']);
+  final teamsEnabled = teamsEnabledRaw.isEmpty
+      ? false
+      : _flag(teamsEnabledRaw, 'impact_center.notifications.teams.enabled');
+  final webhookEnv = _str(teamsMap['webhook_env'], 'MORPHIX_TEAMS_WEBHOOK');
+  final onPr = _str(
+    teamsMap['on_pr'],
+    TeamsPrNotifyMode.always,
+  ).toLowerCase();
+  if (!TeamsPrNotifyMode.values.contains(onPr)) {
+    throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail:
+          'impact_center.notifications.teams.on_pr "$onPr" must be '
+          '${TeamsPrNotifyMode.values.join(' or ')}.',
+    );
+  }
+  final onCutRaw = _str(teamsMap['on_cut']);
+  final onCut = onCutRaw.isEmpty
+      ? true
+      : _flag(onCutRaw, 'impact_center.notifications.teams.on_cut');
+  final maxItems = intMin(
+    teamsMap,
+    'max_items',
+    8,
+    1,
+    'impact_center.notifications.teams',
+  );
+
+  return ImpactCenterConfig(
+    enabled: enabled,
+    storage: storage,
+    apiUrl: apiUrl,
+    apiTokenEnv: apiTokenEnv,
+    retentionDays: retentionDays,
+    risk: ImpactRiskConfig(
+      mediumImpacted: mediumImpacted,
+      highImpacted: highImpacted,
+    ),
+    cuts: ImpactCutsConfig(
+      enabled: cutsEnabled,
+      refPatterns: cutsRefPatterns,
+      maxCuts: maxCuts,
+    ),
+    teams: TeamsNotificationConfig(
+      enabled: teamsEnabled,
+      webhookEnv: webhookEnv,
+      onPr: onPr,
+      onCut: onCut,
+      maxItems: maxItems,
+    ),
   );
 }
 

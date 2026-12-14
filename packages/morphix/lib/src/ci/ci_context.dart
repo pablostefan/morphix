@@ -41,6 +41,10 @@ class CiContext {
     this.token = '',
     this.apiUrl = '',
     this.projectId = '',
+    this.prTitle = '',
+    this.prAuthor = '',
+    this.prMerged = false,
+    this.refType = '',
   });
 
   final CiProvider provider;
@@ -68,6 +72,12 @@ class CiContext {
 
   /// GitLab project id, Azure repository id.
   final String projectId;
+  final String prTitle;
+  final String prAuthor;
+  final bool prMerged;
+
+  /// `'branch'`, `'tag'`, or `''`.
+  final String refType;
 
   bool get isPullRequest =>
       event == CiEvent.pullRequest ||
@@ -139,6 +149,10 @@ class CiContext {
         runUrl: runUrl,
         token: token,
         apiUrl: api,
+        prTitle: '${pr['title'] ?? ''}',
+        prAuthor: '${_obj(pr['user'])['login'] ?? ''}',
+        prMerged: pr['merged'] == true,
+        refType: 'branch',
       );
     }
 
@@ -155,18 +169,29 @@ class CiContext {
         runUrl: runUrl,
         token: token,
         apiUrl: api,
+        prTitle: '${issue['title'] ?? ''}',
+        prAuthor: '${_obj(issue['user'])['login'] ?? ''}',
+        refType: 'branch',
       );
     }
 
+    final ref = e['GITHUB_REF'] ?? '';
     return CiContext(
       provider: CiProvider.github,
       event: CiEvent.push,
-      branch: e['GITHUB_REF_NAME'] ?? defaultBranch,
+      branch:
+          e['GITHUB_REF_NAME'] ??
+          (ref.startsWith('refs/tags/')
+              ? ref.substring('refs/tags/'.length)
+              : defaultBranch),
       sha: e['GITHUB_SHA'] ?? '',
       repoSlug: repo,
       runUrl: runUrl,
       token: token,
       apiUrl: api,
+      refType: (e['GITHUB_REF_TYPE'] ?? '').isNotEmpty
+          ? e['GITHUB_REF_TYPE']!
+          : (ref.startsWith('refs/tags/') ? 'tag' : 'branch'),
     );
   }
 
@@ -209,6 +234,9 @@ class CiContext {
         token: token,
         apiUrl: api,
         projectId: repoId,
+        prTitle: e['BUILD_SOURCEVERSIONMESSAGE'] ?? '',
+        prAuthor: e['BUILD_REQUESTEDFOR'] ?? '',
+        refType: 'branch',
       );
     }
 
@@ -222,6 +250,10 @@ class CiContext {
       token: token,
       apiUrl: api,
       projectId: repoId,
+      prAuthor: e['BUILD_REQUESTEDFOR'] ?? '',
+      refType: (e['BUILD_SOURCEBRANCH'] ?? '').startsWith('refs/tags/')
+          ? 'tag'
+          : 'branch',
     );
   }
 
@@ -253,6 +285,9 @@ class CiContext {
         token: token,
         apiUrl: common.api,
         projectId: common.projectId,
+        prTitle: e['CI_MERGE_REQUEST_TITLE'] ?? '',
+        prAuthor: e['GITLAB_USER_LOGIN'] ?? '',
+        refType: 'branch',
       );
     }
     return CiContext(
@@ -265,6 +300,8 @@ class CiContext {
       token: token,
       apiUrl: common.api,
       projectId: common.projectId,
+      prAuthor: e['GITLAB_USER_LOGIN'] ?? '',
+      refType: (e['CI_COMMIT_TAG'] ?? '').isNotEmpty ? 'tag' : 'branch',
     );
   }
 
@@ -291,27 +328,42 @@ class CiContext {
       prNumber: e['MORPHIX_PR_NUMBER'] ?? '',
       prUrl: e['MORPHIX_PR_URL'] ?? '',
       token: e['MORPHIX_TOKEN'] ?? '',
+      prTitle: e['MORPHIX_PR_TITLE'] ?? '',
+      prAuthor: e['MORPHIX_PR_AUTHOR'] ?? '',
+      prMerged: e['MORPHIX_PR_MERGED'] == 'true' || e['MORPHIX_PR_MERGED'] == '1',
+      refType: e['MORPHIX_REF_TYPE'] ?? '',
     );
   }
 
   /// Returns a copy with fields replaced (used by tests and CLI flags).
-  CiContext copyWith({String? sha, String? baseSha, CiEvent? event}) =>
-      CiContext(
-        provider: provider,
-        event: event ?? this.event,
-        branch: branch,
-        sha: sha ?? this.sha,
-        baseBranch: baseBranch,
-        baseSha: baseSha ?? this.baseSha,
-        prNumber: prNumber,
-        prUrl: prUrl,
-        isFork: isFork,
-        repoSlug: repoSlug,
-        runUrl: runUrl,
-        token: token,
-        apiUrl: apiUrl,
-        projectId: projectId,
-      );
+  CiContext copyWith({
+    String? sha,
+    String? baseSha,
+    CiEvent? event,
+    String? prTitle,
+    String? prAuthor,
+    bool? prMerged,
+    String? refType,
+  }) => CiContext(
+    provider: provider,
+    event: event ?? this.event,
+    branch: branch,
+    sha: sha ?? this.sha,
+    baseBranch: baseBranch,
+    baseSha: baseSha ?? this.baseSha,
+    prNumber: prNumber,
+    prUrl: prUrl,
+    isFork: isFork,
+    repoSlug: repoSlug,
+    runUrl: runUrl,
+    token: token,
+    apiUrl: apiUrl,
+    projectId: projectId,
+    prTitle: prTitle ?? this.prTitle,
+    prAuthor: prAuthor ?? this.prAuthor,
+    prMerged: prMerged ?? this.prMerged,
+    refType: refType ?? this.refType,
+  );
 }
 
 /// Folder-safe branch name, shared by every destination and the Studio.

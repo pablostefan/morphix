@@ -40,7 +40,9 @@ import {
   type UrlState,
 } from './types/morphix';
 
-const GraphView = React.lazy(() => import('./components/GraphView'));
+const ImpactCenterView = React.lazy(
+  () => import('./components/impact/ImpactCenterView'),
+);
 
 // Keys 1–3 are the primary modes shown in the toolbar; 4–6 live in "More".
 const COMPARE_MODES_ORDER: CompareMode[] = [
@@ -394,7 +396,7 @@ export const App: React.FC = () => {
 
   const handleCopyShareLink = useCallback(() => {
     const shareUrl = buildShareUrl(
-      urlState.view === 'graph'
+      urlState.view === 'graph' || urlState.view === 'impact'
         ? urlState
         : {
             ...urlState,
@@ -451,10 +453,12 @@ export const App: React.FC = () => {
   const selectedComponentId = selectedComponent?.id;
   const viewBeforeGraphRef = useRef<StudioView>('catalog');
   useEffect(() => {
-    if (urlState.view !== 'graph') viewBeforeGraphRef.current = urlState.view;
+    if (urlState.view !== 'graph' && urlState.view !== 'impact') {
+      viewBeforeGraphRef.current = urlState.view;
+    }
   }, [urlState.view]);
   // A graph URL without head= shows the default branch, until a head is picked.
-  const implicitHeadRef = useRef(!window.location.search.includes('head='));
+  const [implicitHead, setImplicitHead] = useState(() => !new URLSearchParams(window.location.search).has('head'));
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -528,14 +532,18 @@ export const App: React.FC = () => {
         }
       } else if (lower === 'g') {
         e.preventDefault();
-        if (urlState.view === 'graph') {
+        if (urlState.view === 'graph' || urlState.view === 'impact') {
           const back = viewBeforeGraphRef.current;
           setUrlState((prev) => ({ ...prev, view: back }));
         } else {
-          setUrlState((prev) => ({ ...prev, view: 'graph' }));
+          setUrlState((prev) => ({
+            ...prev,
+            view: 'impact',
+            impactSection: 'graph',
+          }));
         }
       } else if (lower === 'i') {
-        if (urlState.view === 'graph') return;
+        if (urlState.view === 'graph' || urlState.view === 'impact') return;
         e.preventDefault();
         setInspectorOpen((prev) => !prev);
       } else if (e.key === '[') {
@@ -574,7 +582,7 @@ export const App: React.FC = () => {
   const isNarrow = () => window.innerWidth < NARROW_BREAKPOINT;
   const defaultBranch = studioData?.branchesIndex.defaultBranch ?? 'main';
   const graphBranch =
-    implicitHeadRef.current && studioData
+    implicitHead && studioData
       ? defaultBranch
       : (studioData?.resolvedHeadBranch ?? urlState.headBranch);
   const graphManifest =
@@ -584,7 +592,7 @@ export const App: React.FC = () => {
         ? (studioData?.baseManifest ?? null)
         : null;
   const isCompare = urlState.view === 'compare';
-  const isGraph = urlState.view === 'graph';
+  const isImpact = urlState.view === 'impact' || urlState.view === 'graph';
   const headOnlyReason = !studioData?.baseManifest
     ? 'base-unavailable'
     : !studioData.isStandaloneDemo && selectedEntry?.status === 'added'
@@ -627,7 +635,12 @@ export const App: React.FC = () => {
         repoSlug={urlState.repoSlug}
         prUrl={prUrl}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-        onChangeView={(view) => setUrlState((prev) => ({ ...prev, view }))}
+        onChangeView={(view) =>
+          setUrlState((prev) => ({
+            ...prev,
+            view,
+          }))
+        }
         onChangeBaseBranch={(slug) =>
           setUrlState((prev) => ({
             ...prev,
@@ -637,7 +650,7 @@ export const App: React.FC = () => {
           }))
         }
         onChangeHeadBranch={(slug) => {
-          implicitHeadRef.current = false;
+          setImplicitHead(false);
           setUrlState((prev) => ({
             ...prev,
             headBranch: slug,
@@ -646,7 +659,7 @@ export const App: React.FC = () => {
           }));
         }}
         onSwapBranches={() => {
-          implicitHeadRef.current = false;
+          setImplicitHead(false);
           setUrlState((prev) => ({
             ...prev,
             baseBranch: prev.headBranch,
@@ -667,167 +680,225 @@ export const App: React.FC = () => {
       />
 
       <div className="workspace-body">
-        <ComponentSidebar
-          open={sidebarOpen}
-          view={urlState.view}
-          items={diffItems}
-          selectedComponentId={isGraph ? urlState.componentId : (selectedComponent?.id ?? '')}
-          selectedStoryId={selectedStoryId}
-          reviewedIds={reviewedIds}
-          review={studioData?.review ?? null}
-          titles={componentTitles}
-          onSelectComponent={handleSelectComponent}
-          onToggleReviewed={toggleReviewed}
-        />
-        {sidebarOpen && (
-          <div
-            className="drawer-backdrop sidebar-backdrop"
-            aria-hidden="true"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
-        <main className="stage-column">
-          {!isGraph && (
-            <CompareToolbar
-              view={urlState.view}
-              comparisonAvailable={comparisonAvailable}
-              urlState={urlState}
-              availableBrands={availableBrands}
-              effectiveZoom={effectiveZoom}
-              inspectorOpen={inspectorOpen}
-              onToggleInspector={() => setInspectorOpen((prev) => !prev)}
-              onChangeMode={(mode) => setUrlState((prev) => ({ ...prev, mode }))}
-              onChangeViewport={(viewport) =>
-                setUrlState((prev) => ({ ...prev, viewport, rotated: false }))
+        {isImpact ? (
+          <>
+            <Suspense
+              fallback={
+                <div className="graph-loading">{t('Loading…')}</div>
               }
-              onToggleRotate={() =>
-                setUrlState((prev) => ({ ...prev, rotated: !prev.rotated }))
-              }
-              onChangeStageTheme={(stageTheme) =>
-                setUrlState((prev) => ({ ...prev, stageTheme }))
-              }
-              onChangeBrand={(brand) =>
-                setUrlState((prev) => ({
-                  ...prev,
-                  brand:
-                    availableBrands[0]?.id === brand ? undefined : brand,
-                }))
-              }
-              onChangeTextScale={(textScale) =>
-                setUrlState((prev) => ({ ...prev, textScale }))
-              }
-              onChangeBackground={(background) =>
-                setUrlState((prev) => ({ ...prev, background }))
-              }
-              onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
-            />
-          )}
-
-          <div className="stage-with-knobs">
-            {isGraph ? (
-              <Suspense
-                fallback={
-                  <div className="graph-loading">{t('Loading graph…')}</div>
-                }
-              >
-                <GraphView
-                  branchSlug={graphBranch}
-                  version={urlState.headVersion}
-                  urlOverride={
-                    urlState.headUrlOverride || urlState.localUrlOverride
-                  }
-                  manifest={graphManifest}
-                  review={graphBranch === studioData?.resolvedHeadBranch ? (studioData?.review ?? null) : null}
-                  focusComponentId={urlState.componentId}
-                  focusSymbol={urlState.symbol ?? ''}
-                  onFocusChange={({ componentId, symbol }) =>
-                    setUrlState((prev) => ({
-                      ...prev,
-                      componentId,
-                      storyId:
-                        componentId === prev.componentId ? prev.storyId : '',
-                      symbol: symbol || undefined,
-                    }))
-                  }
-                  onOpenComponent={(componentId, view) =>
-                    setUrlState((prev) => ({
-                      ...prev,
-                      view,
-                      componentId,
-                      storyId: '',
-                      symbol: undefined,
-                    }))
-                  }
-                />
-              </Suspense>
-            ) : isCompare ? (
-              <CompareStage
-                component={selectedComponent}
-                storyId={selectedStoryId}
-                urlState={urlState}
-                diffReport={studioData?.diffReport ?? null}
-                reloadKey={reloadKey}
+            >
+              <ImpactCenterView
+                section={urlState.view === 'graph' ? 'graph' : urlState.impactSection}
+                selectedPrNumber={urlState.impactPr}
+                cutFrom={urlState.cutFrom}
+                cutTo={urlState.cutTo}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
-                headOnlyReason={headOnlyReason}
-                blinkShowHead={blinkShowHead}
-                knobValues={activeKnobValues}
-                onKnobsDiscovered={handleKnobsDiscovered}
-                onBaseKnobsDiscovered={handleBaseKnobsDiscovered}
-                onBrandsDiscovered={handleBrandsDiscovered}
-                onInvalidKnobs={handleInvalidKnobs}
-                onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
-                onEffectiveZoomChange={handleEffectiveZoomChange}
-                onResizeCustomViewport={(width, height) =>
+                graphBranch={graphBranch}
+                graphVersion={urlState.headVersion}
+                graphUrlOverride={
+                  urlState.headUrlOverride || urlState.localUrlOverride
+                }
+                graphManifest={graphManifest}
+                graphReview={
+                  graphBranch === studioData?.resolvedHeadBranch
+                    ? (studioData?.review ?? null)
+                    : null
+                }
+                focusComponentId={urlState.componentId}
+                focusSymbol={urlState.symbol ?? ''}
+                onChangeSection={(nextSection) =>
                   setUrlState((prev) => ({
                     ...prev,
-                    viewport: 'custom',
-                    customWidth: width,
-                    customHeight: height,
-                    rotated: false,
+                    view: 'impact',
+                    impactSection: nextSection,
                   }))
                 }
-                onCopyText={copyText}
-                onRetryFrames={() => setReloadKey((k) => k + 1)}
-              />
-            ) : (
-              <CatalogStage
-                component={selectedComponent}
-                storyId={selectedStoryId}
-                urlState={urlState}
-                reloadKey={reloadKey}
-                isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
-                knobValues={activeKnobValues}
-                onKnobsDiscovered={handleKnobsDiscovered}
-                onBrandsDiscovered={handleBrandsDiscovered}
-                onInvalidKnobs={handleInvalidKnobs}
-                onEffectiveZoomChange={handleEffectiveZoomChange}
-                onCompareWithOtherBranch={() =>
-                  setUrlState((prev) => ({ ...prev, view: 'compare' }))
+                onSelectPr={(prNum) =>
+                  setUrlState((prev) => ({
+                    ...prev,
+                    view: 'impact',
+                    impactSection: 'prs',
+                    impactPr: prNum,
+                  }))
                 }
-                onCopyText={copyText}
-                onRetryFrames={() => setReloadKey((k) => k + 1)}
+                onChangeCuts={(fromId, toId) =>
+                  setUrlState((prev) => ({
+                    ...prev,
+                    view: 'impact',
+                    impactSection: 'cuts',
+                    cutFrom: fromId,
+                    cutTo: toId,
+                  }))
+                }
+                onFocusGraph={(componentId, symbol) =>
+                  setUrlState((prev) => ({
+                    ...prev,
+                    componentId: componentId ?? '',
+                    storyId:
+                      componentId && componentId === prev.componentId
+                        ? prev.storyId
+                        : '',
+                    symbol: symbol || undefined,
+                  }))
+                }
+                onOpenCompareFromPr={(pr, componentId) => {
+                  setImplicitHead(false);
+                  setUrlState((prev) => ({
+                    ...prev,
+                    view: 'compare',
+                    impactSection: 'prs',
+                    impactPr: pr.number,
+                    baseVersion: pr.baseSha || 'latest',
+                    headVersion: pr.sha || 'latest',
+                    headUrlOverride: undefined,
+                    baseUrlOverride: undefined,
+                    localUrlOverride: undefined,
+                    baseBranch: pr.baseBranch || prev.baseBranch,
+                    headBranch: pr.branchSlug || prev.headBranch,
+                    componentId: componentId ?? '',
+                    storyId: '',
+                    prNumber: Number(pr.number) || undefined,
+                    prUrl: pr.prUrl || undefined,
+                  }));
+                }}
+                onOpenComponentFromGraph={(componentId, view) =>
+                  setUrlState((prev) => ({
+                    ...prev,
+                    view,
+                    componentId,
+                    storyId: '',
+                    symbol: undefined,
+                  }))
+                }
+                onNotify={showToast}
+              />
+            </Suspense>
+          </>
+        ) : (
+          <>
+            <ComponentSidebar
+              open={sidebarOpen}
+              view={urlState.view}
+              items={diffItems}
+              selectedComponentId={selectedComponent?.id ?? ''}
+              selectedStoryId={selectedStoryId}
+              reviewedIds={reviewedIds}
+              review={studioData?.review ?? null}
+              titles={componentTitles}
+              onSelectComponent={handleSelectComponent}
+              onToggleReviewed={toggleReviewed}
+            />
+            {sidebarOpen && (
+              <div
+                className="drawer-backdrop sidebar-backdrop"
+                aria-hidden="true"
+                onClick={() => setSidebarOpen(false)}
               />
             )}
-          </div>
 
-          {isCompare && studioData?.baseManifest && (
-            <ReviewBar
-              entry={selectedEntry}
-              isReviewed={
-                selectedComponent ? reviewedIds.has(selectedComponent.id) : false
-              }
-              reviewedCount={reviewedCount}
-              totalTargetsCount={reviewTargets.length}
-              onToggleReviewed={() => {
-                if (selectedComponent) toggleReviewed(selectedComponent.id);
-              }}
-              onApprove={handleApprove}
-            />
-          )}
-        </main>
+            <main className="stage-column">
+              <CompareToolbar
+                view={urlState.view}
+                comparisonAvailable={comparisonAvailable}
+                urlState={urlState}
+                availableBrands={availableBrands}
+                effectiveZoom={effectiveZoom}
+                inspectorOpen={inspectorOpen}
+                onToggleInspector={() => setInspectorOpen((prev) => !prev)}
+                onChangeMode={(mode) => setUrlState((prev) => ({ ...prev, mode }))}
+                onChangeViewport={(viewport) =>
+                  setUrlState((prev) => ({ ...prev, viewport, rotated: false }))
+                }
+                onToggleRotate={() =>
+                  setUrlState((prev) => ({ ...prev, rotated: !prev.rotated }))
+                }
+                onChangeStageTheme={(stageTheme) =>
+                  setUrlState((prev) => ({ ...prev, stageTheme }))
+                }
+                onChangeBrand={(brand) =>
+                  setUrlState((prev) => ({
+                    ...prev,
+                    brand:
+                      availableBrands[0]?.id === brand ? undefined : brand,
+                  }))
+                }
+                onChangeTextScale={(textScale) =>
+                  setUrlState((prev) => ({ ...prev, textScale }))
+                }
+                onChangeBackground={(background) =>
+                  setUrlState((prev) => ({ ...prev, background }))
+                }
+                onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
+              />
 
-        {inspectorOpen && !isGraph && (
+              <div className="stage-with-knobs">
+                {isCompare ? (
+                  <CompareStage
+                    component={selectedComponent}
+                    storyId={selectedStoryId}
+                    urlState={urlState}
+                    diffReport={studioData?.diffReport ?? null}
+                    reloadKey={reloadKey}
+                    isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                    headOnlyReason={headOnlyReason}
+                    blinkShowHead={blinkShowHead}
+                    knobValues={activeKnobValues}
+                    onKnobsDiscovered={handleKnobsDiscovered}
+                    onBaseKnobsDiscovered={handleBaseKnobsDiscovered}
+                    onBrandsDiscovered={handleBrandsDiscovered}
+                    onInvalidKnobs={handleInvalidKnobs}
+                    onToggleBlink={() => setBlinkShowHead((prev) => !prev)}
+                    onEffectiveZoomChange={handleEffectiveZoomChange}
+                    onResizeCustomViewport={(width, height) =>
+                      setUrlState((prev) => ({
+                        ...prev,
+                        viewport: 'custom',
+                        customWidth: width,
+                        customHeight: height,
+                        rotated: false,
+                      }))
+                    }
+                    onCopyText={copyText}
+                    onRetryFrames={() => setReloadKey((k) => k + 1)}
+                  />
+                ) : (
+                  <CatalogStage
+                    component={selectedComponent}
+                    storyId={selectedStoryId}
+                    urlState={urlState}
+                    reloadKey={reloadKey}
+                    isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                    knobValues={activeKnobValues}
+                    onKnobsDiscovered={handleKnobsDiscovered}
+                    onBrandsDiscovered={handleBrandsDiscovered}
+                    onInvalidKnobs={handleInvalidKnobs}
+                    onEffectiveZoomChange={handleEffectiveZoomChange}
+                    onCompareWithOtherBranch={() =>
+                      setUrlState((prev) => ({ ...prev, view: 'compare' }))
+                    }
+                    onCopyText={copyText}
+                    onRetryFrames={() => setReloadKey((k) => k + 1)}
+                  />
+                )}
+              </div>
+
+              {isCompare && studioData?.baseManifest && (
+                <ReviewBar
+                  entry={selectedEntry}
+                  isReviewed={
+                    selectedComponent ? reviewedIds.has(selectedComponent.id) : false
+                  }
+                  reviewedCount={reviewedCount}
+                  totalTargetsCount={reviewTargets.length}
+                  onToggleReviewed={() => {
+                    if (selectedComponent) toggleReviewed(selectedComponent.id);
+                  }}
+                  onApprove={handleApprove}
+                />
+              )}
+            </main>
+
+            {inspectorOpen && (
           <>
             <div
               className="drawer-backdrop inspector-backdrop"
@@ -858,6 +929,8 @@ export const App: React.FC = () => {
               onKnobsReset={handleKnobsReset}
               onClose={() => setInspectorOpen(false)}
             />
+          </>
+        )}
           </>
         )}
       </div>

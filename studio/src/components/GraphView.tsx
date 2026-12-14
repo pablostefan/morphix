@@ -34,6 +34,7 @@ import type {
  * so it must keep a default export.
  */
 export interface GraphViewProps {
+  demoGraph?: MorphixGraph;
   /** Preview whose `morphix-graph/graph.json` is shown: the head branch slug. */
   branchSlug: string;
   /** `vhead` of the URL (`latest` or a short sha). */
@@ -58,7 +59,7 @@ export type GraphPanelProps = {
   graph: MorphixGraph | null;
   impact: MorphixImpact | null;
   loading: boolean;
-} & Omit<GraphViewProps, 'branchSlug' | 'version' | 'urlOverride'>;
+} & Omit<GraphViewProps, 'demoGraph' | 'branchSlug' | 'version' | 'urlOverride'>;
 
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
@@ -100,8 +101,8 @@ function kindLabel(t: TFn, kind: string): string {
   }
 }
 
-function productType(component?: ManifestComponent) {
-  const type = (component?.kind || component?.category || '').trim().toLowerCase();
+function productType(node: GraphNode, component?: ManifestComponent) {
+  const type = (component?.kind || component?.category || node.componentKind || '').trim().toLowerCase();
   if (/^(flows?|fluxos?)$/.test(type)) return 'Flow';
   if (/^(pages?|screens?|telas?|páginas?)$/.test(type)) return 'Screen';
   return 'Component';
@@ -139,7 +140,7 @@ function withElements(
     ));
 }
 
-const GraphView: React.FC<GraphViewProps> = ({ branchSlug, version, urlOverride, ...panel }) => {
+const GraphView: React.FC<GraphViewProps> = ({ branchSlug, version, urlOverride, demoGraph, ...panel }) => {
   const key = `${branchSlug}\u0000${version}\u0000${urlOverride ?? ''}`;
   const [data, setData] = useState<{
     key: string;
@@ -161,10 +162,11 @@ const GraphView: React.FC<GraphViewProps> = ({ branchSlug, version, urlOverride,
   const ready = data?.key === key ? data : undefined;
   return (
     <GraphPanel
-      graph={ready?.graph ?? null}
-      impact={ready?.impact ?? null}
+      graph={ready?.graph ?? demoGraph ?? null}
+      impact={ready?.graph ? ready.impact : null}
       loading={ready === undefined}
       {...panel}
+      review={ready?.graph ? panel.review : null}
     />
   );
 };
@@ -370,7 +372,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
       const pr = prOn ? overlay.status.get(node.id) : undefined;
       const isSelected = node.id === selectedId;
       const component = node.component ? catalog.get(node.component) : undefined;
-      const type = node.kind === 'widget' ? productType(component) : node.kind;
+      const type = node.kind === 'widget' ? productType(node, component) : node.kind;
       const Icon = Object.hasOwn(icons, type) ? icons[type as keyof typeof icons] : Component;
       const label = node.kind === 'widget' ? t(type) : node.kind === 'story' ? t('Example') : kindLabel(t, node.kind);
       const canCompare = !!component && node.kind === 'widget';
@@ -913,7 +915,7 @@ const GraphSelection: React.FC<{
     const key = other.component ?? id;
     if (seen.has(key)) continue;
     seen.add(key);
-    counts[productType(catalog.get(key))]++;
+    counts[productType(other, catalog.get(key))]++;
   }
 
   const rows = (reaches: Map<string, Reach>) =>
@@ -938,7 +940,7 @@ const GraphSelection: React.FC<{
                     <span className={`graph-dot kind-${other.kind}`} aria-hidden="true" />
                     <span className="graph-row-name">{other.name}</span>
                     <span className="graph-muted">{focused && other.kind === 'widget'
-                      ? t(productType(catalog.get(other.component ?? ''))) : focused && other.kind === 'story' ? t('Example') : kindLabel(t, other.kind)}</span>
+                      ? t(productType(other, catalog.get(other.component ?? ''))) : focused && other.kind === 'story' ? t('Example') : kindLabel(t, other.kind)}</span>
                     {!focused && <span className="graph-badge">{`d${reach.depth}`}</span>}
                     {reach.uncertain && <span className="graph-badge uncertain">{t('uncertain')}</span>}
                   </span>

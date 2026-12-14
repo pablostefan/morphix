@@ -1,4 +1,6 @@
-export type StudioView = 'compare' | 'catalog' | 'graph';
+export type StudioView = 'compare' | 'catalog' | 'graph' | 'impact';
+
+export type ImpactSection = 'graph' | 'prs' | 'cuts';
 
 export type CompareMode =
   | 'side-by-side'
@@ -130,6 +132,13 @@ export interface UrlState {
   prUrl?: string;
   /** Graph view focus: node id or symbol name (`?symbol=`). `component` also focuses. */
   symbol?: string;
+  /** Impact Center sub-section (`?view=impact&section=...`). */
+  impactSection?: ImpactSection;
+  /** Selected PR number/id inside Impact Center (`?view=impact&section=prs&impactPr=...`). */
+  impactPr?: string;
+  /** Base / target RC cut slugs inside Impact Center Cuts view. */
+  cutFrom?: string;
+  cutTo?: string;
   baseUrlOverride?: string;
   headUrlOverride?: string;
   localUrlOverride?: string;
@@ -326,6 +335,8 @@ export interface GraphNode {
   file?: string;
   /** Manifest component id (widgets, their State and their stories). */
   component?: string;
+  /** Product classification when the catalog lacks this widget. */
+  componentKind?: string;
   hash?: string;
   /** Theme or brand: a change reaches everything, reported as one line. */
   global?: boolean;
@@ -451,4 +462,330 @@ export interface A11yReport {
   schemaVersion: number;
   stories: A11yStoryJson[];
   summary?: { stories: number; findings: number; byKind?: Record<string, number> };
+}
+
+// ---------------------------------------------------------------------------
+// Impact Center (docs/plans/impact-center.md). Published under
+// `_morphix/impact/` (static mode) or served by `/v1/impact/*` (api mode).
+// ---------------------------------------------------------------------------
+
+export type ImpactRiskLevel = 'low' | 'medium' | 'high';
+
+export type ImpactPrState = 'open' | 'merged' | 'closed';
+
+export interface ImpactRiskResult {
+  level: ImpactRiskLevel;
+  reasons: string[];
+}
+
+export interface ImpactInventoryCounts {
+  components: number;
+  tokens: number;
+  pages: number;
+  consumers: number;
+}
+
+export interface ImpactInventoryItem {
+  id: string;
+  title: string;
+  package: string;
+  kind: string;
+  category: string;
+  documented: boolean;
+  hasPreview: boolean;
+  storyCount: number;
+  dependentsCount: number;
+  graphNodeId?: string;
+}
+
+export interface ImpactInventoryToken {
+  id: string;
+  name: string;
+  package: string;
+  file: string;
+  dependentsCount: number;
+}
+
+export interface ImpactInventory {
+  schemaVersion: number;
+  generatedAt: string;
+  branch: string;
+  sha: string;
+  counts: ImpactInventoryCounts;
+  items: ImpactInventoryItem[];
+  tokens: ImpactInventoryToken[];
+}
+
+export interface ImpactPrSummary {
+  changedComponents: number;
+  internalImpacted: number;
+  pagesImpacted: number;
+  tokensChanged: number;
+  nonComponentFiles: number;
+  visuallyChanged: number;
+  a11yFindings: number;
+  fuzzFindings: number;
+  globalChange: boolean;
+}
+
+export interface ImpactPrChangedComponent {
+  id: string;
+  title: string;
+  kind: string;
+  category: string;
+  change: string;
+  impactedCount: number;
+  visualStatus?: string;
+  maxVisualDiffPercent?: number;
+  explainHeadline?: string;
+  graphNodeId?: string;
+}
+
+export interface ImpactPrDependent {
+  id: string;
+  title: string;
+  kind: string;
+  depth: number;
+  via: string[];
+  chain: string[];
+  visualStatus?: string;
+  uncertain: boolean;
+}
+
+export interface ImpactPrGlobal {
+  id: string;
+  name: string;
+  reason: string;
+  components: string[];
+  feeders?: string[];
+}
+
+export interface ImpactPrDetail {
+  schemaVersion: number;
+  number: string;
+  title: string;
+  branch: string;
+  branchSlug: string;
+  baseBranch: string;
+  author: string;
+  state: ImpactPrState;
+  sha: string;
+  baseSha: string;
+  prUrl: string;
+  updatedAt: string;
+  closedAt?: string | null;
+  previewAvailable: boolean;
+  risk: ImpactRiskResult;
+  summary: ImpactPrSummary;
+  changedComponents: ImpactPrChangedComponent[];
+  impacted: ImpactPrDependent[];
+  globals: ImpactPrGlobal[];
+  nonComponentFiles: string[];
+  externalImpact?: Record<string, unknown> | null;
+}
+
+export interface ImpactPrIndexEntry {
+  componentNames?: string[];
+  number: string;
+  title: string;
+  branch: string;
+  branchSlug: string;
+  baseBranch: string;
+  author: string;
+  state: ImpactPrState;
+  sha: string;
+  prUrl: string;
+  updatedAt: string;
+  closedAt?: string | null;
+  previewAvailable: boolean;
+  risk: ImpactRiskLevel;
+  changedCount: number;
+  impactedCount: number;
+  pagesImpacted: number;
+  visuallyChanged: number;
+  globalChange: boolean;
+}
+
+export interface ImpactInventorySummary {
+  sha: string;
+  builtAt: string;
+  components: number;
+  tokens: number;
+  pages: number;
+  consumers: number;
+}
+
+export interface ImpactCutSummary {
+  prsCount: number;
+  risk: ImpactRiskLevel;
+  componentsAdded: number;
+  componentsModified: number;
+  componentsRemoved: number;
+  tokensChanged: number;
+  impactedCount: number;
+}
+
+export interface ImpactCutIndexEntry {
+  id: string;
+  label: string;
+  ref: string;
+  refKind: string;
+  sha: string;
+  createdAt: string;
+  previousCutId?: string | null;
+  diffFile?: string | null;
+  summary?: ImpactCutSummary;
+}
+
+export interface ImpactPublicConfig {
+  defaultBranch?: string;
+  previewsTarget?: string;
+  diffScope?: string;
+  axes?: {
+    graph?: boolean;
+    ai?: boolean;
+    fuzz?: boolean;
+    a11y?: boolean;
+    figma?: boolean;
+  };
+  impactCenter?: {
+    enabled?: boolean;
+    storage?: 'static' | 'api';
+    retentionDays?: number;
+    risk?: {
+      mediumImpacted?: number;
+      highImpacted?: number;
+    };
+    cuts?: {
+      enabled?: boolean;
+      refPatterns?: string[];
+      maxCuts?: number;
+    };
+    teams?: {
+      enabled?: boolean;
+      webhookEnv?: string;
+      onPr?: 'always' | 'changed_only' | 'high_risk' | 'never';
+      onCut?: boolean;
+      maxItems?: number;
+    };
+  };
+}
+
+export interface ImpactIndex {
+  schemaVersion: number;
+  generatedAt: string;
+  title: string;
+  defaultBranch: string;
+  retentionDays: number;
+  inventory?: ImpactInventorySummary | null;
+  prs: ImpactPrIndexEntry[];
+  cuts: ImpactCutIndexEntry[];
+  config?: ImpactPublicConfig | null;
+}
+
+export interface ImpactCutComponentSnapshot {
+  id: string;
+  title: string;
+  kind: string;
+  category: string;
+  documented: boolean;
+  storyCount: number;
+  sourcePaths: string[];
+  symbolHashes: Record<string, string>;
+}
+
+export interface ImpactCutTokenSnapshot {
+  id: string;
+  name: string;
+  file: string;
+  hash: string;
+}
+
+export interface ImpactCutEdgeSnapshot {
+  from: string;
+  to: string;
+  kind: string;
+}
+
+export interface ImpactCutSnapshot {
+  schemaVersion: number;
+  id: string;
+  label: string;
+  ref: string;
+  refKind: string;
+  sha: string;
+  createdAt: string;
+  package?: string;
+  components: ImpactCutComponentSnapshot[];
+  tokens: ImpactCutTokenSnapshot[];
+  edges: ImpactCutEdgeSnapshot[];
+}
+
+export interface ImpactCutRefMeta {
+  id: string;
+  label: string;
+  ref: string;
+  sha: string;
+}
+
+export interface ImpactCutDiffSummary {
+  commitsCount: number | null;
+  prsCount: number | null;
+  authorsCount: number | null;
+  componentsAdded: number;
+  componentsModified: number;
+  componentsRemoved: number;
+  tokensChanged: number;
+  internalImpacted: number;
+  pagesImpacted: number;
+  globalChange: boolean;
+}
+
+export interface ImpactCutDiffPr {
+  number: string;
+  title: string;
+  author: string;
+  risk: ImpactRiskLevel;
+  changedCount: number;
+  impactedCount: number;
+  prUrl?: string;
+}
+
+export interface ImpactCutDiffComponent {
+  id: string;
+  title: string;
+  kind: string;
+  change: 'added' | 'modified' | 'removed';
+  impactedCount: number;
+  prs: string[];
+}
+
+export interface ImpactCutDiffToken {
+  name: string;
+  change: 'added' | 'modified' | 'removed';
+  impactedCount: number;
+}
+
+export interface ImpactCutDiffDependent {
+  id: string;
+  title: string;
+  kind: string;
+  depth: number;
+  via: string[];
+  chain: string[];
+}
+
+export interface ImpactCutDiff {
+  schemaVersion: number;
+  generatedAt: string;
+  from: ImpactCutRefMeta | null;
+  to: ImpactCutRefMeta;
+  risk: ImpactRiskResult;
+  summary: ImpactCutDiffSummary;
+  prs: ImpactCutDiffPr[];
+  components: ImpactCutDiffComponent[];
+  tokens: ImpactCutDiffToken[];
+  impacted: ImpactCutDiffDependent[];
+  globals: ImpactPrGlobal[];
+  nonComponentFilesCount: number;
 }
