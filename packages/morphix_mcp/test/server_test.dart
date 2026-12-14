@@ -346,6 +346,97 @@ void main() {
     },
   );
 
+  group('regression context coverage', () {
+    const base = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const head = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    Map<String, Object?> record({String scenario = 'Large text clips'}) => {
+      'issueId': '#107',
+      'componentId': 'ds_button',
+      'scenario': scenario,
+      'fixPr': '41',
+      'testPath': 'test/regressions/issue_107_test.dart',
+      'baseSha': base,
+      'headSha': head,
+      'before': 'failed',
+      'after': 'passed',
+    };
+    Future<String> contextWith(Map<String, Object?>? regressions) async {
+      http = FixtureHttp(
+        overrides: {
+          'index.json': jsonEncode({
+            'schemaVersion': 1,
+            'teamScope': 'design_system',
+            'cuts': [],
+          }),
+          'support.json': jsonEncode({
+            'schemaVersion': 1,
+            'teamScope': 'design_system',
+            'issues': [
+              {
+                'id': '#107',
+                'componentId': 'ds_button',
+                'scenario': 'Large text clips',
+                'status': 'confirmed',
+                'fixPr': '41',
+              },
+            ],
+          }),
+          if (regressions != null) 'regressions.json': jsonEncode(regressions),
+        },
+      );
+      server = await connect(http.service());
+      final result = await call(server, 'morphix_regression_context', {
+        'issueId': '#107',
+      });
+      expect(result.isError, isNot(true));
+      return textOf(result);
+    }
+
+    test('reports proven coverage with test and commits', () async {
+      final text = await contextWith({
+        'schemaVersion': 1,
+        'teamScope': 'design_system',
+        'regressions': [record()],
+      });
+      expect(text, contains('Cobertura comprovada: sim'));
+      expect(text, contains('issue_107_test.dart'));
+      expect(text, contains('aaaaaaaaaaaa'));
+      expect(text, contains('bbbbbbbbbbbb'));
+    });
+
+    test('says unavailable when the evidence file is not published', () async {
+      final text = await contextWith(null);
+      expect(text, contains('indisponível'));
+      expect(text, isNot(contains('Cobertura comprovada: sim')));
+    });
+
+    test('says not proven when no record exists for the issue', () async {
+      final text = await contextWith({
+        'schemaVersion': 1,
+        'teamScope': 'design_system',
+        'regressions': [],
+      });
+      expect(text, contains('não comprovada (aguardando teste'));
+    });
+
+    test('ignores evidence whose scenario or scope changed', () async {
+      final changed = await contextWith({
+        'schemaVersion': 1,
+        'teamScope': 'design_system',
+        'regressions': [record(scenario: 'Another scenario')],
+      });
+      expect(changed, contains('não corresponde'));
+      expect(changed, isNot(contains('Cobertura comprovada: sim')));
+      final scope = await contextWith({
+        'schemaVersion': 1,
+        'teamScope': 'other_team',
+        'regressions': [record()],
+      });
+      expect(scope, contains('escopo divergente'));
+      expect(scope, isNot(contains('Cobertura comprovada: sim')));
+    });
+  });
+
   test(
     'test plan validates PR identity and matches support team scope',
     () async {

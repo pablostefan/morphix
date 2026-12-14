@@ -209,11 +209,27 @@ Future<void> verify(List<String> args) async {
   stdout.writeln('Verified $path ($base -> $head)');
 }
 
+/// Exit code 1: the regression was not proven (the test or fix is wrong, or
+/// the base does not fail on an expectation). Exit code 2: the run could not
+/// be trusted (invalid input, site, build or infrastructure). Neither writes
+/// evidence.
 Future<void> main(List<String> args) async {
   try {
     await verify(args);
   } catch (e) {
-    stderr.writeln('Regression verification failed: $e');
-    exitCode = 1;
+    final code = e is RegressionRejection ? e.code : 'infra-or-input';
+    final text = e is FormatException ? e.message : '$e';
+    stderr.writeln('Regression verification failed [$code]: $text');
+    final summary = Platform.environment['GITHUB_STEP_SUMMARY'];
+    if (summary != null && summary.isNotEmpty) {
+      File(summary).writeAsStringSync(
+        '### Morphix regression not recorded\n\n'
+        '- Reason: `$code`\n- Details: ${text.replaceAll('\n', ' ')}\n\n'
+        'No evidence was written. A build or infrastructure failure is never '
+        'recorded as a proven regression.\n',
+        mode: FileMode.append,
+      );
+    }
+    exitCode = e is RegressionRejection && code != 'compile-or-infra' ? 1 : 2;
   }
 }
