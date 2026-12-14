@@ -48,6 +48,7 @@ Future<_Response> _send(
   String url, {
   required Map<String, String> headers,
   Object? body,
+  bool allowForbidden = false,
 }) async {
   final client = HttpClient();
   try {
@@ -68,7 +69,7 @@ Future<_Response> _send(
         json = text;
       }
     }
-    if (res.statusCode == 401 || res.statusCode == 403) {
+    if (res.statusCode == 401 || (res.statusCode == 403 && !allowForbidden)) {
       throw MorphixCiError.of(
         MorphixCiCode.feedbackPermission,
         detail: '$method ${Uri.parse(url).path} returned ${res.statusCode}.',
@@ -162,6 +163,7 @@ class GitHubFeedback implements PrFeedback {
       'POST',
       '$_repo/check-runs',
       headers: _h,
+      allowForbidden: true,
       body: {
         'name': reviewStatusName,
         'head_sha': ctx.sha,
@@ -174,6 +176,27 @@ class GitHubFeedback implements PrFeedback {
         },
       },
     );
+    if (r.status == 403) {
+      // PATs cannot create GitHub Check Runs (403); fall back to Commit Status.
+      final state = switch (verdict.state) {
+        GateState.passed || GateState.approved || GateState.skipped => 'success',
+        GateState.blocked || GateState.failed => 'failure',
+        GateState.pending => 'pending',
+      };
+      final fallback = await _send(
+        'POST',
+        '$_repo/statuses/${ctx.sha}',
+        headers: _h,
+        body: {
+          'state': state,
+          'context': reviewStatusName,
+          'description': _clip(verdict.title, 140),
+          if (targetUrl.isNotEmpty) 'target_url': targetUrl,
+        },
+      );
+      if (!fallback.ok) _fail('status', fallback.status);
+      return;
+    }
     if (!r.ok) _fail('check run', r.status);
   }
 

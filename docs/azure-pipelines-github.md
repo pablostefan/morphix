@@ -1,0 +1,227 @@
+# Azure Pipelines com repositório no GitHub
+
+Este guia mostra como conectar um repositório hospedado no **GitHub** a uma pipeline no **Azure DevOps** para gerar e hospedar o Morphix Studio e os previews diretamente no **Azure Storage (`$web`)**, sem usar `gh-pages`.
+
+## Visão geral
+
+```mermaid
+flowchart LR
+  GH["GitHub (código + PR)"] -->|dispara build| AZP["Azure Pipelines"]
+  MX["pablostefan/morphix (template)"] -->|"@morphix"| AZP
+  AZP -->|"AzureCLI@2 (ARM)"| WEB["Azure Storage ($web)"]
+  AZP -->|"MORPHIX_TOKEN (PAT)"| GH
+```
+
+| Serviço | Papel | Onde fica |
+| --- | --- | --- |
+| **GitHub** | Código-fonte, PRs, comentários e commit status | Seu repositório |
+| **Portal Azure** (`portal.azure.com`) | Hospedagem estática (`$web`) e identidade (Service Principal) | Sua assinatura Azure |
+| **Azure DevOps** (`dev.azure.com`) | Execução da pipeline, Service Connections e segredo `MORPHIX_TOKEN` | Sua organização no Azure DevOps |
+
+## Pré-requisitos
+
+- `az` CLI instalado (`brew install azure-cli`) e logado na assinatura Azure (`az login`).
+- Organização e projeto criados no [Azure DevOps](https://dev.azure.com).
+- PAT do GitHub com permissão para PRs e status (`Pull requests: Read & write` e `Commit statuses: Read & write` em token fine-grained, ou escopo `repo` no clássico).
+
+---
+
+## Passo 1: Criar a hospedagem estática na Azure
+
+No Azure Storage, o recurso **Static website** cria o container `$web` e publica o site em uma URL `https://<conta>.zXX.web.core.windows.net/`.
+
+```bash
+# Em assinaturas novas, registre o provider Microsoft.Storage antes da primeira criação
+az provider register --namespace Microsoft.Storage --wait
+
+# Resource Group e Storage Account (o nome da conta deve ser único globalmente: 3-24 letras/números minúsculos)
+az group create --name rg-morphix-previews --location eastus -o table
+
+az storage account create \
+  --name <conta> \
+  --resource-group rg-morphix-previews \
+  --location eastus \
+  --sku Standard_LRS \
+  --kind StorageV2 \
+  --allow-blob-public-access false \
+  -o table
+
+# Habilita Static website ($web)
+az storage blob service-properties update \
+  --account-name <conta> \
+  --static-website \
+  --index-document index.html \
+  --404-document index.html
+
+# Captura a public_url para colocar no morphix.yaml
+az storage account show \
+  --name <conta> \
+  --resource-group rg-morphix-previews \
+  --query primaryEndpoints.web -o tsv
+```
+
+---
+
+## Passo 2: Criar Service Principal e permissões (RBAC)
+
+A pipeline autentica na Azure via `AzureCLI@2` usando uma Service Connection ARM ligada a um Service Principal com acesso à Storage Account:
+
+```bash
+STORAGE_ID=$(az storage account show -n <conta> -g rg-morphix-previews --query id -o tsv)
+
+# Permissão para ler/gravar blobs em $web
+az ad sp create-for-rbac \
+  --name sp-morphix-ci \
+  --role "Storage Blob Data Contributor" \
+  --scopes "$STORAGE_ID" \
+  -o json
+```
+
+Guarde `appId`, `password` e `tenant` retornados pelo comando. Em seguida, dê `Reader` na assinatura para que o botão **Verify and save** no Azure DevOps consiga validar a conexão:
+
+```bash
+SUBSCRIPTION_ID=$(az account show --query id -o tsv)
+
+az role assignment create \
+  --assignee <APP_ID> \
+  --role Reader \
+  --scope "/subscriptions/$SUBSCRIPTION_ID"
+```
+
+---
+
+## Passo 3: Criar as Service Connections no Azure DevOps
+
+No projeto do Azure DevOps, acesse **Project settings > Service connections**:
+
+1. **ARM (`azure-morphix-storage`):**
+   - **New service connection > Azure Resource Manager > App registration or managed identity (manual)** (ou *Service principal (manual)*) com credencial **Secret**.
+   - Preencha **Environment** (`Azure Cloud`), **Scope Level** (`Subscription`), **Subscription Id** (`<SUBSCRIPTION_ID>`), **Subscription Name**, **Application (client) ID** (`<APP_ID>`), **Secret** (`<CLIENT_SECRET>`) e **Tenant ID** (`<TENANT_ID>`).
+   - Nome: `azure-morphix-storage`.
+   - Marque **Grant access permission to all pipelines** e clique em **Verify and save**.
+
+2. **GitHub (`github-morphix`):**
+   - **New service connection > GitHub > Personal access token**.
+   - Cole o PAT do GitHub.
+   - Nome: `github-morphix`.
+   - Marque **Grant access permission to all pipelines** e clique em **Verify and save**.
+
+---
+
+## Passo 4: Configurar os arquivos no repositório do GitHub
+
+### `morphix.yaml`
+
+Aponte o destino de previews para o Static website (`$web`) da Storage Account:
+
+```yaml
+previews:
+  target: bucket
+  public_url: https://<conta>.z13.web.core.windows.net
+  bucket:
+    provider: azure
+    account: <conta>
+    name: '$web'
+```
+
+### `azure-pipelines-morphix.yml`
+
+Crie o arquivo na raiz do repositório do GitHub:
+
+```yaml
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+schedules:
+  - cron: '0 3 * * *'
+    displayName: Remove previews of closed PRs
+    branches:
+      include:
+        - main
+    always: true
+
+resources:
+  repositories:
+    - repository: morphix
+      type: github
+      name: pablostefan/morphix
+      ref: refs/heads/main
+      endpoint: github-morphix
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - template: templates/azure-pipelines/morphix.yml@morphix
+    parameters:
+      azureSubscription: azure-morphix-storage
+```
+
+---
+
+## Passo 5: Criar a pipeline e a variável secreta `MORPHIX_TOKEN`
+
+No projeto do Azure DevOps:
+
+1. Vá em **Pipelines > New pipeline > GitHub (YAML)**.
+2. Autorize o OAuth / GitHub App **Azure Pipelines** para o seu repositório quando solicitado.
+3. Escolha **Existing Azure Pipelines YAML file**, selecione a branch padrão e `/azure-pipelines-morphix.yml`.
+4. Antes de rodar, abra **Variables > New variable**:
+   - **Name:** `MORPHIX_TOKEN`
+   - **Value:** seu PAT do GitHub
+   - Marque **Keep this value secret**
+5. Salve e rode a pipeline na branch principal para publicar o baseline (e o Morphix Studio) em `public_url`.
+
+### O que fica no Git vs. no Azure DevOps
+
+- **Versionado no Git:** `morphix.yaml` e `azure-pipelines-morphix.yml` (sem segredos).
+- **Apenas no Azure DevOps:** Service Connections (`azure-morphix-storage` e `github-morphix`) e variável secreta `MORPHIX_TOKEN`.
+
+---
+
+## Troubleshooting
+
+### `AADSTS530035` no `az login --use-device-code`
+
+Se o Microsoft Entra Security Defaults bloquear o fluxo de device code, autentique informando o tenant no login interativo pelo navegador:
+
+```bash
+az login --tenant <TENANT_ID>
+```
+
+### `SubscriptionNotFound` ou `Microsoft.Storage` `NotRegistered`
+
+Em assinaturas recém-criadas, o resource provider de Storage pode ainda não estar registrado. Rode:
+
+```bash
+az provider register --namespace Microsoft.Storage --wait
+```
+
+### `No agent found in pool Azure Pipelines which satisfies the specified demands: Agent.Version -gtVersion 2.199.0`
+
+Organizações novas no Azure DevOps começam com 0 paralelismo nos agentes hospedados (`ubuntu-latest`). Você tem duas opções:
+
+1. Solicitar a cota gratuita de paralelismo à Microsoft ou vincular faturamento à organização.
+2. Para testar na hora, registrar um **self-hosted agent** no pool `Default` e trocar `vmImage: ubuntu-latest` por `name: Default` no `azure-pipelines-morphix.yml`:
+
+```bash
+# Gere um PAT no Azure DevOps (_usersSettings/tokens) com escopo "Agent Pools (Read & manage)"
+./config.sh --unattended \
+  --url https://dev.azure.com/<sua-org> \
+  --auth pat --token "<AZURE_DEVOPS_PAT>" \
+  --pool Default --agent morphix-local --replace --acceptTeeEula
+./run.sh
+```
+
+Na primeira execução usando o pool `Default`, aprove a permissão de recurso (**View > Permit**) na página do run.
+
+### `403` ao criar Check Run no GitHub
+
+Personal Access Tokens (PATs) do GitHub não podem criar *Check Runs* (`POST /check-runs` retorna `403`, exclusivo de GitHub Apps). Quando `MORPHIX_TOKEN` é um PAT, o Morphix faz fallback automático para **Commit Status** (`POST /statuses/<sha>`), desde que o PAT tenha permissão de `Commit statuses: Read & write` (ou escopo `repo`).

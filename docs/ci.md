@@ -187,6 +187,16 @@ steps:
 
 O Azure DevOps não avisa quando uma PR fecha. O bloco `schedules` roda o pipeline uma vez por dia e, nessa execução, o Morphix só faz a limpeza (veja [Limpeza de previews](#limpeza-de-previews-de-prs-fechadas)). O `System.AccessToken` também precisa poder ler PRs, o que o **Build Service** já faz por padrão.
 
+#### Azure Pipelines com repositório no GitHub
+
+Quando o código fica no GitHub e o pipeline roda no Azure DevOps:
+
+1. Crie uma variável secreta `MORPHIX_TOKEN` no pipeline com um PAT do GitHub (`Pull requests: Read & write` e `Commit statuses: Read & write` em tokens fine-grained, ou escopo `repo` no token clássico).
+2. O Morphix detecta `BUILD_REPOSITORY_PROVIDER=GitHub` automaticamente, comenta na PR do GitHub e posta o status do commit (fazendo fallback automático de Check Run para Commit Status quando o token é um PAT).
+3. Para publicar a página na Azure, configure `target: bucket` com `provider: azure`, `name: '$web'` e passe `azureSubscription` ao template.
+
+Veja o passo a passo completo (criação da Storage Account `$web`, RBAC, Service Connections e troubleshooting) em [docs/azure-pipelines-github.md](azure-pipelines-github.md).
+
 ### GitLab CI
 
 ```yaml
