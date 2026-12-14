@@ -25,6 +25,7 @@ interface CatalogStageProps {
   urlState: UrlState;
   reloadKey: number;
   isStandaloneDemo: boolean;
+  restrictTopNavigation?: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
     componentId: string,
@@ -45,6 +46,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   urlState,
   reloadKey,
   isStandaloneDemo,
+  restrictTopNavigation,
   knobValues,
   onKnobsDiscovered,
   onInvalidKnobs,
@@ -69,8 +71,10 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
             ? { width: dims.width, height: dims.height }
             : paneSize,
           Object.values(contentSizes),
+          component?.viewport,
         );
   const effectiveZoom = urlState.zoom > 0 ? urlState.zoom : fitZoom;
+  const page = storyId === ALL_STORIES_ID ? undefined : component?.viewport;
 
   useEffect(() => {
     onEffectiveZoomChange(effectiveZoom);
@@ -165,12 +169,14 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
               version={urlState.headVersion}
               reloadKey={reloadKey}
               isStandaloneDemo={isStandaloneDemo}
+              restrictTopNavigation={restrictTopNavigation}
               componentId={component.id}
               storyId={effectiveStoryId}
               stageTheme={urlState.stageTheme}
               textScale={urlState.textScale}
               background={urlState.background}
-              zoom={effectiveZoom}
+              zoom={page ? 1 : effectiveZoom}
+              pageFrame={page && { ...page, scale: effectiveZoom }}
               brand={urlState.brand}
               knobValues={knobValues}
               loadInfo={loadInfo}

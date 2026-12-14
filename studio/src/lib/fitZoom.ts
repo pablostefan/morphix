@@ -14,8 +14,13 @@ const FIT_MAX = 3;
  * Picks one zoom level so the largest of the reported content sizes fills
  * about half of the pane, rounded down to a 25% step.
  */
-export function computeFitZoom(pane: Size | null, contents: Size[]): number {
+export function computeFitZoom(pane: Size | null, contents: Size[], page?: Size): number {
   if (!pane || pane.width <= 0 || pane.height <= 0) return 1;
+  // A fixed Flutter page has 24 logical pixels of stage padding on each side.
+  // Fit the entire frame because Transform.scale leaves the scroll extent intact.
+  if (page && page.width > 0 && page.height > 0) {
+    return Math.min(1, pane.width / (page.width + 48), pane.height / (page.height + 48));
+  }
   const valid = contents.filter((c) => c.width > 0 && c.height > 0);
   if (valid.length === 0) return 1;
   const maxW = Math.max(...valid.map((c) => c.width));

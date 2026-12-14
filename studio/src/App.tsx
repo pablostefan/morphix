@@ -1,3 +1,5 @@
+import { flowSteps } from './lib/flowSteps';
+import { FlowStepSelector } from './components/FlowStepSelector';
 import { useT } from './lib/i18n';
 import React, {
   Suspense,
@@ -16,6 +18,8 @@ import { Inspector, type InspectorTab } from './components/Inspector';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { ProductGuideModal } from './components/ProductGuideModal';
 import { ReviewBar } from './components/ReviewBar';
+import type { ReviewDialog } from './components/ReviewInviteControl';
+import { ReviewInviteControl } from './components/ReviewInviteControl';
 import { TopBar } from './components/TopBar';
 import {
   mergeAndDiffComponents,
@@ -28,6 +32,8 @@ import {
   pullRequestUrl,
   writeUrlState,
 } from './lib/urlState';
+import { resolveBranchBaseUrl } from './lib/iframeBridge';
+import { fetchReviewInvite, getReviewInviteToken, reviewProgress, ReviewInviteHttpError, reviewInviteErrorMessage, validateReviewInvite, type ReviewInvite } from './lib/reviewInvite';
 import {
   ALL_STORIES_ID,
   type BrandPresetOption,
@@ -108,6 +114,7 @@ export const App: React.FC = () => {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [reviewInviteToken] = useState(() => getReviewInviteToken());
   const [reviewedByKey, setReviewedByKey] = useState<
     Record<string, string[]>
   >({});
@@ -207,9 +214,33 @@ export const App: React.FC = () => {
     writeUrlState(urlState);
   }, [urlState, studioData]);
 
-  // Persisted PR review checklist derived cleanly per PR key
-  const reviewStorageKey = `morphix_reviewed_${urlState.baseBranch}_${urlState.headBranch}_${urlState.headVersion}`;
-  const reviewedIds = useMemo(() => {
+  const [reviewDialog, setReviewDialog] = useState<ReviewDialog>(null);
+  const [invite, setInvite] = useState<ReviewInvite | null>(null);
+  const [loadError, setLoadError] = useState('');
+  useEffect(() => {
+    if (!reviewInviteToken) return;
+    let active = true;
+    fetchReviewInvite(reviewInviteToken).then((result) => {
+      if (!active) return;
+      setInvite(result);
+      setLoadError('');
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setLoadError(error instanceof ReviewInviteHttpError
+        ? reviewInviteErrorMessage(error.status)
+        : 'Could not connect to the review service.');
+    });
+    return () => { active = false; };
+  }, [reviewInviteToken]);
+
+  const contextError = useMemo(() => invite
+    ? validateReviewInvite(invite, urlState, studioData?.baseManifest ?? null, studioData?.headManifest ?? null)
+    : null,
+  [invite, urlState, studioData]);
+  const reviewStorageKey = reviewInviteToken
+    ? JSON.stringify(['morphix_reviewed', urlState.repoSlug, urlState.prNumber, studioData?.baseManifest?.build?.sha, studioData?.headManifest?.build?.sha])
+    : `morphix_reviewed_${urlState.baseBranch}_${urlState.headBranch}_${urlState.headVersion}`;
+  const manualIds = useMemo(() => {
     const inMemory = reviewedByKey[reviewStorageKey];
     if (inMemory) {
       return new Set(inMemory);
@@ -221,24 +252,6 @@ export const App: React.FC = () => {
       return new Set<string>();
     }
   }, [reviewedByKey, reviewStorageKey]);
-
-  const toggleReviewed = useCallback(
-    (componentId: string) => {
-      const next = new Set(reviewedIds);
-      if (next.has(componentId)) {
-        next.delete(componentId);
-      } else {
-        next.add(componentId);
-      }
-      const nextArr = Array.from(next);
-      window.sessionStorage.setItem(reviewStorageKey, JSON.stringify(nextArr));
-      setReviewedByKey((prev) => ({
-        ...prev,
-        [reviewStorageKey]: nextArr,
-      }));
-    },
-    [reviewedIds, reviewStorageKey],
-  );
 
   const diffItems = useMemo(() => {
     return mergeAndDiffComponents(
@@ -266,7 +279,15 @@ export const App: React.FC = () => {
   }, [diffItems, urlState.componentId]);
 
   const selectedComponent = selectedEntry?.component ?? null;
+  const flow = useMemo(() => flowSteps(
+    selectedComponent,
+    urlState.view === 'compare' && selectedEntry?.inHead
+      ? studioData?.baseManifest?.components.find(c => c.id === selectedComponent?.id)
+      : undefined,
+  ), [selectedComponent, selectedEntry, studioData, urlState.view]);
+  const selectedStep = flow?.steps.find(step => step.id === urlState.storyId) ?? flow?.navigation;
   const selectedStoryId = useMemo(() => {
+    if (selectedStep) return selectedStep.id;
     if (!selectedComponent || selectedComponent.stories.length === 0) {
       return '';
     }
@@ -280,7 +301,7 @@ export const App: React.FC = () => {
       (s) => s.id === urlState.storyId,
     );
     return found ? found.id : selectedComponent.stories[0].id;
-  }, [selectedComponent, urlState.storyId]);
+  }, [selectedStep, selectedComponent, urlState.storyId]);
 
   const stageKey = `${selectedComponent?.id ?? ''}::${selectedStoryId}`;
   const discoveredKnobs = useMemo(() => {
@@ -380,10 +401,28 @@ export const App: React.FC = () => {
     return changed.length > 0 ? changed : diffItems;
   }, [diffItems]);
 
-  const reviewedCount = useMemo(
-    () =>
-      reviewTargets.filter((item) => reviewedIds.has(item.component.id)).length,
-    [reviewTargets, reviewedIds],
+  const progress = useMemo(() => reviewProgress(
+    reviewTargets.map(item => item.component.id), manualIds, contextError ? null : invite,
+  ), [reviewTargets, manualIds, contextError, invite]);
+  const { reviewedCount, reviewedIds, requested, pending } = progress;
+
+  const toggleReviewed = useCallback(
+    (componentId: string) => {
+      if (requested.has(componentId)) return;
+      const next = new Set(manualIds);
+      if (next.has(componentId)) {
+        next.delete(componentId);
+      } else {
+        next.add(componentId);
+      }
+      const nextArr = Array.from(next);
+      window.sessionStorage.setItem(reviewStorageKey, JSON.stringify(nextArr));
+      setReviewedByKey((prev) => ({
+        ...prev,
+        [reviewStorageKey]: nextArr,
+      }));
+    },
+    [manualIds, requested, reviewStorageKey],
   );
 
   const copyText = useCallback(
@@ -455,6 +494,30 @@ export const App: React.FC = () => {
   }, []);
 
   const selectedComponentId = selectedComponent?.id;
+  const reviewStories = selectedComponentId
+    ? studioData?.diffReport?.components[selectedComponentId]?.stories
+    : undefined;
+  const captureMatchesReport = Boolean(
+    studioData?.diffReport?.headSha && studioData?.diffReport?.baseSha &&
+    studioData.diffReport.headSha === studioData.headManifest?.build?.sha &&
+    studioData.diffReport.baseSha === studioData.baseManifest?.build?.sha,
+  );
+  const reviewCaptureUrl = (story: string, theme: UrlState['stageTheme'], side: 'head' | 'base') => {
+    const report = reviewStories?.[story];
+    const variant = report?.variants?.[theme] ?? report;
+    const path = side === 'head' ? variant?.headImage : variant?.baseImage;
+    if (!path) return undefined;
+    const headBase = resolveBranchBaseUrl(
+      urlState.headBranch,
+      urlState.headUrlOverride || urlState.localUrlOverride,
+    );
+    const baseUrl = new URL(headBase, window.location.href);
+    const url = new URL(path, baseUrl);
+    if (urlState.headVersion && urlState.headVersion !== 'latest') {
+      url.searchParams.set('v', urlState.headVersion);
+    }
+    return url.toString();
+  };
   const viewBeforeGraphRef = useRef<StudioView>('catalog');
   useEffect(() => {
     if (urlState.view !== 'graph' && urlState.view !== 'impact') {
@@ -467,6 +530,7 @@ export const App: React.FC = () => {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('.review-invite-dialog[open]')) return;
       if (e.key === 'Escape') {
         if (guideOpen) {
           setGuideOpen(false);
@@ -601,7 +665,7 @@ export const App: React.FC = () => {
     ? 'base-unavailable'
     : !studioData.isStandaloneDemo && selectedEntry?.status === 'added'
       ? 'new-component'
-      : null;
+      : selectedStep?.change ?? null;
   const comparisonAvailable = !headOnlyReason;
 
   const handleSelectComponent = (componentId: string, storyId?: string) => {
@@ -789,9 +853,15 @@ export const App: React.FC = () => {
               selectedStoryId={selectedStoryId}
               stageTheme={urlState.stageTheme}
               reviewedIds={reviewedIds}
+              requested={requested}
+              pending={pending}
               review={studioData?.review ?? null}
               titles={componentTitles}
               onSelectComponent={handleSelectComponent}
+              onShowRequests={(id) => {
+                if (id !== selectedComponent?.id) handleSelectComponent(id);
+                setReviewDialog('requests');
+              }}
               onToggleReviewed={toggleReviewed}
             />
             {sidebarOpen && (
@@ -837,6 +907,13 @@ export const App: React.FC = () => {
                 onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
               />
 
+              {flow && (
+                <FlowStepSelector
+                  flow={flow}
+                  storyId={selectedStoryId}
+                  onSelect={(storyId) => setUrlState(prev => ({ ...prev, storyId }))}
+                />
+              )}
               <div className="stage-with-knobs">
                 {isCompare ? (
                   <CompareStage
@@ -846,6 +923,7 @@ export const App: React.FC = () => {
                     diffReport={studioData?.diffReport ?? null}
                     reloadKey={reloadKey}
                     isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                    restrictTopNavigation={Boolean(reviewInviteToken)}
                     headOnlyReason={headOnlyReason}
                     inspectorOpen={inspectorOpen}
                     blinkShowHead={blinkShowHead}
@@ -875,6 +953,7 @@ export const App: React.FC = () => {
                     urlState={urlState}
                     reloadKey={reloadKey}
                     isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
+                    restrictTopNavigation={Boolean(reviewInviteToken)}
                     knobValues={activeKnobValues}
                     onKnobsDiscovered={handleKnobsDiscovered}
                     onBrandsDiscovered={handleBrandsDiscovered}
@@ -891,6 +970,26 @@ export const App: React.FC = () => {
 
               {isCompare && studioData?.baseManifest && (
                 <ReviewBar
+                  inviteControl={reviewInviteToken && <ReviewInviteControl
+                    key={JSON.stringify([selectedComponentId, selectedStoryId, typeof reviewDialog === 'object' ? reviewDialog : null])}
+                    dialog={reviewDialog}
+                    setDialog={setReviewDialog}
+                    token={reviewInviteToken}
+                    invite={invite}
+                    setInvite={setInvite}
+                    loadError={loadError}
+                    contextError={contextError}
+                    progress={progress}
+                    urlState={urlState}
+                    component={selectedComponent}
+                    storyId={selectedStoryId}
+                    captureUrl={reviewCaptureUrl}
+                    captureMatchesReport={captureMatchesReport}
+                    onNotify={showToast}
+                  />}
+                  onShowRequests={() => setReviewDialog('requests')}
+                  requested={requested.has(selectedComponent?.id ?? '')}
+                  pending={pending.has(selectedComponent?.id ?? '')}
                   entry={selectedEntry}
                   isReviewed={
                     selectedComponent ? reviewedIds.has(selectedComponent.id) : false
@@ -924,8 +1023,10 @@ export const App: React.FC = () => {
               baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
               review={studioData?.review ?? null}
-              a11yHead={studioData?.a11yHead ?? null}
-              a11yBase={studioData?.a11yBase ?? null}
+              onRequestReading={isCompare && invite?.allowComments && !contextError && headOnlyReason !== 'removed-step'
+                ? setReviewDialog : undefined}
+              a11yHead={(headOnlyReason === 'removed-step' ? studioData?.a11yBase : studioData?.a11yHead) ?? null}
+              a11yBase={comparisonAvailable ? studioData?.a11yBase ?? null : null}
               titles={componentTitles}
               onSelectComponent={handleSelectComponent}
               onChangeTab={setInspectorTab}

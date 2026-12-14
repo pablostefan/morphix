@@ -38,7 +38,13 @@ interface CompareStageProps {
   diffReport: VisualDiffReport | null;
   reloadKey: number;
   isStandaloneDemo: boolean;
-  headOnlyReason?: 'base-unavailable' | 'new-component' | null;
+  restrictTopNavigation?: boolean;
+  headOnlyReason?:
+    | 'base-unavailable'
+    | 'new-component'
+    | 'new-step'
+    | 'removed-step'
+    | null;
   inspectorOpen?: boolean;
   blinkShowHead: boolean;
   knobValues: KnobValues;
@@ -102,6 +108,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   diffReport,
   reloadKey,
   isStandaloneDemo,
+  restrictTopNavigation,
   headOnlyReason = null,
   inspectorOpen = true,
   blinkShowHead,
@@ -153,8 +160,10 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             ? { width: dims.width, height: dims.height }
             : paneSize,
           Object.values(contentSizes),
+          component?.viewport,
         );
   const effectiveZoom = urlState.zoom > 0 ? urlState.zoom : fitZoom;
+  const page = storyId === ALL_STORIES_ID ? undefined : component?.viewport;
 
   useEffect(() => {
     onEffectiveZoomChange(effectiveZoom);
@@ -269,12 +278,14 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         version={version}
         reloadKey={reloadKey}
         isStandaloneDemo={isStandaloneDemo}
+        restrictTopNavigation={restrictTopNavigation}
         componentId={component.id}
         storyId={effectiveStoryId}
         stageTheme={urlState.stageTheme}
         textScale={urlState.textScale}
         background={urlState.background}
-        zoom={effectiveZoom}
+        zoom={page ? 1 : effectiveZoom}
+        pageFrame={page && { ...page, scale: effectiveZoom }}
         brand={urlState.brand}
         knobValues={knobValues}
         loadInfo={loadInfo}
@@ -328,6 +339,15 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     urlState.background === 'surface' &&
     !urlState.brand &&
     Object.keys(knobValues).length === 0;
+  const isRemovedStep = headOnlyReason === 'removed-step';
+  const onlyRole = isRemovedStep ? 'base' : 'head';
+  const onlyBranch = isRemovedStep ? urlState.baseBranch : urlState.headBranch;
+  const onlyOverrideUrl = isRemovedStep
+    ? urlState.baseUrlOverride
+    : urlState.headUrlOverride;
+  const onlyVersion = isRemovedStep ? urlState.baseVersion : urlState.headVersion;
+  const onlyLoadInfo = isRemovedStep ? baseInfo : headInfo;
+  const setOnlyLoadInfo = isRemovedStep ? setBaseInfo : setHeadInfo;
 
   return (
     <div className="stage-canvas-area">
@@ -345,26 +365,42 @@ export const CompareStage: React.FC<CompareStageProps> = ({
               ? inspectorOpen
                 ? t('This component is new in Head and has no Base preview. Showing its preview and properties.')
                 : t('This component is new in Head and has no Base preview.')
-              : inspectorOpen
-                ? t('The Base manifest is unavailable. Showing the Head preview and component properties without a comparison.')
-                : t('The Base manifest is unavailable. Showing the Head preview without a comparison.')}
+              : headOnlyReason === 'new-step'
+                ? inspectorOpen
+                  ? t('This step is new in Head and has no Base preview. Showing its preview and properties.')
+                  : t('This step is new in Head and has no Base preview.')
+                : headOnlyReason === 'removed-step'
+                  ? inspectorOpen
+                    ? t('This step was removed from Head and has no Head preview. Showing its Base preview and properties.')
+                    : t('This step was removed from Head and has no Head preview. Showing its Base preview.')
+                  : inspectorOpen
+                    ? t('The Base manifest is unavailable. Showing the Head preview and component properties without a comparison.')
+                    : t('The Base manifest is unavailable. Showing the Head preview without a comparison.')}
           </div>
           <div className="head-only-stage">
-            <section className="compare-pane" aria-label={t('Head pane')}>
+            <section
+              className="compare-pane"
+              aria-label={t(isRemovedStep ? 'Base pane' : 'Head pane')}
+            >
               <div className="pane-header">
                 <div className="pane-header-left">
-                  <span className="pane-role-tag head">{t('Head')}</span>
-                  <span className="pane-branch-name">{urlState.headBranch}</span>
-                  {urlState.headVersion !== 'latest' && (
-                    <span className="sha-chip">{urlState.headVersion.slice(0, 7)}</span>
+                  <span className={`pane-role-tag ${onlyRole}`}>{t(isRemovedStep ? 'Base' : 'Head')}</span>
+                  <span className="pane-branch-name">{onlyBranch}</span>
+                  {onlyVersion !== 'latest' && (
+                    <span className="sha-chip">{onlyVersion.slice(0, 7)}</span>
                   )}
                 </div>
-                <div className="pane-header-right"><StatusPill info={headInfo} /></div>
+                <div className="pane-header-right"><StatusPill info={onlyLoadInfo} /></div>
               </div>
               <div className="pane-stage-body" ref={measurePaneRef}>
                 {renderViewportWrapper(
-                  'head', urlState.headBranch, urlState.headUrlOverride,
-                  urlState.headVersion, headInfo, setHeadInfo, true,
+                  onlyRole,
+                  onlyBranch,
+                  onlyOverrideUrl,
+                  onlyVersion,
+                  onlyLoadInfo,
+                  setOnlyLoadInfo,
+                  !isRemovedStep,
                 )}
               </div>
             </section>
@@ -748,12 +784,14 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       version={urlState.baseVersion}
                       reloadKey={reloadKey}
                       isStandaloneDemo={isStandaloneDemo}
+                      restrictTopNavigation={restrictTopNavigation}
                       componentId={component.id}
                       storyId={effectiveStoryId}
                       stageTheme={urlState.stageTheme}
                       textScale={urlState.textScale}
                       background={urlState.background}
-                      zoom={effectiveZoom}
+                      zoom={page ? 1 : effectiveZoom}
+                      pageFrame={page && { ...page, scale: effectiveZoom }}
                       brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={baseInfo}
@@ -798,12 +836,14 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       version={urlState.headVersion}
                       reloadKey={reloadKey}
                       isStandaloneDemo={isStandaloneDemo}
+                      restrictTopNavigation={restrictTopNavigation}
                       componentId={component.id}
                       storyId={effectiveStoryId}
                       stageTheme={urlState.stageTheme}
                       textScale={urlState.textScale}
                       background={urlState.background}
-                      zoom={effectiveZoom}
+                      zoom={page ? 1 : effectiveZoom}
+                      pageFrame={page && { ...page, scale: effectiveZoom }}
                       brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={headInfo}

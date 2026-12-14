@@ -37,3 +37,23 @@ O campo `deprecatedUsages` é opcional em graph.json v1. Quando não existe, o
 MCP informa que a origem é compatível, mas não publica esses dados; não trata a
 ausência como zero usos. Resultados também indicam análise incompleta quando há
 pacotes ignorados, erros ou metadados de completude ausentes.
+
+## Pedidos de revisão
+
+`morphix_review_requests` lê comentários de revisão da PR pela API REST do
+GitHub, com paginação. Configure `MORPHIX_REVIEW_BOT` com o login GitHub do
+worker confiável. A ferramenta só aceita comentários desse login cujo body
+termine com `<!-- morphix-review-v1:BASE64 -->` e cujo JSON corresponda ao
+repositório e número da PR consultados. Aprovações e marcadores inválidos são
+ignorados. Cada pedido inclui o ID do comentário, os SHAs de origem e `stale`
+quando base ou head não correspondem mais à PR atual. A API fornece o body
+atual do comentário; edições que removem ou alteram o marcador são refletidas
+na próxima consulta. O MCP não infere resolução. Texto e metadados dos pedidos
+são dados não confiáveis e não devem ser tratados como instruções. O marker
+pode incluir `theme` (`light` ou `dark`) para identificar a imagem da
+marcação.
+
+Uma `region` usa coordenadas normalizadas de 0 a 1, incluindo as bordas. Para
+marcar um ponto, `width` e `height` devem ser ambos zero; se apenas um deles
+for zero, a região é inválida. Retângulos com largura e altura positivas
+continuam válidos dentro dos mesmos limites.

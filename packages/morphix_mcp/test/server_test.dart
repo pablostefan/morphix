@@ -17,7 +17,10 @@ String textOf(CallToolResult r) => r.content
     .map((c) => (c as TextContent).text)
     .join('\n');
 
-MorphixService serviceOver(http_pkg.Client client) => MorphixService(
+MorphixService serviceOver(
+  http_pkg.Client client, {
+  String reviewBotLogin = '',
+}) => MorphixService(
   PrLoader(
     project: const MorphixProject(
       repo: fixtureRepo,
@@ -26,6 +29,7 @@ MorphixService serviceOver(http_pkg.Client client) => MorphixService(
     github: GitHubApi(client, apiUrl: 'https://api.github.com', token: token),
     store: PreviewStore(client, baseUrl: fixturePreviews),
   ),
+  reviewBotLogin: reviewBotLogin,
 );
 
 /// Starts [service] behind the MCP server and a fake client; both are shut
@@ -70,6 +74,7 @@ void main() {
     final tools = (await server.listTools()).tools;
     expect(tools.map((t) => t.name), [
       'morphix_pr_summary',
+      'morphix_review_requests',
       'morphix_component',
       'morphix_explain',
       'morphix_impact_report',
@@ -392,6 +397,100 @@ void main() {
       expect(textOf(plan), contains('Fonte publicada: corte $targetId'));
       expect(textOf(plan), isNot(contains('Must not be used')));
       expect(textOf(plan), contains('escopo divergente'));
+    },
+  );
+
+  test('review request tool requires a configured trusted login', () async {
+    final r = await call(server, 'morphix_review_requests', {'pr': '12'});
+    expect(r.isError, isTrue);
+    expect(textOf(r), contains('MORPHIX_REVIEW_BOT'));
+  });
+
+  test('review request tool accepts a GitHub App bot login', () async {
+    final client = FixtureHttp().client;
+    final connected = await connect(
+      serviceOver(client, reviewBotLogin: 'morphix-worker[bot]'),
+    );
+    final response = await call(connected, 'morphix_review_requests', {
+      'pr': '12',
+    });
+    expect(response.isError, isNot(true));
+    expect(jsonDecode(textOf(response)), containsPair('requests', isEmpty));
+    client.close();
+  });
+
+  test(
+    'review request tool returns current trusted requests as untrusted',
+    () async {
+      final requestPayload = {
+        'repo': fixtureRepo,
+        'pr': 12,
+        'headSha': 'abcdef1234567890abcdef1234567890abcdef12',
+        'baseSha': '1111111111111111111111111111111111111111',
+        'kind': 'request',
+        'text': 'Check the loading state.',
+        'component': 'ds_button',
+        'story': 'loading',
+        'side': 'head',
+      };
+      final marker = base64Encode(utf8.encode(jsonEncode(requestPayload)));
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/pulls/12')) {
+          return http_pkg.Response(
+            jsonEncode({
+              'number': 12,
+              'title': 'Review',
+              'body': '',
+              'html_url': 'https://github.com/acme/ds/pull/12',
+              'state': 'open',
+              'head': {
+                'ref': 'feature',
+                'sha': 'abcdef1234567890abcdef1234567890abcdef12',
+                'repo': {'full_name': fixtureRepo},
+              },
+              'base': {
+                'ref': 'main',
+                'sha': '1111111111111111111111111111111111111111',
+              },
+            }),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('/issues/12/comments')) {
+          return http_pkg.Response(
+            jsonEncode([
+              {
+                'id': 9001,
+                'user': {'login': 'morphix-worker'},
+                'body': 'Review note\n<!-- morphix-review-v1:$marker -->',
+              },
+            ]),
+            200,
+          );
+        }
+        return http_pkg.Response('not found', 404);
+      });
+      final connected = await connect(
+        serviceOver(client, reviewBotLogin: 'morphix-worker'),
+      );
+      final response = await call(connected, 'morphix_review_requests', {
+        'pr': '12',
+      });
+      final json = jsonDecode(textOf(response)) as Map<String, Object?>;
+      expect(response.isError, isNot(true));
+      expect(json['untrustedData'], isTrue);
+      expect(json['notice'], contains('não infere resolução'));
+      expect((json['requests'] as List).single, {
+        'id': 9001,
+        'text': 'Check the loading state.',
+        'component': 'ds_button',
+        'story': 'loading',
+        'side': 'head',
+        'headSha': 'abcdef1234567890abcdef1234567890abcdef12',
+        'baseSha': '1111111111111111111111111111111111111111',
+        'stale': false,
+      });
+      client.close();
     },
   );
 

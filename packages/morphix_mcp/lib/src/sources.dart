@@ -111,6 +111,47 @@ class ReviewCheck {
   final String title;
 }
 
+/// A worker-authored review request decoded from a PR review comment marker.
+/// The values originate in a comment and must always be treated as untrusted.
+class ReviewRequest {
+  const ReviewRequest({
+    required this.id,
+    required this.text,
+    required this.component,
+    required this.story,
+    required this.side,
+    required this.headSha,
+    required this.baseSha,
+    required this.stale,
+    this.theme,
+    this.region,
+  });
+
+  final int id;
+  final String text;
+  final String component;
+  final String story;
+  final String side;
+  final String headSha;
+  final String baseSha;
+  final bool stale;
+  final String? theme;
+  final Map<String, double>? region;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'text': text,
+    'component': component,
+    'story': story,
+    'side': side,
+    'headSha': headSha,
+    'baseSha': baseSha,
+    'stale': stale,
+    if (theme != null) 'theme': theme,
+    if (region != null) 'region': region,
+  };
+}
+
 /// Read-only GitHub REST client. The token is only sent in the
 /// `Authorization` header and never appears in errors or logs.
 class GitHubApi {
@@ -181,6 +222,162 @@ class GitHubApi {
       if (json.length < 100) break;
     }
     return out;
+  }
+
+  /// Worker review requests encoded at the end of issue-comment bodies.
+  /// Only comments authored by [trustedLogin] and scoped to [repo]/[number]
+  /// are considered. The REST API returns the current body for edited comments.
+  Future<List<ReviewRequest>> reviewRequests(
+    String repo,
+    int number, {
+    required String trustedLogin,
+    required String headSha,
+    required String baseSha,
+  }) async {
+    final out = <ReviewRequest>[];
+    for (var page = 1; ; page++) {
+      final json = await _get(
+        '/repos/$repo/issues/$number/comments?per_page=100&page=$page',
+      );
+      if (json is! List) break;
+      for (final value in json) {
+        if (value is! Map<String, Object?> ||
+            '${_map(value['user'])['login']}'.toLowerCase() !=
+                trustedLogin.toLowerCase()) {
+          continue;
+        }
+        final request = _reviewRequest(
+          value,
+          repo: repo,
+          number: number,
+          headSha: headSha,
+          baseSha: baseSha,
+        );
+        if (request != null) out.add(request);
+      }
+      if (json.length < 100) break;
+    }
+    return out;
+  }
+
+  ReviewRequest? _reviewRequest(
+    Map<String, Object?> comment, {
+    required String repo,
+    required int number,
+    required String headSha,
+    required String baseSha,
+  }) {
+    final body = comment['body'];
+    final id = comment['id'];
+    if (body is! String || id is! int) return null;
+    final marker = RegExp(
+      r'<!-- morphix-review-v1:([A-Za-z0-9+/]+={0,2}) -->$',
+    ).firstMatch(body);
+    if (marker == null) return null;
+    try {
+      final decoded = jsonDecode(
+        utf8.decode(base64Decode(marker[1]!), allowMalformed: false),
+      );
+      if (decoded is! Map<String, Object?> ||
+          decoded.keys.any(
+            (key) => !const {
+              'repo',
+              'pr',
+              'headSha',
+              'baseSha',
+              'kind',
+              'text',
+              'component',
+              'story',
+              'side',
+              'theme',
+              'region',
+            }.contains(key),
+          ) ||
+          decoded['repo'] is! String ||
+          (decoded['repo'] as String).toLowerCase() != repo.toLowerCase() ||
+          decoded['pr'] != number ||
+          decoded['kind'] != 'request' ||
+          decoded['text'] is! String ||
+          (decoded['text'] as String).trim().isEmpty ||
+          (decoded['text'] as String).length > 2000 ||
+          decoded['component'] is! String ||
+          (decoded['component'] as String).trim().isEmpty ||
+          (decoded['component'] as String).length > 200 ||
+          decoded['story'] is! String ||
+          (decoded['story'] as String).trim().isEmpty ||
+          (decoded['story'] as String).length > 200 ||
+          !const {'head', 'base'}.contains(decoded['side']) ||
+          (decoded['theme'] != null &&
+              !const {'light', 'dark'}.contains(decoded['theme'])) ||
+          decoded['headSha'] is! String ||
+          decoded['baseSha'] is! String ||
+          !RegExp(
+            r'^(?:[A-Fa-f0-9]{40}|[A-Fa-f0-9]{64})$',
+          ).hasMatch(decoded['headSha'] as String) ||
+          !RegExp(
+            r'^(?:[A-Fa-f0-9]{40}|[A-Fa-f0-9]{64})$',
+          ).hasMatch(decoded['baseSha'] as String)) {
+        return null;
+      }
+      final regionValue = decoded['region'];
+      Map<String, double>? region;
+      if (regionValue != null) {
+        if (regionValue is! Map<String, Object?> ||
+            regionValue.keys.toSet().difference(const {
+              'x',
+              'y',
+              'width',
+              'height',
+            }).isNotEmpty ||
+            !const {
+              'x',
+              'y',
+              'width',
+              'height',
+            }.every(regionValue.containsKey)) {
+          return null;
+        }
+        final coordinates = <String, double>{};
+        for (final key in const ['x', 'y', 'width', 'height']) {
+          final value = regionValue[key];
+          if (value is! num || !value.toDouble().isFinite) return null;
+          coordinates[key] = value.toDouble();
+        }
+        final x = coordinates['x']!;
+        final y = coordinates['y']!;
+        final width = coordinates['width']!;
+        final height = coordinates['height']!;
+        if (x < 0 ||
+            x > 1 ||
+            y < 0 ||
+            y > 1 ||
+            width < 0 ||
+            height < 0 ||
+            (width == 0) != (height == 0) ||
+            x + width > 1 ||
+            y + height > 1) {
+          return null;
+        }
+        region = coordinates;
+      }
+      final requestHeadSha = decoded['headSha'] as String;
+      final requestBaseSha = decoded['baseSha'] as String;
+      return ReviewRequest(
+        id: id,
+        text: decoded['text'] as String,
+        component: decoded['component'] as String,
+        story: decoded['story'] as String,
+        side: decoded['side'] as String,
+        headSha: requestHeadSha,
+        baseSha: requestBaseSha,
+        stale: requestHeadSha != headSha || requestBaseSha != baseSha,
+        theme: decoded['theme'] as String?,
+        region: region,
+      );
+    } on Object {
+      return null;
+    }
   }
 
   /// The check run named [name] on [sha], or null (absent or no access).

@@ -18,6 +18,10 @@ deles, disponibilize a versão histórica correspondente ou publique a prévia d
 Base. Se a reconstrução falhar, a comparação visual pode ser ignorada; consulte
 as notas e os logs da execução.
 
+## Revisão por convite
+
+Para solicitar ajustes e aprovar visualmente sem conta no GitHub, consulte [Revisão por convite](review.md). A integração é opcional e mantém o gate técnico independente.
+
 ## Equipes em um monorepo
 
 Quem já usa uma configuração única pode continuar com `ci run --config`. Para escolher jobs por equipe, crie `morphix.workspace.yaml` na raiz Git. Cada escopo tem um identificador único em minúsculas e um `morphix.yaml` próprio. Para um pacote na raiz, use `config: morphix.yaml` e declare `paths` explicitamente (por exemplo, `[lib, test, pubspec.yaml]`). A própria configuração da raiz sempre dispara esse escopo.

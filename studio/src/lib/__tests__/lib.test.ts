@@ -80,6 +80,12 @@ describe('computeFitZoom', () => {
     expect(computeFitZoom(pane, [{ width: 0, height: 50 }])).toBe(1);
   });
 
+  it('fits the entire page and stage padding without enlarging it', () => {
+    const page = { width: 390, height: 844 };
+    expect(computeFitZoom({ width: 614, height: 241 }, [], page)).toBeCloseTo(241 / 892);
+    expect(computeFitZoom({ width: 900, height: 960 }, [], page)).toBe(1);
+  });
+
   it('fills about half of the pane in 25% steps', () => {
     // raw = min(500/200, 400/100) = 2.5
     expect(computeFitZoom(pane, [{ width: 200, height: 100 }])).toBe(2.5);
@@ -103,7 +109,7 @@ describe('url state', () => {
     const s = parseUrlState('');
     expect(s.view).toBe('catalog');
     expect(s.mode).toBe('side-by-side');
-    expect(s.viewport).toBe('auto');
+    expect(s.viewport).toBe('mobile');
     expect(s.stageTheme).toBe('light');
     expect(s.zoom).toBe(0);
     expect(s.baseBranch).toBe('main');
@@ -120,7 +126,7 @@ describe('url state', () => {
       '?mode=bogus&vp=huge&scale=99&w=10&h=99999&zoom=fit&bg=neon',
     );
     expect(s.mode).toBe('side-by-side');
-    expect(s.viewport).toBe('auto');
+    expect(s.viewport).toBe('mobile');
     expect(s.textScale).toBe(3);
     expect(s.customWidth).toBe(240);
     expect(s.customHeight).toBe(1600);
@@ -155,6 +161,7 @@ describe('url state', () => {
 
   it('omits defaults from the serialized url', () => {
     const query = serializeUrlState(parseUrlState(''));
+    expect(query).not.toContain('vp=');
     expect(query).not.toContain('mode=');
     expect(query).not.toContain('theme=');
     expect(query).not.toContain('zoom=');
@@ -166,7 +173,9 @@ describe('url state', () => {
     expect(mobile.height).toBe(667);
     const rotated = resolveViewportDimensions(parseUrlState('?vp=mobile&rot=1'));
     expect(rotated.width).toBe(667);
-    expect(resolveViewportDimensions(parseUrlState('')).width).toBeNull();
+    expect(resolveViewportDimensions(parseUrlState('?compare=1'))).toEqual(mobile);
+    const auto = serializeUrlState(parseUrlState('?vp=auto'));
+    expect(resolveViewportDimensions(parseUrlState(auto)).width).toBeNull();
     const custom = resolveViewportDimensions(parseUrlState('?vp=custom&w=500&h=600'));
     expect(custom.label).toContain('500');
   });
