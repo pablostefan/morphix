@@ -106,3 +106,40 @@ class AnalyticsCollector {
         property: property
       );
 }
+
+/// Builds a JSON-ready snapshot for CI. Use only public, synthetic scenario
+/// IDs and contract identifiers. No property values or unknown names leave
+/// the collector. Observed counts refer to distinct expected events seen.
+Map<String, Object> buildAnalyticsReport(
+    Map<String, AnalyticsCollector> scenarios) {
+  final validId = RegExp(r'^[a-zA-Z0-9_.-]+$');
+  if (scenarios.isEmpty || scenarios.keys.any((id) => !validId.hasMatch(id))) {
+    throw ArgumentError('Provide scenarios with simple non-empty IDs.');
+  }
+
+  final results = <Map<String, Object>>[];
+  for (final entry in scenarios.entries) {
+    final collector = entry.value;
+    final issues = collector.issues;
+    results.add({
+      'id': entry.key,
+      'expectedEvents': collector._expected.length,
+      'observedEvents': collector._seen.length,
+      'passed': issues.isEmpty,
+      'issues': [
+        for (final issue in issues)
+          {
+            'problem': issue.problem.name,
+            if (issue.step != null) 'step': issue.step,
+            if (issue.event != null) 'event': issue.event,
+            if (issue.property != null) 'property': issue.property,
+          },
+      ],
+    });
+  }
+  return {
+    'schemaVersion': 1,
+    'passed': results.every((result) => result['passed'] == true),
+    'scenarios': results,
+  };
+}

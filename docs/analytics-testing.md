@@ -56,5 +56,47 @@ seleciona a entrega expressa e verifica o acréscimo de R$ 15. Uma alteração
 posterior da flag preserva o recibo.
 
 O contrato cobre uma jornada linear. Voltar a uma etapa pode gerar outra
-visualização legítima. O relatório de CI e as consultas pelo Studio e pelo
-MCP ainda estão pendentes.
+visualização legítima.
+
+## Relatório de CI
+
+Use um coletor por cenário e um único arquivo por suíte. Gere o relatório
+em `tearDownAll` para manter o diagnóstico quando uma asserção falhar.
+Mantenha também a asserção de `collector.issues` em cada teste. O relatório
+descreve o contrato de eventos e o resultado do Flutter cobre as demais
+asserções da interface.
+
+```dart
+// Com dart:convert e dart:io no teste executado na VM.
+final output = Platform.environment['MORPHIX_ANALYTICS_REPORT'];
+if (output != null && output.isNotEmpty) {
+  tearDownAll(() async {
+    final file = File(output);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode(buildAnalyticsReport(scenarios)));
+  });
+}
+```
+
+`scenarios` associa identificadores públicos como `checkout.standard` aos
+coletores. Use apenas letras ASCII, números, ponto, hífen e sublinhado.
+Defina todos os cenários antes de iniciar a suíte completa. Uma execução
+filtrada pode aparecer com eventos ausentes nos cenários omitidos.
+
+No playground, o job de testes publica `analytics.json` no artefato
+`morphix-analytics` do GitHub Actions. Para reproduzir na raiz do playground:
+
+```bash
+MORPHIX_ANALYTICS_REPORT=build/morphix/analytics.json flutter test
+```
+
+O JSON contém `schemaVersion: 1`, `passed` e `scenarios`. Cada cenário traz
+`id`, `passed`, `expectedEvents`, `observedEvents` e `issues`.
+A contagem observada considera pares esperados distintos. Duplicações e
+eventos desconhecidos geram problemas sem aumentar a contagem.
+Cada problema contém `problem` e, quando conhecidos, `step`, `event` e
+`property`. Use nomes públicos no contrato. Valores de propriedades e
+nomes desconhecidos ficam fora do arquivo.
+
+Se a suíte não iniciar ou for interrompida antes do encerramento, o arquivo
+pode faltar. O upload exige o arquivo. Studio e MCP ainda não o consomem.
