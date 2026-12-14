@@ -1,6 +1,6 @@
 export type StudioView = 'compare' | 'catalog' | 'graph' | 'impact';
 
-export type ImpactSection = 'graph' | 'prs' | 'cuts';
+export type ImpactSection = 'graph' | 'prs' | 'cuts' | 'support';
 
 export type CompareMode =
   | 'side-by-side'

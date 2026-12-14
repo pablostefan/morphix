@@ -5,6 +5,7 @@ import {
   fetchImpactCutDiff,
   DEMO_IMPACT_PRS,
   fetchImpactIndex,
+  fetchSupportSnapshot,
   fetchImpactInventory,
   fetchImpactPrDetail,
   loadImpactCenterData,
@@ -13,6 +14,12 @@ import { blastRadius, resolveFocus } from '../graphLayout';
 import { parseUrlState, serializeUrlState } from '../urlState';
 
 describe('urlState impact view', () => {
+  it('preserves the support tab in a shared URL', () => {
+    const state = parseUrlState('?view=impact&section=support');
+    expect(state.impactSection).toBe('support');
+    expect(parseUrlState(serializeUrlState(state))).toEqual(state);
+  });
+
   it('parses and serializes ?view=impact with automatic section selection', () => {
     const state = parseUrlState('?view=impact');
     expect(state.view).toBe('impact');
@@ -116,6 +123,24 @@ describe('impactLoader', () => {
     expect(result.index).toBe(DEMO_IMPACT_INDEX);
     expect(result.isDemo).toBe(true);
     expect(result.source).toBe('demo');
+  });
+
+  it('loads support from the scoped site and rejects mismatched teams', async () => {
+    globalThis.fetch = vi.fn(async () => Response.json({
+      schemaVersion: 1, teamScope: 'checkout', issues: [],
+    }));
+    expect(await fetchSupportSnapshot('checkout')).toEqual([]);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'https://studio.test/morphix/_morphix/impact/support.json', { cache: 'no-store' },
+    );
+    await expect(fetchSupportSnapshot('profile')).rejects.toThrow();
+  });
+
+  it('distinguishes missing support data from failed requests', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 404 }));
+    expect(await fetchSupportSnapshot()).toEqual([]);
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 403 }));
+    await expect(fetchSupportSnapshot()).rejects.toThrow();
   });
 
   it('prefers a published index and skips loading the inventory', async () => {

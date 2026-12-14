@@ -110,6 +110,14 @@ jobs:
           for kind in missing_label touch_target redundant_role duplicate_label; do
             grep -q "$kind" out.txt || { echo "::error::$kind not reported"; exit 1; }
           done
+      - name: Test standalone support intake
+        run: dart tools/support_intake_test.dart
+      - name: Check support sync
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart analyze tools/support-sync
+          for test in tools/support-sync/*_test.dart; do dart "$test"; done
       - name: Analyze and test (morphix_graph)
         shell: bash
         working-directory: packages/morphix_graph

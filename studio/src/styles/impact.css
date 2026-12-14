@@ -36,13 +36,9 @@
 }
 
 .impact-nav-item.active {
-  background: var(--accent-primary-soft);
-  border-color: rgba(255, 90, 31, 0.32);
+  background: var(--bg-hover);
+  font-weight: 600;
   color: var(--text-primary);
-}
-
-.impact-nav-item.active svg {
-  color: var(--accent-primary);
 }
 
 .impact-mode-pill {
@@ -57,12 +53,6 @@
   font-size: 10px;
   font-weight: 500;
   color: var(--text-muted);
-}
-
-.impact-mode-pill.demo {
-  border-color: rgba(255, 90, 31, 0.35);
-  background: var(--accent-primary-soft);
-  color: var(--accent-primary);
 }
 
 /* Main scrolling stage */
@@ -208,8 +198,8 @@
 }
 
 .impact-chip[aria-pressed='true'] {
-  background: var(--accent-primary-soft);
-  border-color: var(--accent-primary);
+  background: var(--bg-hover);
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -232,10 +222,6 @@
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 12px;
-}
-
-.impact-select::picker-icon {
-  display: none;
 }
 
 .impact-count-label {
@@ -319,8 +305,8 @@
 }
 
 .impact-table tbody tr.selected {
-  background: var(--accent-primary-soft);
-  box-shadow: inset 2px 0 0 var(--accent-primary);
+  background: var(--bg-hover);
+  box-shadow: inset 2px 0 0 var(--text-secondary);
 }
 
 .impact-cell-num {
@@ -602,8 +588,8 @@
 .impact-entries small { display: block; margin-top: 5px; font-weight: 400; }
 .impact-entries button:hover { background: var(--bg-hover); }
 .impact-entries button[aria-current] {
-  background: var(--accent-primary-soft);
-  border-color: color-mix(in srgb, var(--accent-primary) 38%, transparent);
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
 }
 .impact-list .impact-export-menu { top: auto; bottom: calc(100% + 6px); left: 0; }
 .impact-report { overflow-wrap: anywhere; }
@@ -633,3 +619,9 @@
   .impact-split.has-selection .impact-list, .impact-split:not(.has-selection) .impact-report { display: none; }
   .impact-scroll { padding: 16px 14px 28px; }
 }
+
+.support-table td:first-child { min-width: 210px; overflow-wrap: anywhere; }
+.support-table td:first-child > div { margin-top: 4px; line-height: 1.5; }
+.support-table a { color: var(--text-primary); text-underline-offset: 3px; }
+.support-table .text-btn { display: inline-flex; gap: 6px; align-items: center; }
+.impact-toolbar .impact-select { max-width: 100%; }

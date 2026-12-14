@@ -1,3 +1,4 @@
+import { parseSupport, type SupportIssue } from './support';
 import type {
   MorphixGraph,
   ImpactCutDiff,
@@ -762,6 +763,13 @@ function impactBaseUrl(apiUrl?: string): string {
     return `${apiUrl.replace(/\/+$/, '')}/v1/impact`;
   }
   return new URL('_morphix/impact', window.location.href).toString().replace(/\/+$/, '');
+}
+
+export async function fetchSupportSnapshot(teamScope?: string): Promise<SupportIssue[]> {
+  const response = await fetch(`${impactBaseUrl()}/support.json`, { cache: 'no-store' });
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error('Support snapshot unavailable');
+  return parseSupport(await response.json(), teamScope);
 }
 
 function safeId(raw: string): string {

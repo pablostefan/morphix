@@ -8,6 +8,7 @@ O Morphix fornece contexto determinístico ao agente que trabalha no seu projeto
 | --- | --- | --- |
 | Descobrir e reutilizar elementos do DS | `catalog build/search/show --json`, MCP local opt-in e skill `morphix-use-design-system` | API textual parcial; sem índice independente de tokens ou resolução completa de relações/constraints. |
 | Revisar uma PR publicada | Cinco tools M1 ou `report --pr N --json`, skill `morphix-review-pr` | Leitura de evidências; sem aprovar, comentar ou disparar CI. Sem acesso automático a artefatos privados. |
+| Registrar suporte | Skill `morphix-support` e gerador de rascunho opcional | Busca e criação dependem dos conectores do cliente e de autorização. |
 | Verificar o código local | `flutter analyze`, `flutter test`, `morphix generate/serve` | Preview manual e testes do projeto; não equivale a um gate visual nem a um fluxo completo. |
 | Capturar/validar telas e executar/checkar fluxos | Experimento local S0 no [app de demonstração](../examples/morphix_demo_app/) | POC específica do demo, não runner genérico. `capture`, `verify`, `inspect` e `flow run` são propostas AG2/S1/S2. |
 
@@ -19,6 +20,7 @@ As skills de consumo são distribuídas como diretórios no formato [Agent Skill
 
 - [morphix-use-design-system](../skills/morphix-use-design-system/SKILL.md): buscar antes de criar, confirmar a API em fontes reais e validar a implementação local.
 - [morphix-review-pr](../skills/morphix-review-pr/SKILL.md): investigar medidas visuais, gate e impacto; preparar uma revisão com evidências e lacunas explícitas.
+- [morphix-support](../skills/morphix-support/SKILL.md) coleta o relato, verifica duplicatas e pede confirmação antes de abrir uma issue ou PBI.
 
 Para instalar, escolher explicitamente as skills desejadas, revisar o conteúdo de uma cópia confiável do Morphix e copiar os diretórios completos para o diretório de skills **do projeto consumidor** que o cliente reconhece. Por exemplo, para um projeto com suporte a `.agents/skills/`:
 
@@ -27,9 +29,19 @@ meu-app/
   .agents/skills/
     morphix-use-design-system/SKILL.md
     morphix-review-pr/SKILL.md
+    morphix-support/SKILL.md
+    morphix-support/scripts/draft.dart
 ```
 
 Não sobrescrever skills locais: se o diretório já existir, comparar os arquivos e decidir manualmente como atualizar. Não é necessário alterar configuração global, instalar um plugin específico, registrar permissões de execução ou adicionar dependências ao app. `morphix init` **não** instala essas skills na versão atual. As skills podem ser copiadas sozinhas; suas instruções não dependem de paths para o repositório original.
+
+### Suporte sem Morphix no aplicativo
+
+O plugin do DS pode distribuir a pasta `morphix-support` inteira. Com a skill disponível, experimente pedir “Abra um chamado para o botão de confirmação. No Android, com a fonte a 200%, o texto fica cortado e deveria aparecer inteiro”.
+
+O agente pergunta pelo que faltar. Figma, captura e código são opcionais. O gerador local consulta `.dart_tool/package_config.json` e `.dart_tool/package_graph.json` para identificar as versões de Flutter, Dart e do pacote indicado. Não instala dependências nem publica dados. Sem Dart, o agente prepara o texto manualmente.
+
+A busca de duplicatas e a criação em GitHub Issues ou Azure Boards usam as ferramentas autorizadas do cliente. Revise conteúdo, destino e visibilidade antes de confirmar. Sem integração, copie o rascunho. O MCP Morphix continua somente leitura. Para acompanhar a triagem e as entregas, consulte [Suporte no Impact Center](support.md) e a [sincronização agendada](support.md#sincronização-agendada).
 
 ### Compatibilidade
 

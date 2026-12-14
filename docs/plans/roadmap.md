@@ -65,11 +65,13 @@ O [monorepo de demonstração](https://github.com/pablostefan/morphix-ds-playgro
 
 ### 3. Suporte e rastreabilidade de issues · prioridade alta
 
-Abrir suporte deve funcionar sem Morphix instalado ou configurado no projeto consumidor. O plugin do Design System pode distribuir o MCP independentemente da adoção do SDK, Studio ou CI pela equipe.
+**3.1 · Coleta disponível.** A [skill portátil de suporte](../agent-tools.md#suporte-sem-morphix-no-aplicativo) pode ser distribuída pelo plugin do Design System sem exigir Morphix ou MCP no app. Coleta componente ou tela, problema, resultado esperado e passos quando reproduzível. Inclui versões disponíveis e aceita Figma, evidências e código opcionais.
 
-**Fluxo em discussão.** Uma skill poderia coletar contexto disponível, perguntar pelos campos obrigatórios definidos pela equipe e apresentar um rascunho para revisão. Com confirmação e permissão, uma integração opcional registraria uma issue ou item de backlog no sistema adotado pela organização. Sem integração, oferecer o texto pronto para encaminhar. O MCP de consulta permanece somente leitura.
+**3.2 · Registro guiado.** A skill orienta o agente a consultar duplicatas e solicitar confirmação do rascunho e destino antes de criar uma issue no GitHub ou um item no Azure Boards pelos conectores do cliente. Sem integração, entrega texto para copiar. O MCP Morphix permanece somente leitura. A validação com escrita real em cada provedor está pendente.
 
-Integrar ao rastreador de issues já utilizado pela equipe. Contabilizar como defeitos do DS apenas as issues confirmadas na triagem. Vincular cada issue ao componente, cenário, PR de correção e RC em que foi entregue. Mostrar recorrências por componente e correções por release.
+**3.3 · Suporte no Impact Center.** A [aba Suporte](../support.md) lê uma lista revisada local ou publicada com o índice da equipe. Liga chamados ao grafo, cenário, PR de correção e versão declarada. Mostra recorrência por componente e correções por versão apenas para defeitos confirmados.
+
+**3.4 · Sincronização opcional.** [Jobs agendados](../support.md#sincronização-agendada) leem chamados marcados no GitHub Issues ou Azure Boards por equipe. A triagem e a entrega exigem marcação explícita. Os conectores foram testados com respostas simuladas. Falta validar a publicação com credenciais reais nos dois provedores.
 
 ### 4. Regressões e planos de teste · prioridade alta
 
