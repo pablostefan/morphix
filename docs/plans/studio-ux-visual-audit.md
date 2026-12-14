@@ -126,18 +126,12 @@ Plano de correções levantado a partir de auditoria no navegador + prints reais
 
 **Objetivo:** investigar e resolver os bugs de dados/runtime entre CLI/catálogo Flutter e Studio React.
 
-- [ ] **Investigar `Converting object to an encodable object failed: Infinity` na Base (`S01`):**
-  - Reproduzir com `order_history_page` e `signup_flow` no catálogo Flutter (`packages/morphix/lib/src/ui/` e `studio/src/lib/iframeBridge.ts`): localizar onde `double.infinity` (provavelmente `BoxConstraints` / layout / scroll metrics no handshake do iframe) é passado para `jsonEncode`.
-- [ ] **Tratar troca de `Base × Head` sem disparar `404` (`S04`):**
-  - Ao inverter `Base` e `Head`, não buscar `report.json` e `morphix-review.json` na branch `main` se o build invertido não tiver relatório gerado (ou checar `branches.json` / fallback gracioso sem poluir console com 404, além de evitar o flash inicial de `"Nenhum componente encontrado"`).
-- [ ] **Reconciliar porcentagens de diff e badges (`S15`):**
-  - Alinhar por que `Banner` exibe `5.2%` na sidebar/tema vs `4.2%` no seletor de stories (`Stories`) e por que `Ds Avatar`/`Danger Button` aparecem como `Modified` na sidebar quando o diff é `0.00%`.
-- [ ] **Corrigir tipo `Flow` no `Impacto > Grafo` (`S16`):**
-  - Verificar `ci_impact.dart` / `graphLoader.ts` / `GraphView.tsx` para que nós `@MorphixFlow` (`SignupFlow`) sejam contabilizados em `Fluxos` e não como `Tela`.
-- [ ] **Corrigir `Carregando relatório…` infinito em `Impacto > Versões` (`S17`):**
-  - Auditar `ImpactCutsView.tsx` e `impactLoader.ts` no estado de seleção de corte (`v1.0.0-rc.2 → v1.0.0-rc.3`) quando o corte não tem JSON remoto ou a promise não finaliza em erro/empty state.
-- [ ] **Corrigir recorte de páginas altas em `Tela: Celular` + `100%` (`S22`):**
-  - Permitir scroll vertical interno ou ajustar container do `PreviewFrame` para `Order History Page` não cortar topo/rodapé quando o zoom for `100%`.
+- [x] **Corrigir `Converting object to an encodable object failed: Infinity` na Base (`S01`):** sanitizado `double.infinity`/`NaN` em `MorphixKnobDescriptor.toJson()` (`morphix_knobs.dart`) e `_onKnobsDiscovered`/`_onContentSize` (`morphix_embed_stage.dart`), com teste em `morphix_app_test.dart`.
+- [x] **Tratar troca de `Base × Head` sem disparar `404` (`S04`):** em `manifestLoader.ts`, quando `resolvedHeadBranch === defaultBranch && !headOverride`, evita buscar `report.json` e `morphix-review.json` inexistentes na branch padrão.
+- [ ] **Reconciliar porcentagens de diff e badges (`S15`):** alinhar `Banner` (`5.2%` vs `4.2%`) e `Ds Avatar`/`Danger Button` (`Modified` vs `0.00%`).
+- [ ] **Corrigir tipo `Flow` no `Impacto > Grafo` (`S16`):** classificar nós `@MorphixFlow` (`SignupFlow`) em `Fluxos` e não `Tela`.
+- [x] **Corrigir `Carregando relatório…` infinito em `Impacto > Versões` (`S17`):** ajustado `loading` em `ImpactCutsView.tsx` quando `resolvedFrom` é nulo e tratado `.catch` em `fetchImpactCutDiff`.
+- [x] **Corrigir recorte de páginas altas em `Tela: Celular` + `100%` (`S22`):** aplicado `safe center` + `margin: auto` em `.pane-stage-body`, `.overlay-stage-well` e `.viewport-frame-wrapper:not(.auto-fill)`.
 
 **Verificação da Onda 4:**
 - `cd studio && npm test && npm run build`

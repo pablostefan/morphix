@@ -171,6 +171,9 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     _scheduleReadyNotification();
   }
 
+  static Object? _finiteOrNull(Object? value) =>
+      value is num && !value.isFinite ? null : value;
+
   void _onKnobsDiscovered(List<MorphixKnobDescriptor> descriptors) {
     final schemaSig = jsonEncode(<String, dynamic>{
       'componentId': _state.componentId,
@@ -181,10 +184,10 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
               'id': d.id,
               'label': d.label,
               'type': d.type.name,
-              'defaultValue': d.defaultValue,
-              'min': d.min,
-              'max': d.max,
-              'step': d.step,
+              'defaultValue': _finiteOrNull(d.defaultValue),
+              'min': _finiteOrNull(d.min),
+              'max': _finiteOrNull(d.max),
+              'step': _finiteOrNull(d.step),
               'options': d.options,
             },
           )
@@ -213,6 +216,9 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   }
 
   void _onContentSize(Size size) {
+    if (!size.width.isFinite || !size.height.isFinite) {
+      return;
+    }
     final rounded = Size(
       size.width.roundToDouble(),
       size.height.roundToDouble(),

@@ -529,8 +529,8 @@ button {
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   overflow: auto;
   background: var(--bg-stage-well);
 }
@@ -545,6 +545,10 @@ button {
   background: var(--bg-surface);
   overflow: hidden;
   box-shadow: var(--shadow-sm);
+}
+
+.viewport-frame-wrapper:not(.auto-fill) {
+  margin: auto;
 }
 
 .viewport-frame-wrapper.auto-fill {
@@ -681,8 +685,8 @@ button {
   flex: 1;
   min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: safe center;
+  justify-content: safe center;
   overflow: auto;
   background: var(--bg-stage-well);
 }
