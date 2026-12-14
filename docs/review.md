@@ -83,6 +83,8 @@ npx wrangler@4 secret put MORPHIX_INVITE_SECRET
 npx wrangler@4 deploy
 ```
 
+Para ver o fluxo rodando localmente, sem deploy, siga o [roteiro do Worker](../tools/review-worker/README.md).
+
 ## Emitir e usar
 
 Siga a [configuração do emissor](../tools/review-invite/README.md) para gerar o link localmente em arquivo privado ou enviá-lo a um webhook privado pelo GitHub Actions. A seção `review` é lida pelo emissor. O pipeline padrão não emite convites automaticamente. Use apenas configuração e código confiáveis na emissão. A PR deve estar aberta, sem fork e com as duas prévias publicadas.
