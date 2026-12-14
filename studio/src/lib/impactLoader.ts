@@ -876,6 +876,14 @@ export async function fetchImpactCutDiff(
     }
     const precomputed = await fetchJsonSafe<ImpactCutDiff>(url);
     if (precomputed && precomputed.schemaVersion === 1 && precomputed.to?.id === toId && precomputed.from?.id === fromId) {
+      if (precomputed.historyAvailable === false) {
+        precomputed.summary = {
+          ...precomputed.summary,
+          prsCount: null,
+          commitsCount: null,
+          authorsCount: null,
+        };
+      }
       return { diff: precomputed, computedClientSide: false };
     }
   }

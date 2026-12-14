@@ -237,6 +237,18 @@ class PreviewStore {
     }
   }
 
+  /// A decoded JSON object published at the site root (outside branch slugs).
+  Future<Map<String, Object?>?> rootJson(String path) async {
+    final bytes = await _bytes('$baseUrl/$path');
+    if (bytes == null) return null;
+    try {
+      final value = jsonDecode(utf8.decode(bytes));
+      return value is Map<String, Object?> ? value : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Raw bytes (for images), or null when missing or too large.
   Future<List<int>?> bytes(String slug, String path, {String version = ''}) =>
       _bytes(url(slug, path, version: version), max: maxImageBytes);

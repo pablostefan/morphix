@@ -193,6 +193,49 @@ O Morphix usa a CLI do provedor que já estiver logada no job: `aws` (S3 e R2), 
 
 O bucket precisa servir arquivos estáticos em `public_url`. O Studio fica na raiz e cada branch em `<prefix>/<branch>/`.
 
+## Relatórios e avisos de RC
+
+Configure o CI para disparar em pushes de tags como `v1.4.0-rc.3`, fazer checkout do histórico completo (no GitHub Actions, `fetch-depth: 0`) e executar `dart run morphix ci run`. Use tags distintas e publique em ordem, com um único job de publicação por vez. Ative o grafo para incluir dependentes e acessibilidade para incluir os achados da versão alvo.
+
+No `morphix.yaml`, mescle estas chaves com a configuração existente e mantenha apenas os destinos que pretende usar.
+
+```yaml
+impact_center:
+  enabled: true
+  cuts:
+    enabled: true
+    ref_patterns:
+      - "v*-rc.*"
+  notifications:
+    dry_run: true
+    teams:
+      enabled: true
+      webhook_envs:
+        - TEAMS_PRODUCT
+        - TEAMS_ENGINEERING
+    slack:
+      enabled: true
+      webhook_env: SLACK_RELEASES
+    webhook:
+      enabled: true
+      webhook_env: RELEASE_AUTOMATION
+```
+
+Cada destino é escolhido ao criar o webhook. O YAML contém somente nomes de variáveis. Guarde cada URL HTTPS nos segredos do CI e passe as variáveis apenas ao passo de publicação de releases confiáveis. Não disponibilize esses segredos em PRs. Exemplo de mapeamento no passo do GitHub Actions para um destino:
+
+```yaml
+env:
+  TEAMS_PRODUCT: ${{ secrets.TEAMS_PRODUCT }}
+```
+
+- **Teams** — Em Workflows, crie um fluxo com o gatilho de recebimento de webhook do Teams e uma ação para postar o cartão adaptável no canal ou chat desejado. Copie a URL gerada. O envio usa Adaptive Card 1.4 via POST, sem token OAuth. Se a política exigir autenticação adicional, use uma integração intermediária autorizada.
+- **Slack** — Ative Incoming Webhooks no aplicativo, autorize o canal e copie a URL daquele canal.
+- **Outras ferramentas** — Use um endpoint que aceite POST JSON com o evento `morphix.release_cut.published`, resumo e `studioUrl`. Um fluxo intermediário pode adaptar esse formato.
+
+`webhook_envs` aceita vários nomes e tem prioridade sobre `webhook_env`. Use `on_cut: false` dentro de um provedor para suspender os avisos dele. Por padrão o envio é simulado. Confira a prévia no log e, para ativar, defina `dry_run: false` antes de publicar a próxima RC. É necessário um Studio com URL HTTPS. A mensagem contém um resumo e um link para o corte. Falhas de entrega não bloqueiam os demais destinos nem a publicação. Reexecutar o mesmo corte e SHA enquanto constarem no índice não reenvia avisos, inclusive após uma simulação ou falha. O comando manual `ci cut` não envia avisos.
+
+Na publicação estática, o índice `_morphix/impact/index.json` aponta para o JSON e o Markdown em `_morphix/impact/cuts/diffs/`. O primeiro corte estabelece a referência. Cada corte seguinte compara com o anterior publicado. Histórico Git indisponível não comprova ausência de PRs. A seção `a11y`, quando presente, descreve o alvo e separa cenários com falha de execução. Consulte [as ferramentas MCP](mcp.md) para usar o relatório com uma LLM.
+
 ## Eixos opcionais
 
 Os eixos de grafo de impacto, IA, Figma e fuzz de knobs vêm desligados por padrão:

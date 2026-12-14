@@ -1,6 +1,8 @@
 # Planos do Morphix
 
-Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa. **F0, G1, G1.5, G2 e o M1 do contexto de IA estão implementados, pendentes de validação em PR; o resto não.**
+Comece pelo [roadmap do Morphix](roadmap.md) para consultar as prioridades de produto, as funcionalidades disponíveis e as decisões de escopo.
+
+Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa.
 
 Quem implementa e com qual modelo está em [execution.md](execution.md) (Opus decide e revisa, Sonnet implementa, Haiku procura e documenta; subagentes em `.claude/agents/`).
 

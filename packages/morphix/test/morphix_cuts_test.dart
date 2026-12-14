@@ -784,6 +784,12 @@ void main() {
       );
       git(['tag', 'v1.0.0-rc.2']);
 
+      expect(findPreviousMatchingGitTag(
+        repoRoot: repoDir.path,
+        currentRef: 'v1.0.0-rc.1',
+        patterns: const ['v*-rc.*'],
+      ), isNull);
+
       final prevTag = findPreviousMatchingGitTag(
         repoRoot: repoDir.path,
         currentRef: 'v1.0.0-rc.2',

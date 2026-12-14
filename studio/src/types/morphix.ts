@@ -626,6 +626,7 @@ export interface ImpactCutSummary {
 }
 
 export interface ImpactCutIndexEntry {
+  historyAvailable?: boolean;
   id: string;
   label: string;
   ref: string;
@@ -776,6 +777,7 @@ export interface ImpactCutDiffDependent {
 }
 
 export interface ImpactCutDiff {
+  historyAvailable?: boolean;
   schemaVersion: number;
   generatedAt: string;
   from: ImpactCutRefMeta | null;

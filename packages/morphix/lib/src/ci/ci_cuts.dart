@@ -468,6 +468,7 @@ class ImpactCutDiff {
     this.impacted = const [],
     this.globals = const [],
     this.nonComponentFilesCount = 0,
+    this.historyAvailable = false,
   });
 
   factory ImpactCutDiff.fromJson(Map<String, Object?> json) {
@@ -481,6 +482,9 @@ class ImpactCutDiff {
       from: json['from'] is Map
           ? ImpactCutRefMeta.fromJson(_map(json['from'] as Map))
           : null,
+      historyAvailable: json['historyAvailable'] is bool
+          ? json['historyAvailable'] as bool
+          : json['from'] is Map,
       to: ImpactCutRefMeta.fromJson(_map((json['to'] as Map?) ?? const {})),
       risk: ImpactRiskResult.fromJson(json['risk']),
       summary: ImpactCutDiffSummary.fromJson(json['summary']),
@@ -516,6 +520,7 @@ class ImpactCutDiff {
   final List<ImpactCutDiffDependent> impacted;
   final List<ImpactPrGlobal> globals;
   final int nonComponentFilesCount;
+  final bool historyAvailable;
 
   Map<String, Object?> toIndexEntry({
     required String refKind,
@@ -530,6 +535,7 @@ class ImpactCutDiff {
         'sha': to.sha,
         'createdAt': createdAt,
         'previousCutId': from?.id,
+        'historyAvailable': historyAvailable,
         'diffFile': diffFile,
         'summary': {
           'prsCount': summary.prsCount,
@@ -555,8 +561,180 @@ class ImpactCutDiff {
         'impacted': [for (final d in impacted) d.toJson()],
         'globals': [for (final g in globals) g.toJson()],
         'nonComponentFilesCount': nonComponentFilesCount,
+        'historyAvailable': historyAvailable,
       };
 }
+
+/// Renders a bounded, deterministic Markdown summary for a published cut.
+///
+/// A first cut has no historical baseline. Its snapshot contents must not be
+/// presented as changes, and its impact coverage is therefore unavailable.
+String buildCutMarkdownReport(
+  ImpactCutDiff diff, {
+  int maxItems = 20,
+}) {
+  final limit = maxItems < 0 ? 0 : maxItems;
+  final out = StringBuffer()
+    ..writeln('# ${_markdownText(diff.to.label)}')
+    ..writeln()
+    ..writeln('Gerado em: ${_markdownText(diff.generatedAt)}')
+    ..writeln(diff.from == null || !diff.historyAvailable
+        ? 'Risco: indisponível'
+        : 'Risco: **${_markdownText(diff.risk.level)}**');
+
+  final from = diff.from;
+  out
+    ..writeln()
+    ..writeln('## Cobertura')
+    ..writeln();
+  if (from == null) {
+    out
+      ..writeln('- Histórico: indisponível; este é o primeiro corte registrado.')
+      ..writeln('- Comparação de mudanças: indisponível; este corte define a linha de base.')
+      ..writeln('- Impacto: indisponível sem um corte anterior.');
+  } else if (!diff.historyAvailable) {
+    out
+      ..writeln('- Histórico: indisponível; não foi possível ler o log ou diff do Git.')
+      ..writeln('- Comparação de mudanças: parcial; há diferenças entre snapshots, mas a cobertura de arquivos e pull requests está incompleta.')
+      ..writeln('- Impacto: parcial; mudanças que não puderam ser lidas do Git não entram no impacto de dependências.');
+  } else {
+    out
+      ..writeln('- Histórico: disponível.')
+      ..writeln('- Comparação de mudanças: disponível em relação a **${_markdownText(from.label)}**.')
+      ..writeln('- Impacto: disponível para o grafo de dependências registrado.');
+  }
+
+  out
+    ..writeln()
+    ..writeln('## Versões')
+    ..writeln()
+    ..writeln('- Base: ${from == null ? 'indisponível' : _cutRefMarkdown(from)}')
+    ..writeln('- Alvo: ${_cutRefMarkdown(diff.to)}');
+
+  if (from != null) {
+    final s = diff.summary;
+    out
+      ..writeln()
+      ..writeln('## Resumo das mudanças')
+      ..writeln()
+      ..writeln('- Commits: ${diff.historyAvailable ? s.commitsCount : 'indisponível'}')
+      ..writeln('- Pull requests: ${diff.historyAvailable ? s.prsCount : 'indisponível'}')
+      ..writeln('- Autores: ${diff.historyAvailable ? s.authorsCount : 'indisponível'}')
+      ..writeln('- Componentes: ${s.componentsAdded} adicionados, ${s.componentsModified} alterados, ${s.componentsRemoved} removidos')
+      ..writeln('- Tokens alterados: ${s.tokensChanged}')
+      ..writeln('- Dependentes impactados: ${s.internalImpacted}')
+      ..writeln('- Páginas impactadas: ${s.pagesImpacted}')
+      ..writeln('- Arquivos fora dos componentes: ${diff.historyAvailable ? diff.nonComponentFilesCount : 'indisponível'}')
+      ..writeln('- Mudança global: ${s.globalChange ? 'sim' : 'não'}');
+  }
+
+  if (diff.risk.reasons.isNotEmpty) {
+    out
+      ..writeln()
+      ..writeln('## Motivos do risco')
+      ..writeln();
+    for (final reason in diff.risk.reasons) {
+      out.writeln('- ${_markdownText(reason)}');
+    }
+  }
+
+  if (from != null) {
+    if (diff.historyAvailable) {
+      _writeMarkdownList(
+        out,
+        title: 'Pull requests',
+        items: diff.prs,
+        limit: limit,
+        label: (pr) => pr.prUrl.startsWith('https://')
+            ? '[#${_markdownText(pr.number)}](${_markdownLink(pr.prUrl)}) ${_markdownText(pr.title)}'
+            : '#${_markdownText(pr.number)} ${_markdownText(pr.title)}',
+        detail: (pr) => '${pr.risk} de risco, ${pr.changedCount} alterados, ${pr.impactedCount} impactados',
+      );
+    } else {
+      out
+        ..writeln()
+        ..writeln('## Pull requests')
+        ..writeln()
+        ..writeln('- Histórico Git indisponível.');
+    }
+    _writeMarkdownList(
+      out,
+      title: 'Componentes',
+      items: diff.components,
+      limit: limit,
+      label: (component) => '${_markdownText(component.title)} (${_markdownText(component.change)})',
+      detail: (component) => '${component.kind}; ${component.impactedCount} impactados',
+    );
+    _writeMarkdownList(
+      out,
+      title: 'Tokens',
+      items: diff.tokens,
+      limit: limit,
+      label: (token) => '${_markdownText(token.name)} (${_markdownText(token.change)})',
+      detail: (token) => '${token.impactedCount} impactados',
+    );
+    _writeMarkdownList(
+      out,
+      title: 'Dependentes impactados',
+      items: diff.impacted,
+      limit: limit,
+      label: (dependent) => _markdownText(dependent.title),
+      detail: (dependent) => '${dependent.kind}, profundidade ${dependent.depth}; via ${dependent.via.map(_markdownText).join(', ')}',
+    );
+  }
+
+  return out.toString();
+}
+
+void _writeMarkdownList<T>(
+  StringBuffer out, {
+  required String title,
+  required List<T> items,
+  required int limit,
+  required String Function(T) label,
+  required String Function(T) detail,
+}) {
+  out
+    ..writeln()
+    ..writeln('## $title')
+    ..writeln();
+  if (items.isEmpty) {
+    out.writeln('- Nenhum item.');
+    return;
+  }
+  for (final item in items.take(limit)) {
+    out.writeln('- ${label(item)} — ${detail(item)}');
+  }
+  final omitted = items.length - limit;
+  if (omitted > 0) {
+    out.writeln('- Itens omitidos: $omitted (limite: $limit).');
+  }
+}
+
+String _cutRefMarkdown(ImpactCutRefMeta ref) {
+  final label = _markdownText(ref.label.isNotEmpty ? ref.label : ref.ref);
+  final sha = ref.sha.isEmpty ? 'indisponível' : _markdownText(ref.sha);
+  return '$label (ref: `${_markdownCode(ref.ref)}`; SHA: `$sha`)';
+}
+
+String _markdownText(String value) => value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('[', r'\[')
+    .replaceAll(']', r'\]')
+    .replaceAll('|', r'\|')
+    .replaceAll('\r', ' ')
+    .replaceAll('\n', ' ');
+
+String _markdownCode(String value) => value.replaceAll('`', r'\`').replaceAll('\n', ' ');
+
+String _markdownLink(String value) => value
+    .replaceAll('\r', '%0D')
+    .replaceAll('\n', '%0A')
+    .replaceAll(' ', '%20')
+    .replaceAll('(', r'\(')
+    .replaceAll(')', r'\)');
 
 // ---------------------------------------------------------------------------
 // Git range PR extraction (GitHub, Azure DevOps, GitLab)
@@ -568,12 +746,14 @@ class CutGitRangeInfo {
     this.authors = const [],
     this.prs = const [],
     this.changedFiles = const [],
+    this.available = false,
   });
 
   final int commitsCount;
   final List<String> authors;
   final List<ImpactCutDiffPr> prs;
   final List<String> changedFiles;
+  final bool available;
 }
 
 /// Extracts commits, authors, PR numbers/titles, and changed files between
@@ -651,6 +831,7 @@ CutGitRangeInfo extractCutGitRange({
     authors: authors.toList()..sort(),
     prs: prs,
     changedFiles: changedFiles,
+    available: logOut != null && diffOut != null,
   );
 }
 
@@ -678,7 +859,7 @@ String? findPreviousMatchingGitTag({
 }) {
   final out = runCapture(
     'git',
-    ['tag', '--sort=-creatordate'],
+    ['tag', '--merged=$currentRef', '--sort=-creatordate'],
     workingDirectory: repoRoot,
   );
   if (out == null || out.trim().isEmpty) return null;
@@ -814,6 +995,7 @@ ImpactCutDiff buildCutDiff({
   int authorsCount = 0,
   List<String> changedFiles = const [],
   Map<String, List<String>> prsByComponent = const {},
+  bool historyAvailable = true,
   DateTime? now,
 }) {
   final timestamp = _isoUtc(now);
@@ -1037,6 +1219,7 @@ ImpactCutDiff buildCutDiff({
     impacted: diffImpacted,
     globals: const [],
     nonComponentFilesCount: nonCompCount,
+    historyAvailable: from != null && historyAvailable,
   );
 }
 

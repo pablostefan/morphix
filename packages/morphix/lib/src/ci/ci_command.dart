@@ -22,14 +22,14 @@ import 'ci_impact.dart';
 import 'ci_impact_center.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
+import 'ci_release_notifications.dart';
 import 'ci_review.dart';
 import 'ci_targets.dart';
 import 'ci_tokens.dart';
 import 'ci_triage.dart';
 import '../generator/morphix_hidden_catalog.dart' show hiddenCatalogPath;
 
-const _usage =
-    '''
+const _usage = '''
 Usage: dart run morphix ci [run|cut|prune|context|explain] [options]
 
   run (default)   Does what the CI event needs:
@@ -133,6 +133,13 @@ Future<int> runCiCommand(List<String> args) async {
     stderr.writeln(e);
     return 1;
   }
+  for (final names in config.impactCenter.releaseDestinations.values) {
+    for (final name in names) {
+      if (RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name)) {
+        hideFromChildProcesses(name);
+      }
+    }
+  }
   if (sub == 'explain') {
     if (!dryRun) {
       stderr.writeln(
@@ -182,8 +189,7 @@ Future<int> runCiCommand(List<String> args) async {
     );
   }
   // A scheduled pipeline (Azure DevOps, GitLab, GitHub) only prunes.
-  final scheduled =
-      Platform.environment['BUILD_REASON'] == 'Schedule' ||
+  final scheduled = Platform.environment['BUILD_REASON'] == 'Schedule' ||
       Platform.environment['CI_PIPELINE_SOURCE'] == 'schedule' ||
       Platform.environment['GITHUB_EVENT_NAME'] == 'schedule';
   if (sub == 'prune' || (sub == 'run' && scheduled)) {
@@ -242,11 +248,13 @@ int explainDryRun(MorphixCiConfig config, {String? explainPath, String? base}) {
           if (f is Map && f['path'] is String) f['path'] as String,
   };
   final baseRef = base ?? '${explain['baseSha'] ?? ''}';
-  final repoRoot =
-      runCapture('git', [
-        'rev-parse',
-        '--show-toplevel',
-      ], workingDirectory: config.rootDir) ??
+  final repoRoot = runCapture(
+          'git',
+          [
+            'rev-parse',
+            '--show-toplevel',
+          ],
+          workingDirectory: config.rootDir) ??
       config.rootDir;
   final text = gitUnifiedDiff(repoRoot, baseRef, 'HEAD', paths.toList());
   if (text == null) {
@@ -445,16 +453,17 @@ class CiRunner {
   }) async {
     try {
       logStep('Explaining the code change');
-      final repoRoot =
-          runCapture('git', [
-            'rev-parse',
-            '--show-toplevel',
-          ], workingDirectory: config.rootDir) ??
+      final repoRoot = runCapture(
+              'git',
+              [
+                'rev-parse',
+                '--show-toplevel',
+              ],
+              workingDirectory: config.rootDir) ??
           config.rootDir;
       // Graph paths are relative to the analyzed package.
-      final graphPrefix = impact == null
-          ? ''
-          : _repoRelative(repoRoot, config.commandDir);
+      final graphPrefix =
+          impact == null ? '' : _repoRelative(repoRoot, config.commandDir);
       TokenTable? tokens;
       if (config.ai.tokenCheck.enabled) {
         try {
@@ -572,8 +581,7 @@ class CiRunner {
         note(
           MorphixCiError.of(
             MorphixCiCode.aiOutputInvalid,
-            detail:
-                '${ai.discarded.length} of '
+            detail: '${ai.discarded.length} of '
                 '${ai.discarded.length + ai.narrations.length} readings '
                 '(${ai.discarded.keys.take(5).join(', ')}).',
           ),
@@ -610,10 +618,13 @@ class CiRunner {
   /// paths the graph tool and `scope: affected` work with.
   List<String> _packageFiles(List<String> files) {
     if (files.isEmpty) return const [];
-    final repoRoot = runCapture('git', [
-      'rev-parse',
-      '--show-toplevel',
-    ], workingDirectory: config.rootDir);
+    final repoRoot = runCapture(
+        'git',
+        [
+          'rev-parse',
+          '--show-toplevel',
+        ],
+        workingDirectory: config.rootDir);
     return packageRelativePaths(
       files,
       repoRoot: repoRoot ?? config.rootDir,
@@ -694,25 +705,26 @@ class CiRunner {
         logWarn('${MorphixCiCode.graphFailed.code}: $e');
       }
     }
+    A11yResult? releaseReading;
     if (config.a11y.enabled) {
       // The reading of the default branch is what pull requests compare to.
       try {
         logStep('VoiceOver reading (all components)');
-        writeA11yReport(
-          head.path,
-          await runA11y(catalogPath: hiddenCatalogPath(config.rootDir)),
+        releaseReading = await runA11y(
+          catalogPath: hiddenCatalogPath(config.rootDir),
         );
+        writeA11yReport(head.path, releaseReading);
       } on Object catch (e) {
         logWarn('${MorphixCiCode.a11yFailed.code}: $e');
       }
     }
     final inventory = _buildInventoryForPush(head);
     final cutSnapshot = _buildCutSnapshotForPush(head);
-    final configSummary = config.impactCenter.enabled
-        ? buildPublicConfigSummary(config)
-        : null;
-    final repoRoot =
-        runCapture(
+    ImpactCutDiff? publishedCut;
+    void stageNotification(ImpactCutDiff diff) => publishedCut = diff;
+    final configSummary =
+        config.impactCenter.enabled ? buildPublicConfigSummary(config) : null;
+    final repoRoot = runCapture(
           'git',
           ['rev-parse', '--show-toplevel'],
           workingDirectory: config.rootDir,
@@ -736,8 +748,10 @@ class CiRunner {
                 );
               }
               if (cutSnapshot != null) {
-                await _computeAndPersistCut(
+                await computeAndPersistCut(
                   snapshot: cutSnapshot,
+                  onNewCut: stageNotification,
+                  reading: releaseReading,
                   repoRoot: repoRoot,
                   staticStore: store,
                   configSummary: configSummary,
@@ -759,8 +773,10 @@ class CiRunner {
     }
     if (cutSnapshot != null) {
       await _runApiImpact(
-        (store) => _computeAndPersistCut(
+        (store) => computeAndPersistCut(
           snapshot: cutSnapshot,
+          onNewCut: stageNotification,
+          reading: releaseReading,
           repoRoot: repoRoot,
           apiStore: store,
           configSummary: configSummary,
@@ -768,6 +784,7 @@ class CiRunner {
         null,
       );
     }
+    if (publishedCut != null) await _notifyCut(publishedCut!);
     await _autoPrune(null);
     _checkSiteSize(null);
     final url = target.baseUrl;
@@ -776,6 +793,34 @@ class CiRunner {
       '${url.isEmpty ? 'Saved as the `morphix-site` artifact.' : '- Studio: $url/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}'}',
     );
     return 0;
+  }
+
+  Future<void> _notifyCut(ImpactCutDiff diff) async {
+    final ic = config.impactCenter;
+    if (ic.releaseDestinations.isEmpty) return;
+    try {
+      final base = target.baseUrl;
+      final url = base.isEmpty
+          ? null
+          : Uri.parse('$base/').replace(
+              queryParameters: {
+                'view': 'impact',
+                'section': 'cuts',
+                'to': diff.to.id,
+                if (diff.from != null) 'from': diff.from!.id,
+              },
+            ).toString();
+      await sendImpactCutDiffReleaseNotifications(
+        diff: diff,
+        destinations: ic.releaseDestinations,
+        studioUrl: url,
+        dryRun: ic.notificationsDryRun,
+        log: logInfo,
+      );
+    } on Object {
+      // HTTP errors may contain the secret URL.
+      logWarn('MX-853: Release notification failed after publication.');
+    }
   }
 
   /// Records an RC / release cut snapshot and computes the consolidated diff
@@ -789,8 +834,7 @@ class CiRunner {
   }) async {
     try {
       Directory(workDir).createSync(recursive: true);
-      final repoRoot =
-          runCapture(
+      final repoRoot = runCapture(
             'git',
             ['rev-parse', '--show-toplevel'],
             workingDirectory: config.rootDir,
@@ -802,15 +846,19 @@ class CiRunner {
       final resolvedLabel = (label != null && label.trim().isNotEmpty)
           ? label.trim()
           : resolvedTo;
-      final resolvedSha =
-          runCapture(
+      String? commit(String ref) => runCapture(
             'git',
-            ['rev-parse', '--short', resolvedTo],
+            ['rev-parse', '--verify', '--end-of-options', '$ref^{commit}'],
             workingDirectory: repoRoot,
-          )?.trim() ??
-          ctx.shortSha;
-      final isTag =
-          ctx.refType == 'tag' ||
+          );
+      final resolvedSha = commit(toRef == null ? 'HEAD' : resolvedTo);
+      if (resolvedSha == null || resolvedSha != commit('HEAD')) {
+        throw MorphixCiError.of(
+          MorphixCiCode.cutRefUnavailable,
+          detail: 'Check out the requested target before generating a cut.',
+        );
+      }
+      final isTag = ctx.refType == 'tag' ||
           runCapture(
                 'git',
                 ['tag', '-l', resolvedTo],
@@ -857,7 +905,7 @@ class CiRunner {
           config.impactCenter.storage == ImpactCenterStorage.staticSite) {
         await target.updateImpactCenter(
           (store) async {
-            diff = await _computeAndPersistCut(
+            diff = await computeAndPersistCut(
               snapshot: snapshot,
               explicitFromRef: fromRef,
               repoRoot: repoRoot,
@@ -871,7 +919,7 @@ class CiRunner {
           config.impactCenter.enabled &&
           config.impactCenter.storage == ImpactCenterStorage.api) {
         final apiStore = _apiImpactStore();
-        diff = await _computeAndPersistCut(
+        diff = await computeAndPersistCut(
           snapshot: snapshot,
           explicitFromRef: fromRef,
           repoRoot: repoRoot,
@@ -879,7 +927,7 @@ class CiRunner {
           configSummary: configSummary,
         );
       } else {
-        diff = await _computeAndPersistCut(
+        diff = await computeAndPersistCut(
           snapshot: snapshot,
           explicitFromRef: fromRef,
           repoRoot: repoRoot,
@@ -990,8 +1038,7 @@ class CiRunner {
     if (open == null) {
       throw MorphixCiError.of(
         MorphixCiCode.feedbackPermission,
-        detail:
-            'prune needs the CI token to list open pull requests '
+        detail: 'prune needs the CI token to list open pull requests '
             '(MORPHIX_TOKEN, SYSTEM_ACCESSTOKEN or MORPHIX_GITLAB_TOKEN).',
       );
     }
@@ -1063,8 +1110,7 @@ class CiRunner {
     if (mb < limit) return;
     final err = MorphixCiError.of(
       MorphixCiCode.siteSizeWarning,
-      detail:
-          '${config.previews.ghPagesBranch} has $mb MB '
+      detail: '${config.previews.ghPagesBranch} has $mb MB '
           '(warning at $limit MB).',
     );
     logWarn(err.toString());
@@ -1173,9 +1219,8 @@ class CiRunner {
     );
 
     // Impact graph. Runs before the visual diff, never stops it.
-    final packageFiles = config.graph.enabled
-        ? _packageFiles(files)
-        : const <String>[];
+    final packageFiles =
+        config.graph.enabled ? _packageFiles(files) : const <String>[];
     final impact = config.graph.enabled
         ? await _impact(
             headDir: headDir,
@@ -1354,9 +1399,8 @@ class CiRunner {
       review: review,
       notes: notes,
     );
-    final configSummary = config.impactCenter.enabled
-        ? buildPublicConfigSummary(config)
-        : null;
+    final configSummary =
+        config.impactCenter.enabled ? buildPublicConfigSummary(config) : null;
     logStep('Publishing ${ctx.branchSlug} to ${config.previews.target.name}');
     if (publishBase) {
       await target.publish(site: baseDir, slug: ctx.baseSlug, studio: null);
@@ -1456,8 +1500,7 @@ class CiRunner {
       logWarn(e.toString());
       stdout.writeln('\n$comment');
     } else {
-      final resolved =
-          verdict.state == GateState.passed ||
+      final resolved = verdict.state == GateState.passed ||
           verdict.state == GateState.approved;
       await tryFeedback('PR comment', () async {
         await fb.upsertComment(comment, resolved: resolved);
@@ -1597,35 +1640,46 @@ class CiRunner {
     logStep('Building Base locally (${ctx.baseBranch})');
     var sha = ctx.baseSha;
     if (sha.isEmpty && ctx.baseBranch.isNotEmpty) {
-      runCapture('git', [
-        'fetch',
-        '--no-tags',
-        '--depth',
-        '200',
-        'origin',
-        ctx.baseBranch,
-      ], workingDirectory: config.rootDir);
-      sha =
-          runCapture('git', [
-            'merge-base',
-            'FETCH_HEAD',
-            'HEAD',
-          ], workingDirectory: config.rootDir) ??
-          runCapture('git', [
-            'rev-parse',
-            'FETCH_HEAD',
-          ], workingDirectory: config.rootDir) ??
+      runCapture(
+          'git',
+          [
+            'fetch',
+            '--no-tags',
+            '--depth',
+            '200',
+            'origin',
+            ctx.baseBranch,
+          ],
+          workingDirectory: config.rootDir);
+      sha = runCapture(
+              'git',
+              [
+                'merge-base',
+                'FETCH_HEAD',
+                'HEAD',
+              ],
+              workingDirectory: config.rootDir) ??
+          runCapture(
+              'git',
+              [
+                'rev-parse',
+                'FETCH_HEAD',
+              ],
+              workingDirectory: config.rootDir) ??
           '';
       if (sha.isNotEmpty) ctx = ctx.copyWith(baseSha: sha);
     } else if (sha.isNotEmpty) {
-      runCapture('git', [
-        'fetch',
-        '--no-tags',
-        '--depth',
-        '200',
-        'origin',
-        sha,
-      ], workingDirectory: config.rootDir);
+      runCapture(
+          'git',
+          [
+            'fetch',
+            '--no-tags',
+            '--depth',
+            '200',
+            'origin',
+            sha,
+          ],
+          workingDirectory: config.rootDir);
     }
     if (sha.isEmpty) {
       final e = MorphixCiError.of(
@@ -1676,12 +1730,15 @@ class CiRunner {
       notes.add('${err.message} ${err.code.fix}');
       return false;
     } finally {
-      runCapture('git', [
-        'worktree',
-        'remove',
-        '--force',
-        tree,
-      ], workingDirectory: config.rootDir);
+      runCapture(
+          'git',
+          [
+            'worktree',
+            'remove',
+            '--force',
+            tree,
+          ],
+          workingDirectory: config.rootDir);
     }
   }
 
@@ -1713,8 +1770,7 @@ class CiRunner {
       approved: labels.contains(config.diff.approvalLabel),
       axes: state.axes,
     );
-    final resolved =
-        verdict.state == GateState.passed ||
+    final resolved = verdict.state == GateState.passed ||
         verdict.state == GateState.approved;
     await fb.upsertComment(
       replaceVerdictLine(body, verdict),
@@ -1767,10 +1823,12 @@ class CiRunner {
       Map<String, Object?> explain,
       String problem, [
       AiExplainResult? ai,
-    ]) => fb.upsertMarkedComment(
-      explainReplyMarker,
-      buildExplainReply(explain: explain, sha: sha, ai: ai, problem: problem),
-    );
+    ]) =>
+        fb.upsertMarkedComment(
+          explainReplyMarker,
+          buildExplainReply(
+              explain: explain, sha: sha, ai: ai, problem: problem),
+        );
     const empty = <String, Object?>{'components': <String, Object?>{}};
 
     final body = await fb.existingComment();
@@ -1837,7 +1895,7 @@ class CiRunner {
         ai.called
             ? ''
             : 'No component has a visual change above ai.min_diff_percent; '
-                  'only the deterministic explanation applies.',
+                'only the deterministic explanation applies.',
         ai.called ? ai : null,
       );
     } on MorphixCiError catch (e) {
@@ -1967,7 +2025,7 @@ class CiRunner {
         label: ctx.branch,
         ref: ctx.branch,
         refKind: ctx.refType == 'tag' ? 'tag' : 'branch',
-        sha: ctx.shortSha,
+        sha: ctx.sha,
         manifestJson: manifest,
         graphJson: graph,
       );
@@ -1981,8 +2039,10 @@ class CiRunner {
     }
   }
 
-  Future<ImpactCutDiff> _computeAndPersistCut({
+  Future<ImpactCutDiff> computeAndPersistCut({
     required ImpactCutSnapshot snapshot,
+    void Function(ImpactCutDiff)? onNewCut,
+    A11yResult? reading,
     String? explicitFromRef,
     required String repoRoot,
     StaticImpactStore? staticStore,
@@ -1993,6 +2053,30 @@ class CiRunner {
         ? staticStore.readIndexSync()
         : (apiStore != null ? await apiStore.readIndex() : null);
 
+    final previousRun = existingIndex?.cuts.where((entry) {
+      if (entry['id'] != snapshot.id) return false;
+      final sha = entry['sha'];
+      if (sha == snapshot.sha) return true;
+      // Older indexes stored abbreviated SHAs. Require an unambiguous commit.
+      return sha is String &&
+          RegExp(r'^[a-f0-9]{7,39}$').hasMatch(sha) &&
+          snapshot.sha.startsWith(sha) &&
+          runCapture(
+                'git',
+                ['rev-parse', '--verify', '--end-of-options', '$sha^{commit}'],
+                workingDirectory: repoRoot,
+              ) ==
+              snapshot.sha;
+    }).firstOrNull;
+    final replay = previousRun != null && explicitFromRef == null;
+    if (replay) {
+      // Keep links from later reports valid and preserve chronological order.
+      snapshot = ImpactCutSnapshot.fromJson({
+        ...snapshot.toJson(),
+        'sha': previousRun['sha'],
+        'createdAt': previousRun['createdAt'] ?? snapshot.createdAt,
+      });
+    }
     Map<String, Object?>? prevEntry;
     if (existingIndex != null && existingIndex.cuts.isNotEmpty) {
       if (explicitFromRef != null && explicitFromRef.trim().isNotEmpty) {
@@ -2007,7 +2091,9 @@ class CiRunner {
         }
       } else {
         for (final c in existingIndex.cuts) {
-          if ('${c['id'] ?? ''}' != snapshot.id) {
+          if (replay
+              ? c['id'] == previousRun['previousCutId']
+              : c['id'] != snapshot.id) {
             prevEntry = c;
             break;
           }
@@ -2015,15 +2101,18 @@ class CiRunner {
       }
     }
 
-    final fromRef = (explicitFromRef != null && explicitFromRef.trim().isNotEmpty)
-        ? explicitFromRef.trim()
-        : ('${prevEntry?['ref'] ?? ''}'.isNotEmpty
-            ? '${prevEntry!['ref']}'
-            : findPreviousMatchingGitTag(
-                repoRoot: repoRoot,
-                currentRef: snapshot.ref,
-                patterns: config.impactCenter.cuts.refPatterns,
-              ));
+    final fromRef =
+        (explicitFromRef != null && explicitFromRef.trim().isNotEmpty)
+            ? explicitFromRef.trim()
+            : ('${prevEntry?['ref'] ?? ''}'.isNotEmpty
+                ? '${prevEntry!['ref']}'
+                : replay
+                    ? null
+                    : findPreviousMatchingGitTag(
+                        repoRoot: repoRoot,
+                        currentRef: snapshot.ref,
+                        patterns: config.impactCenter.cuts.refPatterns,
+                      ));
 
     ImpactCutSnapshot? fromSnapshot;
     final prevId = '${prevEntry?['id'] ?? ''}';
@@ -2049,8 +2138,7 @@ class CiRunner {
       logWarn(
         MorphixCiError.of(
           MorphixCiCode.cutRefUnavailable,
-          detail:
-              'Previous ref "$fromRef" has no saved cut snapshot yet; '
+          detail: 'Previous ref "$fromRef" has no saved cut snapshot yet; '
               'PRs and changed files are extracted from Git history.',
         ).toString(),
       );
@@ -2059,7 +2147,7 @@ class CiRunner {
     final knownPrs = staticStore?.readAllPrDetailsSync() ?? const {};
     final range = extractCutGitRange(
       repoRoot: repoRoot,
-      fromRef: fromRef,
+      fromRef: fromSnapshot?.sha ?? fromRef,
       toRef: snapshot.sha.isNotEmpty ? snapshot.sha : snapshot.ref,
       knownPrs: knownPrs,
     );
@@ -2078,6 +2166,7 @@ class CiRunner {
       from: fromSnapshot,
       to: snapshot,
       riskConfig: config.impactCenter.risk,
+      historyAvailable: range.available,
       prs: range.prs,
       commitsCount: range.commitsCount,
       authorsCount: range.authors.length,
@@ -2085,42 +2174,69 @@ class CiRunner {
       prsByComponent: prsByComponent,
     );
 
-    final diffFile = fromSnapshot != null
-        ? '${fromSnapshot.id}__${snapshot.id}.json'
-        : null;
+    // A retried push must not reorder the release history or notify again.
+    if (replay && onNewCut != null && previousRun['historyAvailable'] != null) {
+      return diff;
+    }
+    final stem = fromSnapshot == null
+        ? snapshot.id
+        : '${fromSnapshot.id}__${snapshot.id}';
+    final diffFile = '$stem.json';
+    final reportFile = '$stem.md';
     final indexEntry = diff.toIndexEntry(
       refKind: snapshot.refKind,
       createdAt: snapshot.createdAt,
       diffFile: diffFile,
     );
 
-    if (staticStore != null) {
-      await staticStore.writeCut(
+    final ImpactStore? store = staticStore ?? apiStore;
+    if (store != null) {
+      final payload = diff.toJson();
+      final markdown = StringBuffer(buildCutMarkdownReport(diff));
+      if (reading != null) {
+        final failed = reading.stories.where((s) => s.error != null).length;
+        payload['a11y'] = {
+          'scope': 'target',
+          'stories': reading.stories.length,
+          'failedStories': failed,
+          'findings': reading.findingCount,
+          'byKind': reading.countsByKind,
+          'details': [
+            for (final story in reading.stories)
+              if (story.findings.isNotEmpty || story.error != null)
+                {
+                  'component': story.component,
+                  'story': story.story,
+                  'textScale': story.textScale,
+                  'failed': story.error != null,
+                  'findings': [for (final f in story.findings) f.toJson()],
+                },
+          ],
+        };
+        markdown
+          ..writeln('\n## Acessibilidade da versão alvo\n')
+          ..writeln('Cenários avaliados: ${reading.stories.length - failed}. '
+              'Falhas de execução: $failed. Achados: ${reading.findingCount}.')
+          ..writeln('Sem comparação de acessibilidade com a versão anterior.');
+        for (final entry in reading.countsByKind.entries) {
+          markdown.writeln('- ${entry.key}: ${entry.value}');
+        }
+      }
+      await store.writeCut(
         title: config.title,
         defaultBranch: config.defaultBranch,
         retentionDays: config.impactCenter.retentionDays,
         maxCuts: config.impactCenter.cuts.maxCuts,
         cutId: snapshot.id,
         snapshotJson: snapshot.toJson(),
-        indexEntry: indexEntry,
-        diffJson: diffFile != null ? diff.toJson() : null,
+        indexEntry: {...indexEntry, 'reportFile': reportFile},
+        diffJson: payload,
+        reportMarkdown: markdown.toString(),
+        reportFile: reportFile,
         diffFile: diffFile,
         configSummary: configSummary,
       );
-    }
-    if (apiStore != null) {
-      await apiStore.writeCut(
-        title: config.title,
-        defaultBranch: config.defaultBranch,
-        retentionDays: config.impactCenter.retentionDays,
-        maxCuts: config.impactCenter.cuts.maxCuts,
-        cutId: snapshot.id,
-        snapshotJson: snapshot.toJson(),
-        indexEntry: indexEntry,
-        diffJson: diffFile != null ? diff.toJson() : null,
-        diffFile: diffFile,
-        configSummary: configSummary,
-      );
+      if (previousRun == null) onNewCut?.call(diff);
     }
     return diff;
   }
@@ -2262,14 +2378,14 @@ String _manifestSha(Directory dir) {
 }
 
 Map<String, Object?> _emptyReport() => {
-  'summary': {
-    'changedComponents': 0,
-    'changedStories': 0,
-    'totalStories': 0,
-    'maxContentDiffPercent': 0,
-  },
-  'components': <String, Object?>{},
-};
+      'summary': {
+        'changedComponents': 0,
+        'changedStories': 0,
+        'totalStories': 0,
+        'maxContentDiffPercent': 0,
+      },
+      'components': <String, Object?>{},
+    };
 
 /// Outcome of the VoiceOver reading step; [comparison] is null when it
 /// failed.

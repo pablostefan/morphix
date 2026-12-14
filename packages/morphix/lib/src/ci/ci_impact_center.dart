@@ -881,7 +881,6 @@ Map<String, Object?> buildPublicConfigSummary(MorphixCiConfig config) => {
         },
         'teams': {
           'enabled': config.impactCenter.teams.enabled,
-          'webhookEnv': config.impactCenter.teams.webhookEnv,
           'onPr': config.impactCenter.teams.onPr,
           'onCut': config.impactCenter.teams.onCut,
           'maxItems': config.impactCenter.teams.maxItems,
@@ -1333,6 +1332,8 @@ abstract interface class ImpactStore {
     required Map<String, Object?> indexEntry,
     Map<String, Object?>? diffJson,
     String? diffFile,
+    String? reportMarkdown,
+    String? reportFile,
     Map<String, Object?>? configSummary,
     DateTime? now,
   });
@@ -1675,6 +1676,8 @@ class StaticImpactStore implements ImpactStore {
     required Map<String, Object?> indexEntry,
     Map<String, Object?>? diffJson,
     String? diffFile,
+    String? reportMarkdown,
+    String? reportFile,
     Map<String, Object?>? configSummary,
     DateTime? now,
   }) async {
@@ -1683,13 +1686,23 @@ class StaticImpactStore implements ImpactStore {
     if (diffJson != null && diffFile != null && diffFile.isNotEmpty) {
       _writeJson(cutDiffFile(diffFile), diffJson);
     }
+    if (reportMarkdown != null && reportFile != null && reportFile.isNotEmpty) {
+      final file = cutDiffFile(reportFile);
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(
+        reportMarkdown.endsWith('\n') ? reportMarkdown : '$reportMarkdown\n',
+      );
+    }
 
     final existing = readIndexSync();
     final cutsById = <String, Map<String, Object?>>{
       for (final c in existing?.cuts ?? const <Map<String, Object?>>[])
         if ('${c['id'] ?? ''}'.isNotEmpty) '${c['id']}': c,
     };
-    cutsById[cutId] = indexEntry;
+    cutsById[cutId] = {
+      ...indexEntry,
+      if (reportFile != null && reportFile.isNotEmpty) 'reportFile': reportFile,
+    };
     final sorted = cutsById.values.toList()
       ..sort((a, b) {
         final dateCmp = '${b['createdAt'] ?? ''}'.compareTo(
@@ -1711,6 +1724,11 @@ class StaticImpactStore implements ImpactStore {
       if (droppedDiff != null && droppedDiff.isNotEmpty) {
         final df = cutDiffFile(droppedDiff);
         if (df.existsSync()) df.deleteSync();
+      }
+      final droppedReport = dropped['reportFile'] as String?;
+      if (droppedReport != null && droppedReport.isNotEmpty) {
+        final report = cutDiffFile(droppedReport);
+        if (report.existsSync()) report.deleteSync();
       }
     }
 
@@ -1950,6 +1968,8 @@ class ApiImpactStore implements ImpactStore {
     required Map<String, Object?> indexEntry,
     Map<String, Object?>? diffJson,
     String? diffFile,
+    String? reportMarkdown,
+    String? reportFile,
     Map<String, Object?>? configSummary,
     DateTime? now,
   }) async {
@@ -1962,6 +1982,9 @@ class ApiImpactStore implements ImpactStore {
       'indexEntry': indexEntry,
       if (diffJson != null) 'diff': diffJson,
       if (diffFile != null && diffFile.isNotEmpty) 'diffFile': diffFile,
+      if (reportMarkdown != null) 'reportMarkdown': reportMarkdown,
+      if (reportFile != null && reportFile.isNotEmpty)
+        'reportFile': reportFile,
       if (configSummary != null) 'config': configSummary,
     });
   }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dart_mcp/client.dart';
 import 'package:http/http.dart' as http_pkg;
 import 'package:http/testing.dart';
@@ -63,7 +65,7 @@ void main() {
     server = await connect(http.service());
   });
 
-  test('lists the six read-only tools', () async {
+  test('lists the read-only tools', () async {
     final tools = (await server.listTools()).tools;
     expect(tools.map((t) => t.name), [
       'morphix_pr_summary',
@@ -72,6 +74,8 @@ void main() {
       'morphix_impact_report',
       'morphix_dependents',
       'morphix_get_images',
+      'morphix_list_cuts',
+      'morphix_cut_report',
     ]);
     for (final t in tools) {
       expect(t.toolAnnotations?.readOnlyHint, isTrue, reason: t.name);
@@ -108,6 +112,115 @@ void main() {
       containsAll(['Base', 'Head', 'Diff']),
     );
   });
+
+  test('cut tools read the root index and exact published report', () async {
+    const baseId = 'v1-0-0-rc-1';
+    const targetId = 'v1-0-0-rc-2';
+    const baseSha = '1111111111111111111111111111111111111111';
+    const targetSha = '2222222222222222222222222222222222222222';
+    http = FixtureHttp(
+      overrides: {
+        'index.json': jsonEncode({
+          'schemaVersion': 1,
+          'cuts': [
+            {
+              'id': baseId,
+              'label': 'v1.0.0-rc.1',
+              'sha': baseSha,
+              'summary': {'prsCount': 1},
+            },
+            {
+              'id': targetId,
+              'label': 'v1.0.0-rc.2',
+              'sha': targetSha,
+              'previousCutId': baseId,
+              'diffFile': '${baseId}__$targetId.json',
+              'summary': {'prsCount': 2},
+            },
+          ],
+        }),
+        '${baseId}__$targetId.json': jsonEncode({
+          'schemaVersion': 1,
+          'historyAvailable': false,
+          'from': {
+            'id': baseId,
+            'label': 'v1.0.0-rc.1',
+            'ref': 'v1.0.0-rc.1',
+            'sha': baseSha,
+          },
+          'to': {
+            'id': targetId,
+            'label': 'v1.0.0-rc.2',
+            'ref': 'v1.0.0-rc.2',
+            'sha': targetSha,
+          },
+          'summary': {'prsCount': 2, 'componentsAdded': 1},
+          'risk': {'level': 'medium', 'reasons': []},
+          'components': [
+            {'id': 'ds_button', 'change': 'modified'},
+          ],
+        }),
+      },
+    );
+    server = await connect(http.service());
+
+    final list = await call(server, 'morphix_list_cuts', {});
+    expect(textOf(list), contains('v1.0.0-rc.2'));
+    expect(textOf(list), contains(targetSha));
+
+    final defaultReport = await call(server, 'morphix_cut_report', {
+      'to': targetId,
+    });
+    expect(textOf(defaultReport), contains('historyAvailable: false'));
+    expect(textOf(defaultReport), contains('zeros não confirmam ausência'));
+    expect(textOf(defaultReport), isNot(contains('"prsCount":2')));
+
+    final report = await call(server, 'morphix_cut_report', {
+      'to': 'v1.0.0-rc.2',
+      'sections': ['components'],
+    });
+    expect(report.isError, isNot(true));
+    expect(textOf(report), contains('Base: `$baseId`'));
+    expect(textOf(report), contains('"id":"ds_button"'));
+    expect(textOf(report), isNot(contains('"prsCount":2')));
+    final explicitPair = await call(server, 'morphix_cut_report', {
+      'to': targetId,
+      'from': 'v1.0.0-rc.1',
+      'sections': ['summary'],
+    });
+    expect(explicitPair.isError, isNot(true));
+    expect(textOf(explicitPair), contains('"componentsAdded":1'));
+    expect(http.requests.map((request) => request.method).toSet(), {'GET'});
+  });
+
+  test(
+    'cut report reports a missing exact file without rebuilding it',
+    () async {
+      http = FixtureHttp(
+        overrides: {
+          'index.json': jsonEncode({
+            'schemaVersion': 1,
+            'cuts': [
+              {
+                'id': 'v2-0-0-rc-1',
+                'label': 'v2.0.0-rc.1',
+                'sha': '3333333333333333333333333333333333333333',
+                'previousCutId': null,
+                'diffFile': null,
+              },
+            ],
+          }),
+        },
+      );
+      server = await connect(http.service());
+      final report = await call(server, 'morphix_cut_report', {
+        'to': 'v2-0-0-rc-1',
+      });
+      expect(report.isError, isTrue);
+      expect(textOf(report), contains('Relatório estático ausente'));
+      expect(textOf(report), contains('não calcula nem reconstrói'));
+    },
+  );
 
   test('impact report resource and review prompt', () async {
     final res = await server.readResource(

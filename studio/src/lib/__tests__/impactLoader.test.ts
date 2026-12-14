@@ -125,6 +125,18 @@ describe('impactLoader', () => {
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps unavailable Git history distinct from a confirmed empty range', async () => {
+    globalThis.fetch = vi.fn(async () => Response.json({
+      schemaVersion: 1, from: { id: 'rc2' }, to: { id: 'rc3' },
+      historyAvailable: false,
+      summary: { commitsCount: 0, authorsCount: 0, prsCount: 0, componentsAdded: 1 },
+    }));
+    const { diff } = await fetchImpactCutDiff('rc2', 'rc3');
+    expect(diff?.summary).toEqual({
+      commitsCount: null, authorsCount: null, prsCount: null, componentsAdded: 1,
+    });
+  });
+
   it('rejects a different interval and never infers additions from a missing base', async () => {
     globalThis.fetch = vi.fn(async (input) => {
       const url = String(input);

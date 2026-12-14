@@ -1,0 +1,331 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'ci_cuts.dart';
+import 'ci_impact_center.dart';
+
+const _requestTimeout = Duration(seconds: 10);
+
+/// Sends the safe summary of a published release cut to configured webhooks.
+///
+/// [destinations] maps `teams`, `slack`, or `webhook` to environment variable
+/// names containing HTTPS webhook URLs. Secrets are read only from
+/// [environment] (or the process environment when omitted), and are never
+/// included in log messages.
+Future<void> sendImpactCutDiffReleaseNotifications({
+  required ImpactCutDiff diff,
+  required Map<String, List<String>> destinations,
+  String? studioUrl,
+  required bool dryRun,
+  Map<String, String>? environment,
+  void Function(String message)? log,
+  Future<void> Function(Uri, Map<String, Object?>) post = _postNotification,
+}) async {
+  final safeLog = log ?? _discardLog;
+  final targets = <({String provider, String environmentName})>[];
+  for (final entry in destinations.entries) {
+    if (!_supportedProviders.contains(entry.key)) {
+      _logSafely(
+          safeLog, 'Release notification skipped: unsupported provider.');
+      continue;
+    }
+    for (final name in entry.value) {
+      if (!_validEnvironmentName(name)) {
+        _logSafely(
+          safeLog,
+          'Release notification skipped for ${entry.key}: invalid environment name.',
+        );
+        continue;
+      }
+      targets.add((provider: entry.key, environmentName: name));
+    }
+  }
+
+  if (dryRun) {
+    _logSafely(
+      safeLog,
+      'Release notification dry run: ${_safePreview(diff)}; '
+      '${targets.length} destination(s).',
+    );
+    return;
+  }
+
+  final env = environment ?? Platform.environment;
+  final studioUri = _httpsUri(studioUrl);
+  if (targets.isNotEmpty && studioUri == null) {
+    _logSafely(
+      safeLog,
+      'Release notifications skipped: Studio link must use HTTPS.',
+    );
+    return;
+  }
+
+  var sent = 0;
+  for (final target in targets) {
+    final rawUrl = env[target.environmentName];
+    final uri = _httpsUri(rawUrl);
+    if (uri == null) {
+      _logSafely(
+        safeLog,
+        'Release notification skipped for ${target.provider}: invalid endpoint.',
+      );
+      continue;
+    }
+
+    try {
+      await post(
+        uri,
+        _payload(target.provider, diff, studioUri!),
+      );
+      sent++;
+    } on _NotificationFailure catch (failure) {
+      _logSafely(
+        safeLog,
+        'Release notification failed for ${target.provider}: ${failure.message}.',
+      );
+    } catch (_) {
+      // Never surface exception text: it may contain a webhook URL or secret.
+      _logSafely(
+        safeLog,
+        'Release notification failed for ${target.provider}.',
+      );
+    }
+  }
+  _logSafely(safeLog, 'Release notifications sent: $sent/${targets.length}.');
+}
+
+const _supportedProviders = {'teams', 'slack', 'webhook'};
+final _environmentNamePattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
+
+bool _validEnvironmentName(String name) =>
+    _environmentNamePattern.hasMatch(name);
+
+Uri? _httpsUri(String? value) {
+  if (value == null || value.trim().isEmpty) return null;
+  try {
+    final uri = Uri.parse(value.trim());
+    if (uri.scheme.toLowerCase() != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasFragment) {
+      return null;
+    }
+    return uri;
+  } on FormatException {
+    return null;
+  }
+}
+
+Map<String, Object?> _payload(
+  String provider,
+  ImpactCutDiff diff,
+  Uri studioUri,
+) {
+  final comparisonAvailable = diff.from != null && diff.historyAvailable;
+  final comparison = diff.from == null
+      ? 'first cut'
+      : diff.historyAvailable
+          ? 'available'
+          : 'history unavailable';
+  final releaseLabel = _safeLabel(diff.to.label);
+  final baseLabel = diff.from == null ? null : _safeLabel(diff.from!.label);
+  final interval =
+      baseLabel == null ? releaseLabel : '$baseLabel → $releaseLabel';
+  final risk =
+      comparisonAvailable ? _safeRisk(diff.risk.level) : 'not available';
+  final summary = <String, Object?>{
+    'release': releaseLabel,
+    'base': baseLabel,
+    'comparison': comparison,
+    'risk': risk,
+    'pullRequests': comparisonAvailable ? _count(diff.summary.prsCount) : null,
+    'componentsAdded':
+        comparisonAvailable ? _count(diff.summary.componentsAdded) : null,
+    'componentsModified':
+        comparisonAvailable ? _count(diff.summary.componentsModified) : null,
+    'componentsRemoved':
+        comparisonAvailable ? _count(diff.summary.componentsRemoved) : null,
+    'tokensChanged':
+        comparisonAvailable ? _count(diff.summary.tokensChanged) : null,
+    'impactedItems':
+        comparisonAvailable ? _count(diff.summary.internalImpacted) : null,
+    'pagesImpacted':
+        comparisonAvailable ? _count(diff.summary.pagesImpacted) : null,
+    'studioUrl': studioUri.toString(),
+  };
+
+  return switch (provider) {
+    'teams' => {
+        'type': 'message',
+        'attachments': [
+          {
+            'contentType': 'application/vnd.microsoft.card.adaptive',
+            'content': {
+              r'$schema': 'http://adaptivecards.io/schemas/adaptive-card.json',
+              'type': 'AdaptiveCard',
+              'version': '1.4',
+              'body': [
+                {
+                  'type': 'TextBlock',
+                  'text': 'Morphix · $interval',
+                  'weight': 'Bolder',
+                  'wrap': true,
+                },
+                {
+                  'type': 'FactSet',
+                  'facts': [
+                    {
+                      'title': 'Comparação',
+                      'value': _comparisonLabel(comparison)
+                    },
+                    {'title': 'Risco', 'value': _riskLabel(risk)},
+                    if (comparisonAvailable) ...[
+                      {
+                        'title': 'Pull requests',
+                        'value': '${summary['pullRequests']}'
+                      },
+                      {
+                        'title': 'Componentes adicionados',
+                        'value': '${summary['componentsAdded']}'
+                      },
+                      {
+                        'title': 'Componentes alterados',
+                        'value': '${summary['componentsModified']}'
+                      },
+                      {
+                        'title': 'Componentes removidos',
+                        'value': '${summary['componentsRemoved']}'
+                      },
+                      {
+                        'title': 'Tokens alterados',
+                        'value': '${summary['tokensChanged']}'
+                      },
+                      {
+                        'title': 'Itens impactados',
+                        'value': '${summary['impactedItems']}'
+                      },
+                      {
+                        'title': 'Páginas impactadas',
+                        'value': '${summary['pagesImpacted']}'
+                      },
+                    ],
+                  ],
+                },
+              ],
+              'actions': [
+                {
+                  'type': 'Action.OpenUrl',
+                  'title': 'Abrir Studio',
+                  'url': summary['studioUrl'],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    'slack' => {
+        'text': 'Corte publicado: $interval · '
+            '${comparisonAvailable ? 'risco ${_riskLabel(risk)} · ' : '${_comparisonLabel(comparison)} · '}'
+            '${comparisonAvailable ? '${summary['pullRequests']} PRs · ${summary['componentsAdded']} adicionados, ${summary['componentsModified']} alterados, ${summary['componentsRemoved']} removidos · ${summary['tokensChanged']} tokens · ${summary['impactedItems']} itens impactados · ${summary['pagesImpacted']} páginas · ' : ''}'
+            '<${summary['studioUrl']}|Abrir Studio>',
+        'unfurl_links': false,
+      },
+    _ => {
+        'event': 'morphix.release_cut.published',
+        ...summary,
+      },
+  };
+}
+
+String _safeLabel(String value) {
+  // Keep a narrow set of display characters: no mention or markup syntax.
+  final cleaned = value
+      .replaceAll(RegExp(r'[^A-Za-z0-9 ._-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (cleaned.isEmpty) return 'Release cut';
+  return cleaned.length <= 80 ? cleaned : cleaned.substring(0, 80);
+}
+
+String _safeRisk(String value) => switch (value) {
+      ImpactRiskLevels.low => 'low',
+      ImpactRiskLevels.medium => 'medium',
+      ImpactRiskLevels.high => 'high',
+      _ => 'unknown',
+    };
+
+int _count(int value) => value < 0 ? 0 : value;
+
+Future<void> _postNotification(Uri uri, Map<String, Object?> payload) async {
+  final client = HttpClient()..connectionTimeout = _requestTimeout;
+  try {
+    final request = await client.postUrl(uri).timeout(_requestTimeout);
+    request.followRedirects = false;
+    request.headers.contentType = ContentType.json;
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    request.headers.set(HttpHeaders.userAgentHeader, 'morphix-ci');
+    request.write(jsonEncode(payload));
+    final response = await request.close().timeout(_requestTimeout);
+    await response.drain<void>().timeout(_requestTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw const _NotificationFailure('non-success response');
+    }
+  } on TimeoutException {
+    throw const _NotificationFailure('request timed out');
+  } on SocketException {
+    throw const _NotificationFailure('network error');
+  } on HttpException {
+    throw const _NotificationFailure('network error');
+  } finally {
+    client.close(force: true);
+  }
+}
+
+class _NotificationFailure implements Exception {
+  const _NotificationFailure(this.message);
+
+  final String message;
+}
+
+String _comparisonLabel(String comparison) => switch (comparison) {
+      'first cut' => 'primeiro corte',
+      'history unavailable' => 'histórico indisponível',
+      _ => 'disponível',
+    };
+
+String _riskLabel(String risk) => switch (risk) {
+      'low' => 'baixo',
+      'medium' => 'médio',
+      'high' => 'alto',
+      'not available' => 'indisponível',
+      _ => 'indeterminado',
+    };
+
+String _safePreview(ImpactCutDiff diff) {
+  final label = _safeLabel(diff.to.label);
+  if (diff.from == null) {
+    return 'prévia $label; primeiro corte, comparação indisponível';
+  }
+  if (!diff.historyAvailable) {
+    return 'prévia $label; histórico indisponível';
+  }
+  return 'prévia $label; risco ${_riskLabel(_safeRisk(diff.risk.level))}; '
+      '${_count(diff.summary.prsCount)} PRs; '
+      '${_count(diff.summary.componentsAdded)} componentes adicionados, '
+      '${_count(diff.summary.componentsModified)} alterados, '
+      '${_count(diff.summary.componentsRemoved)} removidos; '
+      '${_count(diff.summary.tokensChanged)} tokens; '
+      '${_count(diff.summary.internalImpacted)} itens impactados; '
+      '${_count(diff.summary.pagesImpacted)} páginas impactadas';
+}
+
+void _discardLog(String _) {}
+
+void _logSafely(void Function(String) log, String message) {
+  try {
+    log(message);
+  } catch (_) {
+    // A notification logger must not affect CI completion.
+  }
+}

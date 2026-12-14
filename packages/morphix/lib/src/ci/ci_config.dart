@@ -436,6 +436,8 @@ class ImpactCenterConfig {
     this.risk = const ImpactRiskConfig(),
     this.cuts = const ImpactCutsConfig(),
     this.teams = const TeamsNotificationConfig(),
+    this.releaseDestinations = const {},
+    this.notificationsDryRun = true,
   });
 
   final bool enabled;
@@ -446,6 +448,8 @@ class ImpactCenterConfig {
   final ImpactRiskConfig risk;
   final ImpactCutsConfig cuts;
   final TeamsNotificationConfig teams;
+  final Map<String, List<String>> releaseDestinations;
+  final bool notificationsDryRun;
 }
 
 class MorphixCiConfig {
@@ -1087,6 +1091,26 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
     'impact_center.notifications.teams',
   );
 
+  final destinations = <String, List<String>>{};
+  for (final provider in ['teams', 'slack', 'webhook']) {
+    final key = 'impact_center.notifications.$provider';
+    final settings = nestedMap(notificationsMap[provider], key);
+    if (!_flag(_str(settings['enabled'], 'false'), '$key.enabled') ||
+        !_flag(_str(settings['on_cut'], 'true'), '$key.on_cut')) {
+      continue;
+    }
+    final names = settings.containsKey('webhook_envs')
+        ? _list(settings['webhook_envs'])
+        : [
+            _str(
+                settings['webhook_env'],
+                provider == 'webhook'
+                    ? 'MORPHIX_RELEASE_WEBHOOK'
+                    : 'MORPHIX_${provider.toUpperCase()}_WEBHOOK')
+          ];
+    destinations[provider] = names.toSet().toList();
+  }
+
   return ImpactCenterConfig(
     enabled: enabled,
     storage: storage,
@@ -1101,6 +1125,11 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
       enabled: cutsEnabled,
       refPatterns: cutsRefPatterns,
       maxCuts: maxCuts,
+    ),
+    releaseDestinations: destinations,
+    notificationsDryRun: _flag(
+      _str(notificationsMap['dry_run'], 'true'),
+      'impact_center.notifications.dry_run',
     ),
     teams: TeamsNotificationConfig(
       enabled: teamsEnabled,

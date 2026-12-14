@@ -178,7 +178,7 @@ Carregado uma única vez ao abrir `?view=impact`:
 {
   "schemaVersion": 1,
   "generatedAt": "2026-12-13T19:35:00Z",
-  "title": "SOMA",
+  "title": "Design System",
   "defaultBranch": "main",
   "retentionDays": 90,
   "inventory": {
@@ -255,21 +255,21 @@ Alimenta a aba **Visão geral**:
     {
       "id": "action_button",
       "title": "ActionButton",
-      "package": "soma",
+      "package": "example_ds",
       "kind": "component",
       "category": "Actions",
       "documented": true,
       "hasPreview": true,
       "storyCount": 6,
       "dependentsCount": 14,
-      "graphNodeId": "package:soma/src/widgets/action_button.dart#ActionButton"
+      "graphNodeId": "package:example_ds/src/widgets/action_button.dart#ActionButton"
     }
   ],
   "tokens": [
     {
-      "id": "package:soma/src/tokens/spacing.dart#DsSpacing",
+      "id": "package:example_ds/src/tokens/spacing.dart#DsSpacing",
       "name": "DsSpacing",
-      "package": "soma",
+      "package": "example_ds",
       "file": "lib/src/tokens/spacing.dart",
       "dependentsCount": 38
     }
@@ -323,7 +323,7 @@ Alimenta o **Detalhe do PR** e a **exportação de relatório de PR**:
       "visualStatus": "changed",
       "maxVisualDiffPercent": 2.4,
       "explainHeadline": "Padding 12 → 16 em search_template.dart:88",
-      "graphNodeId": "package:soma/src/templates/search_template.dart#SearchTemplate"
+      "graphNodeId": "package:example_ds/src/templates/search_template.dart#SearchTemplate"
     }
   ],
   "impacted": [
@@ -361,7 +361,7 @@ Snapshot leve de uma RC (permite diff sob demanda no Studio entre quaisquer duas
   "refKind": "tag",
   "sha": "a1b2c3d",
   "createdAt": "2026-12-13T12:00:00Z",
-  "package": "soma",
+  "package": "example_ds",
   "components": [
     {
       "id": "ds_button",
@@ -376,7 +376,7 @@ Snapshot leve de uma RC (permite diff sob demanda no Studio entre quaisquer duas
   ],
   "tokens": [
     {
-      "id": "package:soma/src/tokens/ds_spacing.dart#DsSpacing",
+      "id": "package:example_ds/src/tokens/ds_spacing.dart#DsSpacing",
       "name": "DsSpacing",
       "file": "lib/src/tokens/ds_spacing.dart",
       "hash": "41ab002e..."

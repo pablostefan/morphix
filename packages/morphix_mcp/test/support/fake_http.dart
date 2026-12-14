@@ -44,7 +44,7 @@ class FixtureHttp {
       if (p.endsWith('/check-runs')) file = 'check_runs.json';
     } else {
       final m = RegExp(
-        r'/ds/(?:' + fixtureSlug + r'|main)/(.+)$',
+        r'/ds/(?:(?:' + fixtureSlug + r'|main)/)?(.+)$',
       ).firstMatch(p);
       if (m != null) {
         if (m[1]!.endsWith('.png')) {
