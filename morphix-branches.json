@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T23:37:17Z",
+  "generatedAt": "2026-12-14T23:37:22Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "02a2917fe955",
       "builtAt": "2026-12-14T23:36:50Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "claude-phase-4-regressions",
-      "branch": "claude/phase-4-regressions",
-      "shortSha": "9710369f0deb",
-      "builtAt": "2026-12-14T23:27:12Z",
       "componentCount": 12
     },
     {
