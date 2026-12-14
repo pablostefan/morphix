@@ -26,15 +26,18 @@ class MorphixKnobDescriptor {
   final double? step;
   final List<String> options;
 
+  static Object? _finiteOrNull(Object? value) =>
+      value is num && !value.isFinite ? null : value;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
     'label': label,
     'type': type.name,
-    'defaultValue': defaultValue,
-    'value': value,
-    if (min != null) 'min': min,
-    if (max != null) 'max': max,
-    if (step != null) 'step': step,
+    'defaultValue': _finiteOrNull(defaultValue),
+    'value': _finiteOrNull(value),
+    if (_finiteOrNull(min) case final m?) 'min': m,
+    if (_finiteOrNull(max) case final m?) 'max': m,
+    if (_finiteOrNull(step) case final s?) 'step': s,
     if (options.isNotEmpty) 'options': options,
   };
 }

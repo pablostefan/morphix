@@ -87,6 +87,13 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
           diff: result.diff,
           computedClientSide: result.computedClientSide,
         });
+    }).catch(() => {
+      if (active)
+        setDiffState({
+          key: loadKey,
+          diff: null,
+          computedClientSide: false,
+        });
     });
     return () => {
       active = false;
@@ -100,7 +107,9 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
     config?.impactCenter?.risk?.highImpacted,
   ]);
 
-  const loading = loadKey !== null && diffState?.key !== loadKey;
+  const loading = Boolean(
+    resolvedFrom && resolvedTo && loadKey !== null && diffState?.key !== loadKey,
+  );
   const diff =
     resolvedFrom && loadKey !== null && diffState?.key === loadKey ? diffState.diff : null;
   const filteredCuts = useMemo(() => {

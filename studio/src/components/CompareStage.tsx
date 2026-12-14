@@ -39,6 +39,7 @@ interface CompareStageProps {
   reloadKey: number;
   isStandaloneDemo: boolean;
   headOnlyReason?: 'base-unavailable' | 'new-component' | null;
+  inspectorOpen?: boolean;
   blinkShowHead: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
@@ -102,6 +103,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   reloadKey,
   isStandaloneDemo,
   headOnlyReason = null,
+  inspectorOpen = true,
   blinkShowHead,
   knobValues,
   onKnobsDiscovered,
@@ -340,8 +342,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         <>
           <div className="diff-info-banner" role="status">
             {headOnlyReason === 'new-component'
-              ? t('This component is new in Head and has no Base preview. Showing its preview and properties.')
-              : t('The Base manifest is unavailable. Showing the Head preview and component properties without a comparison.')}
+              ? inspectorOpen
+                ? t('This component is new in Head and has no Base preview. Showing its preview and properties.')
+                : t('This component is new in Head and has no Base preview.')
+              : inspectorOpen
+                ? t('The Base manifest is unavailable. Showing the Head preview and component properties without a comparison.')
+                : t('The Base manifest is unavailable. Showing the Head preview without a comparison.')}
           </div>
           <div className="head-only-stage">
             <section className="compare-pane" aria-label={t('Head pane')}>
@@ -485,7 +491,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                     <button
                       key={val}
                       type="button"
-                      className="story-chip-btn"
+                      className={`story-chip-btn ${curtainPercent === val ? 'active' : ''}`}
                       onClick={() => setCurtainPercent(val)}
                     >
                       {val}%
@@ -565,7 +571,9 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                   </button>
                 </div>
                 <div className="toolbar-group">
+                  <span className="pane-role-tag base">{t('Base')}</span>
                   <StatusPill info={baseInfo} />
+                  <span className="pane-role-tag head">{t('Head')}</span>
                   <StatusPill info={headInfo} />
                 </div>
               </>
@@ -621,7 +629,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                               {diffReport.viewport.width}×
                               {diffReport.viewport.height}
                               {activeSnapshotTheme
-                                ? ` · ${activeSnapshotTheme}`
+                                ? ` · ${activeSnapshotTheme === 'dark' ? t('Dark') : t('Light')}`
                                 : ''}
                             </span>
                           )}

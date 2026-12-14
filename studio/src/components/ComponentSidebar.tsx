@@ -3,7 +3,12 @@ import React, { useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
 import { impactBadge } from '../lib/impactView';
-import type { ComponentDiffStatus, MorphixReview, StudioView } from '../types/morphix';
+import type {
+  ComponentDiffStatus,
+  MorphixReview,
+  StageTheme,
+  StudioView,
+} from '../types/morphix';
 
 interface ComponentSidebarProps {
   open: boolean;
@@ -11,6 +16,7 @@ interface ComponentSidebarProps {
   items: ComponentWithDiff[];
   selectedComponentId: string;
   selectedStoryId: string;
+  stageTheme?: StageTheme;
   reviewedIds: Set<string>;
   review?: MorphixReview | null;
   titles?: Record<string, string>;
@@ -44,6 +50,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   items,
   selectedComponentId,
   selectedStoryId,
+  stageTheme,
   reviewedIds,
   review,
   titles,
@@ -171,7 +178,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
         ) : (
           grouped.map(([category, groupItems]) => (
             <div key={category}>
-              <div className="category-label">{category}</div>
+              <div className="category-label">{t(category)}</div>
               {groupItems.map(({ component, status, visualDiff }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
@@ -189,11 +196,16 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                   !hasVisualChanged &&
                   status === 'unchanged' &&
                   visualDiff?.status === 'unchanged';
+                const isCodeOnlyModified =
+                  view === 'compare' &&
+                  !hasVisualChanged &&
+                  status === 'modified' &&
+                  visualDiff?.status === 'unchanged';
 
                 return (
                   <div key={component.id} className="component-group">
                     <div
-                      className={`component-row ${isSelected ? 'active' : ''}`}
+                      className={`component-row ${isSelected ? (component.stories.length > 0 ? 'expanded' : 'active') : ''}`}
                     >
                       {view === 'compare' && (
                         <button
@@ -226,6 +238,14 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           <span className="component-id-sub">
                             {component.id}
                           </span>
+                          {impact && (
+                            <span
+                              className={`impact-badge component-impact-sub tone-${impact.tone}`}
+                              title={impact.hint}
+                            >
+                              {t(impact.label, impact.params)}
+                            </span>
+                          )}
                         </span>
 
                         {hasVisualChanged ? (
@@ -244,7 +264,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                         ) : status === 'added' || status === 'removed' ? (
                           badgeText && (
                             <span className={`status-badge ${status}`}>
-                              {badgeText}
+                              {t(badgeText)}
                             </span>
                           )
                         ) : showUnchangedZero ? (
@@ -255,20 +275,20 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           >
                             0%
                           </span>
+                        ) : isCodeOnlyModified ? (
+                          <span
+                            id={`diff-pct-${component.id}`}
+                            className="diff-pct-pill unchanged"
+                            title={t('Code changed · no visual difference (0.00%)')}
+                          >
+                            0%
+                          </span>
                         ) : (
                           badgeText && (
                             <span className={`status-badge ${status}`}>
-                              {badgeText}
+                              {t(badgeText)}
                             </span>
                           )
-                        )}
-                        {impact && (
-                          <span
-                            className={`impact-badge tone-${impact.tone}`}
-                            title={impact.hint}
-                          >
-                            {t(impact.label, impact.params)}
-                          </span>
                         )}
                       </button>
                     </div>
@@ -284,11 +304,27 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             view === 'compare'
                               ? visualDiff?.stories[story.id]
                               : undefined;
+                          const storyVariant = stageTheme
+                            ? storyDiff?.variants?.[stageTheme]
+                            : undefined;
                           const storyPrimaryPct =
-                            storyDiff?.contentDiffPercent ?? storyDiff?.diffPercent ?? 0;
+                            storyVariant?.contentDiffPercent ??
+                            storyVariant?.diffPercent ??
+                            storyDiff?.contentDiffPercent ??
+                            storyDiff?.diffPercent ??
+                            0;
+                          const storyStatus =
+                            storyVariant?.status ?? storyDiff?.status;
                           const storyChanged =
-                            storyDiff?.status === 'changed' &&
+                            storyStatus === 'changed' &&
                             storyPrimaryPct > 0;
+                          const tooltipContentPct =
+                            storyVariant?.contentDiffPercent ??
+                            storyDiff?.contentDiffPercent;
+                          const tooltipScreenPct =
+                            storyVariant?.diffPercent ??
+                            storyDiff?.diffPercent ??
+                            0;
                           return (
                             <button
                               key={story.id}
@@ -299,23 +335,22 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                                 onSelectComponent(component.id, story.id)
                               }
                             >
-                              <span
-                                className={
-                                  storyChanged ? 'story-diff-dot' : undefined
-                                }
-                              >
-                                •
-                              </span>
-                              <span style={{ flex: 1, textAlign: 'left' }}>
-                                {story.name}
-                              </span>
                               {storyChanged && (
+                                <span
+                                  className="story-diff-dot"
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <span style={{ flex: 1, textAlign: 'left' }}>
+                                {story.kind === 'playground' ? t('Customize') : story.name}
+                              </span>
+                              {storyChanged && storyDiff && (
                                 <span
                                   className="story-diff-chip-pct"
                                   title={
-                                    storyDiff.contentDiffPercent !== undefined
-                                      ? t('Component {c}% · screen {s}%', { c: storyDiff.contentDiffPercent.toFixed(1), s: storyDiff.diffPercent.toFixed(2) })
-                                      : t('{p}% of screen', { p: storyDiff.diffPercent.toFixed(2) })
+                                    tooltipContentPct !== undefined
+                                      ? t('Component {c}% · screen {s}%', { c: tooltipContentPct.toFixed(1), s: tooltipScreenPct.toFixed(2) })
+                                      : t('{p}% of screen', { p: tooltipScreenPct.toFixed(2) })
                                   }
                                 >
                                   {formatDiffPill(storyPrimaryPct)}
@@ -333,8 +368,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                               onSelectComponent(component.id, '__all__')
                             }
                           >
-                            <span>•</span>
-                            <span>All ({component.stories.length})</span>
+                            <span>{t('All ({count})', { count: component.stories.length })}</span>
                           </button>
                         )}
                       </div>

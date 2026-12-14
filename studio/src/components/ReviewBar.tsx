@@ -29,7 +29,18 @@ function describeChange(entry: ComponentWithDiff | null, t: TFn): {
     const pct = diff.maxContentDiffPercent ?? diff.maxDiffPercent;
     return {
       tone: 'changed',
-      text: t('{changed} of {total} {unit} changed · up to {pct}', { changed: diff.changedStories, total: diff.totalStories, unit: diff.totalStories === 1 ? t('story') : t('stories'), pct: formatPercent(pct) }),
+      text:
+        diff.totalStories === 1
+          ? t('{changed} of {total} story changed · up to {pct}', {
+              changed: diff.changedStories,
+              total: diff.totalStories,
+              pct: formatPercent(pct),
+            })
+          : t('{changed} of {total} stories changed · up to {pct}', {
+              changed: diff.changedStories,
+              total: diff.totalStories,
+              pct: formatPercent(pct),
+            }),
     };
   }
   if (entry.status === 'modified') {

@@ -84,13 +84,17 @@ export const App: React.FC = () => {
   const [inspectorOpen, setInspectorOpen] = useState<boolean>(
     () => window.innerWidth >= WIDE_BREAKPOINT,
   );
+  const prevWidthRef = useRef<number>(
+    typeof window !== 'undefined' ? window.innerWidth : 1440,
+  );
   useEffect(() => {
-    // Em tela estreita os painéis laterais cobrem o conteúdo: fecha ao encolher a janela.
+    // Em tela estreita (<840px) os painéis cobrem o palco: fecha apenas ao cruzar para mobile.
     const onResize = () => {
-      if (window.innerWidth < NARROW_BREAKPOINT) {
+      const w = window.innerWidth;
+      const prev = prevWidthRef.current;
+      prevWidthRef.current = w;
+      if (w < NARROW_BREAKPOINT && prev >= NARROW_BREAKPOINT) {
         setSidebarOpen(false);
-        setInspectorOpen(false);
-      } else if (window.innerWidth < WIDE_BREAKPOINT) {
         setInspectorOpen(false);
       }
     };
@@ -783,6 +787,7 @@ export const App: React.FC = () => {
               items={diffItems}
               selectedComponentId={selectedComponent?.id ?? ''}
               selectedStoryId={selectedStoryId}
+              stageTheme={urlState.stageTheme}
               reviewedIds={reviewedIds}
               review={studioData?.review ?? null}
               titles={componentTitles}
@@ -842,6 +847,7 @@ export const App: React.FC = () => {
                     reloadKey={reloadKey}
                     isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
                     headOnlyReason={headOnlyReason}
+                    inspectorOpen={inspectorOpen}
                     blinkShowHead={blinkShowHead}
                     knobValues={activeKnobValues}
                     onKnobsDiscovered={handleKnobsDiscovered}

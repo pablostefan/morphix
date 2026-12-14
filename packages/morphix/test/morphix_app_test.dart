@@ -1,6 +1,8 @@
 // Flutter 3.24 requires APIs deprecated by newer Flutter versions.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/morphix.dart';
@@ -315,4 +317,24 @@ void main() {
       expect(find.text('primary=$emeraldPrimary'), findsOneWidget);
     },
   );
+
+  test('MorphixKnobDescriptor.toJson sanitizes Infinity and NaN for jsonEncode', () {
+    const descriptor = MorphixKnobDescriptor(
+      id: 'width',
+      label: 'Width',
+      type: MorphixKnobType.number,
+      defaultValue: double.infinity,
+      value: double.nan,
+      min: double.negativeInfinity,
+      max: double.infinity,
+      step: double.nan,
+    );
+    final encoded = jsonEncode(descriptor.toJson());
+    final decoded = jsonDecode(encoded) as Map<String, dynamic>;
+    expect(decoded['defaultValue'], isNull);
+    expect(decoded['value'], isNull);
+    expect(decoded.containsKey('min'), isFalse);
+    expect(decoded.containsKey('max'), isFalse);
+    expect(decoded.containsKey('step'), isFalse);
+  });
 }

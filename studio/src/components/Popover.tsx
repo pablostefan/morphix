@@ -28,6 +28,12 @@ export const Popover: React.FC<PopoverProps> = ({
         e.target instanceof Node &&
         !anchorRef.current.contains(e.target)
       ) {
+        if (
+          document.activeElement instanceof HTMLElement &&
+          anchorRef.current.contains(document.activeElement)
+        ) {
+          document.activeElement.blur();
+        }
         setOpen(false);
       }
     };

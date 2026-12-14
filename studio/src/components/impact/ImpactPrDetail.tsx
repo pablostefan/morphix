@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, ExternalLink, GitCompareArrows, Search } from 'lucide-react';
-import { useT } from '../../lib/i18n';
+import { useT, type TFn } from '../../lib/i18n';
 import { exportJson, exportPrDetailCsv, exportPrDetailMarkdown } from '../../lib/impactExport';
 import type { ImpactPrDetail as ImpactPrDetailType } from '../../types/morphix';
 import { ExportReportMenu } from './ExportReportMenu';
@@ -31,6 +31,17 @@ function visualPillClass(status?: string): string {
   if (status === 'unexpected') return 'danger';
   if (status === 'same' || status === 'unchanged') return 'neutral';
   return 'muted';
+}
+
+function formatExplainHeadline(headline: string, t: TFn): string {
+  const noVisualPrefix = 'No visual change; code:';
+  if (headline.startsWith(noVisualPrefix)) {
+    return `${t(noVisualPrefix)}${headline.slice(noVisualPrefix.length)}`;
+  }
+  if (headline === 'New component' || headline === 'Removed component') {
+    return t(headline);
+  }
+  return headline;
 }
 
 export const ImpactPrDetail: React.FC<ImpactPrDetailProps> = ({
@@ -123,7 +134,7 @@ export const ImpactPrDetail: React.FC<ImpactPrDetailProps> = ({
                   {comp.maxVisualDiffPercent != null &&
                     ` · ${comp.maxVisualDiffPercent.toFixed(2)}%`}
                 </span>
-                {comp.explainHeadline && <p>{comp.explainHeadline}</p>}
+                {comp.explainHeadline && <p>{formatExplainHeadline(comp.explainHeadline, t)}</p>}
               </div>
               <div className="impact-page-actions">
                 {pr.previewAvailable && comp.change !== 'removed' && (

@@ -224,17 +224,22 @@ export async function loadStudioData(
   }
 
   const headOverride = state.headUrlOverride || state.localUrlOverride;
+  const skipHeadReports = resolvedHeadBranch === defaultBranch && !headOverride;
 
   const [baseManifest, headManifest, diffReport, review, a11yHead, a11yBase] = await Promise.all([
     fetchManifest(resolvedBaseBranch, state.baseVersion, state.baseUrlOverride),
     fetchManifest(resolvedHeadBranch, state.headVersion, headOverride),
-    fetchVisualDiffReport(
-      resolvedHeadBranch,
-      state.headVersion,
-      resolvedBaseBranch,
-      headOverride,
-    ),
-    fetchReview(resolvedHeadBranch, state.headVersion, headOverride),
+    skipHeadReports
+      ? Promise.resolve(null)
+      : fetchVisualDiffReport(
+          resolvedHeadBranch,
+          state.headVersion,
+          resolvedBaseBranch,
+          headOverride,
+        ),
+    skipHeadReports
+      ? Promise.resolve(null)
+      : fetchReview(resolvedHeadBranch, state.headVersion, headOverride),
     fetchA11yReport(resolvedHeadBranch, state.headVersion, headOverride),
     fetchA11yReport(resolvedBaseBranch, state.baseVersion, state.baseUrlOverride),
   ]);

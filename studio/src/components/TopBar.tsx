@@ -152,6 +152,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             id="view-tab-catalog"
             type="button"
             className={`view-tab ${view === 'catalog' ? 'active' : ''}`}
+            title={t('Catalog')}
             onClick={() => onChangeView('catalog')}
           >
             {t('Catalog')}
@@ -160,6 +161,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             id="view-tab-compare"
             type="button"
             className={`view-tab ${view === 'compare' ? 'active' : ''}`}
+            title={t('Review')}
             onClick={() => onChangeView('compare')}
           >
             {t('Review')}
@@ -299,7 +301,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             id="open-guide-btn"
             type="button"
-            className="icon-btn ghost hide-sm"
+            className="icon-btn ghost"
             title={t('Setup guide')}
             aria-label={t('Open setup guide')}
             onClick={onOpenGuide}
@@ -309,7 +311,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             id="shortcuts-modal-btn"
             type="button"
-            className="icon-btn ghost hide-sm"
+            className="icon-btn ghost"
             title={t('Keyboard shortcuts (?)')}
             aria-label={t('Open keyboard shortcuts')}
             onClick={onOpenShortcuts}

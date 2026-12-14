@@ -194,7 +194,6 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
       return (
         <div className={`impact-split ${selectedPrNumber ? 'has-selection' : ''}`}>
           <ImpactPrList
-            title={index.title}
             prs={prs}
             selected={number}
             query={query}
@@ -213,7 +212,6 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
               setFromVersion(false);
               onSelectPr(num);
             }}
-            onNotify={onNotify}
           />
           <div className="impact-scroll impact-report" key={number}>
             <div className="impact-return">

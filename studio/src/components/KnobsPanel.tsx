@@ -20,6 +20,8 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   onReset,
 }) => {
   const t = useT();
+  const showIdTag = (knob: KnobDescriptor) =>
+    !knob.label.toLowerCase().includes(knob.id.toLowerCase());
   const hasOverrides = Object.keys(values).length > 0;
   const missingInBase = baseKnobIds
     ? knobs.filter((k) => !baseKnobIds.includes(k.id))
@@ -57,7 +59,7 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
               <div key={knob.id} className="knob-field">
                 <label className="knob-label" htmlFor={`knob-input-${knob.id}`}>
                   <span>{knob.label}</span>
-                  <span className="knob-id-tag">{knob.id}</span>
+                  {showIdTag(knob) && <span className="knob-id-tag">{knob.id}</span>}
                 </label>
                 <input
                   id={`knob-input-${knob.id}`}
@@ -76,7 +78,7 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
               <div key={knob.id} className="knob-switch-row">
                 <div className="knob-label-col">
                   <span className="knob-label-text">{knob.label}</span>
-                  <span className="knob-id-tag">{knob.id}</span>
+                  {showIdTag(knob) && <span className="knob-id-tag">{knob.id}</span>}
                 </div>
                 <button
                   id={`knob-toggle-${knob.id}`}
@@ -122,7 +124,7 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
             <div key={knob.id} className="knob-field">
               <label className="knob-label" htmlFor={`knob-select-${knob.id}`}>
                 <span>{knob.label}</span>
-                <span className="knob-id-tag">{knob.id}</span>
+                {showIdTag(knob) && <span className="knob-id-tag">{knob.id}</span>}
               </label>
               <select
                 id={`knob-select-${knob.id}`}
