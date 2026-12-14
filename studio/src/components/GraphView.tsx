@@ -628,6 +628,10 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           ) : (
             <svg
               ref={svgRef}
+              // Move the SVG viewport so zoom and pan repaint the entire visible area.
+              viewBox={size.w && size.h
+                ? `${-view.tx / view.k} ${-view.ty / view.k} ${size.w / view.k} ${size.h / view.k}`
+                : undefined}
               role="group"
               aria-label={t('Dependency graph')}
               onPointerDown={onPointerDown}
@@ -638,20 +642,23 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               }}
             >
               <defs>
-                <marker
-                  id="graph-arrow"
-                  viewBox="0 0 8 8"
-                  refX="0"
-                  refY="4"
-                  markerWidth={ARROW_SIZE}
-                  markerHeight={ARROW_SIZE}
-                  markerUnits="userSpaceOnUse"
-                  orient="auto"
-                >
-                  <path className="graph-arrow" d="M0,0 L8,4 L0,8 z" />
-                </marker>
+                {['default', 'focused', 'active'].map(tone => (
+                  <marker
+                    key={tone}
+                    id={`graph-arrow-${tone}`}
+                    viewBox="0 0 8 8"
+                    refX="0"
+                    refY="4"
+                    markerWidth={ARROW_SIZE}
+                    markerHeight={ARROW_SIZE}
+                    markerUnits="userSpaceOnUse"
+                    orient="auto"
+                  >
+                    <path className={`graph-arrow-${tone}`} d="M0,0 L8,4 L0,8 z" />
+                  </marker>
+                ))}
               </defs>
-              <g transform={`translate(${view.tx},${view.ty}) scale(${view.k})`}>
+              <g>
                 {focused && ['Dependencies', 'Selection', 'Affected'].map((title, i) => {
                   const col = layout.nodes.filter(n => n.layer === i);
                   if (!col.length) return null;
