@@ -90,7 +90,9 @@ Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem 
 
 **6.2 · Checkout externo validado localmente.** Seis eventos conferidos com entrega expressa disponível e indisponível no playground. Publicar a revisão do SDK antes de atualizar o playground.
 
-**Próxima entrega.** Gerar relatório de analytics no CI sem expor valores dos eventos. Depois, integrar a consulta ao Studio e ao MCP.
+**6.3 · Relatório de CI implementado e validado localmente.** O workflow do playground salva o artefato `morphix-analytics` com contagens e problemas por cenário, sem os valores dos eventos. Pendente executar no GitHub Actions.
+
+**Próximas entregas.** Exibir os resultados no Studio e disponibilizar a consulta pelo MCP.
 
 Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplicações e propriedades incorretas ou proibidas. Exercitar combinações relevantes de flags. Começar com um fluxo crítico e um coletor de teste, usando adaptadores opcionais.
 
