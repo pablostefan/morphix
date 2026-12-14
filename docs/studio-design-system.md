@@ -36,6 +36,7 @@ A cor de acento (`--accent-primary`, laranja) deve chamar atenção apenas para 
 ## 3. Segmented Controls e Abas
 
 - O estado ativo de abas e segmented controls usa **superfície elevada (`--bg-hover`)**, texto `--text-primary` e `border-radius: 6px` (ou `var(--radius-md)`), alinhado ao padrão de `.view-tab.active` e `.filter-pill.active`.
+- Em **Impacto**, use a mesma superfície neutra nas abas, filtros ativos e itens selecionados de Alterações e Versões. Em Suporte, mantenha o estado escrito por extenso. Use as cores semânticas de `ic-pill` como reforço para triagem, defeito confirmado e itens fora do escopo.
 - **Legibilidade responsiva:** em viewports largos (`> 1180px`), os botões exibem ícone + rótulo; em larguras estreitas, recolhem os rótulos para ícone mantendo `title` e `aria-label` completos.
 
 ---
@@ -88,8 +89,11 @@ Para evitar seta dupla (`▼ ⌄`) no Chromium/Electron/WebView e quebras de lay
 ## 7. Zero Duplicidade, Camadas (`z-index`) e Empty States
 
 - **Controle único por ação:**
-  - Um único toggle `[ | ]` na `CompareToolbar` para abrir/fechar o `Inspector` (sem botão `×` duplicado dentro das abas).
-  - Um único botão `Exportar` em `Impacto > Alterações`.
+  - No painel de propriedades, agrupe variações equivalentes em um seletor. Preserve exemplos e estados que não tenham uma propriedade correspondente.
+  - No desktop, um único toggle `[ | ]` na `CompareToolbar` para abrir/fechar o `Inspector` (sem botão `×` duplicado dentro das abas).
+  - Quando o painel se sobrepõe à prévia, ofereça fechamento visível e por Escape. Use o mesmo limite de largura no CSS e no estado inicial.
+  - Um único botão `Exportar` em `Impacto > Alterações` deve preservar os dois escopos, lista filtrada e PR selecionada. A lista deve continuar disponível sem seleção.
+  - Diferencie relatório indisponível de comparação concluída sem diferenças. Mostre zero apenas quando houver medição.
 - **Camadas (`z-index`):**
   - Controles flutuantes do palco (`.overlay-controls-bar`): `z-index: 10`.
   - Popovers (`.popover-menu`): `z-index: 70` (sempre acima de qualquer controle de palco/cortina).

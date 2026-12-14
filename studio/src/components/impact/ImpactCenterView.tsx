@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import { GitCompareArrows, GitPullRequest, Network } from 'lucide-react';
+import { GitCompareArrows, GitPullRequest, LifeBuoy, Network } from 'lucide-react';
 import { useT } from '../../lib/i18n';
 import {
   DEMO_IMPACT_GRAPH,
@@ -14,6 +14,8 @@ import type {
   MorphixReview,
 } from '../../types/morphix';
 import '../../styles/impact.css';
+import { ImpactSupport } from './ImpactSupport';
+import type { SupportIssue } from '../../lib/support';
 import { ImpactCutsView } from './ImpactCutsView';
 import { ImpactPrDetail } from './ImpactPrDetail';
 import { ImpactPrList } from './ImpactPrList';
@@ -91,6 +93,10 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   const section =
     requestedSection ?? (index?.cuts.length ? 'cuts' : index?.prs.length ? 'prs' : 'graph');
   const [origin, setOrigin] = useState<ImpactSection | null>(null);
+  const [localSupport, setLocalSupport] = useState<{
+    index: NonNullable<ImpactCenterData['index']>;
+    issues: SupportIssue[];
+  } | null>(null);
   const [fromVersion, setFromVersion] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -124,6 +130,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
     { id: 'cuts', label: t('Versions'), icon: <GitCompareArrows size={15} /> },
     { id: 'prs', label: t('Changes'), icon: <GitPullRequest size={15} /> },
     { id: 'graph', label: t('Graph'), icon: <Network size={15} /> },
+    ...(index ? [{ id: 'support' as const, label: t('Support'), icon: <LifeBuoy size={15} /> }] : []),
   ] as const;
   const openGraph = (componentId?: string, symbol?: string) => {
     setOrigin(section);
@@ -187,6 +194,25 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
             </div>
           </div>
         </div>
+      );
+    }
+
+    if (section === 'support') {
+      return (
+        <ImpactSupport
+          index={index}
+          demo={data.isDemo}
+          local={localSupport?.index === index ? localSupport.issues : undefined}
+          onImport={(issues) => setLocalSupport(issues ? { index, issues } : null)}
+          onGraph={openGraph}
+          onPr={(pr) => {
+            setQuery('');
+            setFilter('all');
+            setFromVersion(false);
+            onSelectPr(pr);
+          }}
+          onCut={onChangeCuts}
+        />
       );
     }
 
@@ -288,7 +314,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
             {item.label}
           </button>
         ))}
-        {data?.isDemo && <span className="impact-mode-pill demo">{t('Demo data')}</span>}
+        {data?.isDemo && <span className="impact-mode-pill">{t('Demo data')}</span>}
         {index && <TeamScopeBadge scope={index.teamScope} />}
       </nav>
       {section === 'graph' && origin && (
@@ -300,7 +326,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
               setOrigin(null);
             }}
           >
-            ← {origin === 'cuts' ? t('Back to version') : t('Back to change')}
+            ← {origin === 'support' ? t('Back to support') : origin === 'cuts' ? t('Back to version') : t('Back to change')}
           </button>
           <span>
             {t('Graph for {branch} · may differ from the report', { branch: graphBranch })}

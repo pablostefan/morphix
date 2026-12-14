@@ -81,8 +81,8 @@
   color: var(--text-primary);
 }
 .cuts-list-item.selected {
-  background: var(--accent-primary-soft);
-  border-color: rgba(255, 90, 31, 0.3);
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
   color: var(--text-primary);
 }
 .cuts-list-top,

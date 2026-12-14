@@ -1,0 +1,51 @@
+# Steps template for a trusted scheduled job with Dart available on PATH.
+parameters:
+  - name: azureSubscription
+    type: string
+  - name: storageAccount
+    type: string
+  - name: organization
+    type: string
+  - name: container
+    type: string
+    default: '$web'
+  - name: scope
+    type: string
+    default: ''
+
+steps:
+  - task: AzureCLI@2
+    displayName: Sync Morphix support from Azure Boards
+    inputs:
+      azureSubscription: ${{ parameters.azureSubscription }}
+      scriptType: bash
+      scriptLocation: inlineScript
+      inlineScript: |
+        set -euo pipefail
+        site=$(mktemp -d)
+        trap 'rm -rf "$site"' EXIT
+        mkdir -p "$site/_morphix/impact"
+        blob=_morphix/impact/support.json
+        storage=(--account-name "$ACCOUNT" --container-name "$CONTAINER" --auth-mode login --only-show-errors)
+        az storage blob download "${storage[@]}" --name _morphix/impact/index.json --file "$site/_morphix/impact/index.json" -o none
+        exists=$(az storage blob exists "${storage[@]}" --name "$blob" --query exists -o tsv)
+        if [[ "${exists,,}" == true ]]; then
+          etag=$(az storage blob show "${storage[@]}" --name "$blob" --query properties.etag -o tsv)
+          test -n "$etag"
+          az storage blob download "${storage[@]}" --name "$blob" --file "$site/$blob" --if-match "$etag" -o none
+          cp "$site/$blob" "$site/previous"
+          guard=(--if-match "$etag" --overwrite true)
+        else
+          guard=(--if-none-match '*')
+        fi
+        dart tools/support-sync/sync.dart "$site"
+        if [[ -f "$site/previous" ]] && cmp -s "$site/previous" "$site/$blob"; then exit 0; fi
+        az storage blob upload "${storage[@]}" --name "$blob" --file "$site/$blob" "${guard[@]}" --content-type application/json -o none
+    env:
+      ACCOUNT: ${{ parameters.storageAccount }}
+      CONTAINER: ${{ parameters.container }}
+      MORPHIX_SUPPORT_PROVIDER: azure
+      MORPHIX_SUPPORT_TOKEN: $(System.AccessToken)
+      MORPHIX_AZURE_ORG: ${{ parameters.organization }}
+      MORPHIX_AZURE_PROJECT: $(System.TeamProject)
+      MORPHIX_SCOPE: ${{ parameters.scope }}
