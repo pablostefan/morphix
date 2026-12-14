@@ -65,7 +65,7 @@ Executado neste ambiente (Node 22, Dart 3.14.3):
 
 | Comando | Resultado |
 | --- | --- |
-| `node --test tools/review-worker/*.test.mjs tools/review-invite/*.test.mjs` | 26 testes, 0 falhas (15 do Worker, 11 do emissor, contando os novos) |
+| `node --test tools/review-worker/*.test.mjs tools/review-invite/*.test.mjs` | 25 testes, 0 falhas (15 do Worker, 10 do emissor, contando os novos) |
 | `cd studio && npm test` | 195 testes, 19 arquivos, 0 falhas |
 | `cd studio && npm run build` | ok (`tsc -b` e vite) |
 | `cd packages/morphix_mcp && dart analyze` | sem problemas |
@@ -79,7 +79,7 @@ CI da PR: https://github.com/pablostefan/morphix/pull/46/checks (resultado regis
 
 1. `node --test tools/review-worker/worker.test.mjs`. Esperado: ciclo `open → awaiting → resolved`, 403 para papel errado, 422 para `fix` repetido, um único resumo atualizado sem `#review=`, evidência `stored` e imagem servida só pelo hash certo.
 2. `cd studio && npm ci && npm test`. Esperado: `review threads` passa (filtros, ações por papel, progresso, texto vazio só em fix e resolve).
-3. `cd packages/morphix_mcp && dart pub get`, depois o teste `review threads tool ...` pelo `very_good test`. Esperado: contagens `total 2, open 1, resolved 1, reopened 1, a11y 1`; `fix` seguido de `reopen` volta a `open`; `resolve` em pedido aberto sem `fix`... é válido (open → resolved) e `reply` sem alvo é descartado.
+3. `cd packages/morphix_mcp && dart pub get`, depois o teste `review threads tool ...` pelo `very_good test`. Esperado: contagens `total 2, open 1, resolved 1, reopened 1, a11y 1`; `fix` seguido de `reopen` volta a `open`; `resolve` num pedido ainda aberto é válido (open → resolved) e eventos com alvo inexistente são descartados.
 4. Ponta a ponta real (não feito): publicar o Worker, emitir convite `reviewer` e `developer` numa PR do playground, criar um pedido com marcador, marcar a correção, fazer um commit, abrir o Studio com o convite, comparar Original × Agora, resolver e conferir o comentário de resumo e `morphix_review_threads`.
 
 ## 6. Matriz de critérios de aceite
