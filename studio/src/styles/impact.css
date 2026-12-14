@@ -217,6 +217,10 @@
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   height: 28px;
   padding: 0 28px 0 9px;
   border-radius: var(--radius-sm);
@@ -228,6 +232,10 @@
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 12px;
+}
+
+.impact-select::picker-icon {
+  display: none;
 }
 
 .impact-count-label {
@@ -552,6 +560,10 @@
 .impact-graph-context, .impact-entries small, .impact-change-copy p, .impact-list p {
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.impact-select::picker-icon {
+  display: none;
 }
 .impact-scroll.impact-versions { padding: 0; }
 .impact-split {
