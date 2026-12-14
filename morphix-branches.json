@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T21:15:54Z",
+  "generatedAt": "2026-12-14T23:08:43Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "4e3ca8950df3",
       "builtAt": "2026-12-14T21:01:41Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-fix-studio-isolated-build",
-      "branch": "codex/fix-studio-isolated-build",
-      "shortSha": "1ea489fe8892",
-      "builtAt": "2026-12-14T21:13:02Z",
       "componentCount": 12
     }
   ]
