@@ -3,6 +3,8 @@ import { ArrowRight, ExternalLink, GitCompareArrows, Search } from 'lucide-react
 import { useT, type TFn } from '../../lib/i18n';
 import { exportJson, exportPrDetailCsv, exportPrDetailMarkdown } from '../../lib/impactExport';
 import type { ImpactPrDetail as ImpactPrDetailType } from '../../types/morphix';
+import { ImpactTestPlan } from './ImpactTestPlan';
+import type { SupportSource } from './useSupportSource';
 import { ExportReportMenu } from './ExportReportMenu';
 import { formatRelativeDate, riskLabelKey, riskTone } from '../../lib/impactFormat';
 
@@ -20,6 +22,7 @@ const REASON_LABELS: Record<string, string> = {
 };
 
 interface ImpactPrDetailProps {
+  support: SupportSource;
   pr: ImpactPrDetailType;
   onOpenCompare: (pr: ImpactPrDetailType, componentId?: string) => void;
   onOpenGraph: (componentId?: string, symbol?: string) => void;
@@ -45,6 +48,7 @@ function formatExplainHeadline(headline: string, t: TFn): string {
 }
 
 export const ImpactPrDetail: React.FC<ImpactPrDetailProps> = ({
+  support,
   pr,
   onOpenCompare,
   onOpenGraph,
@@ -115,6 +119,7 @@ export const ImpactPrDetail: React.FC<ImpactPrDetailProps> = ({
         </div>
       </div>
 
+      <ImpactTestPlan report={pr} support={support} />
       {pr.changedComponents.length > 0 && (
         <section className="impact-card">
           <div className="impact-card-head">

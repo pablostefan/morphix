@@ -12,3 +12,4 @@ export 'src/server.dart';
 export 'src/service.dart';
 export 'src/snapshot.dart';
 export 'src/sources.dart';
+export 'src/test_plan.dart';

@@ -1,47 +1,29 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { ExternalLink, Network, Search } from 'lucide-react';
 import { useT } from '../../lib/i18n';
-import { fetchSupportSnapshot } from '../../lib/impactLoader';
-import { parseSupport, summarizeSupport, type SupportIssue } from '../../lib/support';
+import type { SupportSource } from './useSupportSource';
+import { findRegressionEvidence, parseSupportFile, summarizeSupport, type SupportFile } from '../../lib/support';
 import type { ImpactIndex } from '../../types/morphix';
 
 interface Props {
   index: ImpactIndex;
-  demo: boolean;
-  local?: SupportIssue[];
-  onImport: (issues?: SupportIssue[]) => void;
+  source: SupportSource;
+  onImport: (support?: SupportFile) => void;
   onGraph: (component: string) => void;
   onPr: (number: string) => void;
   onCut: (from: string | undefined, to: string) => void;
 }
 
-export function ImpactSupport({ index, demo, local, onImport, onGraph, onPr, onCut }: Props) {
+export function ImpactSupport({ index, source, onImport, onGraph, onPr, onCut }: Props) {
   const t = useT();
   const file = useRef<HTMLInputElement>(null);
-  const [published, setPublished] = useState<SupportIssue[] | 'error'>();
   const [invalid, setInvalid] = useState(false);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [component, setComponent] = useState('');
   const [cut, setCut] = useState('');
 
-  useEffect(() => {
-    if (demo || local) return;
-    let active = true;
-    fetchSupportSnapshot(index.teamScope).then(
-      (result) => { if (active) setPublished(result); },
-      () => { if (active) setPublished('error'); },
-    );
-    return () => { active = false; };
-  }, [index, demo, local]);
-
-  const source = local ?? (demo ? [
-    { id: '#108', componentId: 'ds_button', scenario: t('Label clipped at large font sizes'), status: 'pending' },
-    { id: '#107', componentId: 'ds_badge', scenario: t('Low contrast in dark mode'), status: 'confirmed', fixPr: '41', cutId: 'v1-4-0-rc-2' },
-    { id: '#106', componentId: 'ds_badge', scenario: t('Missing label in the warning state'), status: 'confirmed' },
-    { id: '#105', componentId: 'ds_card', scenario: t('Spacing overridden by the app'), status: 'excluded' },
-  ] satisfies SupportIssue[] : published);
-  const issues: SupportIssue[] = Array.isArray(source) ? source : [];
+  const { issues, local } = typeof source === 'object' ? source : { issues: [] };
   const summary = summarizeSupport(issues);
   const cuts = new Map(index.cuts.map((item) => [item.id, item]));
   const prs = new Set(index.prs.map((item) => item.number));
@@ -73,7 +55,7 @@ export function ImpactSupport({ index, demo, local, onImport, onGraph, onPr, onC
     if (!selected) return;
     input.value = '';
     try {
-      const parsed = parseSupport(JSON.parse(await selected.text()), index.teamScope);
+      const parsed = parseSupportFile(JSON.parse(await selected.text()), index.teamScope);
       resetFilters();
       setInvalid(false);
       onImport(parsed);
@@ -138,10 +120,13 @@ export function ImpactSupport({ index, demo, local, onImport, onGraph, onPr, onC
               <div className="impact-table-wrap">
                 <table className="impact-table support-table">
                   <thead><tr>
-                    <th>{t('Request')}</th><th>{t('Component')}</th><th>{t('Status')}</th><th>{t('Fix PR')}</th><th>{t('Delivered in')}</th>
+                    <th>{t('Request')}</th><th>{t('Component')}</th><th>{t('Status')}</th><th>{t('Fix PR')}</th><th>{t('Delivered in')}</th><th>{t('Regression test')}</th>
                   </tr></thead>
                   <tbody>{rows.map((item) => {
                     const version = item.cutId ? cuts.get(item.cutId) : undefined;
+                    const evidence = item.status === 'confirmed' && typeof source === 'object'
+                      ? findRegressionEvidence(item, source.regressions)
+                      : undefined;
                     return <tr key={item.id}>
                       <td>{item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer">{item.id} <ExternalLink size={12} /></a> : item.id}
                         <div>{item.scenario}</div></td>
@@ -155,6 +140,16 @@ export function ImpactSupport({ index, demo, local, onImport, onGraph, onPr, onC
                       <td>{version
                         ? <button className="text-btn" onClick={() => onCut(version.previousCutId ?? undefined, version.id)}>{version.label}</button>
                         : item.cutId ?? '—'}</td>
+                      <td>{item.status !== 'confirmed' ? '—' : evidence
+                        ? <div className="regression-evidence">
+                          <span className="ic-pill success">{t('Regression covered')}</span>
+                          <div><code>{evidence.testPath}</code></div>
+                          <div>{t('Before: failed · After: passed')}</div>
+                          <div>{t('Base commit')}: <code title={evidence.baseSha}>{evidence.baseSha.slice(0, 8)}</code></div>
+                          <div>{t('Head commit')}: <code title={evidence.headSha}>{evidence.headSha.slice(0, 8)}</code></div>
+                        </div>
+                        : item.cutId ? <span className="ic-pill neutral">{t('Fixed without proven test coverage')}</span>
+                          : <span className="ic-pill warning">{t('Awaiting test')}</span>}</td>
                     </tr>;
                   })}</tbody>
                 </table>

@@ -12,10 +12,13 @@ import { exportCutDiffCsv, exportCutDiffMarkdown, exportJson } from '../../lib/i
 import { formatRelativeDate, riskLabelKey, riskTone } from '../../lib/impactFormat';
 import { fetchImpactCutDiff } from '../../lib/impactLoader';
 import type { ImpactCutDiff, ImpactCutIndexEntry, ImpactPublicConfig } from '../../types/morphix';
+import { ImpactTestPlan } from './ImpactTestPlan';
+import type { SupportSource } from './useSupportSource';
 import { ExportReportMenu } from './ExportReportMenu';
 import './cuts.css';
 
 export interface ImpactCutsViewProps {
+  support: SupportSource;
   cuts: ImpactCutIndexEntry[];
   trackedPrNumbers: Set<string>;
   fromCutId?: string;
@@ -29,6 +32,7 @@ export interface ImpactCutsViewProps {
 }
 
 export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
+  support,
   cuts,
   trackedPrNumbers,
   fromCutId,
@@ -308,6 +312,7 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                     )}
                   </p>
                 )}
+                <ImpactTestPlan report={diff} support={support} />
                 <section className="cuts-priority">
                   <div className="cuts-section-heading">
                     <div>

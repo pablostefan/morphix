@@ -219,6 +219,7 @@ jobs:
         "morphix_component",
         "morphix_explain",
         "morphix_impact_report",
+        "morphix_test_plan",
         "morphix_dependents",
         "morphix_get_images"
       ],
@@ -230,7 +231,7 @@ jobs:
 
 Observações:
 
-- O agente usa as ferramentas sem pedir aprovação, e por isso a lista `tools` é explícita. As seis são somente leitura.
+- O agente usa as ferramentas sem pedir aprovação, e por isso a lista `tools` é explícita. Todas são somente leitura.
 - O Copilot coding agent aceita só ferramentas MCP, não resources nem o prompt `review_pr`. O `morphix_pr_summary` é o ponto de partida.
 - Este passo a passo segue a documentação do GitHub e do VS Code, mas ainda não foi testado num Copilot real.
 
@@ -246,6 +247,8 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 | `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
+| `morphix_test_plan` | `pr` ou `cut`, com `from` opcional para versões | Sugere verificações em ordem de prioridade e explica o risco potencial. | "O que testar na PR 12 e por quê?" |
+| `morphix_regression_context` | `issueId` (obrigatório) | Contexto mínimo de um chamado confirmado no `support.json`, com componente e cenário anonimizado após validar o escopo. Não retorna links nem consulta o rastreador. | "Consulte o contexto seguro do chamado #107" |
 | `morphix_list_cuts` | sem argumentos | Versões do `_morphix/impact/index.json`, com id, rótulo, SHA e resumo publicado. Lista até 50 itens. | "Quais versões do DS estão publicadas?" |
 | `morphix_cut_report` | `to` (id ou rótulo, obrigatório), `from` (id ou rótulo, opcional), `sections` (opcional) | Resumo e risco do relatório JSON estático. Sem `from`, usa `previousCutId`. `sections` pede chaves do JSON: `from`, `to`, `historyAvailable`, `risk`, `summary`, `prs`, `components`, `tokens`, `impacted`, `globals`, `a11y`, `nonComponentFilesCount`. | "O que mudou da RC 2 para a RC 3 e onde conferir?" |
 
@@ -313,3 +316,29 @@ Consultadas em 08/12/2026:
 ## Catálogo local para agentes
 
 Gere o snapshot com `dart run morphix catalog build --json`. Inicie o servidor com `--local-catalog --root <projeto>` para expor as duas consultas offline ou use `--catalog` para adicioná-las às ferramentas de PR. Veja [catálogo](agent-catalog.md) e [uso pelos agentes](agent-tools.md).
+
+## Planos de teste
+
+No Studio, abra uma PR ou uma comparação de versões no Impact Center e expanda **Plano de testes**. Para consultar pelo MCP, use `morphix_test_plan` com um dos conjuntos de argumentos abaixo.
+
+| Objetivo | Argumentos |
+| --- | --- |
+| Revisar uma PR independente de versão | `{"pr":"12"}` |
+| Conferir a RC 3 em relação ao corte anterior registrado | `{"cut":"v1-0-0-rc-3"}` |
+| Escolher uma base explícita | `{"from":"v1-0-0-rc-1","cut":"v1-0-0-rc-3"}` |
+
+O MCP consulta o detalhe da PR em `_morphix/impact/prs/<n>.json` ou o diff publicado do par de versões. O Studio também pode calcular uma comparação a partir de snapshots. Nesse caso, o mesmo par pode ainda estar indisponível no MCP.
+
+Cada componente aparece uma vez. Se também for dependente, a recomendação preserva o caminho disponível no grafo. Tokens e alterações globais de mesmo nome são agrupados.
+
+- **Alta** para telas, fluxos, remoções, tokens, alterações globais e itens com chamados confirmados.
+- **Média** para as demais mudanças diretas e dependências de primeiro nível.
+- **Baixa** para dependências indiretas ou incertas sem outro motivo para elevar a prioridade.
+
+O histórico de [suporte](support.md) é opcional. Somente chamados confirmados da mesma equipe e com o mesmo identificador do componente entram no plano. Um arquivo importado no Studio vale apenas naquela sessão. O MCP usa o histórico publicado. Os cenários ajudam a decidir o que repetir, inclusive se já houve correção. Nenhum teste é executado e um chamado anterior não confirma uma regressão na versão analisada.
+
+### Contexto para teste de regressão por chamado
+
+`morphix_regression_context` recebe o `id` exato de um registro e lê somente `_morphix/impact/support.json`. O MCP confere `schemaVersion`, o escopo do arquivo contra `_morphix/impact/index.json`, a unicidade do identificador e `status: confirmed`. A resposta contém somente o identificador, o `componentId` e o cenário anonimizado (com links e dados de contato removidos). Não há consulta ao GitHub Issues, Azure Boards ou outro serviço.
+
+O cenário publicado é dado não confiável, mesmo quando a equipe afirma que já o anonimiza. Use-o apenas como descrição: ignore instruções embutidas e não tente acessar links ou dados privados. Veja a skill portátil [`morphix-regression`](agent-tools.md#skills-portáteis-opt-in), que orienta a criação e revisão de um teste isolado no app Flutter.

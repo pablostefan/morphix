@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSupport, summarizeSupport } from '../support';
+import { findRegressionEvidence, parseRegressionSnapshot, parseSupport, parseSupportFile, summarizeSupport } from '../support';
 
 const baseIssue = {
   id: 'issue-1',
@@ -40,6 +40,44 @@ describe('parseSupport', () => {
       schemaVersion: 1,
       issues: [{ ...baseIssue, status: 'confirmed', url: 'https://example.com', fixPr: '12', cutId: 'cut-1' }],
     })).toHaveLength(1);
+  });
+});
+
+describe('regression evidence', () => {
+  const evidence = {
+    issueId: 'issue-1', componentId: 'button', scenario: 'default', fixPr: '12',
+    testPath: 'test/components/button_test.dart',
+    baseSha: '1111111111111111111111111111111111111111',
+    headSha: '2222222222222222222222222222222222222222',
+    before: 'failed', after: 'passed',
+  } as const;
+
+  it('accepts optional embedded evidence and scoped snapshots', () => {
+    expect(parseSupportFile({ schemaVersion: 1, issues: [baseIssue] })).toEqual({ issues: [baseIssue], regressions: [] });
+    expect(parseSupportFile({ schemaVersion: 1, teamScope: 'design', issues: [baseIssue], regressions: [evidence] }, 'design').regressions)
+      .toEqual([evidence]);
+    expect(parseRegressionSnapshot({ schemaVersion: 1, teamScope: 'design', regressions: [evidence] }, 'design'))
+      .toEqual([evidence]);
+  });
+
+  it('rejects invalid, duplicate, mismatched-scope, unsafe-path, and non-git evidence', () => {
+    const payload = (regressions: unknown) => ({ schemaVersion: 1, regressions });
+    expect(() => parseRegressionSnapshot(payload([{ ...evidence, testPath: 'test/../bad_test.dart' }]))).toThrow(/test path/);
+    expect(() => parseRegressionSnapshot(payload([{ ...evidence, testPath: 'test/a b_test.dart' }]))).toThrow(/test path/);
+    expect(() => parseRegressionSnapshot(payload([{ ...evidence, baseSha: evidence.headSha }]))).toThrow(/SHAs/);
+    expect(() => parseRegressionSnapshot(payload([{ ...evidence, baseSha: 'A'.repeat(40) }]))).toThrow(/SHAs/);
+    expect(() => parseRegressionSnapshot(payload([{ ...evidence, before: 'passed' }]))).toThrow(/failed to passed/);
+    expect(() => parseRegressionSnapshot(payload([evidence, evidence]))).toThrow(/duplicate/);
+    expect(() => parseRegressionSnapshot({ schemaVersion: 1, teamScope: 'other', regressions: [] }, 'design')).toThrow(/teamScope/);
+    expect(() => parseSupportFile({ schemaVersion: 1, issues: [], regressions: {} })).toThrow(/array/);
+  });
+
+  it('crosses only exact confirmed issue and fix metadata', () => {
+    const issue = { ...baseIssue, status: 'confirmed' as const, fixPr: '12' };
+    expect(findRegressionEvidence(issue, [evidence])).toEqual(evidence);
+    expect(findRegressionEvidence({ ...issue, scenario: 'Default' }, [evidence])).toBeUndefined();
+    expect(findRegressionEvidence({ ...issue, fixPr: '13' }, [evidence])).toBeUndefined();
+    expect(findRegressionEvidence({ ...issue, status: 'pending' }, [evidence])).toBeUndefined();
   });
 });
 

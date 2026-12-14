@@ -1,0 +1,30 @@
+{
+  "pr": {
+    "changedComponents": [
+      {"id":"button","title":"Button","kind":"component","change":"modified"},
+      {"id":"legacy","title":"Legacy","kind":"component","change":"removed"},
+      {"id":"badge","title":"Badge","kind":"component","change":"added"}
+    ],
+    "impacted": [
+      {"id":"checkout","title":"Checkout","kind":"flow","depth":2,"via":["button"],"chain":["Checkout","Footer","Button"],"uncertain":false},
+      {"id":"button","title":"Button","kind":"widget","depth":1,"via":["badge"],"chain":["Button","Badge"],"uncertain":false},
+      {"id":"footer","title":"Footer","kind":"widget","depth":1,"via":["button"],"chain":["Footer","Button"],"uncertain":false},
+      {"id":"header","title":"Header","kind":"widget","depth":1,"via":["button"],"chain":[],"uncertain":true},
+      {"id":"panel","title":"Panel","kind":"widget","depth":2,"via":["badge"],"chain":[],"uncertain":false}
+    ],
+    "globals": [{"id":"g","name":"Color","reason":"theme","components":["badge"]}]
+  },
+  "support": {
+    "schemaVersion":1,
+    "issues":[
+      {"id":"1","status":"confirmed","componentId":"button","scenario":"Large text"},
+      {"id":"2","status":"excluded","componentId":"footer","scenario":"App style"},
+      {"id":"3","status":"pending","componentId":"header","scenario":"Clipped text"},
+      {"id":"4","status":"confirmed","componentId":"unrelated","scenario":"Off topic"}
+    ]
+  },
+  "expected": [
+    ["button","high"],["checkout","high"],["global:Color","high"],["legacy","high"],
+    ["badge","medium"],["footer","medium"],["header","low"],["panel","low"]
+  ]
+}

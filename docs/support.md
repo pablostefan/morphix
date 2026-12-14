@@ -101,3 +101,33 @@ steps:
 ```
 
 Restrinja a conexão de serviço e a execução à branch confiável. Ajuste o parâmetro `container` se o site estiver fora de `$web`.
+
+## Testes de regressão
+
+Em **Impacto → Suporte**, cada defeito confirmado começa como **Aguardando teste**. Uma entrega com `cutId` e sem evidência correspondente aparece como **Corrigido sem teste comprovado**. A ausência do arquivo de evidências também produz esse estado. **Regressão coberta** indica que o mesmo teste falhou na base e passou na correção indicada. A prova vale para os commits exibidos. Continue rodando o teste na suíte regular para detectar novas regressões.
+
+### Do chamado à prova
+
+1. Confirme o defeito e revise a anonimização do cenário. Peça à IA do cliente para usar a [skill de regressão](../skills/morphix-regression/SKILL.md) com o ID do chamado. O MCP `morphix_regression_context` fornece contexto somente leitura. Confira se o resultado esperado foi informado e se a asserção reproduz o problema.
+2. Na PR de correção, inclua um arquivo com um único `testWidgets` independente. Use `expect` diretamente no arquivo e dados fictícios. O teste precisa compilar nas duas versões. Revise o teste, as dependências e a correção. Vincule `fixPr` ao chamado e aguarde a atualização do `support.json`.
+3. Execute o verificador em ambiente descartável, sem segredos, apenas com commits confiáveis. Ele executa código Flutter das duas revisões. Copie [tools/regression](../tools/regression/) para o repositório. Use Git, tar, Dart e o Flutter do projeto em Linux ou macOS. No diretório do pacote Flutter, com o histórico disponível e uma cópia do site em `site`, execute por exemplo para uma correção de um commit:
+
+```sh
+dart tools/regression/verify.dart --site site --issue '#107' --pr 41 \
+  --test test/regressions/issue_107_test.dart \
+  --base "$(git rev-parse HEAD^)" --head "$(git rev-parse HEAD)"
+```
+
+Em monorepo, ajuste o caminho do script e do site. Use SHAs completos e uma base ancestral anterior a toda a correção. O script extrai duas cópias do repositório com `git archive`, leva apenas o teste do commit corrigido para a base e roda `flutter pub get` e `flutter test --no-pub --machine` em cada uma. Arquivos locais, submódulos e arquivos excluídos do arquivo Git não acompanham a cópia. Fixe SDK e dependências para tornar o resultado reproduzível.
+
+A prova exige sucesso na correção e uma falha de expectativa identificada pelo Flutter na base, com o mesmo nome de teste. Um teste ignorado, erro de compilação, exceção genérica, saída incompatível ou sucesso em ambas as versões impede o registro. O comando retorna erro e preserva o último arquivo válido. A revisão humana determina se a asserção representa a causa do chamado.
+
+### Automação no GitHub
+
+Para um pacote na raiz, copie [o workflow](../templates/github/regressions.yml) para `.github/workflows/` e ajuste a versão do Flutter. O modelo verifica arquivos adicionados ou modificados no formato `test/regressions/issue_107_test.dart` para o chamado `#107`, após merge de PR interna na branch padrão. Ele exige que o número da PR coincida com `fixPr`. O job é independente do diff visual. Em outros provedores use o mesmo comando em job confiável após a integração.
+
+O modelo lê a branch `gh-pages` e publica somente `_morphix/impact/regressions.json`. Valem os mesmos cuidados de acesso e token da sincronização. Se a lista ainda não tiver sido atualizada ou outro deploy avançar a branch, repita o job com o site atualizado. Preserve esse arquivo nos deploys e remova os registros antigos conforme a política de retenção da equipe, inclusive ao retirar um chamado do suporte.
+
+### Contrato das evidências
+
+O arquivo contém `schemaVersion: 1`, o mesmo `teamScope` do índice quando presente e uma lista `regressions` com uma prova por `issueId`. Cada entrada inclui `componentId`, `scenario`, `fixPr`, `testPath`, `baseSha`, `headSha`, `before: "failed"` e `after: "passed"`. A lista é separada da triagem para sobreviver à sincronização. O Studio exige coincidência do chamado confirmado, componente, cenário e PR. Alterar o cenário exige nova verificação. Em um JSON local, inclua a lista no próprio arquivo de suporte para simular a visualização. A origem dos dados deve ser confiável, pois o Studio não autentica o conteúdo do JSON.

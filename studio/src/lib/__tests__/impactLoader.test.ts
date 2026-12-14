@@ -6,6 +6,7 @@ import {
   DEMO_IMPACT_PRS,
   fetchImpactIndex,
   fetchSupportSnapshot,
+  fetchRegressionSnapshot,
   fetchImpactInventory,
   fetchImpactPrDetail,
   loadImpactCenterData,
@@ -141,6 +142,28 @@ describe('impactLoader', () => {
     expect(await fetchSupportSnapshot()).toEqual([]);
     globalThis.fetch = vi.fn(async () => new Response(null, { status: 403 }));
     await expect(fetchSupportSnapshot()).rejects.toThrow();
+  });
+
+  it('loads the optional regression snapshot from its sibling URL and validates team scope', async () => {
+    const row = {
+      issueId: 'issue-1', componentId: 'button', scenario: 'default', fixPr: '12',
+      testPath: 'test/components/button_test.dart',
+      baseSha: '1111111111111111111111111111111111111111',
+      headSha: '2222222222222222222222222222222222222222', before: 'failed', after: 'passed',
+    };
+    globalThis.fetch = vi.fn(async () => Response.json({ schemaVersion: 1, teamScope: 'checkout', regressions: [row] }));
+    expect(await fetchRegressionSnapshot('checkout')).toEqual([row]);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'https://studio.test/morphix/_morphix/impact/regressions.json', { cache: 'no-store' },
+    );
+    await expect(fetchRegressionSnapshot('profile')).rejects.toThrow(/teamScope/);
+  });
+
+  it('treats a missing optional regression snapshot as empty and propagates other errors', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 404 }));
+    await expect(fetchRegressionSnapshot()).resolves.toEqual([]);
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 403 }));
+    await expect(fetchRegressionSnapshot()).rejects.toThrow();
   });
 
   it('prefers a published index and skips loading the inventory', async () => {
