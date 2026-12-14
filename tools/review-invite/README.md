@@ -32,4 +32,8 @@ Com `--output`, o arquivo é criado exclusivamente com permissão `0600`; um arq
 
 Para um repositório externo, o template já faz checkout separado do Morphix. Se preferir manter um script local, copie `tools/review-invite/` do repositório Morphix confiável para o repositório, revise as alterações e ajuste o caminho do comando no workflow. Não baixe ou execute o script a partir do Head da PR.
 
+## Papéis
+
+Por padrão o convite é de **revisão** (Produto e Design): pode solicitar ajustes, responder, resolver e reabrir. Use `--role developer` (ou a entrada `role` do workflow) para gerar um link de **desenvolvimento**, que responde e marca "correção disponível", mas não aprova nem resolve. O papel vale apenas dentro do link e não comprova identidade.
+
 Rode os testes focados com `node --test tools/review-invite/create-invite.test.mjs`.

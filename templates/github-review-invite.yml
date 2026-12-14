@@ -7,6 +7,12 @@ on:
         description: Pull request number
         required: true
         type: number
+      role:
+        description: reviewer (Product and Design) or developer (marks fixes as ready)
+        required: false
+        default: reviewer
+        type: choice
+        options: [reviewer, developer]
 
 permissions:
   contents: read
@@ -43,4 +49,5 @@ jobs:
           MORPHIX_INVITE_SECRET: ${{ secrets.MORPHIX_INVITE_SECRET }}
           MORPHIX_INVITE_DELIVERY_WEBHOOK: ${{ secrets.MORPHIX_INVITE_DELIVERY_WEBHOOK }}
           PR_NUMBER: ${{ inputs.pr }}
+          INVITE_ROLE: ${{ inputs.role }}
         run: node morphix-source/tools/review-invite/create-invite.mjs --pr "$PR_NUMBER"
