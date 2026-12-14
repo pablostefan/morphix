@@ -151,6 +151,27 @@ describe('fetchGraph', () => {
   it('treats missing edges as none', () => {
     expect(normalizeGraph({ schemaVersion: 1, nodes: [] })).toMatchObject({ nodes: [], edges: [] });
   });
+
+  it('normalizes optional deprecated usage metadata without changing schema v1', () => {
+    const result = normalizeGraph({
+      schemaVersion: 1,
+      nodes: [],
+      deprecatedUsages: [
+        { from: 'a', to: 'b', symbol: 'OldApi', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 3, column: 7 },
+        { from: 'invalid' },
+      ],
+      analyzedPackages: ['ds', 4],
+      skippedPackages: ['legacy'],
+      addedDeprecatedUsageCount: 2,
+    });
+    expect(result?.deprecatedUsages).toEqual([
+      { from: 'a', to: 'b', symbol: 'OldApi', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 3, column: 7 },
+    ]);
+    expect(result?.analyzedPackages).toEqual(['ds']);
+    expect(result?.skippedPackages).toEqual(['legacy']);
+    expect(result?.addedDeprecatedUsageCount).toBe(2);
+    expect(normalizeGraph({ schemaVersion: 1, nodes: [] })?.deprecatedUsages).toBeUndefined();
+  });
 });
 
 describe('fetchImpact', () => {

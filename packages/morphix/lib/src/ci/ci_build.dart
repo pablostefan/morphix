@@ -6,6 +6,7 @@ import '../generator/morphix_hidden_catalog.dart';
 import 'ci_config.dart';
 import 'ci_errors.dart';
 import 'ci_process.dart';
+import 'ci_scopes.dart';
 
 /// Information stamped into `morphix_manifest.json` so the Studio can show
 /// which commit a preview came from.
@@ -180,6 +181,7 @@ void stampBuild(Directory webDir, BuildStamp stamp) {
   final manifest =
       jsonDecode(manifestFile.readAsStringSync()) as Map<String, Object?>;
   manifest['build'] = {
+    if (ciScope.isNotEmpty) 'teamScope': ciScope,
     'branch': stamp.branch,
     'branchSlug': stamp.branchSlug,
     'sha': stamp.sha,
@@ -227,7 +229,8 @@ List<Map<String, Object?>> readManifestComponents(String manifestPath) {
 
 /// Reads components when the manifest exists and has a `components` list.
 /// A valid empty list is distinct from an unavailable or invalid manifest.
-List<Map<String, Object?>>? readManifestComponentsIfValid(String manifestPath) {
+List<Map<String, Object?>>? readManifestComponentsIfValid(String manifestPath,
+    {String repoPrefix = ''}) {
   final file = File(manifestPath);
   if (!file.existsSync()) return null;
   try {
@@ -236,9 +239,20 @@ List<Map<String, Object?>>? readManifestComponentsIfValid(String manifestPath) {
     if (list is! List || list.any((component) => component is! Map)) {
       return null;
     }
-    return [
+    final components = [
       for (final component in list) Map<String, Object?>.from(component as Map),
     ];
+    // Catalog sources are relative to morphix.yaml. Git reports repository paths.
+    if (repoPrefix.isNotEmpty) {
+      for (final component in components) {
+        for (final key in ['sourcePaths', 'previewFiles']) {
+          if (component[key] case final List paths) {
+            component[key] = [for (final path in paths) '$repoPrefix/$path'];
+          }
+        }
+      }
+    }
+    return components;
   } on FormatException {
     return null;
   }

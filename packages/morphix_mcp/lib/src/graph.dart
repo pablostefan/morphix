@@ -47,6 +47,41 @@ class Dependent {
   final bool uncertain;
 }
 
+/// A deprecated API use recorded by graph schema v1.
+class DeprecatedUsage {
+  const DeprecatedUsage({
+    required this.from,
+    required this.to,
+    required this.symbol,
+    required this.package,
+    required this.module,
+    required this.file,
+    required this.line,
+    required this.column,
+  });
+
+  factory DeprecatedUsage.fromJson(Map<String, Object?> json) =>
+      DeprecatedUsage(
+        from: json['from']! as String,
+        to: json['to']! as String,
+        symbol: json['symbol']! as String,
+        package: json['package']! as String,
+        module: json['module']! as String,
+        file: json['file']! as String,
+        line: json['line']! as int,
+        column: json['column']! as int,
+      );
+
+  final String from;
+  final String to;
+  final String symbol;
+  final String package;
+  final String module;
+  final String file;
+  final int line;
+  final int column;
+}
+
 class DependentsResult {
   const DependentsResult({
     required this.target,
@@ -72,7 +107,16 @@ class DependentsResult {
 }
 
 class GraphIndex {
-  GraphIndex._(this.nodes, this._reverse, this.sha);
+  GraphIndex._(
+    this.nodes,
+    this._reverse,
+    this.sha,
+    this.deprecatedUsages,
+    this.analyzedPackages,
+    this.skippedPackages,
+    this.errors,
+    this.hasDeprecatedUsages,
+  );
 
   factory GraphIndex.fromJson(Map<String, Object?> json) {
     final nodes = <String, GraphNode>{};
@@ -92,12 +136,63 @@ class GraphIndex {
       if (!nodes.containsKey(from) || !nodes.containsKey(to)) continue;
       (reverse[to] ??= []).add((from, e['uncertain'] == true));
     }
-    return GraphIndex._(nodes, reverse, '${json['sha'] ?? ''}');
+    final rawUsages = json['deprecatedUsages'];
+    final hasDeprecatedUsages = json.containsKey('deprecatedUsages');
+    if (hasDeprecatedUsages && rawUsages is! List) {
+      throw const FormatException('deprecatedUsages inválido.');
+    }
+    final usages = <DeprecatedUsage>[];
+    if (rawUsages is List) {
+      for (final value in rawUsages) {
+        if (value is! Map<String, Object?> ||
+            value['from'] is! String ||
+            value['to'] is! String ||
+            value['symbol'] is! String ||
+            value['package'] is! String ||
+            value['module'] is! String ||
+            value['file'] is! String ||
+            value['line'] is! int ||
+            value['column'] is! int ||
+            (value['line'] as int) < 1 ||
+            (value['column'] as int) < 1) {
+          throw const FormatException('deprecatedUsages inválido.');
+        }
+        usages.add(DeprecatedUsage.fromJson(value));
+      }
+    }
+    List<String>? packageNames(String key) {
+      final value = json[key];
+      if (value == null) return null;
+      if (value is! List || value.any((item) => item is! String)) {
+        throw FormatException('$key inválido.');
+      }
+      return value.cast<String>();
+    }
+
+    final errors = json['errors'];
+    if (errors != null && (errors is! int || errors < 0)) {
+      throw const FormatException('errors inválido.');
+    }
+    return GraphIndex._(
+      nodes,
+      reverse,
+      '${json['sha'] ?? ''}',
+      usages,
+      packageNames('analyzedPackages'),
+      packageNames('skippedPackages'),
+      errors as int?,
+      hasDeprecatedUsages,
+    );
   }
 
   final Map<String, GraphNode> nodes;
   final Map<String, List<(String, bool)>> _reverse;
   final String sha;
+  final List<DeprecatedUsage> deprecatedUsages;
+  final List<String>? analyzedPackages;
+  final List<String>? skippedPackages;
+  final int? errors;
+  final bool hasDeprecatedUsages;
 
   /// Finds a node by id, name (`DsSpacing`; `DsSpacing.lg` uses the
   /// declaration, the graph has no member nodes), or component id.

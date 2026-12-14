@@ -15,6 +15,7 @@ import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_impact.dart';
 import 'ci_review.dart';
+import 'ci_scopes.dart';
 
 /// Shared schema version across all Impact Center JSON files.
 const impactCenterSchemaVersion = 1;
@@ -794,6 +795,7 @@ List<String> _uniqueComponentNames(List<ImpactPrChangedComponent> components) {
 class ImpactIndex {
   const ImpactIndex({
     required this.generatedAt,
+    this.teamScope = '',
     this.title = '',
     this.defaultBranch = 'main',
     this.retentionDays = 90,
@@ -811,6 +813,7 @@ class ImpactIndex {
       );
     }
     return ImpactIndex(
+      teamScope: '${json['teamScope'] ?? ''}',
       generatedAt: '${json['generatedAt'] ?? ''}',
       title: '${json['title'] ?? ''}',
       defaultBranch: '${json['defaultBranch'] ?? 'main'}',
@@ -826,6 +829,7 @@ class ImpactIndex {
     );
   }
 
+  final String teamScope;
   final String generatedAt;
   final String title;
   final String defaultBranch;
@@ -842,6 +846,7 @@ class ImpactIndex {
 
   Map<String, Object?> toJson() => {
         'schemaVersion': impactCenterSchemaVersion,
+        if (teamScope.isNotEmpty) 'teamScope': teamScope,
         'generatedAt': generatedAt,
         'title': title,
         'defaultBranch': defaultBranch,
@@ -1339,9 +1344,23 @@ abstract interface class ImpactStore {
   });
 }
 
+ImpactIndex _checkedIndex(Map<String, Object?> json, String teamScope) {
+  final index = ImpactIndex.fromJson(json);
+  if (index.teamScope != teamScope) {
+    throw MorphixCiError.of(
+      MorphixCiCode.impactCenterFailed,
+      detail: 'Impact history belongs to a different team scope. Use a separate destination.',
+    );
+  }
+  return index;
+}
+
 /// Static JSON persistence under `<siteRoot>/_morphix/impact/`.
 class StaticImpactStore implements ImpactStore {
-  StaticImpactStore(this.siteRoot);
+  StaticImpactStore(this.siteRoot, {String? teamScope})
+      : teamScope = teamScope ?? ciScope;
+
+  final String teamScope;
 
   final Directory siteRoot;
 
@@ -1364,10 +1383,15 @@ class StaticImpactStore implements ImpactStore {
     if (!indexFile.existsSync()) return null;
     try {
       final decoded = jsonDecode(indexFile.readAsStringSync());
-      if (decoded is! Map) return null;
-      return ImpactIndex.fromJson(_map(decoded));
+      if (decoded is! Map) throw const FormatException();
+      return _checkedIndex(_map(decoded), teamScope);
+    } on MorphixCiError {
+      rethrow;
     } on Object {
-      return null;
+      throw MorphixCiError.of(
+        MorphixCiCode.impactCenterFailed,
+        detail: 'Cannot verify the existing Impact Center index. Check index.json before publishing.',
+      );
     }
   }
 
@@ -1426,15 +1450,16 @@ class StaticImpactStore implements ImpactStore {
     DateTime? now,
   }) async {
     final timestamp = _isoUtc(now);
+    final existing = readIndexSync();
     _writeJson(inventoryFile, inventory.toJson());
 
-    final existing = readIndexSync();
     final prs = _prunePrList(
       existing?.prs ?? const [],
       retentionDays: retentionDays,
       now: now,
     );
     final next = ImpactIndex(
+      teamScope: teamScope,
       generatedAt: timestamp,
       title: title,
       defaultBranch: defaultBranch,
@@ -1464,9 +1489,9 @@ class StaticImpactStore implements ImpactStore {
     DateTime? now,
   }) async {
     final timestamp = _isoUtc(now);
+    final existing = readIndexSync();
     _writeJson(prFile(pr.number), pr.toJson());
 
-    final existing = readIndexSync();
     final prsByNumber = <String, ImpactPrIndexEntry>{
       for (final p in existing?.prs ?? const <ImpactPrIndexEntry>[])
         p.number: p,
@@ -1479,6 +1504,7 @@ class StaticImpactStore implements ImpactStore {
     );
 
     final next = ImpactIndex(
+      teamScope: teamScope,
       generatedAt: timestamp,
       title: title.isNotEmpty ? title : (existing?.title ?? ''),
       defaultBranch: defaultBranch.isNotEmpty
@@ -1553,6 +1579,7 @@ class StaticImpactStore implements ImpactStore {
     _writeJson(
       indexFile,
       ImpactIndex(
+        teamScope: teamScope,
         generatedAt: timestamp,
         title: existing.title,
         defaultBranch: existing.defaultBranch,
@@ -1625,6 +1652,7 @@ class StaticImpactStore implements ImpactStore {
     _writeJson(
       indexFile,
       ImpactIndex(
+        teamScope: teamScope,
         generatedAt: timestamp,
         title: existing.title,
         defaultBranch: existing.defaultBranch,
@@ -1653,6 +1681,7 @@ class StaticImpactStore implements ImpactStore {
     _writeJson(
       indexFile,
       ImpactIndex(
+        teamScope: teamScope,
         generatedAt: _isoUtc(now),
         title: existing.title,
         defaultBranch: existing.defaultBranch,
@@ -1682,6 +1711,7 @@ class StaticImpactStore implements ImpactStore {
     DateTime? now,
   }) async {
     final timestamp = _isoUtc(now);
+    final existing = readIndexSync();
     _writeJson(cutSnapshotFile(cutId), snapshotJson);
     if (diffJson != null && diffFile != null && diffFile.isNotEmpty) {
       _writeJson(cutDiffFile(diffFile), diffJson);
@@ -1694,7 +1724,6 @@ class StaticImpactStore implements ImpactStore {
       );
     }
 
-    final existing = readIndexSync();
     final cutsById = <String, Map<String, Object?>>{
       for (final c in existing?.cuts ?? const <Map<String, Object?>>[])
         if ('${c['id'] ?? ''}'.isNotEmpty) '${c['id']}': c,
@@ -1739,6 +1768,7 @@ class StaticImpactStore implements ImpactStore {
     );
 
     final next = ImpactIndex(
+      teamScope: teamScope,
       generatedAt: timestamp,
       title: title.isNotEmpty ? title : (existing?.title ?? ''),
       defaultBranch: defaultBranch.isNotEmpty
@@ -1829,7 +1859,10 @@ class ApiImpactStore implements ImpactStore {
       }
       if (body != null) {
         req.headers.contentType = ContentType.json;
-        req.write(jsonEncode(body));
+        req.write(jsonEncode({
+          ...body,
+          if (ciScope.isNotEmpty) 'teamScope': ciScope,
+        }));
       }
       final res = await req.close().timeout(const Duration(seconds: 20));
       final text = await res.transform(utf8.decoder).join();
@@ -1862,7 +1895,7 @@ class ApiImpactStore implements ImpactStore {
   Future<ImpactIndex?> readIndex() async {
     final json = await _request('GET', '/v1/impact/index');
     if (json == null) return null;
-    return ImpactIndex.fromJson(json);
+    return _checkedIndex(json, ciScope);
   }
 
   @override

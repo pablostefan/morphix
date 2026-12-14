@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -61,6 +62,7 @@ void main() {
       expect(g.enabled, isFalse);
       expect(g.maxDepth, 3);
       expect(g.globals, isEmpty);
+      expect(g.consumers, isEmpty);
       expect(g.commentMermaid, 'auto');
     });
 
@@ -69,6 +71,9 @@ void main() {
 graph:
   enabled: true
   max_depth: 5
+  consumers:
+    - apps/demo
+    - packages/mobile
   globals:
     - lib/theme.dart#AppTheme
     - lib/tokens.dart#Tokens
@@ -76,6 +81,7 @@ graph:
 ''').graph;
       expect(g.enabled, isTrue);
       expect(g.maxDepth, 5);
+      expect(g.consumers, ['apps/demo', 'packages/mobile']);
       expect(g.globals, ['lib/theme.dart#AppTheme', 'lib/tokens.dart#Tokens']);
       expect(g.commentMermaid, 'never');
     });
@@ -93,6 +99,54 @@ graph:
         () => _parse('graph:\n  comment_mermaid: sometimes\n'),
         _configInvalid('graph.comment_mermaid'),
       );
+      expect(
+        () => _parse('graph:\n  consumers:\n    - ../outside\n'),
+        _configInvalid('graph.consumers'),
+      );
+      expect(
+        () => _parse('graph:\n  consumers:\n    - C:\\outside\n'),
+        _configInvalid('graph.consumers'),
+      );
+    });
+  });
+
+  group('bindCatalogPreviews', () {
+    late Directory tmp;
+
+    setUp(() {
+      tmp = Directory.systemTemp.createTempSync('morphix_graph_bind_');
+    });
+
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    test('does not bind external package nodes as catalog components', () {
+      final site = Directory('${tmp.path}/site')..createSync();
+      final graphDir = Directory('${site.path}/$graphDirName')..createSync();
+      File('${site.path}/morphix_manifest.json').writeAsStringSync(
+        jsonEncode({
+          'components': [
+            {'id': 'button', 'previewSymbol': 'Button'},
+          ],
+        }),
+      );
+      final graph = File('${graphDir.path}/$graphFileName')
+        ..writeAsStringSync(jsonEncode({
+          'nodes': [
+            {'id': 'Button'},
+            {
+              'id': 'package:apps/demo/lib/demo.dart#Button',
+              'file': '../app/lib/demo.dart',
+            },
+          ],
+        }));
+
+      bindCatalogPreviews(graph);
+
+      final nodes =
+          (jsonDecode(graph.readAsStringSync())['nodes'] as List)
+              .cast<Map<String, Object?>>();
+      expect(nodes[0]['component'], 'button');
+      expect(nodes[1].containsKey('component'), isFalse);
     });
   });
 

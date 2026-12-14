@@ -126,6 +126,7 @@ class GraphConfig {
     this.enabled = false,
     this.maxDepth = 3,
     this.globals = const [],
+    this.consumers = const [],
     this.commentMermaid = 'auto',
   });
 
@@ -136,6 +137,10 @@ class GraphConfig {
 
   /// Extra declaration names (or ids) treated as global nodes.
   final List<String> globals;
+
+  /// Package directories relative to the Git workspace root whose app code
+  /// should be included as graph consumers.
+  final List<String> consumers;
 
   /// `auto` (GitHub and GitLab), `always` or `never`: whether the Impact
   /// block of the PR comment carries a Mermaid diagram.
@@ -717,9 +722,42 @@ GraphConfig _graphConfig(Object? block) {
     enabled: enabled,
     maxDepth: maxDepth,
     globals: _list(map['globals']),
+    consumers: _consumerPaths(map['consumers']),
     commentMermaid: mermaid,
   );
 }
+
+List<String> _consumerPaths(Object? value) {
+  final paths = _list(value);
+  return [for (final path in paths) _consumerPath(path)];
+}
+
+String _consumerPath(String value) {
+  final path = value.replaceAll('\\', '/');
+  if (path.isEmpty ||
+      path.startsWith('/') ||
+      RegExp(r'^[A-Za-z]:').hasMatch(path)) {
+    _invalidConsumerPath(value);
+  }
+  final parts = <String>[];
+  for (final part in path.split('/')) {
+    if (part.isEmpty || part == '.') continue;
+    if (part == '..') {
+      if (parts.isEmpty) _invalidConsumerPath(value);
+      parts.removeLast();
+    } else {
+      parts.add(part);
+    }
+  }
+  if (parts.isEmpty) _invalidConsumerPath(value);
+  return parts.join('/');
+}
+
+Never _invalidConsumerPath(String value) => throw MorphixCiError.of(
+      MorphixCiCode.configInvalid,
+      detail: 'graph.consumers path "$value" must be a directory relative to '
+          'the Git workspace root.',
+    );
 
 AiConfig _aiConfig(Object? block) {
   final enabled = _axisEnabled(block, 'ai');

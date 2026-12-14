@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'graph.dart';
 import 'project.dart';
@@ -31,9 +32,20 @@ class ToolOutput {
 /// The read-only tools, without the MCP wiring (testable with fake
 /// HTTP clients). Nothing here writes to GitHub.
 class MorphixService {
-  MorphixService(this.loader);
+  MorphixService(
+    this.loader, {
+    this.deprecatedGraphPath,
+    this.localGraphOnly = false,
+  });
 
   final PrLoader loader;
+
+  /// Graph file selected by the operator at server startup. It is never a
+  /// tool argument, so a model cannot choose which local file is read.
+  final String? deprecatedGraphPath;
+
+  /// This process has no repository configured and cannot query GitHub.
+  final bool localGraphOnly;
 
   MorphixProject get project => loader.project;
   PreviewStore get store => loader.store;
@@ -92,7 +104,8 @@ class MorphixService {
   }
 
   Future<ToolOutput> listCuts() => _guard(() async {
-    final entries = _cutEntries(await _loadCutIndex());
+    final index = await _loadCutIndex();
+    final entries = _cutEntries(index);
     if (entries.any((entry) => !_validCutEntry(entry))) {
       return ToolOutput.error(
         'Índice de versões contém id ou SHA inválido; nenhuma versão foi listada.',
@@ -100,6 +113,10 @@ class MorphixService {
     }
     if (entries.isEmpty) return const ToolOutput('Nenhuma versão publicada.');
     final out = StringBuffer('# Versões publicadas\n\n');
+    final teamScope = validatedTeamScope(index['teamScope']);
+    if (teamScope != null) {
+      out.writeln('Escopo de equipe: ${mdCode(teamScope)}\n');
+    }
     for (final cut in entries.take(50)) {
       out
         ..write('- **${mdInline(cut['label'] ?? cut['id'], max: 100)}**')
@@ -132,7 +149,8 @@ class MorphixService {
     String? from,
     List<String> sections = const [],
   }) => _guard(() async {
-    final entries = _cutEntries(await _loadCutIndex());
+    final index = await _loadCutIndex();
+    final entries = _cutEntries(index);
     if (entries.any((entry) => !_validCutEntry(entry))) {
       return ToolOutput.error('Índice de versões contém id ou SHA inválido.');
     }
@@ -200,6 +218,7 @@ class MorphixService {
         'Seções desconhecidas: ${unknown.map(mdCode).join(', ')}.',
       );
     }
+    final teamScope = validatedTeamScope(index['teamScope']);
     final out = StringBuffer()
       ..writeln(
         '# Corte ${mdInline(target['label'] ?? target['id'], max: 100)}',
@@ -207,7 +226,11 @@ class MorphixService {
       ..writeln()
       ..writeln(
         '- Destino: ${mdCode(target['id'])} · SHA ${mdCode(target['sha'])}',
-      )
+      );
+    if (teamScope != null) {
+      out.writeln('- Escopo de equipe: ${mdCode(teamScope)}');
+    }
+    out
       ..writeln(
         expectedFrom == null
             ? '- Base: não há base registrada; comparação e histórico não disponíveis.'
@@ -391,6 +414,144 @@ class MorphixService {
         source: source,
       ),
     );
+  });
+
+  Future<ToolOutput> deprecatedUsages({
+    String? pr,
+    String? module,
+    String? symbol,
+    int page = 1,
+    int pageSize = 50,
+  }) => _guard(() async {
+    Map<String, Object?>? json;
+    String source;
+    if (pr != null && pr.trim().isNotEmpty) {
+      if (localGraphOnly) {
+        return ToolOutput.error(
+          'Este servidor foi iniciado em modo local e não consulta PRs.',
+        );
+      }
+      final snapshot = await loader.load(pr);
+      json = await snapshot.graph();
+      source = 'Head da PR #${snapshot.pr.number} (${mdCode(snapshot.slug)})';
+      if (json == null) {
+        final why = snapshot.problems[PublishedFiles.graph];
+        return ToolOutput.error(
+          'Não foi possível ler o grafo da PR: '
+          '${mdInline(why ?? 'arquivo ausente', max: 100)}.',
+        );
+      }
+    } else {
+      final path = deprecatedGraphPath;
+      if (path == null || path.trim().isEmpty) {
+        return ToolOutput.error(
+          'Configure o caminho local do grafo com `--graph-file <caminho>` '
+          'ou `MORPHIX_GRAPH_FILE`; para consultar uma PR, informe `pr`.',
+        );
+      }
+      try {
+        final decoded = jsonDecode(await File(path).readAsString());
+        if (decoded is! Map<String, Object?>) {
+          return ToolOutput.error(
+            'O arquivo configurado não contém um objeto JSON.',
+          );
+        }
+        json = decoded;
+      } on FileSystemException {
+        return ToolOutput.error(
+          'Não foi possível ler o graph.json configurado.',
+        );
+      } on FormatException {
+        return ToolOutput.error(
+          'O graph.json configurado contém JSON inválido.',
+        );
+      }
+      source = 'arquivo local configurado pelo operador';
+    }
+    if (json['schemaVersion'] != 1) {
+      return ToolOutput.error(
+        'graph.json ausente ou incompatível (schemaVersion 1).',
+      );
+    }
+    final GraphIndex graph;
+    try {
+      graph = GraphIndex.fromJson(json);
+    } on FormatException catch (error) {
+      return ToolOutput.error('graph.json inválido: ${error.message}');
+    }
+    if (!graph.hasDeprecatedUsages) {
+      return ToolOutput(
+        'graph.json v1 lido de $source, mas não contém o campo opcional '
+        '`deprecatedUsages`; a origem é compatível, porém não publica dados '
+        'de usos depreciados.',
+      );
+    }
+    final moduleFilter = module?.trim().toLowerCase();
+    final symbolFilter = symbol?.trim().toLowerCase();
+    final matches = graph.deprecatedUsages
+        .where(
+          (usage) =>
+              (moduleFilter == null ||
+                  moduleFilter.isEmpty ||
+                  usage.module.toLowerCase().contains(moduleFilter)) &&
+              (symbolFilter == null ||
+                  symbolFilter.isEmpty ||
+                  usage.symbol.toLowerCase().contains(symbolFilter)),
+        )
+        .toList();
+    final safePage = page.clamp(1, 1000000);
+    final safePageSize = pageSize.clamp(1, 100);
+    final start = (safePage - 1) * safePageSize;
+    final entries = start >= matches.length
+        ? const <DeprecatedUsage>[]
+        : matches.skip(start).take(safePageSize);
+    final incomplete =
+        graph.analyzedPackages == null ||
+        graph.errors == null ||
+        graph.skippedPackages == null ||
+        graph.errors! > 0 ||
+        graph.skippedPackages!.isNotEmpty;
+    final out = StringBuffer()
+      ..writeln('# Usos depreciados')
+      ..writeln()
+      ..writeln('- Origem: $source')
+      ..writeln('- Compatibilidade: graph.json schema v1')
+      ..writeln('- Usos no grafo: ${graph.deprecatedUsages.length}')
+      ..writeln('- Resultados do filtro: ${matches.length}')
+      ..writeln('- Página: $safePage · tamanho: $safePageSize')
+      ..writeln(
+        '- Pacotes analisados: ${graph.analyzedPackages == null ? 'não informado' : graph.analyzedPackages!.length}',
+      )
+      ..writeln(
+        '- Pacotes ignorados: ${graph.skippedPackages == null ? 'não informado' : graph.skippedPackages!.length}',
+      )
+      ..writeln('- Erros: ${graph.errors ?? 'não informado'}')
+      ..writeln(
+        '- Análise: ${incomplete ? 'incompleta ou sem metadados suficientes' : 'completa'}',
+      );
+    if (moduleFilter != null && moduleFilter.isNotEmpty) {
+      out.writeln('- Módulo: ${mdCode(moduleFilter)}');
+    }
+    if (symbolFilter != null && symbolFilter.isNotEmpty) {
+      out.writeln('- Símbolo: ${mdCode(symbolFilter)}');
+    }
+    if (entries.isEmpty) {
+      out.writeln('\nNenhum uso nesta página.');
+    } else {
+      for (final usage in entries) {
+        out.writeln(
+          '- ${mdCode(usage.symbol)} · módulo ${mdCode(usage.module)} · '
+          '${mdCode(usage.file)}:${usage.line}:${usage.column} · '
+          'pacote ${mdCode(usage.package)} · '
+          'de ${mdCode(usage.from)} para ${mdCode(usage.to)}',
+        );
+      }
+    }
+    final pageCount = matches.isEmpty
+        ? 0
+        : (matches.length + safePageSize - 1) ~/ safePageSize;
+    out.writeln('\nTotal de páginas: $pageCount.');
+    return ToolOutput(out.toString());
   });
 
   Future<ToolOutput> images(

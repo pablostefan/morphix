@@ -55,6 +55,27 @@ base class MorphixMcpServer extends MCPServer
          instructions: serverInstructions,
        ) {
     if (catalog != null) _registerCatalogTools(this, catalog);
+    if (service.localGraphOnly) {
+      registerTool(
+        deprecatedUsagesTool,
+        (r) => _run(
+          service.deprecatedUsages(
+            pr: r.arguments?['pr'] == null ? null : _s(r, 'pr'),
+            module: r.arguments?['module'] == null ? null : _s(r, 'module'),
+            symbol: r.arguments?['symbol'] == null ? null : _s(r, 'symbol'),
+            page: switch (r.arguments?['page']) {
+              final num n => n.toInt(),
+              _ => 1,
+            },
+            pageSize: switch (r.arguments?['page_size']) {
+              final num n => n.toInt(),
+              _ => 50,
+            },
+          ),
+        ),
+      );
+      return;
+    }
     registerTool(summaryTool, (r) => _run(service.prSummary(_s(r, 'pr'))));
     registerTool(
       componentTool,
@@ -84,6 +105,24 @@ base class MorphixMcpServer extends MCPServer
           maxDepth: switch (r.arguments?['max_depth']) {
             final num n => n.toInt(),
             _ => 3,
+          },
+        ),
+      ),
+    );
+    registerTool(
+      deprecatedUsagesTool,
+      (r) => _run(
+        service.deprecatedUsages(
+          pr: r.arguments?['pr'] == null ? null : _s(r, 'pr'),
+          module: r.arguments?['module'] == null ? null : _s(r, 'module'),
+          symbol: r.arguments?['symbol'] == null ? null : _s(r, 'symbol'),
+          page: switch (r.arguments?['page']) {
+            final num n => n.toInt(),
+            _ => 1,
+          },
+          pageSize: switch (r.arguments?['page_size']) {
+            final num n => n.toInt(),
+            _ => 50,
           },
         ),
       ),
@@ -215,6 +254,36 @@ base class MorphixMcpServer extends MCPServer
         ),
       },
       required: ['symbol'],
+    ),
+  );
+
+  static final deprecatedUsagesTool = Tool(
+    name: 'morphix_deprecated_usages',
+    title: 'Usos de APIs depreciadas',
+    description:
+        'Paginated, read-only deprecated API usages from graph.json. Without '
+        '`pr`, reads only the graph file configured by the operator; with '
+        '`pr`, reads that PR preview. Filters by module and symbol.',
+    annotations: _readOnly,
+    inputSchema: Schema.object(
+      properties: {
+        'pr': _pr,
+        'module': Schema.string(
+          description: 'Filtro parcial pelo diretório do módulo.',
+        ),
+        'symbol': Schema.string(
+          description: 'Filtro parcial pelo símbolo depreciado.',
+        ),
+        'page': Schema.int(
+          description: 'Página iniciada em 1 (padrão 1).',
+          minimum: 1,
+        ),
+        'page_size': Schema.int(
+          description: 'Resultados por página, de 1 a 100 (padrão 50).',
+          minimum: 1,
+          maximum: 100,
+        ),
+      },
     ),
   );
 

@@ -80,6 +80,7 @@ export interface ManifestBuildInfo {
   sha?: string;
   shortSha?: string;
   builtAt?: string;
+  teamScope?: string;
 }
 
 export interface MorphixManifest {
@@ -355,6 +356,17 @@ export interface GraphEdge {
   uncertain?: boolean;
 }
 
+export interface DeprecatedUsage {
+  from: string;
+  to: string;
+  symbol: string;
+  package: string;
+  module: string;
+  file: string;
+  line: number;
+  column: number;
+}
+
 export interface MorphixGraph {
   schemaVersion: number;
   sha?: string;
@@ -362,6 +374,10 @@ export interface MorphixGraph {
   package?: string;
   /** Files that failed to resolve: the graph still works but may miss edges. */
   errors?: number;
+  deprecatedUsages?: DeprecatedUsage[];
+  addedDeprecatedUsageCount?: number;
+  analyzedPackages?: string[];
+  skippedPackages?: string[];
   nodes: GraphNode[];
   edges: GraphEdge[];
 }
@@ -676,6 +692,7 @@ export interface ImpactIndex {
   schemaVersion: number;
   generatedAt: string;
   title: string;
+  teamScope?: string;
   defaultBranch: string;
   retentionDays: number;
   inventory?: ImpactInventorySummary | null;

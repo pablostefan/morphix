@@ -28,11 +28,13 @@ Opções:
   --json                 relatório JSON estruturado (report)
   --repo <dono/nome>      repositório no GitHub (padrão: remote origin)
   --previews-url <url>    URL pública dos previews (padrão: morphix.yaml)
+  --graph-file <arquivo> graph.json local para usos depreciados (opcional)
   --pr <n|link>           PR do relatório (report)
   --out <arquivo>         grava o relatório no arquivo (report)
 
 Ambiente: GITHUB_TOKEN (ou GH_TOKEN) para a API do GitHub, opcional em
-repositório público; MORPHIX_REPO, MORPHIX_PREVIEWS_URL, GITHUB_API_URL.
+repositório público; MORPHIX_REPO, MORPHIX_PREVIEWS_URL, GITHUB_API_URL,
+MORPHIX_GRAPH_FILE.
 ''';
 
 /// [url] without user info, query or fragment (for logs).
@@ -62,6 +64,7 @@ ArgParser _parser() => ArgParser()
   ..addFlag('json', negatable: false)
   ..addOption('repo')
   ..addOption('previews-url')
+  ..addOption('graph-file')
   ..addOption('pr')
   ..addOption('out')
   ..addFlag('help', abbr: 'h', negatable: false);
@@ -119,6 +122,10 @@ Future<int> runCli(
     return 65;
   }
   final e = env ?? Platform.environment;
+  final graphFile = _firstNonEmpty([
+    a.option('graph-file'),
+    e['MORPHIX_GRAPH_FILE'],
+  ]);
   final MorphixProject project;
   try {
     project = MorphixProject.load(
@@ -126,6 +133,7 @@ Future<int> runCli(
       env: e,
       repoOverride: a.option('repo'),
       previewsUrlOverride: a.option('previews-url'),
+      allowMissingRepo: graphFile != null && command == 'serve',
     );
   } on MorphixMcpException catch (err) {
     stderr.writeln(err.message);
@@ -193,12 +201,18 @@ Future<int> runCli(
   // stdout carries the protocol: the only log line goes to stderr, without
   // credentials that a previews URL may embed.
   stderr.writeln(
-    'morphix_mcp: ${project.repo}, previews '
-    '${project.previewsUrl.isEmpty ? '(sem URL pública)' : redactUrl(project.previewsUrl)}',
+    project.repo.isEmpty
+        ? 'morphix_mcp: modo local de graph.json (sem GitHub)'
+        : 'morphix_mcp: ${project.repo}, previews '
+              '${project.previewsUrl.isEmpty ? '(sem URL pública)' : redactUrl(project.previewsUrl)}',
   );
   final server = MorphixMcpServer(
     stdioChannel(input: stdin, output: stdout),
-    service: MorphixService(loader),
+    service: MorphixService(
+      loader,
+      deprecatedGraphPath: graphFile,
+      localGraphOnly: project.repo.isEmpty,
+    ),
     catalog: catalog,
   );
   await server.done;

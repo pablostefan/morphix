@@ -13,6 +13,10 @@ inputs:
     description: Path to morphix.yaml, relative to the repository root.
     required: false
     default: morphix.yaml
+  scope:
+    description: Optional workspace scope for PR feedback and artifact names.
+    required: false
+    default: ''
   token:
     description: Token used to publish gh-pages and write the PR comment and check.
     required: false
@@ -87,6 +91,7 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
         MORPHIX_TOKEN: ${{ inputs.token }}
+        MORPHIX_SCOPE: ${{ inputs.scope }}
         STUDIO_REF: ${{ inputs.studio-ref }}
         CONFIG: ${{ steps.cfg.outputs.config }}
         AI_API_KEY_INPUT: ${{ inputs.ai-api-key }}
@@ -116,6 +121,6 @@ runs:
       if: always() && steps.result.outputs.has-site == 'true'
       uses: actions/upload-artifact@v4
       with:
-        name: morphix-site
+        name: ${{ inputs.scope && format('morphix-site-{0}', inputs.scope) || 'morphix-site' }}
         path: ${{ steps.cfg.outputs.root }}/.morphix/site
         retention-days: 14

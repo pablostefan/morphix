@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dart_mcp/client.dart';
 import 'package:http/http.dart' as http_pkg;
@@ -73,6 +74,7 @@ void main() {
       'morphix_explain',
       'morphix_impact_report',
       'morphix_dependents',
+      'morphix_deprecated_usages',
       'morphix_get_images',
       'morphix_list_cuts',
       'morphix_cut_report',
@@ -92,6 +94,13 @@ void main() {
     expect(text, contains('`ds_button`'));
     expect(text, contains('`ds_card`'));
     expect(http.requests.map((q) => q.method).toSet(), {'GET'});
+    expect(
+      http.requests
+          .singleWhere((request) => request.url.path.endsWith('/check-runs'))
+          .url
+          .queryParameters['check_name'],
+      reviewCheckName,
+    );
   });
 
   test('images tool returns the PNGs when asked', () async {
@@ -122,6 +131,7 @@ void main() {
       overrides: {
         'index.json': jsonEncode({
           'schemaVersion': 1,
+          'teamScope': 'design_system-2',
           'cuts': [
             {
               'id': baseId,
@@ -167,6 +177,7 @@ void main() {
     final list = await call(server, 'morphix_list_cuts', {});
     expect(textOf(list), contains('v1.0.0-rc.2'));
     expect(textOf(list), contains(targetSha));
+    expect(textOf(list), contains('Escopo de equipe: `design_system-2`'));
 
     final defaultReport = await call(server, 'morphix_cut_report', {
       'to': targetId,
@@ -174,6 +185,10 @@ void main() {
     expect(textOf(defaultReport), contains('historyAvailable: false'));
     expect(textOf(defaultReport), contains('zeros não confirmam ausência'));
     expect(textOf(defaultReport), isNot(contains('"prsCount":2')));
+    expect(
+      textOf(defaultReport),
+      contains('Escopo de equipe: `design_system-2`'),
+    );
 
     final report = await call(server, 'morphix_cut_report', {
       'to': 'v1.0.0-rc.2',
@@ -191,6 +206,58 @@ void main() {
     expect(explicitPair.isError, isNot(true));
     expect(textOf(explicitPair), contains('"componentsAdded":1'));
     expect(http.requests.map((request) => request.method).toSet(), {'GET'});
+  });
+
+  test('release candidate tools omit an invalid team scope', () async {
+    const cutId = 'v3-0-0-rc-1';
+    const sha = '3333333333333333333333333333333333333333';
+    http = FixtureHttp(
+      overrides: {
+        'index.json': jsonEncode({
+          'schemaVersion': 1,
+          'teamScope': 'Design/System',
+          'cuts': [
+            {
+              'id': cutId,
+              'label': 'v3.0.0-rc.1',
+              'sha': sha,
+              'previousCutId': null,
+              'diffFile': null,
+            },
+          ],
+        }),
+      },
+    );
+    server = await connect(http.service());
+
+    final list = await call(server, 'morphix_list_cuts', {});
+    expect(textOf(list), isNot(contains('Escopo de equipe')));
+  });
+
+  test('release candidate tools support indexes without team scope', () async {
+    const cutId = 'v4-0-0-rc-1';
+    const sha = '4444444444444444444444444444444444444444';
+    http = FixtureHttp(
+      overrides: {
+        'index.json': jsonEncode({
+          'schemaVersion': 1,
+          'cuts': [
+            {
+              'id': cutId,
+              'label': 'v4.0.0-rc.1',
+              'sha': sha,
+              'previousCutId': null,
+              'diffFile': null,
+            },
+          ],
+        }),
+      },
+    );
+    server = await connect(http.service());
+
+    final list = await call(server, 'morphix_list_cuts', {});
+    expect(textOf(list), contains('v4.0.0-rc.1'));
+    expect(textOf(list), isNot(contains('Escopo de equipe')));
   });
 
   test(
@@ -427,6 +494,122 @@ void main() {
       final r = await call(server, 'morphix_dependents', {'symbol': 'DsSpac'});
       expect(r.isError, isTrue);
       expect(textOf(r), contains('`DsSpacing`'));
+    });
+  });
+
+  group('morphix_deprecated_usages', () {
+    final graph = {
+      'schemaVersion': 1,
+      'deprecatedUsages': [
+        for (var i = 1; i <= 3; i++)
+          {
+            'from': 'callsite-$i',
+            'to': 'old-api',
+            'symbol': 'OldButton$i',
+            'package': 'design_system',
+            'module': i == 3 ? 'tokens' : 'widgets/buttons',
+            'file': 'lib/button$i.dart',
+            'line': i,
+            'column': 2,
+          },
+      ],
+      'analyzedPackages': ['design_system'],
+      'skippedPackages': ['legacy_package'],
+      'errors': 1,
+    };
+
+    test(
+      'reads only the operator configured local path and paginates',
+      () async {
+        final directory = Directory.systemTemp.createTempSync('morphix-mcp-');
+        addTearDown(() => directory.deleteSync(recursive: true));
+        final graphFile = File('${directory.path}/graph.json')
+          ..writeAsStringSync(jsonEncode(graph));
+        final configured = MorphixService(
+          http.service().loader,
+          deprecatedGraphPath: graphFile.path,
+        );
+        final localServer = await connect(configured);
+
+        final result = await call(localServer, 'morphix_deprecated_usages', {
+          'module': 'widgets',
+          'symbol': 'OldButton',
+          'page': 2,
+          'page_size': 1,
+        });
+        expect(result.isError, isNot(true));
+        expect(textOf(result), contains('Resultados do filtro: 2'));
+        expect(textOf(result), contains('Página: 2 · tamanho: 1'));
+        expect(textOf(result), contains('OldButton2'));
+        expect(textOf(result), isNot(contains('OldButton1')));
+        expect(textOf(result), contains('incompleta'));
+        expect(http.requests, isEmpty);
+      },
+    );
+
+    test(
+      'reads the PR graph preview and preserves schema v1 compatibility',
+      () async {
+        http = FixtureHttp(overrides: {'graph.json': jsonEncode(graph)});
+        server = await connect(http.service());
+        final result = await call(server, 'morphix_deprecated_usages', {
+          'pr': '12',
+          'module': 'tokens',
+        });
+        expect(result.isError, isNot(true));
+        expect(textOf(result), contains('Head da PR #12'));
+        expect(textOf(result), contains('OldButton3'));
+        expect(
+          http.requests.map((request) => '${request.url}'),
+          contains(
+            '$fixturePreviews/$fixtureSlug/morphix-graph/graph.json?v=abcdef123456',
+          ),
+        );
+
+        http = FixtureHttp();
+        server = await connect(http.service());
+        final compatible = await call(server, 'morphix_deprecated_usages', {
+          'pr': '12',
+        });
+        expect(textOf(compatible), contains('não publica dados'));
+      },
+    );
+
+    test(
+      'requires the operator configured graph path when no PR is given',
+      () async {
+        final result = await call(server, 'morphix_deprecated_usages', {});
+        expect(result.isError, isTrue);
+        expect(textOf(result), contains('--graph-file'));
+      },
+    );
+
+    test('graph-only server exposes no GitHub tools or requests', () async {
+      final directory = Directory.systemTemp.createTempSync('morphix-mcp-');
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final graphFile = File('${directory.path}/graph.json')
+        ..writeAsStringSync(jsonEncode(graph));
+      final localLoader = PrLoader(
+        project: const MorphixProject(repo: '', previewsUrl: ''),
+        github: GitHubApi(http.client, apiUrl: 'https://api.github.com'),
+        store: PreviewStore(http.client, baseUrl: ''),
+      );
+      final localServer = await connect(
+        MorphixService(
+          localLoader,
+          deprecatedGraphPath: graphFile.path,
+          localGraphOnly: true,
+        ),
+      );
+      expect((await localServer.listTools()).tools.map((tool) => tool.name), [
+        'morphix_deprecated_usages',
+      ]);
+      final result = await call(localServer, 'morphix_deprecated_usages', {
+        'pr': '12',
+      });
+      expect(result.isError, isTrue);
+      expect(textOf(result), contains('modo local'));
+      expect(http.requests, isEmpty);
     });
   });
 

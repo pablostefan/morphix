@@ -18,6 +18,104 @@ deles, disponibilize a versão histórica correspondente ou publique a prévia d
 Base. Se a reconstrução falhar, a comparação visual pode ser ignorada; consulte
 as notas e os logs da execução.
 
+## Equipes em um monorepo
+
+Quem já usa uma configuração única pode continuar com `ci run --config`. Para escolher jobs por equipe, crie `morphix.workspace.yaml` na raiz Git. Cada escopo tem um identificador único em minúsculas e um `morphix.yaml` próprio em um subdiretório.
+
+```yaml
+scopes:
+  ui:
+    config: packages/ui/morphix.yaml
+    paths: [shared/tokens, pubspec.lock]
+  checkout:
+    config: apps/checkout/morphix.yaml
+    paths: [shared/tokens]
+```
+
+A pasta que contém cada configuração já é monitorada. Em `paths`, inclua arquivos ou diretórios adicionais relativos à raiz, sem glob, barra final ou `..`. Esses caminhos só disparam jobs. O catálogo continua usando `widgets_dirs` do respectivo pacote. Um consumidor sem entrada no arquivo não ganha um job. Uma alteração em `shared/tokens` seleciona ambos. Mover um arquivo entre pacotes inclui origem e destino.
+
+Para começar sem hospedagem, use em **cada** `morphix.yaml` do exemplo, com o `pubspec.yaml` ao lado:
+
+```yaml
+widgets_dirs: [lib]
+previews:
+  target: artifact
+```
+
+Rode de um pacote que já tenha a dependência do Morphix resolvida, por exemplo `packages/ui`:
+
+```bash
+dart run morphix ci scopes --workspace ../../morphix.workspace.yaml
+dart run morphix ci scopes --workspace ../../morphix.workspace.yaml --from origin/main --to HEAD
+dart run morphix ci scopes --workspace ../../morphix.workspace.yaml --scope checkout
+```
+
+Sem `--from`, o comando lista todos os escopos. Com `--from`, compara desde o ancestral comum até `--to` (padrão `HEAD`). Use o checkout do alvo e histórico completo. O plano lê as configurações do disco e considera apenas alterações commitadas para o filtro Git. Alterar o arquivo de workspace seleciona todos. O filtro opcional `--scope` restringe a seleção. Referências inválidas, configurações ausentes e escopos desconhecidos geram erro.
+
+Exemplo de saída para uma alteração exclusiva de UI:
+
+```json
+{"include":[{"scope":"ui","config":"packages/ui/morphix.yaml","package":"packages/ui"}]}
+```
+
+O comando imprime a matriz e termina. Para executar os jobs no GitHub Actions, o exemplo abaixo usa uma PR com token somente leitura. A primeira etapa resolve a CLI a partir de um pacote fixo. O segundo job usa um checkout separado por escopo. Use versões da action e do SDK com suporte a `scopes`.
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.scopes.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - id: scopes
+        working-directory: packages/ui
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          flutter pub get
+          matrix=$(dart run morphix ci scopes --workspace ../../morphix.workspace.yaml --from "$BASE" --to "$HEAD_SHA")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+  review:
+    needs: plan
+    if: needs.plan.outputs.matrix != '{"include":[]}'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pablostefan/morphix@main
+        with:
+          config: ${{ matrix.config }}
+          scope: ${{ matrix.scope }}
+```
+
+A action nomeia o artefato `morphix-site-<escopo>`. Para outros provedores, defina `MORPHIX_SCOPE` no job e use `ci run --config` com o caminho absoluto da configuração. O escopo diferencia comentários e status quando há permissão de escrita. Mantenha o mesmo identificador ao reavaliar a PR. A aprovação por label continua sujeita à configuração de cada equipe. Não entregue segredos ou credenciais de escrita a código de PRs não confiáveis.
+
+### Identificação da equipe e histórico de releases
+
+O Studio e o MCP leem o identificador da equipe em `build.teamScope` do manifesto da prévia e em `teamScope` do índice do Impact Center. Os campos são opcionais. Projetos sem escopo mantêm o formato anterior. Para consultar uma equipe pelo MCP, aponte a configuração para a URL das prévias dela.
+
+Reserve um destino e uma URL por equipe. O plano rejeita a mesma branch de Pages, a mesma URL da API de impacto e prefixos iguais ou aninhados no mesmo provedor e bucket. Por exemplo, `ui` e `ui/cards` conflitam. Já `ui` e `ui-kit` podem coexistir. O plano não provisiona sites nem controla acesso.
+
+No armazenamento estático, a CI confere o escopo do índice antes de atualizar o histórico. Se o índice for ilegível ou pertencer a outro escopo, a atualização do Impact Center falha e preserva o histórico anterior. Ao habilitar um escopo em um projeto com histórico sem identificação, use um destino novo. Mantenha o anterior disponível para consulta. Artefatos isolados de CI não acumulam histórico entre execuções por conta própria.
+
+Com `storage: api`, o servidor precisa validar o campo `teamScope` nas gravações e devolvê-lo no índice. Mantenha endpoints separados. Antes de usar em releases, valide o armazenamento e os filtros de tags de cada equipe.
+
 ## Instalação por CI
 
 `dart run morphix init` detecta a CI pelo repositório. Para escolher, use `--ci github|azure|gitlab|none`.
@@ -270,6 +368,9 @@ graph:
   globals:               # declarações tratadas como mudança global, além do tema
     - buildDsTheme
     - DsBrand
+  consumers:             # opcional, diretórios relativos à raiz Git
+    - apps/checkout
+    - packages/profile
   comment_mermaid: auto  # auto (GitHub e GitLab) | always | never
 ```
 
@@ -288,6 +389,31 @@ O grafo e o bloco "Impact" do comentário nunca bloqueiam a PR. O gate continua 
 A primeira análise resolve o SDK do Flutter, o que leva cerca de 20 s. O grafo fica em cache em `.dart_tool/morphix/graph/cache/` (chave: fontes do pacote, locks, fontes do `morphix_graph` quando local e versão do Dart). O cache só persiste onde o `.dart_tool` sobrevive, ou seja, em execuções locais; os caches de CI não o incluem, então lá cada execução refaz a análise.
 
 **Diagrama Mermaid.** Com `comment_mermaid` em `auto` (GitHub e GitLab), `always` ou `never`, o topo do bloco "Impact" ganha um diagrama com no máximo 15 nós, contando o nó "+K more". As cores são: borda grossa = alterado; vermelho = pixel mudou; cinza = verificado, sem mudança; tracejado = não comparado; vermelho tracejado = mudança sem aresta do grafo. Arestas pontilhadas são incertas. Quando falta espaço no comentário, o diagrama é o primeiro a sair.
+
+#### Consumidores e usos depreciados
+
+Em `graph.consumers`, liste os pacotes que podem consumir o pacote principal. Cada entrada aponta para um diretório com `pubspec.yaml` e `lib/`, relativo à raiz Git. O grafo percorre apenas os diretórios selecionados. A seleção de equipes por caminhos em `morphix.workspace.yaml` continua independente. Incluir um consumidor não cria catálogo, pipeline ou obrigação de instalar o Morphix nele.
+
+Antes de gerar o grafo, resolva as dependências do workspace ou de cada pacote com `flutter pub get` ou `dart pub get`. A dependência deve apontar para o código local analisado. Com consumidores, o grafo é recalculado para evitar reutilizar resultados anteriores a mudanças externas ao pacote principal. Revise a lista antes de publicar. O artefato contém nomes de declarações, caminhos relativos, posições e relações dos módulos selecionados.
+
+Para executar localmente, entre em `packages/morphix_graph` no checkout do Morphix e ajuste o caminho do monorepo. O analisador isolado requer Dart 3.11 ou superior na série 3.x.
+
+```bash
+dart pub get
+WORKSPACE=/caminho/do/monorepo
+dart run bin/morphix_graph.dart build \
+  --workspace-root "$WORKSPACE" --root "$WORKSPACE/packages/ui" \
+  --consumer apps/checkout --consumer packages/profile \
+  --out "$WORKSPACE/graph.json"
+```
+
+No [MCP](../packages/morphix_mcp/README.md), configure `MORPHIX_GRAPH_FILE` ou `serve --graph-file` com o caminho absoluto do JSON. Consulte `morphix_deprecated_usages` sem PR, por exemplo com `{"module":"checkout","symbol":"OldButton","page":1,"page_size":20}`. Gere o arquivo novamente após editar o código. Para examinar o grafo publicado de uma PR, informe `pr` no servidor configurado para o repositório.
+
+No Studio, abra **Grafo → Usos depreciados**. Filtre por módulo ou símbolo e selecione a localização para navegar até a declaração consumidora. Selecione o símbolo para ver a declaração de origem. O Analyzer resolve referências estáticas a classes, construtores, métodos e propriedades do pacote principal marcados com `@Deprecated` ou `@deprecated`. Chamadas dinâmicas sem resolução podem escapar da análise.
+
+O JSON v1 inclui `deprecatedUsages` com arquivo relativo ao workspace, linha e coluna a partir de 1. `analyzedPackages` e `skippedPackages` listam os módulos analisados e ignorados. `errors` conta arquivos com falhas de resolução. Grafos antigos sem `deprecatedUsages` não permitem concluir que há zero usos.
+
+A PR mostra a soma dos aumentos de ocorrências por declaração consumidora, destino e símbolo (`addedDeprecatedUsageCount`). Mudar apenas o número da linha não conta. Renomear uma declaração ou depreciar uma API já utilizada pode aumentar a contagem. A comparação só aparece com Base e Head completos, do mesmo pacote e com os mesmos módulos. O número não identifica qual chamada foi adicionada entre várias iguais.
 
 #### Escopo `affected`
 

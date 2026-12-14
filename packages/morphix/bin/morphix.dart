@@ -350,6 +350,9 @@ Uso:
   dart run morphix serve [--dir <caminho>] [--device <id>]
       Gera o catalogo e abre com "flutter run -d chrome" (ou o device informado).
 
+  dart run morphix ci scopes [--workspace <arquivo>] [--scope <id>] [--from <ref> [--to <ref>]]
+      Lista os escopos do monorepo em JSON para a matriz da CI.
+
   dart run morphix ci [run|prune|context] [--config <arquivo>] [--studio-ref <tag>]
       Pipeline de preview e revisao visual. Roda em GitHub Actions, Azure
       Pipelines, GitLab CI ou qualquer CI (veja docs/ci.md).

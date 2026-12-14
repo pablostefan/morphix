@@ -6,13 +6,16 @@ import 'ci_context.dart';
 import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_review.dart';
+import 'ci_scopes.dart';
 
 /// Marker that identifies the Morphix comment on a PR, so it is updated
 /// instead of duplicated.
-const prCommentMarker = '<!-- morphix-pr-compare -->';
+final prCommentMarker = '<!-- morphix-pr-compare$scopeSuffix -->';
 
 /// Name of the status / check shown on the PR.
-const reviewStatusName = 'Morphix Visual Review';
+final reviewStatusName = ciScope.isEmpty
+    ? 'Morphix Visual Review'
+    : 'Morphix Visual Review ($ciScope)';
 
 enum GateState {
   /// No visual change, or within `max_allowed_percent`.
@@ -389,6 +392,7 @@ String buildPrComment({
   );
   final out = StringBuffer()
     ..writeln(prCommentMarker)
+    ..write(ciScope.isEmpty ? '' : '**Escopo** `$ciScope`\n\n')
     ..writeln(state.encode())
     ..writeln('## Revisão visual do Morphix')
     ..writeln()
@@ -413,7 +417,7 @@ String buildPrComment({
   } else if (!links.hasSite) {
     out
       ..writeln(
-        'As prévias foram salvas no artefato `morphix-site` desta execução. '
+        'As prévias foram salvas no artefato `morphix-site$scopeSuffix` desta execução. '
         'Baixe-o e abra `index.html` usando um servidor estático.',
       )
       ..writeln();
@@ -826,6 +830,7 @@ class _Thumb {
 String buildErrorComment(CiContext ctx, MorphixCiError error) {
   final out = StringBuffer()
     ..writeln(prCommentMarker)
+    ..write(ciScope.isEmpty ? '' : '**Escopo** `$ciScope`\n\n')
     ..writeln('## Revisão visual do Morphix')
     ..writeln()
     ..writeln('⛔ **${error.message}**')

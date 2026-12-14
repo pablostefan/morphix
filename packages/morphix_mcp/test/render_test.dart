@@ -73,6 +73,57 @@ void main() {
       expect(text, contains('2 components changed visually'));
     });
 
+    test('shows a valid team scope from the manifest', () async {
+      final manifest = fixtureJson('morphix_manifest.json');
+      sub(manifest, 'build')['teamScope'] = 'design_system-2';
+      final http = FixtureHttp(
+        overrides: {'morphix_manifest.json': jsonEncode(manifest)},
+      );
+      final scoped = await http.snapshot();
+      expect(
+        renderSummary(scoped),
+        contains('- Escopo de equipe: `design_system-2`'),
+      );
+      expect(
+        scoped.expectedCheckName,
+        'Morphix Visual Review (design_system-2)',
+      );
+      expect(
+        http.requests
+            .singleWhere((request) => request.url.path.endsWith('/check-runs'))
+            .url
+            .queryParameters['check_name'],
+        'Morphix Visual Review (design_system-2)',
+      );
+    });
+
+    test('omits an invalid team scope from the manifest', () async {
+      final manifest = fixtureJson('morphix_manifest.json');
+      sub(manifest, 'build')['teamScope'] = 'Design/System';
+      final scoped = await FixtureHttp(
+        overrides: {'morphix_manifest.json': jsonEncode(manifest)},
+      ).snapshot();
+      expect(renderSummary(scoped), isNot(contains('Escopo de equipe')));
+      expect(scoped.expectedCheckName, reviewCheckName);
+    });
+
+    test('uses the scoped check name when reporting a missing check', () async {
+      final manifest = fixtureJson('morphix_manifest.json');
+      sub(manifest, 'build')['teamScope'] = 'design';
+      final scoped = await FixtureHttp(
+        overrides: {
+          'morphix_manifest.json': jsonEncode(manifest),
+          'check_runs.json': jsonEncode({'check_runs': []}),
+        },
+      ).snapshot();
+      expect(
+        renderSummary(scoped),
+        contains(
+          'indisponível (check `Morphix Visual Review (design)` não encontrado)',
+        ),
+      );
+    });
+
     test('no notices when everything was published', () {
       expect(text, isNot(contains(noVisualNotice)));
       expect(text, isNot(contains('desatualizados')));

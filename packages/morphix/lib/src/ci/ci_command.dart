@@ -9,6 +9,7 @@ import 'ci_build.dart';
 import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_cuts.dart';
+import 'ci_deprecated_usages.dart';
 import 'ci_diff.dart';
 import 'ci_errors.dart';
 import 'ci_explain.dart';
@@ -24,13 +25,14 @@ import 'ci_process.dart';
 import 'ci_report.dart';
 import 'ci_release_notifications.dart';
 import 'ci_review.dart';
+import 'ci_scopes.dart';
 import 'ci_targets.dart';
 import 'ci_tokens.dart';
 import 'ci_triage.dart';
 import '../generator/morphix_hidden_catalog.dart' show hiddenCatalogPath;
 
 const _usage = '''
-Usage: dart run morphix ci [run|cut|prune|context|explain] [options]
+Usage: dart run morphix ci [run|cut|prune|context|explain|scopes] [options]
 
   run (default)   Does what the CI event needs:
                     push            build and publish the branch preview
@@ -38,6 +40,9 @@ Usage: dart run morphix ci [run|cut|prune|context|explain] [options]
                                     comment and set the review status
                     PR closed       remove the branch preview
                     label/comment   re-evaluate the review status
+  scopes          Prints a CI matrix for a workspace, optionally filtered by
+                  --scope <id> and --from <ref> [--to <ref>] (default HEAD).
+                  --workspace <file> defaults to morphix.workspace.yaml.
   cut             Records an RC / release cut snapshot and computes its diff
                   against the previous RC (or --from <ref>) in Impact Center.
   prune           (also what `run` does on a scheduled pipeline)
@@ -68,6 +73,9 @@ Options:
 
 /// Entry point of `morphix ci`. Returns the process exit code.
 Future<int> runCiCommand(List<String> args) async {
+  if (args.firstOrNull == 'scopes') {
+    return runScopesCommand(args.sublist(1));
+  }
   var sub = 'run';
   String? configPath;
   String? workDir;
@@ -128,6 +136,7 @@ Future<int> runCiCommand(List<String> args) async {
 
   MorphixCiConfig config;
   try {
+    readCiScope(Platform.environment);
     config = MorphixCiConfig.load(configPath ?? _findConfig());
   } on MorphixCiError catch (e) {
     stderr.writeln(e);
@@ -155,6 +164,7 @@ Future<int> runCiCommand(List<String> args) async {
   if (sub == 'context') {
     stdout.writeln(
       const JsonEncoder.withIndent('  ').convert({
+        if (ciScope.isNotEmpty) 'scope': ciScope,
         'provider': ctx.provider.name,
         'event': ctx.event.name,
         'branch': ctx.branch,
@@ -306,6 +316,18 @@ class CiRunner {
   );
   late final PrFeedback? feedback = PrFeedback.create(ctx);
 
+  late final String _configPrefix = _repoRelative(
+    runCapture('git', ['rev-parse', '--show-toplevel'],
+            workingDirectory: config.rootDir) ??
+        config.rootDir,
+    config.rootDir,
+  );
+
+  String get _gitRoot =>
+      runCapture('git', ['rev-parse', '--show-toplevel'],
+          workingDirectory: config.rootDir) ??
+      config.rootDir;
+
   String get _outDir => '${config.rootDir}/.morphix';
 
   Future<int> run() async {
@@ -369,8 +391,10 @@ class CiRunner {
   /// isolated `morphix_graph` tool, which it returns for further runs.
   Future<GraphTool> _buildGraph({
     required String packageRoot,
+    required String workspaceRoot,
     required String sha,
     required String outFile,
+    List<String>? consumers,
   }) async {
     final tool = await prepareGraphTool(
       rootDir: config.rootDir,
@@ -379,8 +403,10 @@ class CiRunner {
     await buildStructuralGraph(
       tool,
       packageRoot: packageRoot,
+      workspaceRoot: workspaceRoot,
       sha: sha,
       globals: config.graph.globals,
+      consumers: consumers ?? config.graph.consumers,
       outFile: outFile,
     );
     bindCatalogPreviews(File(outFile));
@@ -402,11 +428,15 @@ class CiRunner {
       final headGraph = '${headDir.path}/$graphDirName/$graphFileName';
       final tool = await _buildGraph(
         packageRoot: config.commandDir,
+        workspaceRoot: _gitRoot,
         sha: ctx.sha,
         outFile: headGraph,
       );
       final baseFile = '${baseDir.path}/$graphDirName/$graphFileName';
       final hasBaseGraph = hasBase && File(baseFile).existsSync();
+      if (hasBaseGraph) {
+        compareDeprecatedUsages(File(headGraph), File(baseFile));
+      }
       if (!hasBaseGraph) {
         final e = MorphixCiError.of(MorphixCiCode.graphBaseUnavailable);
         logWarn(e.toString());
@@ -698,6 +728,7 @@ class CiRunner {
       try {
         await _buildGraph(
           packageRoot: config.commandDir,
+          workspaceRoot: _gitRoot,
           sha: ctx.sha,
           outFile: '${head.path}/$graphDirName/$graphFileName',
         );
@@ -790,7 +821,7 @@ class CiRunner {
     final url = target.baseUrl;
     writeJobSummary(
       '## Morphix preview published\n\n'
-      '${url.isEmpty ? 'Saved as the `morphix-site` artifact.' : '- Studio: $url/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}'}',
+      '${url.isEmpty ? 'Saved as the `morphix-site$scopeSuffix` artifact.' : '- Studio: $url/?compare=0&head=${ctx.branchSlug}&vhead=${ctx.shortSha}'}',
     );
     return 0;
   }
@@ -872,6 +903,7 @@ class CiRunner {
         try {
           await _buildGraph(
             packageRoot: config.commandDir,
+            workspaceRoot: _gitRoot,
             sha: resolvedSha,
             outFile: '${head.path}/$graphDirName/$graphFileName',
           );
@@ -1163,9 +1195,11 @@ class CiRunner {
     }
 
     await _buildHead(headDir);
-    final headComps = readManifestComponents(
-      '${headDir.path}/morphix_manifest.json',
-    );
+    final headComps = readManifestComponentsIfValid(
+          '${headDir.path}/morphix_manifest.json',
+          repoPrefix: _configPrefix,
+        ) ??
+        const <Map<String, Object?>>[];
     final invalid = readInvalidStories('${headDir.path}/morphix_manifest.json');
     if (invalid.isNotEmpty) {
       notes.add(
@@ -1202,7 +1236,8 @@ class CiRunner {
       }
     }
     final baseManifestComponents = hasBase
-        ? readManifestComponentsIfValid('${baseDir.path}/morphix_manifest.json')
+        ? readManifestComponentsIfValid('${baseDir.path}/morphix_manifest.json',
+            repoPrefix: _configPrefix)
         : null;
     final baseComps = baseManifestComponents ?? const <Map<String, Object?>>[];
     if (ctx.baseSha.isEmpty && hasBase) {
@@ -1699,9 +1734,14 @@ class CiRunner {
         workingDirectory: config.rootDir,
         failCode: MorphixCiCode.baseBuildFailed,
       );
-      final baseConfig = catalogConfigForRoot(config, tree);
+      final baseRoot = _configPrefix.isEmpty ? tree : '$tree/$_configPrefix';
+      if (!Directory(baseRoot).existsSync()) {
+        throw MorphixCiError.of(MorphixCiCode.baseUnavailable,
+            detail: 'Missing scope directory in Base: $_configPrefix');
+      }
+      final baseConfig = catalogConfigForRoot(config, baseRoot);
       final web = await buildCatalogWeb(
-        catalogPath: prepareCatalog(config, rootDir: tree),
+        catalogPath: prepareCatalog(config, rootDir: baseRoot),
         baseHref: target.baseHref(ctx.baseSlug),
         stamp: _stamp(ctx.baseBranch, sha),
       );
@@ -1711,10 +1751,12 @@ class CiRunner {
         try {
           await _buildGraph(
             packageRoot: baseConfig.packageDir.isEmpty
-                ? tree
-                : '$tree/${baseConfig.packageDir}',
+                ? baseRoot
+                : '$baseRoot/${baseConfig.packageDir}',
+            workspaceRoot: tree,
             sha: sha,
             outFile: '${dest.path}/$graphDirName/$graphFileName',
+            consumers: baseConfig.graph.consumers,
           );
         } on Object catch (e) {
           logWarn('${MorphixCiCode.graphFailed.code}: $e');

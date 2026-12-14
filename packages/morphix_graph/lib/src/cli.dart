@@ -37,6 +37,13 @@ const exitFailure = 70;
 
 ArgParser _buildParser() => ArgParser()
   ..addOption('root', help: 'Package root (with pubspec.yaml).')
+  ..addOption('workspace-root', help: 'Root containing all packages.')
+  ..addMultiOption(
+    'consumer',
+    splitCommas: false,
+    help:
+        'Consumer package relative to --workspace-root. Repeat for more packages.',
+  )
   ..addMultiOption(
     'include',
     defaultsTo: const ['lib'],
@@ -105,6 +112,8 @@ Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
         final watch = Stopwatch()..start();
         final graph = await buildGraph(
           rootDir: root,
+          workspaceRoot: a.option('workspace-root'),
+          consumers: a.multiOption('consumer'),
           include: a.multiOption('include'),
           globals: a.multiOption('global'),
           sha: a.option('sha') ?? '',
@@ -115,6 +124,11 @@ Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
           '${graph.edges.length} edges, ${graph.errors} file(s) with errors '
           'in ${watch.elapsedMilliseconds} ms.',
         );
+        if (graph.skippedPackages.isNotEmpty) {
+          log.writeln(
+            'morphix_graph: skipped packages: ${graph.skippedPackages.join(", ")}',
+          );
+        }
         _write(graph.toJson(), a.option('out'), stdoutSink);
         return exitOk;
       case 'impact':

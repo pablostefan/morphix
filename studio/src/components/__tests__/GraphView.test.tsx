@@ -101,6 +101,38 @@ describe('GraphPanel', () => {
     expect(render({ focusSymbol: 'DsSpacing' })).toContain('aria-pressed="true"');
   });
 
+  it('groups deprecated usages by module and shows their locations and analysis coverage', () => {
+    const html = render({
+      graph: {
+        ...dsGraph(),
+        deprecatedUsages: [
+          { from: id('DsCard'), to: id('DsButton'), symbol: 'DsButton.old', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 12, column: 4 },
+          { from: id('DsBadge'), to: id('DsButton'), symbol: 'DsButton.old', package: 'ds', module: 'badges', file: 'lib/badge.dart', line: 8, column: 2 },
+          { from: id('DsCard'), to: id('DsButton'), symbol: 'DsButton.old', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 19, column: 4 },
+        ],
+        analyzedPackages: ['ds', 'tokens'],
+        skippedPackages: ['legacy'],
+        errors: 1,
+        addedDeprecatedUsageCount: 2,
+      },
+    });
+    expect(html).toContain(PT['Deprecated usages']);
+    expect(html).toContain('>cards</span><span class="graph-muted">2</span>');
+    expect(html).toContain('>badges</span><span class="graph-muted">1</span>');
+    expect(html).toContain('lib/card.dart:12:4');
+    expect(html).toContain('DsButton.old');
+    expect(html).toContain(PT['Analysis incomplete']);
+    expect(html).toContain(PT['Analysis covers {n} packages'].replace('{n}', '2'));
+    expect(html).toContain(PT['{n} skipped packages'].replace('{n}', '1'));
+    expect(html).toContain(PT['{n} analysis errors'].replace('{n}', '1'));
+    expect(html).toContain(PT['+{n} usages compared with base'].replace('{n}', '2'));
+    expect(html).toContain(PT['Package {name}'].replace('{name}', 'ds'));
+  });
+
+  it('keeps old graphs free of the deprecated usages panel', () => {
+    expect(render()).not.toContain(PT['Deprecated usages']);
+  });
+
   it('says so when every node type is switched off, not that the graph is empty', () => {
     expect(render({ graph: { schemaVersion: 1, nodes: [], edges: [] } })).toContain(PT['The graph is empty']);
   });
