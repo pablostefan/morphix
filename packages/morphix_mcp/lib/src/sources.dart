@@ -197,8 +197,7 @@ class ReviewThread {
   String status = 'open';
   String? updatedAt;
 
-  bool get a11y =>
-      request.topic == 'a11y' || _a11yText.hasMatch(request.text);
+  bool get a11y => request.topic == 'a11y' || _a11yText.hasMatch(request.text);
 
   /// Open again after a reviewer reopened it.
   bool get reopened =>
@@ -446,7 +445,9 @@ class GitHubApi {
               const {'request', 'reply', 'reopen'}.contains(decoded['kind'])) ||
           (decoded['kind'] != 'request' &&
               (decoded['target'] is! String ||
-                  !RegExp(r'^\d{1,15}$').hasMatch(decoded['target'] as String))) ||
+                  !RegExp(
+                    r'^\d{1,15}$',
+                  ).hasMatch(decoded['target'] as String))) ||
           (decoded['kind'] == 'request' && decoded['target'] != null) ||
           (decoded['role'] != null &&
               !const {'reviewer', 'developer'}.contains(decoded['role'])) ||
@@ -522,7 +523,9 @@ class GitHubApi {
         if (evidenceValue is! Map<String, Object?> ||
             decoded['kind'] != 'request' ||
             evidenceValue['sha256'] is! String ||
-            !RegExp(r'^[a-f0-9]{64}$').hasMatch(evidenceValue['sha256'] as String) ||
+            !RegExp(
+              r'^[a-f0-9]{64}$',
+            ).hasMatch(evidenceValue['sha256'] as String) ||
             evidenceValue['bytes'] is! int) {
           return null;
         }
