@@ -79,6 +79,7 @@ async function revisions(env, pr) {
       repository(owner: $owner, name: $name) {
         pullRequest(number: $pr) {
           id state headRefName baseRefName headRefOid baseRefOid
+          baseRef { target { oid } }
           headRepository { nameWithOwner }
           baseRepository { nameWithOwner }
           timelineItems(last: 1, itemTypes: [REOPENED_EVENT]) {
@@ -98,12 +99,16 @@ async function revisions(env, pr) {
   assert(pull.headRepository?.nameWithOwner === env.REPOSITORY &&
     pull.baseRepository?.nameWithOwner === env.REPOSITORY &&
     sha.test(pull.headRefOid) && sha.test(pull.baseRefOid), 409);
+  // The base preview is built from the tip of the base branch. A PR whose base advanced
+  // keeps the old `baseRefOid`, so prefer the live tip when GitHub provides it.
+  const baseOid = pull.baseRef?.target?.oid ?? pull.baseRefOid;
+  assert(sha.test(baseOid), 409);
   const baseSlug = slug(pull.baseRefName);
   const headSlug = slug(pull.headRefName);
   assert(baseSlug !== headSlug, 409);
   return {
     cycle: nodes[0]?.id ?? pull.id, cycleAt: nodes[0]?.createdAt ?? null,
-    base: baseSlug, head: headSlug, baseSha: pull.baseRefOid, headSha: pull.headRefOid,
+    base: baseSlug, head: headSlug, baseSha: baseOid, headSha: pull.headRefOid,
     baseUrl: env.PREVIEW_ROOT + baseSlug + '/', headUrl: env.PREVIEW_ROOT + headSlug + '/',
   };
 }

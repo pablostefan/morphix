@@ -51,7 +51,9 @@ PR: [#46](https://github.com/pablostefan/morphix/pull/46) (rascunho, sem merge).
 
 **`GET /api/evidence/<sha256>`**: PNG, mesmo Bearer, chave `evidence/<repo>/<pr>/<sha256>.png`. Limite de leitura separado do GET normal.
 
-**Marcador `morphix-review-v1`** (aditivo): `target`, `role`, `by` (8 hex do hash do ID do convite), `name`, `topic`, `evidence`. **Compatibilidade:** o MCP antigo ignora comentários novos (chaves desconhecidas são rejeitadas por completo no parser estrito); atualize o MCP junto com o Worker. Comentários antigos continuam válidos.
+**Marcador `morphix-review-v1`** (aditivo): `target`, `role`, `by` (8 hex do hash do ID do convite), `name`, `topic`, `evidence`. **Correção de base:** `revisions()` agora usa a ponta viva da branch base (`baseRef.target.oid`) em vez de `baseRefOid`, que fica desatualizado quando a base avança sem atualizar a PR e causava 409 em `Solicitar alterações` (achado ao montar o ambiente local). Se o GitHub não devolver `baseRef`, mantém `baseRefOid`.
+
+**Compatibilidade:** o MCP antigo ignora comentários novos (chaves desconhecidas são rejeitadas por completo no parser estrito); atualize o MCP junto com o Worker. Comentários antigos continuam válidos.
 
 **MCP** `morphix_review_threads(pr, status?, component?, a11y?, reopened?)`: retorna `counts`, `matched`, `truncated` (limite 50) e `threads` com o contexto original. `untrustedData: true`. Nenhuma operação de escrita.
 

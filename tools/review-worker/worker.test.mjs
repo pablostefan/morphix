@@ -47,7 +47,8 @@ function setup(t) {
       return Response.json({ data: { repository: { pullRequest: {
         state: pr.state, id: 'PR_42',
         headRefName: pr.head.ref, baseRefName: pr.base.ref,
-        headRefOid: pr.head.sha, baseRefOid: pr.base.sha,
+        headRefOid: pr.head.sha, baseRefOid: pr.base.staleSha ?? pr.base.sha,
+        baseRef: { target: { oid: pr.base.sha } },
         headRepository: { nameWithOwner: pr.head.repo.full_name },
         baseRepository: { nameWithOwner: pr.base.repo.full_name },
         timelineItems: { nodes: pr.reopens },
@@ -383,4 +384,13 @@ test('evidence keeps the marked capture and is served only to this pull request'
   // Unsafe paths never block the request; evidence is reported as failed.
   const bad = await reviewer.review({ ...event, capture: '../secret.png' });
   assert.equal((await bad.json()).evidence, 'failed');
+});
+
+test('a base branch that advanced past the PR still matches its published preview', async t => {
+  const { invite, pr } = setup(t);
+  pr.base.staleSha = 'c'.repeat(40);
+  const reviewer = await invite();
+  const result = await (await reviewer.review()).json();
+  assert.equal(result.baseSha, baseSha);
+  assert.equal((await reviewer.review(event)).status, 201);
 });
