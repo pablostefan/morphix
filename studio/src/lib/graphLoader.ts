@@ -9,22 +9,7 @@ import type {
   MorphixGraph,
   MorphixImpact,
 } from '../types/morphix';
-import { resolveBranchBaseUrl } from './iframeBridge';
-import { fetchJsonSafe } from './manifestLoader';
-
-function previewFileUrl(
-  branchSlug: string,
-  version: string,
-  path: string,
-  overrideUrl?: string,
-): string {
-  const baseUrl = resolveBranchBaseUrl(branchSlug, overrideUrl);
-  const url = new URL(path, new URL(baseUrl, window.location.href));
-  if (version && version !== 'latest') {
-    url.searchParams.set('v', version);
-  }
-  return url.toString();
-}
+import { fetchJsonSafe, previewFileUrl } from './manifestLoader';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

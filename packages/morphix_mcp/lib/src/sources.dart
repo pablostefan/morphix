@@ -423,8 +423,12 @@ class PreviewStore {
     String slug,
     String path, {
     String version = '',
+    int? maxBytes,
   }) async {
-    final bytes = await _bytes(url(slug, path, version: version));
+    final bytes = await _bytes(
+      url(slug, path, version: version),
+      max: maxBytes,
+    );
     if (bytes == null) return null;
     try {
       final v = jsonDecode(utf8.decode(bytes));

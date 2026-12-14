@@ -1,5 +1,21 @@
 /** English → Brazilian Portuguese. Missing keys fall back to the English text. */
 export const PT: Record<string, string> = {
+  Analytics: 'Analytics',
+  'Event validation': 'Validação de eventos',
+  'Loading event report…': 'Carregando relatório de eventos…',
+  'Event report unavailable': 'Relatório de eventos indisponível',
+  'No valid analytics report was found for this preview.': 'Não foi encontrado um relatório de analytics válido para esta prévia.',
+  '{passed} of {total} scenarios passed': '{passed} de {total} cenários sem problemas',
+  '{seen} of {expected} events observed': '{seen} de {expected} eventos registrados',
+  'Events match': 'Eventos corretos',
+  'Check events': 'Revisar eventos',
+  'Event not recorded': 'Evento não registrado',
+  'Event recorded more than once': 'Evento registrado mais de uma vez',
+  'Event outside the contract': 'Evento fora do contrato',
+  'Required property missing': 'Propriedade obrigatória ausente',
+  'Incorrect property value': 'Valor da propriedade incorreto',
+  'Property not allowed': 'Propriedade não permitida',
+  'Unknown step': 'Etapa desconhecida',
   // Navegação e topo
   Review: 'Revisar',
   Catalog: 'Catálogo',

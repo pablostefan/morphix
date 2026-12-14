@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:morphix_catalog/analytics_report.dart';
+
+import 'analytics.dart';
 import 'graph.dart';
 import 'project.dart';
 import 'render.dart';
@@ -363,6 +366,37 @@ class MorphixService {
 
   Future<ToolOutput> prSummary(String pr) =>
       _guard(() async => ToolOutput(renderSummary(await loader.load(pr))));
+
+  Future<ToolOutput> analytics(
+    String pr, {
+    String? scenario,
+    String? step,
+  }) => _guard(() async {
+    final s = await loader.load(pr);
+    const unavailable = 'Relatório de analytics indisponível';
+    if (s.pr.isFork || !store.available) {
+      return const ToolOutput('$unavailable para esta PR.');
+    }
+    if (s.gaps.contains(Gap.stale)) {
+      return const ToolOutput(
+        '$unavailable para o commit atual. A prévia está desatualizada.',
+      );
+    }
+    final report = await store.json(
+      s.slug,
+      PublishedFiles.analytics,
+      version: s.version,
+      maxBytes: maxAnalyticsBytes,
+    );
+    if (report == null || !isAnalyticsReport(report)) {
+      return const ToolOutput(
+        '$unavailable. Confira a publicação de morphix-analytics/analytics.json nesta prévia.',
+      );
+    }
+    return ToolOutput(
+      renderAnalytics(report, s.pr.number, scenario: scenario, step: step),
+    );
+  });
 
   Future<ToolOutput> reviewRequests(String pr) => _guard(() async {
     final login = reviewBotLogin.trim();

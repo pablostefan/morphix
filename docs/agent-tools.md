@@ -8,6 +8,7 @@ O Morphix fornece contexto determinístico ao agente que trabalha no seu projeto
 | --- | --- | --- |
 | Descobrir e reutilizar elementos do DS | `catalog build/search/show --json`, MCP local opt-in e skill `morphix-use-design-system` | API textual parcial; sem índice independente de tokens ou resolução completa de relações/constraints. |
 | Revisar uma PR publicada | Cinco tools M1 ou `report --pr N --json`, skill `morphix-review-pr` | Leitura de evidências; sem aprovar, comentar ou disparar CI. Sem acesso automático a artefatos privados. |
+| Investigar eventos de analytics na PR | [`morphix_analytics`](mcp.md#analytics-da-pr) | Contagens por cenário e falhas por etapa, sem valores dos eventos. |
 | Planejar testes de uma PR ou RC | [`morphix_test_plan`](mcp.md#planos-de-teste) e painel do Impact Center | Sugestões de verificação com base nos dados disponíveis. Sem execução automática. |
 | Preparar teste para regressão conhecida | [`morphix_regression_context`](mcp.md#contexto-para-teste-de-regressão-por-chamado) e skill `morphix-regression` | Contexto mínimo de chamado confirmado e orientação para teste diferencial; requer revisão humana e não roda no serviço Morphix. |
 | Registrar suporte | Skill `morphix-support` e gerador de rascunho opcional | Busca e criação dependem dos conectores do cliente e de autorização. |

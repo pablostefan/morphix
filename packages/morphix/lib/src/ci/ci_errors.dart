@@ -245,6 +245,14 @@ enum MorphixCiCode {
         'is shown and none blocks.',
     'Run Morphix with a11y enabled on the default branch so its reading is '
         'published.',
+  ),
+
+  // This optional report is validated before it is added to the preview.
+  analyticsInvalid(
+    'MX-904',
+    'The test analytics report is missing or invalid; it was not published.',
+    'Generate build/morphix/analytics.json with the Morphix analytics test '
+        'helpers and keep it within the supported schema and 1 MiB limit.',
   );
 
   const MorphixCiCode(this.code, this.title, this.fix);

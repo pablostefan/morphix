@@ -87,6 +87,20 @@ export const DEMO_HEAD_MANIFEST: MorphixManifest = {
   components: DEMO_BASE_MANIFEST.components,
 };
 
+export function previewFileUrl(
+  branchSlug: string,
+  version: string,
+  path: string,
+  overrideUrl?: string,
+): string {
+  const baseUrl = resolveBranchBaseUrl(branchSlug, overrideUrl);
+  const url = new URL(path, new URL(baseUrl, window.location.href));
+  if (version && version !== 'latest') {
+    url.searchParams.set('v', version);
+  }
+  return url.toString();
+}
+
 export async function fetchJsonSafe<T>(url: string): Promise<T | null> {
   try {
     const response = await fetch(url, { cache: 'no-store' });
