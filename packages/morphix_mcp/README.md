@@ -29,6 +29,10 @@ entre maiúsculas e minúsculas; `page` começa em 1; `page_size` aceita de 1 a
 100 e usa 50 por padrão. A resposta informa total do grafo, total após filtros,
 contagens de pacotes analisados/ignorados, erros e estado da análise.
 
+Quando a comparação da PR identifica uma chamada adicionada, o MCP mostra
+**Novo na PR** junto à ocorrência (`introduced: true`). A ausência da marca
+pode indicar uma comparação indisponível ou ambígua.
+
 O campo `deprecatedUsages` é opcional em graph.json v1. Quando não existe, o
 MCP informa que a origem é compatível, mas não publica esses dados; não trata a
 ausência como zero usos. Resultados também indicam análise incompleta quando há
