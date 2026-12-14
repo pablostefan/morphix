@@ -89594,10 +89594,12 @@ if(a!=null&&b!=null)s.a4(new A.ame(s,b))
 s.y=a
 s.z=b
 s.tS()},
-afi(a){var s=this,r=new A.v(B.d.na(a.a),B.d.na(a.b))
-if(J.d(s.x,r)||s.c==null)return
-s.x=r
-s.tS()},
+afi(a){var s,r=this,q=a.a
+if(!isFinite(q)||!isFinite(a.b))return
+s=new A.v(B.d.na(q),B.d.na(a.b))
+if(J.d(r.x,s)||r.c==null)return
+r.x=s
+r.tS()},
 S0(){$.O.ok$.push(new A.ami(this))},
 tS(){var s,r,q,p,o,n,m,l,k=this,j=k.a.d,i=k.f
 i===$&&A.a()
