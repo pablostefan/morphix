@@ -595,8 +595,9 @@ class MorphixService {
         record['before'] == 'failed' &&
         record['after'] == 'passed' &&
         path is String &&
-        RegExp(r'^test/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+_test\.dart$')
-            .hasMatch(path) &&
+        RegExp(
+          r'^test/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+_test\.dart$',
+        ).hasMatch(path) &&
         base is String &&
         head is String &&
         sha.hasMatch(base) &&
