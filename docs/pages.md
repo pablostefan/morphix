@@ -35,6 +35,39 @@ O que muda para uma página:
 
 Limite desta fatia: a captura continua com DPR 1 (a de página em DPR 2 vem depois).
 
+## Comparar telas de um fluxo
+
+Marque a página com `morphix:flow` e desative a story automática. A primeira
+story abre o fluxo em **Navegar**. As demais aparecem no seletor **Por etapa**,
+na ordem em que foram declaradas.
+
+```dart
+@MorphixPage(tags: ['morphix:flow'], auto: false)
+class CheckoutFlow extends StatefulWidget {
+  // Construtores com um estado inicial definido para cada tela.
+}
+
+@Story(CheckoutFlow, name: 'Navegar')
+Widget navigate(BuildContext context) =>
+    const CheckoutFlow(key: ValueKey('navigate'));
+
+@Story(CheckoutFlow, name: 'Carrinho')
+Widget cart(BuildContext context) =>
+    const CheckoutFlow.cart(key: ValueKey('cart'));
+
+@Story(CheckoutFlow, name: 'Entrega')
+Widget delivery(BuildContext context) =>
+    const CheckoutFlow.delivery(key: ValueKey('delivery'));
+```
+
+Use dados previsíveis e chaves distintas para que a troca de etapa recrie
+o estado da tela. O Studio abre a etapa escolhida em **Antes** e **Depois**
+e guarda a seleção no parâmetro `story` do link. Mantenha os nomes estáveis
+entre versões, pois o Studio associa as telas pelo ID gerado a partir do nome.
+Se uma etapa foi adicionada ou removida, o Studio mostra apenas a versão
+disponível. Um fluxo inteiramente novo também fica sem comparação até existir
+uma versão anterior.
+
 ## `@MorphixHarness`
 
 Uma função `Widget f(BuildContext context, Widget child)` que envolve cada story com o que o app oferece em volta da tela: providers, localização, tema, roteador falso.

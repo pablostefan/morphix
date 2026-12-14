@@ -1,3 +1,5 @@
+import { flowSteps } from './lib/flowSteps';
+import { FlowStepSelector } from './components/FlowStepSelector';
 import { useT } from './lib/i18n';
 import React, {
   Suspense,
@@ -266,7 +268,15 @@ export const App: React.FC = () => {
   }, [diffItems, urlState.componentId]);
 
   const selectedComponent = selectedEntry?.component ?? null;
+  const flow = useMemo(() => flowSteps(
+    selectedComponent,
+    urlState.view === 'compare' && selectedEntry?.inHead
+      ? studioData?.baseManifest?.components.find(c => c.id === selectedComponent?.id)
+      : undefined,
+  ), [selectedComponent, selectedEntry, studioData, urlState.view]);
+  const selectedStep = flow?.steps.find(step => step.id === urlState.storyId) ?? flow?.navigation;
   const selectedStoryId = useMemo(() => {
+    if (selectedStep) return selectedStep.id;
     if (!selectedComponent || selectedComponent.stories.length === 0) {
       return '';
     }
@@ -280,7 +290,7 @@ export const App: React.FC = () => {
       (s) => s.id === urlState.storyId,
     );
     return found ? found.id : selectedComponent.stories[0].id;
-  }, [selectedComponent, urlState.storyId]);
+  }, [selectedStep, selectedComponent, urlState.storyId]);
 
   const stageKey = `${selectedComponent?.id ?? ''}::${selectedStoryId}`;
   const discoveredKnobs = useMemo(() => {
@@ -601,7 +611,7 @@ export const App: React.FC = () => {
     ? 'base-unavailable'
     : !studioData.isStandaloneDemo && selectedEntry?.status === 'added'
       ? 'new-component'
-      : null;
+      : selectedStep?.change ?? null;
   const comparisonAvailable = !headOnlyReason;
 
   const handleSelectComponent = (componentId: string, storyId?: string) => {
@@ -837,6 +847,13 @@ export const App: React.FC = () => {
                 onChangeZoom={(zoom) => setUrlState((prev) => ({ ...prev, zoom }))}
               />
 
+              {flow && (
+                <FlowStepSelector
+                  flow={flow}
+                  storyId={selectedStoryId}
+                  onSelect={(storyId) => setUrlState(prev => ({ ...prev, storyId }))}
+                />
+              )}
               <div className="stage-with-knobs">
                 {isCompare ? (
                   <CompareStage
@@ -924,8 +941,8 @@ export const App: React.FC = () => {
               baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
               review={studioData?.review ?? null}
-              a11yHead={studioData?.a11yHead ?? null}
-              a11yBase={studioData?.a11yBase ?? null}
+              a11yHead={(headOnlyReason === 'removed-step' ? studioData?.a11yBase : studioData?.a11yHead) ?? null}
+              a11yBase={comparisonAvailable ? studioData?.a11yBase ?? null : null}
               titles={componentTitles}
               onSelectComponent={handleSelectComponent}
               onChangeTab={setInspectorTab}

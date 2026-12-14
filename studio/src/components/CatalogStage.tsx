@@ -69,8 +69,10 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
             ? { width: dims.width, height: dims.height }
             : paneSize,
           Object.values(contentSizes),
+          component?.viewport,
         );
   const effectiveZoom = urlState.zoom > 0 ? urlState.zoom : fitZoom;
+  const page = storyId === ALL_STORIES_ID ? undefined : component?.viewport;
 
   useEffect(() => {
     onEffectiveZoomChange(effectiveZoom);
@@ -170,7 +172,8 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
               stageTheme={urlState.stageTheme}
               textScale={urlState.textScale}
               background={urlState.background}
-              zoom={effectiveZoom}
+              zoom={page ? 1 : effectiveZoom}
+              pageFrame={page && { ...page, scale: effectiveZoom }}
               brand={urlState.brand}
               knobValues={knobValues}
               loadInfo={loadInfo}

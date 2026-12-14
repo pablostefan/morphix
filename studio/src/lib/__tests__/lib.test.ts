@@ -80,6 +80,12 @@ describe('computeFitZoom', () => {
     expect(computeFitZoom(pane, [{ width: 0, height: 50 }])).toBe(1);
   });
 
+  it('fits the entire page and stage padding without enlarging it', () => {
+    const page = { width: 390, height: 844 };
+    expect(computeFitZoom({ width: 614, height: 241 }, [], page)).toBeCloseTo(241 / 892);
+    expect(computeFitZoom({ width: 900, height: 960 }, [], page)).toBe(1);
+  });
+
   it('fills about half of the pane in 25% steps', () => {
     // raw = min(500/200, 400/100) = 2.5
     expect(computeFitZoom(pane, [{ width: 200, height: 100 }])).toBe(2.5);

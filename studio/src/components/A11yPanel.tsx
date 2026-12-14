@@ -10,7 +10,7 @@ import {
 
 interface A11yPanelProps {
   model: A11yPanelModel;
-  onChangeStory: (story: string) => void;
+  onChangeStory?: (story: string) => void;
   onChangeScale: (scale: number) => void;
 }
 
@@ -94,7 +94,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
       </p>
 
       <div className="a11y-controls">
-        {model.stories.length > 1 && (
+        {onChangeStory && model.stories.length > 1 && (
           <select
             className="a11y-select"
             aria-label={t('Story')}
