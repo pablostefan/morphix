@@ -8,8 +8,10 @@
 /// every key Morphix reads, without adding a YAML dependency to the SDK.
 library;
 
-Map<String, Object?> parseYamlSubset(String content,
-    {bool rejectDuplicateKeys = false}) {
+Map<String, Object?> parseYamlSubset(
+  String content, {
+  bool rejectDuplicateKeys = false,
+}) {
   final root = <String, Object?>{};
   // Stack of (indent, container) for maps; lists are attached to a key.
   final stack = <_Frame>[_Frame(-1, root)];
