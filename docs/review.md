@@ -36,6 +36,7 @@ Ao abrir uma solicitação, o painel mostra a imagem **Original** com o marcador
 
 A prévia da branch é sobrescrita a cada commit. Para manter a imagem marcada, o Worker pode guardar uma cópia em um bucket R2 opcional (binding `EVIDENCE`):
 
+- **Decisão atual (14/12/2026):** nenhum bucket é criado por padrão; a escolha de armazenamento e retenção foi adiada. Detalhes em [handoff da fase 5](plans/phase-5-handoff.md).
 - Sem o binding, tudo funciona, mas a imagem original de commits antigos fica indisponível e o painel avisa. O pedido continua com posição e versão.
 - Só imagens PNG da própria prévia (caminho validado, até 3 MB) são copiadas, com nome pelo hash do conteúdo. O bucket é privado e a imagem só é servida a convites válidos da mesma PR, enquanto a PR estiver aberta.
 - Retenção: o Worker não apaga nada. Configure uma [regra de ciclo de vida](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) para o prefixo `evidence/` (por exemplo, 90 dias). O custo é de armazenamento de PNGs pequenos, sem taxa de saída no R2.

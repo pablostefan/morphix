@@ -106,13 +106,19 @@ CI da PR: https://github.com/pablostefan/morphix/pull/46/checks (resultado regis
 - **Não testado:** Worker em Cloudflare real, R2 real, GitHub real, Studio completo com convite, teclado e leitor de tela, PRs com milhares de comentários, edição de comentário no GitHub alterando o marcador (o Worker lê o corpo atual).
 - **Rollback:** reverter a PR. Comentários novos permanecem na PR, ignorados pelo código antigo; objetos R2 podem ser apagados pelo prefixo `evidence/`.
 
+## Decisão registrada: onde ficam as imagens (14/12/2026)
+
+- **Hoje:** os PNGs do diff ficam só na prévia da branch (`previews.target`: GitHub Pages, bucket ou artifact). A prévia é sobrescrita a cada commit e removida quando a PR fecha. Os comentários guardam apenas texto, coordenadas e SHAs.
+- **Decisão do Pablo:** por enquanto **fica assim**: nenhum armazenamento novo é criado. O binding R2 `EVIDENCE` existe no código, mas é opcional e **não há bucket configurado**; sem ele a imagem original de commits antigos fica indisponível e o painel avisa.
+- **A revisitar:** opções (1) R2 próprio com regra de ciclo de vida (sugestão: 90 dias no prefixo `evidence/`), (2) reutilizar o bucket de prévias do projeto, (3) não guardar imagens. Sem prazo definido.
+
 ## 8. Pendências
 
 - **Implementado e validado (local):** ciclo e papéis no Worker, resumo, evidência com mock, emissor, lógica e build do Studio, captura visual do painel.
 - **Implementado sem validação:** `morphix_review_threads` (só `dart analyze`; testes dependem do CI), integração do painel no Studio completo (build e tipos, sem navegador com convite real), deep link `request`.
 - **Parcialmente implementado:** acessibilidade por teclado e leitor de tela (usa `<dialog>` modal, botões e rótulos, sem teste manual); filtro por página e fluxo (só pelo seletor de componente).
 - **Não implementado:** notificação a quem revisa; remoção automática de evidências; escrita pelo MCP (fora de escopo por decisão).
-- **Dependente de decisão:** retenção de R2 (sugestão: 90 dias); papel `developer` por convite separado confirmado pelo Pablo; piloto com Produto e Design.
+- **Dependente de decisão:** armazenamento e retenção das imagens originais (adiado, ver decisão registrada); papel `developer` por convite separado confirmado pelo Pablo; piloto com Produto e Design.
 
 ## 9. Orientações para o auditor
 
