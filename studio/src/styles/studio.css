@@ -590,6 +590,25 @@ button {
   overflow: hidden;
 }
 
+.preview-screen {
+  width: 100%;
+  height: 100%;
+}
+
+.preview-frame-root.page-preview {
+  display: flex;
+  overflow: auto;
+  background: var(--bg-app);
+}
+
+.page-preview .preview-screen {
+  flex: none;
+  margin: auto;
+  overflow: hidden;
+  outline: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
 .preview-iframe {
   width: 100%;
   height: 100%;
@@ -3333,4 +3352,30 @@ select:focus:not(:focus-visible) {
   flex-basis: 100%;
   color: var(--text-secondary);
   font-size: 12px;
+}
+
+.flow-selector {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.flow-selector .knob-select {
+  width: min(100%, 240px);
+  min-width: 0;
+  height: 34px;
+  background-color: var(--bg-elevated);
+  text-overflow: ellipsis;
+}
+
+.flow-selector .knob-select:focus {
+  border-color: var(--border-strong);
+}
+
+.flow-selector .knob-select:focus-visible {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: -2px;
 }

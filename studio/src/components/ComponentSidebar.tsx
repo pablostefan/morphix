@@ -1,3 +1,4 @@
+import { isFlow } from '../lib/flowSteps';
 import { useT } from '../lib/i18n';
 import React, { useMemo, useState } from 'react';
 import { Check, Search } from 'lucide-react';
@@ -205,7 +206,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                 return (
                   <div key={component.id} className="component-group">
                     <div
-                      className={`component-row ${isSelected ? (component.stories.length > 0 ? 'expanded' : 'active') : ''}`}
+                      className={`component-row ${isSelected ? (!isFlow(component) && component.stories.length > 0 ? 'expanded' : 'active') : ''}`}
                     >
                       {view === 'compare' && (
                         <button
@@ -293,7 +294,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                       </button>
                     </div>
 
-                    {isSelected && component.stories.length > 0 && (
+                    {isSelected && !isFlow(component) && component.stories.length > 0 && (
                       <div className="story-sublist">
                         {component.stories.map((story) => {
                           const activeStory =

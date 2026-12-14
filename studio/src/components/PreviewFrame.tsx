@@ -31,6 +31,7 @@ interface PreviewFrameProps {
   textScale: number;
   background: StageBackground;
   zoom: number;
+  pageFrame?: { width: number; height: number; scale: number };
   brand?: string;
   knobValues: KnobValues;
   loadInfo: FrameLoadInfo;
@@ -68,6 +69,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   textScale,
   background,
   zoom,
+  pageFrame,
   brand,
   knobValues,
   loadInfo,
@@ -284,7 +286,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
 
   if (isStandaloneDemo) {
     return (
-      <div className="preview-frame-root" data-frame-role={role}>
+      <div className={`preview-frame-root${pageFrame ? ' page-preview' : ''}`} data-frame-role={role}>
         <StandaloneDemoRenderer
           role={role}
           componentId={componentId}
@@ -301,7 +303,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   }
 
   return (
-    <div className="preview-frame-root" data-frame-role={role}>
+    <div className={`preview-frame-root${pageFrame ? ' page-preview' : ''}`} data-frame-role={role}>
       {loadInfo.status === 'loading' && (
         <div className="frame-skeleton" role="status" aria-live="polite">
           <span>{t('Loading {branch} build…', { branch: branchSlug })}</span>
@@ -321,16 +323,28 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
       )}
 
       {iframeSrc && (
-        <iframe
-          ref={iframeRef}
-          className="preview-iframe"
-          aria-label={t('Morphix {role} preview ({branch})', { role, branch: branchSlug })}
-          src={iframeSrc}
-          onLoad={() => {
-            postSyncToIframe(iframeRef.current, latestSyncRef.current);
-            postPingToIframe(iframeRef.current);
-          }}
-        />
+        <div className="preview-screen" style={pageFrame ? {
+          width: pageFrame.width * pageFrame.scale,
+          height: pageFrame.height * pageFrame.scale,
+        } : undefined}>
+          <iframe
+            ref={iframeRef}
+            className="preview-iframe"
+            style={pageFrame ? {
+              // Keep Flutter's 24px stage padding outside the visible screen.
+              width: pageFrame.width + 48,
+              height: pageFrame.height + 48,
+              transformOrigin: 'top left',
+              transform: `scale(${pageFrame.scale}) translate(-24px, -24px)`,
+            } : undefined}
+            aria-label={t('Morphix {role} preview ({branch})', { role, branch: branchSlug })}
+            src={iframeSrc}
+            onLoad={() => {
+              postSyncToIframe(iframeRef.current, latestSyncRef.current);
+              postPingToIframe(iframeRef.current);
+            }}
+          />
+        </div>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { isFlow } from '../lib/flowSteps';
 import { useI18n } from '../lib/i18n';
 import React from 'react';
 import { AudioLines, GitCompare, Network, PenTool, SlidersHorizontal } from 'lucide-react';
@@ -106,9 +107,11 @@ export const Inspector: React.FC<InspectorProps> = ({
     : [{ label: 'Variations and examples', stories: component?.stories ?? [] }];
   const hasFigma = isSafeFigmaUrl(component?.figmaUrl);
   const impactModel = component ? impactPanelModel(review, component.id, titles) : null;
-  const a11yModel = component
-    ? a11yPanelModel(a11yHead, a11yBase, component.id, a11yStory ?? storyId, a11yScale)
+  const flow = isFlow(component);
+  const reading = component
+    ? a11yPanelModel(a11yHead, a11yBase, component.id, flow ? storyId : a11yStory ?? storyId, a11yScale)
     : null;
+  const a11yModel = flow && reading?.story !== storyId ? null : reading;
   const a11yCount = component ? a11yFindingCount(a11yHead, component.id) : 0;
   const tabs: Array<{ id: InspectorTab; label: string }> = [
     { id: 'props', label: t('Props') },
@@ -185,7 +188,7 @@ export const Inspector: React.FC<InspectorProps> = ({
             <div className="inspector-scenarios">
               <div className="stage-comp-title">{component.title}</div>
               {component.description && <p>{component.description}</p>}
-              {component.stories.length > 0 && (
+              {!isFlow(component) && component.stories.length > 0 && (
                 <>
                   {storyGroups.filter((group) => group.stories.length > 0).map((group, index) => (
                     <div key={group.label}>
@@ -353,7 +356,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           <A11yPanel
             key={JSON.stringify([component?.id, a11yModel.story, a11yModel.scale, lang])}
             model={a11yModel}
-            onChangeStory={setA11yStory}
+            onChangeStory={flow ? undefined : setA11yStory}
             onChangeScale={setA11yScale}
           />
         )}
