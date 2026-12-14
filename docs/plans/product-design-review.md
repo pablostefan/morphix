@@ -61,6 +61,21 @@ O Studio já oferece comparação visual e o pipeline publica prévias; os desti
 3. **Implementação posterior:** aproveitar Studio e publicação atuais; implementar o registro e a integração de decisões na camada responsável, preservando o gate existente e as regras nativas do GitHub. Planejar retenção de histórico separadamente da vida útil da prévia.
 4. **Piloto:** acompanhar revisões reais, medir conclusão e compreensão do fluxo, testar permissão negada, nova versão após aprovação e falha de comunicação com GitHub.
 
+## Solicitações de ajuste na revisão visual (fase 5)
+
+A pessoa revisora pode clicar em um ponto ou arrastar para marcar uma região e escrever o pedido na caixa de texto. Para um pedido geral, pode abrir a mesma caixa sem marcar a prévia. As duas opções geram solicitações com o mesmo histórico e visibilidade.
+
+- Registrar a versão, o componente ou tela, o cenário, a etapa do fluxo quando disponível e o lado da comparação. Para marcações, guardar coordenadas proporcionais à imagem e preservar a evidência original. Sinalizar quando a versão mudar.
+- Atualizar o resumo na PR com o texto, o estado e um link direto para cada pedido. Expor os mesmos registros e evidências pelo MCP somente para leitura, com filtro de pendências por PR.
+- Desenvolvimento responde e indica o ajuste. A pessoa revisora confirma a resolução ou reabre o pedido. Um novo commit não resolve pedidos automaticamente.
+- Validar permissões no servidor e limitar e sanitizar o conteúdo. Comentar, resolver ou consultar pelo MCP não concede aprovação nem libera bloqueios técnicos.
+
+### Primeira entrega por convite
+
+[Configuração e limites](../review.md). A integração opcional oferece convite por PR aberta, comentário geral ou marcado, aprovação visual informativa, histórico da versão e consulta de solicitações pelo MCP. O mesmo link acompanha os commits, mas cada aprovação vale apenas para as revisões avaliadas. Fechamento e merge encerram o convite. Reabrir a PR exige outro link. O prazo em dias é opcional. O convite é uma credencial compartilhável e não comprova identidade pessoal.
+
+Ainda faltam respostas, resolução e reabertura, filtro por pendências, resumo consolidado na PR e retenção da imagem original. O piloto com pessoas de Produto e Design segue pendente.
+
 ## Critérios de aceite
 
 - Uma pessoa autorizada, sem acesso ao GitHub, consegue abrir a prévia, entender a alteração, testar os cenários e aprovar visualmente ou solicitar ajustes.

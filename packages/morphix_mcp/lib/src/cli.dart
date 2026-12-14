@@ -34,7 +34,7 @@ Opções:
 
 Ambiente: GITHUB_TOKEN (ou GH_TOKEN) para a API do GitHub, opcional em
 repositório público; MORPHIX_REPO, MORPHIX_PREVIEWS_URL, GITHUB_API_URL,
-MORPHIX_GRAPH_FILE.
+MORPHIX_GRAPH_FILE e MORPHIX_REVIEW_BOT (login confiável para pedidos).
 ''';
 
 /// [url] without user info, query or fragment (for logs).
@@ -212,6 +212,7 @@ Future<int> runCli(
       loader,
       deprecatedGraphPath: graphFile,
       localGraphOnly: project.repo.isEmpty,
+      reviewBotLogin: e['MORPHIX_REVIEW_BOT'] ?? '',
     ),
     catalog: catalog,
   );

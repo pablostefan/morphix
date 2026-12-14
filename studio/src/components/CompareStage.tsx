@@ -38,6 +38,7 @@ interface CompareStageProps {
   diffReport: VisualDiffReport | null;
   reloadKey: number;
   isStandaloneDemo: boolean;
+  restrictTopNavigation?: boolean;
   headOnlyReason?:
     | 'base-unavailable'
     | 'new-component'
@@ -107,6 +108,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   diffReport,
   reloadKey,
   isStandaloneDemo,
+  restrictTopNavigation,
   headOnlyReason = null,
   inspectorOpen = true,
   blinkShowHead,
@@ -276,6 +278,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         version={version}
         reloadKey={reloadKey}
         isStandaloneDemo={isStandaloneDemo}
+        restrictTopNavigation={restrictTopNavigation}
         componentId={component.id}
         storyId={effectiveStoryId}
         stageTheme={urlState.stageTheme}
@@ -781,6 +784,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       version={urlState.baseVersion}
                       reloadKey={reloadKey}
                       isStandaloneDemo={isStandaloneDemo}
+                      restrictTopNavigation={restrictTopNavigation}
                       componentId={component.id}
                       storyId={effectiveStoryId}
                       stageTheme={urlState.stageTheme}
@@ -832,6 +836,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       version={urlState.headVersion}
                       reloadKey={reloadKey}
                       isStandaloneDemo={isStandaloneDemo}
+                      restrictTopNavigation={restrictTopNavigation}
                       componentId={component.id}
                       storyId={effectiveStoryId}
                       stageTheme={urlState.stageTheme}

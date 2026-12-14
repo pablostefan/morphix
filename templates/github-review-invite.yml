@@ -1,0 +1,46 @@
+name: Morphix Review Invite
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morphix-review-invite-${{ github.event.inputs.pr }}
+  cancel-in-progress: false
+
+jobs:
+  create-invite:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: morphix.yaml
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          repository: pablostefan/morphix
+          ref: main
+          path: morphix-source
+          persist-credentials: false
+          sparse-checkout: tools/review-invite
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Create private invite
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MORPHIX_INVITE_SECRET: ${{ secrets.MORPHIX_INVITE_SECRET }}
+          MORPHIX_INVITE_DELIVERY_WEBHOOK: ${{ secrets.MORPHIX_INVITE_DELIVERY_WEBHOOK }}
+          PR_NUMBER: ${{ inputs.pr }}
+        run: node morphix-source/tools/review-invite/create-invite.mjs --pr "$PR_NUMBER"

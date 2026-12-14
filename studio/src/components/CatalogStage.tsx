@@ -25,6 +25,7 @@ interface CatalogStageProps {
   urlState: UrlState;
   reloadKey: number;
   isStandaloneDemo: boolean;
+  restrictTopNavigation?: boolean;
   knobValues: KnobValues;
   onKnobsDiscovered: (
     componentId: string,
@@ -45,6 +46,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   urlState,
   reloadKey,
   isStandaloneDemo,
+  restrictTopNavigation,
   knobValues,
   onKnobsDiscovered,
   onInvalidKnobs,
@@ -167,6 +169,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
               version={urlState.headVersion}
               reloadKey={reloadKey}
               isStandaloneDemo={isStandaloneDemo}
+              restrictTopNavigation={restrictTopNavigation}
               componentId={component.id}
               storyId={effectiveStoryId}
               stageTheme={urlState.stageTheme}

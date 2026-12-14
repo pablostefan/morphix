@@ -25,6 +25,7 @@ interface PreviewFrameProps {
   version: string;
   reloadKey: number;
   isStandaloneDemo: boolean;
+  restrictTopNavigation?: boolean;
   componentId: string;
   storyId: string;
   stageTheme: StageTheme;
@@ -63,6 +64,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   version,
   reloadKey,
   isStandaloneDemo,
+  restrictTopNavigation,
   componentId,
   storyId,
   stageTheme,
@@ -339,6 +341,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
             } : undefined}
             aria-label={t('Morphix {role} preview ({branch})', { role, branch: branchSlug })}
             src={iframeSrc}
+            sandbox={restrictTopNavigation ? 'allow-scripts allow-same-origin' : undefined}
             onLoad={() => {
               postSyncToIframe(iframeRef.current, latestSyncRef.current);
               postPingToIframe(iframeRef.current);

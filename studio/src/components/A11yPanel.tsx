@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Play, Square } from 'lucide-react';
+import { MessageSquarePlus, Play, Square } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import {
   A11Y_SURFACE,
@@ -8,7 +8,14 @@ import {
   type A11yPanelModel,
 } from '../lib/a11yView';
 
+export interface ReadingRequest {
+  story: string;
+  scale: number;
+  detail?: string;
+}
+
 interface A11yPanelProps {
+  onRequest?: (request: ReadingRequest) => void;
   model: A11yPanelModel;
   onChangeStory?: (story: string) => void;
   onChangeScale: (scale: number) => void;
@@ -72,20 +79,33 @@ function formatStoryOptionLabel(raw: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onChangeScale }) => {
+export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onChangeScale, onRequest }) => {
   const { t, lang } = useI18n();
   const lines = model.lines.map(({ position, text }) => {
     const prefix = `${position}. `;
     return text.startsWith(prefix) ? text.slice(prefix.length) : text;
   });
   const speech = useReading(lines, lang === 'pt' ? 'pt-BR' : 'en-US');
+  function request(detail?: string) {
+    if (speech.index !== null) speech.toggle();
+    onRequest?.({ story: model.story, scale: model.scale, detail });
+  }
+  function requestButton(label: string, detail: string) {
+    return onRequest && (
+      <button type="button" className="a11y-comment" aria-label={label} title={label}
+        aria-haspopup="dialog" onClick={() => request(detail)}>
+        <MessageSquarePlus size={14} />
+      </button>
+    );
+  }
   const [highlight, setHighlight] = useState<number | null>(null);
   const activePosition = speech.index === null ? highlight : model.lines[speech.index]?.position;
   const withProblem = new Set(model.findings.flatMap((f) => f.positions ?? []));
   const boxes = a11yMapBoxes(model.nodes, withProblem).filter(b => b.w > 0 && b.h > 0);
-  const top = Math.min(100, ...boxes.map(b => b.y));
-  const bottom = Math.max(0, ...boxes.map(b => b.y + b.h));
-  const mapHeight = Math.max(10, bottom - top) + 4;
+  function commentOnReading(position: number) {
+    return requestButton(t('Comment on reading {number}', { number: position }),
+      t('Reading {number}', { number: position }) + ' · ' + lines[position - 1]);
+  }
 
   return (
     <div className="a11y-panel">
@@ -125,6 +145,12 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
         )}
       </div>
 
+      {onRequest && (
+        <button type="button" className="action-btn a11y-request" aria-haspopup="dialog" onClick={() => request()}>
+          <MessageSquarePlus size={14} />{t('Request accessibility changes')}
+        </button>
+      )}
+
       {model.error ? (
         <div className="inspector-empty">
           {t('This story could not be rendered, so it was not read: {error}', { error: model.error })}
@@ -144,7 +170,8 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
                 <div key={`${f.kind}-${i}`} className="a11y-finding">
                   <span className="a11y-kind">{f.kind}</span>
                   {f.isNew && <span className="impact-pill tone-danger">{t('New')}</span>}
-                  <span>{f.message}</span>
+                  {requestButton(t('Comment on finding {number}', { number: i + 1 }), f.kind + ' · ' + f.message)}
+                  <span className="a11y-text">{f.message}</span>
                 </div>
               ))}
             </div>
@@ -178,6 +205,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
                   <span className="a11y-pos">{line.position}</span>
                   <span className="a11y-text">{lines[i]}</span>
                   {line.change && <span className="impact-pill tone-danger">{t('New')}</span>}
+                  {commentOnReading(line.position)}
                 </li>
               ))}
             </ol>
@@ -187,6 +215,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
                 {model.removed.map((text) => (
                   <div key={text} className="a11y-line is-removed">
                     <span className="a11y-text">{text}</span>
+                    {requestButton(t('Comment on removed reading'), t('No longer read') + ' · ' + text)}
                   </div>
                 ))}
               </div>
@@ -197,29 +226,38 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
             <details className="a11y-map-details">
               <summary>{t('Show reading positions')}</summary>
               <p className="impact-note">{t('Approximate positions in reading order. Red indicates an issue.')}</p>
-              <svg
+              <div
                 className="a11y-map"
-                viewBox={`-2 ${top - 2} 104 ${mapHeight}`}
-                preserveAspectRatio="none"
-                style={{ aspectRatio: `${104 * A11Y_SURFACE.width} / ${mapHeight * A11Y_SURFACE.height}` }}
-                role="img"
+                role="group"
+                style={{ aspectRatio: `${A11Y_SURFACE.width} / ${A11Y_SURFACE.height}` }}
                 aria-label={t('Numbered elements in the order VoiceOver reads them')}
               >
-                {boxes.map((b) => (
-                  <g key={b.position}>
-                    <rect
-                      x={b.x}
-                      y={b.y}
-                      width={b.w}
-                      height={b.h}
-                      className={`a11y-box ${b.hasProblem ? 'problem' : ''} ${activePosition === b.position ? 'hover' : ''}`}
-                    />
-                    <text x={b.x + 1} y={b.y + 4} className="a11y-box-num">
-                      {b.position}
-                    </text>
-                  </g>
+                {boxes.map((box) => (
+                  <button
+                    key={box.position}
+                    type="button"
+                    className={`a11y-box${box.hasProblem ? ' problem' : ''}`}
+                    style={{
+                      left: `clamp(12px, ${box.x + box.w / 2}%, 100% - 12px)`,
+                      top: `clamp(12px, ${box.y + box.h / 2}%, 100% - 12px)`,
+                    }}
+                    aria-label={`${box.position}. ${lines[box.position - 1]}`}
+                    aria-pressed={activePosition === box.position}
+                    onClick={() => {
+                      if (speech.index !== null) speech.toggle();
+                      setHighlight(box.position);
+                    }}
+                  >
+                    {box.position}
+                  </button>
                 ))}
-              </svg>
+              </div>
+              {activePosition && lines[activePosition - 1] && (
+                <div className="a11y-line">
+                  <span role="status" className="a11y-text">{activePosition}. {lines[activePosition - 1]}</span>
+                  {commentOnReading(activePosition)}
+                </div>
+              )}
             </details>
           )}
         </>

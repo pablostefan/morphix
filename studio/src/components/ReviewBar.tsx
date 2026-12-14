@@ -1,12 +1,16 @@
 import { useT, type TFn } from '../lib/i18n';
 import React from 'react';
-import { Check, CircleCheck } from 'lucide-react';
+import { Check, CircleCheck, MessageSquareText } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
 import { formatPercent } from '../lib/format';
 
 interface ReviewBarProps {
   entry: ComponentWithDiff | null;
   isReviewed: boolean;
+  inviteControl?: React.ReactNode;
+  requested: boolean;
+  onShowRequests: () => void;
+  pending: boolean;
   reviewedCount: number;
   totalTargetsCount: number;
   onToggleReviewed: () => void;
@@ -51,7 +55,7 @@ function describeChange(entry: ComponentWithDiff | null, t: TFn): {
 
 export const ReviewBar: React.FC<ReviewBarProps> = ({
   entry,
-  isReviewed,
+  isReviewed, inviteControl, requested, onShowRequests, pending,
   reviewedCount,
   totalTargetsCount,
   onToggleReviewed,
@@ -69,7 +73,11 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
         <span className="review-bar-text">{change.text}</span>
       </div>
       <div className="review-bar-actions">
-        <button
+        {requested ? (
+          <button type="button" className="action-btn review-request-status" aria-haspopup="dialog" onClick={onShowRequests}>
+            <MessageSquareText size={14} />{t('Changes requested')}
+          </button>
+        ) : <button
           id="mark-reviewed-btn"
           type="button"
           className={`action-btn ${isReviewed ? 'reviewed' : ''}`}
@@ -78,10 +86,11 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
           onClick={onToggleReviewed}
         >
           <Check size={13} />
-          {isReviewed ? t('Reviewed') : t('Mark reviewed')}
+          {pending ? t('Awaiting re-review') :
+            isReviewed ? t('No changes needed') : t('Mark reviewed')}
           <kbd className="kbd">R</kbd>
-        </button>
-        <button
+        </button>}
+        {inviteControl || <button
           id="approve-btn"
           type="button"
           className="action-btn primary"
@@ -94,7 +103,7 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
         >
           <CircleCheck size={13} />
           {t('Approve changes')}
-        </button>
+        </button>}
       </div>
     </footer>
   );
