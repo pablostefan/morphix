@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T06:02:51Z",
+  "generatedAt": "2026-12-14T06:05:03Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "bf10535095cb",
       "builtAt": "2026-12-14T05:54:38Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-team-scopes",
-      "branch": "codex/team-scopes",
-      "shortSha": "cfa075a3a725",
-      "builtAt": "2026-12-14T05:58:32Z",
       "componentCount": 12
     }
   ]
