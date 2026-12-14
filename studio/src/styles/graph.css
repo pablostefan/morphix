@@ -477,7 +477,7 @@
   fill: none;
   stroke: var(--border-strong);
   stroke-width: 1.2;
-  marker-end: url(#graph-arrow);
+  marker-end: url(#graph-arrow-default);
 }
 
 .graph-edge.uncertain {
@@ -491,16 +491,16 @@
 .graph-edge.highlighted {
   stroke: var(--accent-primary);
   stroke-width: 1.8;
+  marker-end: url(#graph-arrow-active);
 }
 
 .graph-edge.dimmed {
   opacity: 0.47;
 }
 
-.graph-arrow {
-  fill: var(--text-muted);
-  fill: context-stroke;
-}
+.graph-arrow-default { fill: var(--border-strong); }
+.graph-arrow-focused { fill: var(--text-muted); }
+.graph-arrow-active { fill: var(--accent-primary); }
 
 /* Nodes */
 .graph-node {
@@ -719,8 +719,16 @@
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.graph-focused .graph-edge.highlighted { stroke: var(--text-muted); }
-.graph-edge.hot, .graph-focused .graph-edge.hot { stroke: var(--accent-primary); stroke-width: 2.6; }
+.graph-focused .graph-edge.highlighted {
+  stroke: var(--text-muted);
+  marker-end: url(#graph-arrow-focused);
+}
+.graph-edge.hot,
+.graph-focused .graph-edge.hot {
+  stroke: var(--accent-primary);
+  stroke-width: 2.6;
+  marker-end: url(#graph-arrow-active);
+}
 .graph-node:hover .graph-node-box { stroke: var(--text-primary); stroke-width: 2; }
 .graph-focused .graph-node .graph-node-box { fill: var(--bg-elevated); stroke: var(--border-strong); }
 .graph-focused .graph-node.selected .graph-node-box {
