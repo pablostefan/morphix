@@ -13,8 +13,11 @@
 #   steps:
 #     - template: templates/azure-pipelines/morphix.yml@morphix
 #
-# PR builds come from the branch policy "Build validation" on main.
-# The build service needs "Contribute to pull requests" on the repository.
+# For Azure Repos, PR builds come from the branch policy "Build validation" on main
+# and the build service needs "Contribute to pull requests" (uses System.AccessToken).
+# For repositories hosted on GitHub (BUILD_REPOSITORY_PROVIDER=GitHub), create a
+# secret pipeline variable named MORPHIX_TOKEN with a GitHub PAT (PR/issues and
+# commit statuses permissions).
 #
 # Optional AI explanation (ai.mode: auto, with ai.model in morphix.yaml): create
 # a secret pipeline variable (or variable group) named MORPHIX_AI_KEY with the
@@ -86,6 +89,7 @@ steps:
       displayName: Run Morphix
       env:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+        MORPHIX_TOKEN: $(MORPHIX_TOKEN)
         MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)
 
   - ${{ if ne(parameters.azureSubscription, '') }}:
@@ -104,6 +108,7 @@ steps:
           dart run morphix "${args[@]}"
       env:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+        MORPHIX_TOKEN: $(MORPHIX_TOKEN)
         MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)
 
   - bash: |

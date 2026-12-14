@@ -195,6 +195,17 @@ class CiContext {
     );
   }
 
+  static String _envToken(Map<String, String> e, List<String> keys) {
+    for (final k in keys) {
+      final v = (e[k] ?? '').trim();
+      if (v.isEmpty) continue;
+      // Azure Pipelines leaves unexpanded $(VAR) literals when a variable is undefined.
+      if (v.startsWith(r'$(') && v.endsWith(')')) continue;
+      return v;
+    }
+    return '';
+  }
+
   static CiContext _azure(Map<String, String> e, String defaultBranch) {
     final collection = (e['SYSTEM_COLLECTIONURI'] ?? '').replaceAll(
       RegExp(r'/+$'),
@@ -207,7 +218,74 @@ class CiContext {
     final runUrl =
         '$collection/${Uri.encodeComponent(project)}'
         '/_build/results?buildId=$buildId';
-    final token = e['MORPHIX_TOKEN'] ?? e['SYSTEM_ACCESSTOKEN'] ?? '';
+
+    final repoProvider = (e['BUILD_REPOSITORY_PROVIDER'] ?? '').toLowerCase();
+    final isGitHubRepo =
+        repoProvider == 'github' || repoProvider == 'githubenterprise';
+    if (isGitHubRepo) {
+      final repoUri = Uri.tryParse(e['BUILD_REPOSITORY_URI'] ?? '');
+      final server =
+          repoUri != null &&
+              (repoUri.scheme == 'http' || repoUri.scheme == 'https') &&
+              repoUri.host.isNotEmpty
+          ? repoUri.origin
+          : 'https://github.com';
+      final customApi = (e['GITHUB_API_URL'] ?? '').trim();
+      final ghApi = customApi.isNotEmpty
+          ? customApi
+          : (server == 'https://github.com'
+                ? 'https://api.github.com'
+                : '$server/api/v3');
+      final ghToken = _envToken(e, ['MORPHIX_TOKEN', 'GITHUB_TOKEN']);
+
+      final prNum = _envToken(e, [
+        'SYSTEM_PULLREQUEST_PULLREQUESTNUMBER',
+        'SYSTEM_PULLREQUEST_PULLREQUESTID',
+      ]);
+      if ((e['BUILD_REASON'] ?? '') == 'PullRequest' && prNum.isNotEmpty) {
+        final source = _stripRefs(e['SYSTEM_PULLREQUEST_SOURCEBRANCH'] ?? '');
+        final target = _stripRefs(e['SYSTEM_PULLREQUEST_TARGETBRANCH'] ?? '');
+        return CiContext(
+          provider: CiProvider.github,
+          event: CiEvent.pullRequest,
+          branch: source,
+          // Azure builds a merge commit; the PR head is the source commit.
+          sha:
+              e['SYSTEM_PULLREQUEST_SOURCECOMMITID'] ??
+              e['BUILD_SOURCEVERSION'] ??
+              '',
+          baseBranch: target.isEmpty ? defaultBranch : target,
+          prNumber: prNum,
+          prUrl: '$server/$repoName/pull/$prNum',
+          isFork:
+              (e['SYSTEM_PULLREQUEST_ISFORK'] ?? '').toLowerCase() == 'true',
+          repoSlug: repoName,
+          runUrl: runUrl,
+          token: ghToken,
+          apiUrl: ghApi,
+          prTitle: e['BUILD_SOURCEVERSIONMESSAGE'] ?? '',
+          prAuthor: e['BUILD_REQUESTEDFOR'] ?? '',
+          refType: 'branch',
+        );
+      }
+
+      return CiContext(
+        provider: CiProvider.github,
+        event: CiEvent.push,
+        branch: _stripRefs(e['BUILD_SOURCEBRANCH'] ?? defaultBranch),
+        sha: e['BUILD_SOURCEVERSION'] ?? '',
+        repoSlug: repoName,
+        runUrl: runUrl,
+        token: ghToken,
+        apiUrl: ghApi,
+        prAuthor: e['BUILD_REQUESTEDFOR'] ?? '',
+        refType: (e['BUILD_SOURCEBRANCH'] ?? '').startsWith('refs/tags/')
+            ? 'tag'
+            : 'branch',
+      );
+    }
+
+    final token = _envToken(e, ['MORPHIX_TOKEN', 'SYSTEM_ACCESSTOKEN']);
     final api = '$collection/${Uri.encodeComponent(project)}/_apis';
 
     final prId = e['SYSTEM_PULLREQUEST_PULLREQUESTID'] ?? '';

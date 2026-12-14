@@ -7,6 +7,7 @@ import 'package:morphix/src/ci/ci_context.dart';
 import 'package:morphix/src/ci/ci_cross.dart';
 import 'package:morphix/src/ci/ci_diff.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
+import 'package:morphix/src/ci/ci_feedback.dart';
 import 'package:morphix/src/ci/ci_impact.dart';
 import 'package:morphix/src/ci/ci_report.dart';
 import 'package:morphix/src/ci/ci_review.dart';
@@ -172,6 +173,76 @@ previews:
       expect(ctx.baseBranch, 'main');
       expect(ctx.apiUrl, 'https://dev.azure.com/org/Proj/_apis');
       expect(ctx.prUrl, contains('/_git/ds/pullrequest/42'));
+    });
+
+    test('Azure Pipelines pull request for a GitHub repository', () {
+      final ctx = CiContext.detect(
+        env: {
+          'TF_BUILD': 'True',
+          'BUILD_REASON': 'PullRequest',
+          'BUILD_REPOSITORY_PROVIDER': 'GitHub',
+          'BUILD_REPOSITORY_NAME': 'org/ds',
+          'BUILD_REPOSITORY_URI': 'https://github.com/org/ds.git',
+          'BUILD_BUILDID': '901',
+          'SYSTEM_COLLECTIONURI': 'https://dev.azure.com/myorg/',
+          'SYSTEM_TEAMPROJECT': 'MyProj',
+          'SYSTEM_PULLREQUEST_PULLREQUESTNUMBER': '17',
+          'SYSTEM_PULLREQUEST_PULLREQUESTID': '999',
+          'SYSTEM_PULLREQUEST_SOURCEBRANCH': 'feat/x',
+          'SYSTEM_PULLREQUEST_TARGETBRANCH': 'main',
+          'SYSTEM_PULLREQUEST_SOURCECOMMITID': 'abc123',
+          'MORPHIX_TOKEN': 'ghp_tok',
+          'SYSTEM_ACCESSTOKEN': 'az_tok',
+        },
+      );
+      expect(ctx.provider, CiProvider.github);
+      expect(ctx.event, CiEvent.pullRequest);
+      expect(ctx.branch, 'feat/x');
+      expect(ctx.baseBranch, 'main');
+      expect(ctx.sha, 'abc123');
+      expect(ctx.prNumber, '17');
+      expect(ctx.prUrl, 'https://github.com/org/ds/pull/17');
+      expect(ctx.apiUrl, 'https://api.github.com');
+      expect(ctx.token, 'ghp_tok');
+      expect(ctx.runUrl, contains('/_build/results?buildId=901'));
+    });
+
+    test('Azure Pipelines push for GitHub Enterprise repository', () {
+      final ctx = CiContext.detect(
+        env: {
+          'TF_BUILD': 'True',
+          'BUILD_REASON': 'IndividualCI',
+          'BUILD_REPOSITORY_PROVIDER': 'GitHubEnterprise',
+          'BUILD_REPOSITORY_NAME': 'org/ds',
+          'BUILD_REPOSITORY_URI': 'https://ghe.corp.com/org/ds',
+          'BUILD_SOURCEBRANCH': 'refs/heads/main',
+          'BUILD_SOURCEVERSION': 'def456',
+          'MORPHIX_TOKEN': r'$(MORPHIX_TOKEN)',
+          'SYSTEM_ACCESSTOKEN': 'az_tok',
+        },
+      );
+      expect(ctx.provider, CiProvider.github);
+      expect(ctx.event, CiEvent.push);
+      expect(ctx.branch, 'main');
+      expect(ctx.apiUrl, 'https://ghe.corp.com/api/v3');
+      expect(ctx.token, isEmpty);
+    });
+
+    test('Azure DevOps ignores unexpanded \$(MORPHIX_TOKEN) placeholder', () {
+      final ctx = CiContext.detect(
+        env: {
+          'TF_BUILD': 'True',
+          'BUILD_REASON': 'IndividualCI',
+          'BUILD_REPOSITORY_PROVIDER': 'TfsGit',
+          'BUILD_REPOSITORY_NAME': 'ds',
+          'SYSTEM_COLLECTIONURI': 'https://dev.azure.com/org/',
+          'SYSTEM_TEAMPROJECT': 'Proj',
+          'MORPHIX_TOKEN': r'$(MORPHIX_TOKEN)',
+          'SYSTEM_ACCESSTOKEN': 'az_tok',
+        },
+      );
+      expect(ctx.provider, CiProvider.azure);
+      expect(ctx.token, 'az_tok');
     });
 
     test('GitLab merge request from a fork', () {
@@ -1146,6 +1217,59 @@ previews:
         () => review.withAxis('graph', const ReviewAxis(enabled: true)),
         throwsArgumentError,
       );
+    });
+  });
+
+  group('GitHubFeedback.setStatus', () {
+    test('falls back to Commit Status when check-runs returns 403', () async {
+      final calls = <({String method, String path, Map<String, Object?> body})>[];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((req) async {
+        final raw = await utf8.decoder.bind(req).join();
+        final body = raw.isEmpty
+            ? <String, Object?>{}
+            : (jsonDecode(raw) as Map<String, Object?>);
+        calls.add((method: req.method, path: req.uri.path, body: body));
+        if (req.uri.path.endsWith('/check-runs')) {
+          req.response
+            ..statusCode = HttpStatus.forbidden
+            ..write('{"message":"Resource not accessible by personal access token"}');
+        } else {
+          req.response
+            ..statusCode = HttpStatus.created
+            ..write('{"state":"failure"}');
+        }
+        await req.response.close();
+      });
+
+      final fb = GitHubFeedback(
+        CiContext(
+          provider: CiProvider.github,
+          event: CiEvent.pullRequest,
+          branch: 'feat/x',
+          sha: 'abc123',
+          baseBranch: 'main',
+          prNumber: '17',
+          repoSlug: 'org/ds',
+          token: 'ghp_tok',
+          apiUrl: 'http://127.0.0.1:${server.port}',
+        ),
+      );
+      await fb.setStatus(
+        const GateVerdict(GateState.blocked, 'Visual changes blocked', 'diff'),
+        targetUrl: 'https://previews.example.com',
+      );
+
+      expect(calls, hasLength(2));
+      expect(calls[0].method, 'POST');
+      expect(calls[0].path, '/repos/org/ds/check-runs');
+      expect(calls[1].method, 'POST');
+      expect(calls[1].path, '/repos/org/ds/statuses/abc123');
+      expect(calls[1].body['state'], 'failure');
+      expect(calls[1].body['context'], reviewStatusName);
+      expect(calls[1].body['target_url'], 'https://previews.example.com');
+      expect(calls[1].body['description'], 'Visual changes blocked');
     });
   });
 }
