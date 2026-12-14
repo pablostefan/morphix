@@ -8,7 +8,7 @@ void main() {
   final fixture =
       jsonDecode(
             File(
-              '../../test/fixtures/impact-test-plan.json',
+              '../../studio/test/fixtures/impact-test-plan.json',
             ).readAsStringSync(),
           )
           as Map<String, Object?>;
