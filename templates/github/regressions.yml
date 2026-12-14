@@ -7,6 +7,11 @@ on:
 permissions:
   contents: write
 
+# One verification at a time: each run rewrites the shared regressions.json.
+concurrency:
+  group: morphix-regressions
+  cancel-in-progress: false
+
 jobs:
   verify:
     if: >-
@@ -27,22 +32,40 @@ jobs:
           path: site
           sparse-checkout: _morphix/impact
           persist-credentials: false
+      # If a dependency is private, configure its read-only access here, before
+      # `pub get`, the same way your Morphix workflow does.
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: stable # pin the same version as your CI, e.g. flutter-version: '3.50.2'
       - name: Check reviewed regression tests
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           PR: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
+          # Base = the branch state right before this merge (squash or merge
+          # commit). A rebase merge of several commits is rejected as
+          # `passed-on-base` instead of being recorded.
+          HEAD_SHA="$(git rev-parse "$MERGE_SHA^{commit}")"
+          BASE="$(git rev-parse "$MERGE_SHA^1")"
           git diff --name-only -z --diff-filter=AM "$BASE" "$HEAD_SHA" -- test/regressions/ > "$RUNNER_TEMP/tests"
+          found=0
           while IFS= read -r -d '' path; do
-            [[ "$path" =~ ^test/regressions/issue_([1-9][0-9]*)_test\.dart$ ]] || continue
-            dart tools/regression/verify.dart --site site --issue "#${BASH_REMATCH[1]}" \
+            # issue_107_test.dart -> #107; issue_DEMO-103_test.dart -> DEMO-103
+            if [[ "$path" =~ ^test/regressions/issue_([1-9][0-9]*)_test\.dart$ ]]; then
+              id="#${BASH_REMATCH[1]}"
+            elif [[ "$path" =~ ^test/regressions/issue_([A-Z][A-Z0-9]*-[0-9]+)_test\.dart$ ]]; then
+              id="${BASH_REMATCH[1]}"
+            else
+              continue
+            fi
+            found=1
+            dart tools/regression/verify.dart --site site --issue "$id" \
               --test "$path" --base "$BASE" --head "$HEAD_SHA" --pr "$PR"
           done < "$RUNNER_TEMP/tests"
+          if [ "$found" = 0 ]; then
+            echo '### Morphix regression: no matching test file in this PR' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Publish only verified evidence
         working-directory: site
         env:
@@ -55,4 +78,15 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Update verified regressions'
-          git push "https://x-access-token:${PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages
+          # The Morphix deploy also writes gh-pages: rebase onto it and retry.
+          # Only regressions.json is ours, so the rebase cannot conflict.
+          for attempt in 1 2 3 4; do
+            if git push "https://x-access-token:${PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:gh-pages; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+            git fetch --depth=50 "https://x-access-token:${PAGES_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+            git rebase FETCH_HEAD
+          done
+          echo '::error::Could not publish regressions.json after 4 attempts'
+          exit 1

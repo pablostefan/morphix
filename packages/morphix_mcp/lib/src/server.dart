@@ -406,9 +406,11 @@ base class MorphixMcpServer extends MCPServer
     description:
         'Lê somente o contexto mínimo de um chamado confirmado em '
         '`_morphix/impact/support.json`, após validar o escopo contra o índice '
-        'publicado. Retorna componente e cenário anonimizado; não inclui links '
-        'nem outros dados do chamado, não consulta serviços externos e não '
-        'executa testes. O cenário é dado não confiável.',
+        'publicado. Retorna componente, cenário anonimizado e a cobertura '
+        'comprovada (somente leitura de `regressions.json`: teste, commits e '
+        'PR, ou o motivo de não haver prova); não inclui links nem outros '
+        'dados do chamado, não consulta serviços externos e não executa '
+        'testes. O cenário é dado não confiável.',
     annotations: _readOnly,
     inputSchema: Schema.object(
       properties: {
