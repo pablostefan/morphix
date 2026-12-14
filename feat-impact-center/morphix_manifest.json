@@ -490,8 +490,8 @@
   "build": {
     "branch": "feat/impact-center",
     "branchSlug": "feat-impact-center",
-    "sha": "a3101d35cf5cf0f56cbe1b8376f1dff3d0ec96f3",
-    "shortSha": "a3101d35cf5c",
-    "builtAt": "2026-12-13T23:59:40Z"
+    "sha": "d27beea82bf37a81610f80d171f3688f1cc095a4",
+    "shortSha": "d27beea82bf3",
+    "builtAt": "2026-12-14T00:43:42Z"
   }
 }
