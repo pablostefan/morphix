@@ -1,6 +1,6 @@
 # Revisão por Produto e Design
 
-**Estado:** primeira melhoria visual implementada localmente; demais etapas pendentes. Este plano complementa [páginas e fluxos](pages-flows-a11y.md) e [telas e fluxos](screens-and-flows.md).
+**Estado:** primeira melhoria visual implementada; fase 5 (solicitações com conversa, ciclo de vida, evidência e resumo único) implementada, pendente de validação com Produto e Design (ver [handoff da fase 5](phase-5-handoff.md)). Este plano complementa [páginas e fluxos](pages-flows-a11y.md) e [telas e fluxos](screens-and-flows.md).
 
 ## Objetivo
 
@@ -74,7 +74,7 @@ A pessoa revisora pode clicar em um ponto ou arrastar para marcar uma região e 
 
 [Configuração e limites](../review.md). A integração opcional oferece convite por PR aberta, comentário geral ou marcado, aprovação visual informativa, histórico da versão e consulta de solicitações pelo MCP. O mesmo link acompanha os commits, mas cada aprovação vale apenas para as revisões avaliadas. Fechamento e merge encerram o convite. Reabrir a PR exige outro link. O prazo em dias é opcional. O convite é uma credencial compartilhável e não comprova identidade pessoal.
 
-Ainda faltam respostas, resolução e reabertura, filtro por pendências, resumo consolidado na PR e retenção da imagem original. O piloto com pessoas de Produto e Design segue pendente.
+**Fase 5 implementada** ([detalhes](phase-5-handoff.md)): respostas, ciclo de vida (pendente, para validar, resolvida, reaberta), filtros e contadores, resumo único na PR, imagem original em R2 opcional e `morphix_review_threads` no MCP. Papel pelo convite (revisão ou desenvolvimento) e nome opcional, sem identidade verificada. O piloto com pessoas de Produto e Design segue pendente.
 
 ## Critérios de aceite
 

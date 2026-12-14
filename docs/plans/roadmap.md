@@ -84,6 +84,8 @@ O [monorepo de demonstração](https://github.com/pablostefan/morphix-ds-playgro
 
 Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem ajustes sem conta no GitHub. Registrar a decisão e a versão revisada. Manter a comparação em destaque e separar a aprovação funcional da permissão de integrar código. Ver [plano de revisão](product-design-review.md).
 
+**Implementado (pendente de piloto):** convites, aprovação visual, solicitações com conversa e ciclo de vida, filtros, resumo único na PR, imagem original opcional e consulta pelo MCP. Ver [handoff da fase 5](phase-5-handoff.md).
+
 ### 6. Analytics e feature flags · prioridade média
 
 Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplicações e propriedades incorretas ou proibidas. Exercitar combinações relevantes de flags. Começar com um fluxo crítico e um coletor de teste, usando adaptadores opcionais.

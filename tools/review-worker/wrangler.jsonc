@@ -8,6 +8,9 @@
     { "name": "REQUESTS", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
   ],
   "observability": { "enabled": true },
+  // Optional: keeps the marked capture after new commits. Create a private bucket and
+  // set a lifecycle rule for the evidence/ prefix. Without it, originals are not kept.
+  // "r2_buckets": [{ "binding": "EVIDENCE", "bucket_name": "morphix-review-evidence" }],
   "vars": {
     "REPOSITORY": "owner/repo",
     "PREVIEW_ROOT": "https://owner.github.io/repo/",
