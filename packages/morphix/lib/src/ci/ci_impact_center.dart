@@ -594,6 +594,7 @@ class ImpactPrDetail {
         pagesImpacted: summary.pagesImpacted,
         visuallyChanged: summary.visuallyChanged,
         globalChange: summary.globalChange,
+        componentNames: _uniqueComponentNames(changedComponents),
       );
 
   Map<String, Object?> toJson() => {
@@ -684,6 +685,7 @@ class ImpactPrIndexEntry {
     this.pagesImpacted = 0,
     this.visuallyChanged = 0,
     this.globalChange = false,
+    this.componentNames = const [],
   });
 
   factory ImpactPrIndexEntry.fromJson(Map<String, Object?> json) =>
@@ -706,6 +708,7 @@ class ImpactPrIndexEntry {
         pagesImpacted: _int(json['pagesImpacted']),
         visuallyChanged: _int(json['visuallyChanged']),
         globalChange: json['globalChange'] == true,
+        componentNames: _strings(json['componentNames']),
       );
 
   final String number;
@@ -726,6 +729,7 @@ class ImpactPrIndexEntry {
   final int pagesImpacted;
   final int visuallyChanged;
   final bool globalChange;
+  final List<String> componentNames;
 
   ImpactPrIndexEntry copyWith({
     String? state,
@@ -752,6 +756,7 @@ class ImpactPrIndexEntry {
         pagesImpacted: pagesImpacted,
         visuallyChanged: visuallyChanged,
         globalChange: globalChange,
+        componentNames: componentNames,
       );
 
   Map<String, Object?> toJson() => {
@@ -773,7 +778,17 @@ class ImpactPrIndexEntry {
         'pagesImpacted': pagesImpacted,
         'visuallyChanged': visuallyChanged,
         'globalChange': globalChange,
+        if (componentNames.isNotEmpty) 'componentNames': componentNames,
       };
+}
+
+List<String> _uniqueComponentNames(List<ImpactPrChangedComponent> components) {
+  final names = <String>{};
+  for (final component in components) {
+    if (component.id.trim().isNotEmpty) names.add(component.id);
+    if (component.title.trim().isNotEmpty) names.add(component.title);
+  }
+  return names.toList();
 }
 
 class ImpactIndex {

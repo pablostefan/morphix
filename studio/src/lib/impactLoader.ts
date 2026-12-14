@@ -1,4 +1,5 @@
 import type {
+  MorphixGraph,
   ImpactCutDiff,
   ImpactCutSnapshot,
   ImpactIndex,
@@ -10,7 +11,6 @@ import { fetchJsonSafe } from './manifestLoader';
 
 export interface ImpactCenterData {
   index: ImpactIndex | null;
-  inventory: ImpactInventory | null;
   isDemo: boolean;
   source: 'static' | 'api' | 'demo';
 }
@@ -412,6 +412,7 @@ export const DEMO_IMPACT_INDEX: ImpactIndex = {
     updatedAt: pr.updatedAt,
     closedAt: pr.closedAt,
     previewAvailable: pr.previewAvailable,
+    componentNames: pr.changedComponents.flatMap(({ id, title }) => [id, title]),
     risk: pr.risk.level,
     changedCount: pr.summary.changedComponents,
     impactedCount: pr.summary.internalImpacted,
@@ -523,6 +524,33 @@ const DEMO_CUT_EDGES = [
   { from: 'ds_button', to: 'DsSpacing', kind: 'uses' },
   { from: 'ds_card', to: 'DsSpacing', kind: 'uses' },
 ];
+
+// Reports use component ids and token names, while the graph uses symbol ids.
+function buildDemoGraph(): MorphixGraph {
+  const { items, tokens } = DEMO_IMPACT_INVENTORY;
+  const nodes = [
+    ...items.map(({ id, title, graphNodeId, kind, category }) => ({
+      id: graphNodeId ?? id,
+      component: id,
+      componentKind: category === 'Flows' ? 'flow' : kind,
+      name: title,
+      kind: 'widget',
+    })),
+    ...tokens.map(({ id, name, file }) => ({ id, name, file, kind: 'token' })),
+  ];
+  const ids = new Map(nodes.map(node => ['component' in node ? node.component : node.name, node.id]));
+  return {
+    schemaVersion: 1,
+    nodes,
+    edges: DEMO_CUT_EDGES.map(({ from, to, kind }) => ({
+      from: ids.get(from) ?? from,
+      to: ids.get(to) ?? to,
+      kind: tokens.some(token => token.name === to) ? 'token' : kind,
+    })),
+  };
+}
+
+export const DEMO_IMPACT_GRAPH = buildDemoGraph();
 
 export const DEMO_IMPACT_CUT_SNAPSHOTS: Record<string, ImpactCutSnapshot> = {
   'v1-4-0-rc-2': {
@@ -780,7 +808,7 @@ export async function fetchImpactPrDetail(
     : `${safeId(prNumber)}.json`;
   const url = `${base}/prs/${encoded}`;
   const parsed = await fetchJsonSafe<ImpactPrDetail>(url);
-  if (!parsed || parsed.schemaVersion !== 1 || !parsed.number) {
+  if (!parsed || parsed.schemaVersion !== 1 || String(parsed.number) !== prNumber) {
     return null;
   }
   return parsed;
@@ -824,6 +852,7 @@ export async function fetchImpactCutDiff(
     const toSnap = DEMO_IMPACT_CUT_SNAPSHOTS[toId];
     if (!toSnap) return { diff: null, computedClientSide: false };
     const fromSnap = fromId ? (DEMO_IMPACT_CUT_SNAPSHOTS[fromId] ?? null) : null;
+    if (fromId && !fromSnap) return { diff: null, computedClientSide: false };
     return {
       diff: computeCutDiffClient(fromSnap, toSnap, {
         mediumImpacted: options?.mediumImpacted,
@@ -846,7 +875,7 @@ export async function fetchImpactCutDiff(
       url = `${base}/cuts/diffs/${cleanFile}`;
     }
     const precomputed = await fetchJsonSafe<ImpactCutDiff>(url);
-    if (precomputed && precomputed.schemaVersion === 1 && precomputed.to?.id) {
+    if (precomputed && precomputed.schemaVersion === 1 && precomputed.to?.id === toId && precomputed.from?.id === fromId) {
       return { diff: precomputed, computedClientSide: false };
     }
   }
@@ -855,7 +884,9 @@ export async function fetchImpactCutDiff(
     fromId ? fetchImpactCutSnapshot(fromId, options) : Promise.resolve(null),
     fetchImpactCutSnapshot(toId, options),
   ]);
-  if (!toSnap) return { diff: null, computedClientSide: false };
+  if (toSnap?.id !== toId || (fromId && fromSnap?.id !== fromId)) {
+    return { diff: null, computedClientSide: false };
+  }
   return {
     diff: computeCutDiffClient(fromSnap, toSnap, {
       mediumImpacted: options?.mediumImpacted,
@@ -869,21 +900,16 @@ export async function loadImpactCenterData(options?: {
   isStandaloneDemo?: boolean;
   apiUrl?: string;
 }): Promise<ImpactCenterData> {
-  if (options?.isStandaloneDemo) {
+  const index = await fetchImpactIndex(options?.apiUrl);
+  if (!index && options?.isStandaloneDemo) {
     return {
       index: DEMO_IMPACT_INDEX,
-      inventory: DEMO_IMPACT_INVENTORY,
       isDemo: true,
       source: 'demo',
     };
   }
-  const [index, inventory] = await Promise.all([
-    fetchImpactIndex(options?.apiUrl),
-    fetchImpactInventory(options?.apiUrl),
-  ]);
   return {
     index,
-    inventory,
     isDemo: false,
     source: options?.apiUrl ? 'api' : 'static',
   };

@@ -32,7 +32,6 @@ import {
   ALL_STORIES_ID,
   type BrandPresetOption,
   type CompareMode,
-  type ImpactSection,
   type KnobDescriptor,
   type KnobValue,
   type KnobValues,
@@ -459,7 +458,7 @@ export const App: React.FC = () => {
     }
   }, [urlState.view]);
   // A graph URL without head= shows the default branch, until a head is picked.
-  const implicitHeadRef = useRef(!window.location.search.includes('head='));
+  const [implicitHead, setImplicitHead] = useState(() => !new URLSearchParams(window.location.search).has('head'));
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -583,7 +582,7 @@ export const App: React.FC = () => {
   const isNarrow = () => window.innerWidth < NARROW_BREAKPOINT;
   const defaultBranch = studioData?.branchesIndex.defaultBranch ?? 'main';
   const graphBranch =
-    implicitHeadRef.current && studioData
+    implicitHead && studioData
       ? defaultBranch
       : (studioData?.resolvedHeadBranch ?? urlState.headBranch);
   const graphManifest =
@@ -594,10 +593,6 @@ export const App: React.FC = () => {
         : null;
   const isCompare = urlState.view === 'compare';
   const isImpact = urlState.view === 'impact' || urlState.view === 'graph';
-  const impactSection: ImpactSection =
-    urlState.view === 'graph'
-      ? 'graph'
-      : (urlState.impactSection ?? 'overview');
   const headOnlyReason = !studioData?.baseManifest
     ? 'base-unavailable'
     : !studioData.isStandaloneDemo && selectedEntry?.status === 'added'
@@ -644,12 +639,6 @@ export const App: React.FC = () => {
           setUrlState((prev) => ({
             ...prev,
             view,
-            impactSection:
-              view === 'impact'
-                ? prev.view === 'graph'
-                  ? 'overview'
-                  : (prev.impactSection ?? 'overview')
-                : prev.impactSection,
           }))
         }
         onChangeBaseBranch={(slug) =>
@@ -661,7 +650,7 @@ export const App: React.FC = () => {
           }))
         }
         onChangeHeadBranch={(slug) => {
-          implicitHeadRef.current = false;
+          setImplicitHead(false);
           setUrlState((prev) => ({
             ...prev,
             headBranch: slug,
@@ -670,7 +659,7 @@ export const App: React.FC = () => {
           }));
         }}
         onSwapBranches={() => {
-          implicitHeadRef.current = false;
+          setImplicitHead(false);
           setUrlState((prev) => ({
             ...prev,
             baseBranch: prev.headBranch,
@@ -693,24 +682,16 @@ export const App: React.FC = () => {
       <div className="workspace-body">
         {isImpact ? (
           <>
-            {sidebarOpen && (
-              <div
-                className="drawer-backdrop sidebar-backdrop"
-                aria-hidden="true"
-                onClick={() => setSidebarOpen(false)}
-              />
-            )}
             <Suspense
               fallback={
                 <div className="graph-loading">{t('Loading…')}</div>
               }
             >
               <ImpactCenterView
-                section={impactSection}
+                section={urlState.view === 'graph' ? 'graph' : urlState.impactSection}
                 selectedPrNumber={urlState.impactPr}
                 cutFrom={urlState.cutFrom}
                 cutTo={urlState.cutTo}
-                sidebarOpen={sidebarOpen}
                 isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
                 graphBranch={graphBranch}
                 graphVersion={urlState.headVersion}
@@ -730,8 +711,6 @@ export const App: React.FC = () => {
                     ...prev,
                     view: 'impact',
                     impactSection: nextSection,
-                    impactPr:
-                      nextSection === 'prs' ? prev.impactPr : undefined,
                   }))
                 }
                 onSelectPr={(prNum) =>
@@ -754,7 +733,7 @@ export const App: React.FC = () => {
                 onFocusGraph={(componentId, symbol) =>
                   setUrlState((prev) => ({
                     ...prev,
-                    componentId: componentId ?? prev.componentId,
+                    componentId: componentId ?? '',
                     storyId:
                       componentId && componentId === prev.componentId
                         ? prev.storyId
@@ -762,18 +741,26 @@ export const App: React.FC = () => {
                     symbol: symbol || undefined,
                   }))
                 }
-                onOpenCompareFromPr={(pr, componentId) =>
+                onOpenCompareFromPr={(pr, componentId) => {
+                  setImplicitHead(false);
                   setUrlState((prev) => ({
                     ...prev,
                     view: 'compare',
+                    impactSection: 'prs',
+                    impactPr: pr.number,
+                    baseVersion: pr.baseSha || 'latest',
+                    headVersion: pr.sha || 'latest',
+                    headUrlOverride: undefined,
+                    baseUrlOverride: undefined,
+                    localUrlOverride: undefined,
                     baseBranch: pr.baseBranch || prev.baseBranch,
                     headBranch: pr.branchSlug || prev.headBranch,
                     componentId: componentId ?? '',
                     storyId: '',
-                    prNumber: Number(pr.number) || prev.prNumber,
-                    prUrl: pr.prUrl || prev.prUrl,
-                  }))
-                }
+                    prNumber: Number(pr.number) || undefined,
+                    prUrl: pr.prUrl || undefined,
+                  }));
+                }}
                 onOpenComponentFromGraph={(componentId, view) =>
                   setUrlState((prev) => ({
                     ...prev,
@@ -783,7 +770,6 @@ export const App: React.FC = () => {
                     symbol: undefined,
                   }))
                 }
-                onCloseMobileNav={() => setSidebarOpen(false)}
                 onNotify={showToast}
               />
             </Suspense>

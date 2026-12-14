@@ -416,8 +416,12 @@ export function exportCutDiffMarkdown(diff: ImpactCutDiff): string {
   lines.push(
     `- **Risk:** ${escapeMarkdownText(diff.risk.level)}${riskReasons}`,
     `- **Generated:** ${escapeMarkdownText(diff.generatedAt)}`,
-    `- **Commits & authors:** ${diff.summary.commitsCount} commits · ${diff.summary.authorsCount} authors`,
-    `- **PRs included:** ${diff.summary.prsCount}`,
+    ...(diff.summary.prsCount === null
+      ? ['- **Git history:** unavailable for this snapshot comparison']
+      : [
+          `- **Commits & authors:** ${diff.summary.commitsCount} commits · ${diff.summary.authorsCount} authors`,
+          `- **PRs included:** ${diff.summary.prsCount}`,
+        ]),
     `- **Components:** +${diff.summary.componentsAdded} / ~${diff.summary.componentsModified} / -${diff.summary.componentsRemoved}`,
     `- **Tokens changed:** ${diff.summary.tokensChanged}`,
     `- **Internal impacted:** ${diff.summary.internalImpacted}`,
@@ -426,7 +430,9 @@ export function exportCutDiffMarkdown(diff: ImpactCutDiff): string {
     '',
   );
 
-  if (diff.prs.length === 0) {
+  if (diff.summary.prsCount === null) {
+    lines.push('_PR history unavailable._');
+  } else if (diff.prs.length === 0) {
     lines.push('_No pull requests detected in this range._');
   } else {
     lines.push(
@@ -577,6 +583,7 @@ export function exportCutDiffCsv(diff: ImpactCutDiff): string {
   ]);
 
   return toCsv(headers, [
+    ...(diff.summary.prsCount === null ? [['git_history', 'unavailable', '', '', '', '', '', '', '']] : []),
     ...prRows,
     ...componentRows,
     ...tokenRows,

@@ -2,7 +2,7 @@
 
 **Estado:** IC0, IC1, IC2, IC3 e IC4 implementadas (`feat/impact-center`, PR #34):
 - **IC0** — implementado: fundação de contratos, `ImpactStore` (`static`/`api`), `ci_config`, `ci_errors`, `ci_targets`, `ci_command` e `morphix doctor`.
-- **IC1 + IC2** — implementado: Morphix Studio Impact Center (`Visão geral`, `Grafo`, `PRs` + detalhe com cadeias, `Configurações` + gerador `morphix.yaml`/MCP e exportação MD/JSON/CSV).
+- **IC1 + IC2** — implementado: Morphix Studio com Versões, Alterações, Grafo e exportação MD/JSON/CSV. A [revisão de navegação](impacto-releases.md) substitui as propostas de Visão geral e Configurações deste plano.
 - **IC3 + IC4** — implementado: cortes/RCs no CI (`morphix ci cut`, auto-registro em push/tag por `ref_patterns`, `previousRC -> currentRC` por padrão, `StaticImpactStore`/`ApiImpactStore.writeCut` com pruning `maxCuts`) e comparador de RCs no Studio (`ImpactCutsView` com PRs incluídas, componentes, tokens/globais, impactados, fallback client-side para pares arbitrários e exportação MD/JSON/CSV de cortes).
 - **Próximos passos planejados:** IC5 (MCP `packages/morphix_mcp`) e IC6 (Microsoft Teams Adaptive Card 1.4 para PR e RC).
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0) e [impact-graph.md](impact-graph.md) (G1, G1.5 e G2).

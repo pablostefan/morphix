@@ -1,20 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  DEMO_IMPACT_GRAPH,
   DEMO_IMPACT_INDEX,
-  DEMO_IMPACT_INVENTORY,
+  fetchImpactCutDiff,
   DEMO_IMPACT_PRS,
   fetchImpactIndex,
   fetchImpactInventory,
   fetchImpactPrDetail,
   loadImpactCenterData,
 } from '../impactLoader';
+import { blastRadius, resolveFocus } from '../graphLayout';
 import { parseUrlState, serializeUrlState } from '../urlState';
 
 describe('urlState impact view', () => {
-  it('parses and serializes ?view=impact defaulting to overview section', () => {
+  it('parses and serializes ?view=impact with automatic section selection', () => {
     const state = parseUrlState('?view=impact');
     expect(state.view).toBe('impact');
-    expect(state.impactSection).toBe('overview');
+    expect(state.impactSection).toBeUndefined();
 
     const serialized = serializeUrlState(state);
     const params = new URLSearchParams(serialized);
@@ -54,15 +56,15 @@ describe('urlState impact view', () => {
     expect(parseUrlState(serialized)).toEqual(state);
   });
 
-  it('parses and serializes ?view=impact&section=settings', () => {
+  it('redirects the old settings link to automatic selection', () => {
     const state = parseUrlState('?view=impact&section=settings');
     expect(state.view).toBe('impact');
-    expect(state.impactSection).toBe('settings');
+    expect(state.impactSection).toBeUndefined();
 
     const serialized = serializeUrlState(state);
     const params = new URLSearchParams(serialized);
     expect(params.get('view')).toBe('impact');
-    expect(params.get('section')).toBe('settings');
+    expect(params.has('section')).toBe(false);
     expect(parseUrlState(serialized)).toEqual(state);
   });
 
@@ -84,6 +86,16 @@ describe('urlState impact view', () => {
 });
 
 describe('impactLoader', () => {
+  it('resolves demo PR, release and token links in the same dependency graph', () => {
+    const graph = DEMO_IMPACT_GRAPH;
+    const button = resolveFocus(graph, { componentId: 'ds_button' });
+    expect(button).toBe(DEMO_IMPACT_PRS['42'].changedComponents[0].graphNodeId);
+    const page = resolveFocus(graph, { componentId: 'order_history_page' });
+    expect(blastRadius(graph, button!)?.dependents.get(page!)?.depth).toBe(2);
+    const token = resolveFocus(graph, { symbol: 'DsSpacing' });
+    expect(blastRadius(graph, token!)?.dependents.has(button!)).toBe(true);
+  });
+
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
@@ -98,12 +110,32 @@ describe('impactLoader', () => {
     vi.restoreAllMocks();
   });
 
-  it('loadImpactCenterData({ isStandaloneDemo: true }) returns demo index and inventory', async () => {
+  it('loadImpactCenterData({ isStandaloneDemo: true }) uses demo only without published data', async () => {
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 404 }));
     const result = await loadImpactCenterData({ isStandaloneDemo: true });
     expect(result.index).toBe(DEMO_IMPACT_INDEX);
-    expect(result.inventory).toBe(DEMO_IMPACT_INVENTORY);
     expect(result.isDemo).toBe(true);
     expect(result.source).toBe('demo');
+  });
+
+  it('prefers a published index and skips loading the inventory', async () => {
+    globalThis.fetch = vi.fn(async () => Response.json({ schemaVersion: 1, prs: [], cuts: [] }));
+    const result = await loadImpactCenterData({ isStandaloneDemo: true });
+    expect(result.isDemo).toBe(false);
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a different interval and never infers additions from a missing base', async () => {
+    globalThis.fetch = vi.fn(async (input) => {
+      const url = String(input);
+      if (url.includes('/diffs/')) {
+        return Response.json({ schemaVersion: 1, from: { id: 'other' }, to: { id: 'rc3' } });
+      }
+      if (url.endsWith('rc3.json')) return Response.json({ schemaVersion: 1, id: 'rc3' });
+      return new Response(null, { status: 404 });
+    });
+    expect((await fetchImpactCutDiff('rc2', 'rc3')).diff).toBeNull();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(3);
   });
 
   it('fetchImpactIndex, fetchImpactInventory, fetchImpactPrDetail return null on HTTP 404', async () => {

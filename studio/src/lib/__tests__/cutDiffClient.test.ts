@@ -370,9 +370,9 @@ describe('computeCutDiffClient', () => {
     ]);
     expect(diff.impacted).toEqual([]);
     expect(diff.summary).toEqual({
-      commitsCount: 0,
-      prsCount: 0,
-      authorsCount: 0,
+      commitsCount: null,
+      prsCount: null,
+      authorsCount: null,
       componentsAdded: 2,
       componentsModified: 0,
       componentsRemoved: 0,

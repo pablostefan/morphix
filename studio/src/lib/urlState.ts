@@ -20,11 +20,9 @@ const VALID_MODES = new Set<CompareMode>([
 ]);
 
 const VALID_IMPACT_SECTIONS = new Set<ImpactSection>([
-  'overview',
   'graph',
   'prs',
   'cuts',
-  'settings',
 ]);
 
 const VALID_VIEWPORTS = new Set<ViewportPreset>([
@@ -72,7 +70,7 @@ export function parseUrlState(search: string): UrlState {
       : view === 'impact'
         ? rawSection && VALID_IMPACT_SECTIONS.has(rawSection)
           ? rawSection
-          : 'overview'
+          : params.has('impactPr') ? 'prs' : params.has('to') ? 'cuts' : undefined
         : undefined;
 
   const rawMode = params.get('mode') as CompareMode | null;
@@ -182,7 +180,7 @@ export function serializeUrlState(state: UrlState): string {
     params.set('view', 'graph');
   } else if (state.view === 'impact') {
     params.set('view', 'impact');
-    if (state.impactSection && state.impactSection !== 'overview') {
+    if (state.impactSection) {
       params.set('section', state.impactSection);
     }
     if (state.impactSection === 'prs' && state.impactPr) {

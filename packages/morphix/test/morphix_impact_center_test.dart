@@ -710,6 +710,7 @@ impact_center:
       required String number,
       required String branchSlug,
       required String updatedAt,
+      List<ImpactPrChangedComponent> changedComponents = const [],
     }) =>
         ImpactPrDetail(
           number: number,
@@ -726,6 +727,7 @@ impact_center:
             reasons: ['changed_components'],
           ),
           summary: const ImpactPrSummary(changedComponents: 1),
+          changedComponents: changedComponents,
         );
 
     test('writeInventory, upsertPr, markPrClosed, pruneExpiredPrs and markPrsClosedBySlugs', () async {
@@ -767,6 +769,10 @@ impact_center:
           number: '10',
           branchSlug: 'feat-pr-10',
           updatedAt: '2026-01-02T10:00:00Z',
+          changedComponents: const [
+            ImpactPrChangedComponent(id: 'ds_button', title: 'Button', change: 'modified'),
+            ImpactPrChangedComponent(id: 'Button', title: 'Button', change: 'modified'),
+          ],
         ),
         now: DateTime.utc(2026, 1, 2, 10, 0, 0),
       );
@@ -789,6 +795,10 @@ impact_center:
         indexAfterUpserts!.prs.map((p) => p.number).toSet(),
         {'10', '11'},
       );
+      expect(
+        indexAfterUpserts.prs.firstWhere((p) => p.number == '10').componentNames,
+        ['ds_button', 'Button'],
+      );
 
       // Mark PR #10 merged; prs/10.json must remain inside 90-day window.
       final day5 = DateTime.utc(2026, 1, 6, 10, 0, 0);
@@ -805,6 +815,7 @@ impact_center:
       expect(pr10Entry.state, ImpactPrStates.merged);
       expect(pr10Entry.previewAvailable, isFalse);
       expect(pr10Entry.closedAt, '2026-01-06T10:00:00Z');
+      expect(pr10Entry.componentNames, ['ds_button', 'Button']);
       expect(store.prFile('10').existsSync(), isTrue);
       final pr10Detail = store.readPrSync('10')!;
       expect(pr10Detail.state, ImpactPrStates.merged);

@@ -126,7 +126,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <button
+        {view !== 'impact' && view !== 'graph' && <button
           id="toggle-sidebar-btn"
           type="button"
           className="icon-btn ghost"
@@ -135,7 +135,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={onToggleSidebar}
         >
           <PanelLeft size={15} />
-        </button>
+        </button>}
 
         <div className="brand">
           <BrandLogo size={22} />

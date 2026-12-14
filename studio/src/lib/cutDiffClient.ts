@@ -309,9 +309,9 @@ export function computeCutDiffClient(
     to: { id: to.id, label: to.label, ref: to.ref, sha: to.sha },
     risk,
     summary: {
-      commitsCount: 0,
-      prsCount: 0,
-      authorsCount: 0,
+      commitsCount: null,
+      prsCount: null,
+      authorsCount: null,
       componentsAdded,
       componentsModified,
       componentsRemoved,

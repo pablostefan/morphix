@@ -1,13 +1,8 @@
 import React, { Suspense, useEffect, useState } from 'react';
-import {
-  GitCompareArrows,
-  GitPullRequest,
-  LayoutGrid,
-  Network,
-  Settings,
-} from 'lucide-react';
+import { GitCompareArrows, GitPullRequest, Network } from 'lucide-react';
 import { useT } from '../../lib/i18n';
 import {
+  DEMO_IMPACT_GRAPH,
   fetchImpactPrDetail,
   loadImpactCenterData,
   type ImpactCenterData,
@@ -20,19 +15,16 @@ import type {
 } from '../../types/morphix';
 import '../../styles/impact.css';
 import { ImpactCutsView } from './ImpactCutsView';
-import { ImpactOverview } from './ImpactOverview';
 import { ImpactPrDetail } from './ImpactPrDetail';
 import { ImpactPrList } from './ImpactPrList';
-import { ImpactSettingsView } from './ImpactSettingsView';
 
 const GraphView = React.lazy(() => import('../GraphView'));
 
 export interface ImpactCenterViewProps {
-  section: ImpactSection;
+  section?: ImpactSection;
   selectedPrNumber?: string;
   cutFrom?: string;
   cutTo?: string;
-  sidebarOpen: boolean;
   isStandaloneDemo: boolean;
   graphBranch: string;
   graphVersion: string;
@@ -47,16 +39,14 @@ export interface ImpactCenterViewProps {
   onFocusGraph: (componentId?: string, symbol?: string) => void;
   onOpenCompareFromPr: (pr: ImpactPrDetailType, componentId?: string) => void;
   onOpenComponentFromGraph: (componentId: string, view: 'catalog' | 'compare') => void;
-  onCloseMobileNav: () => void;
   onNotify: (message: string) => void;
 }
 
 export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
-  section,
+  section: requestedSection,
   selectedPrNumber,
   cutFrom,
   cutTo,
-  sidebarOpen,
   isStandaloneDemo,
   graphBranch,
   graphVersion,
@@ -71,7 +61,6 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   onFocusGraph,
   onOpenCompareFromPr,
   onOpenComponentFromGraph,
-  onCloseMobileNav,
   onNotify,
 }) => {
   const t = useT();
@@ -97,64 +86,56 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
 
   const data = dataState?.key === isStandaloneDemo ? dataState.data : null;
   const loading = data === null;
-  const prKey =
-    section === 'prs' && selectedPrNumber && data
-      ? `${data.isDemo ? 'demo' : 'live'}:${selectedPrNumber}`
-      : null;
+  const index = data?.index;
+  const section =
+    requestedSection ?? (index?.cuts.length ? 'cuts' : index?.prs.length ? 'prs' : 'graph');
+  const [origin, setOrigin] = useState<ImpactSection | null>(null);
+  const [fromVersion, setFromVersion] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const prs = React.useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return (index?.prs ?? [])
+      .filter(
+        (pr) =>
+          (filter === 'all' || pr.state === filter) &&
+          [`#${pr.number}`, pr.title, pr.branch, pr.author, ...(pr.componentNames ?? [])].some(
+            (value) => value.toLowerCase().includes(search),
+          ),
+      )
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }, [index, query, filter]);
+  const number = selectedPrNumber ?? prs[0]?.number;
+  const prKey = section === 'prs' && number && data ? `${data.source}:${number}` : null;
 
   useEffect(() => {
-    if (!prKey || !selectedPrNumber || !data) return;
+    if (!prKey || !number || !data) return;
     let active = true;
-    fetchImpactPrDetail(selectedPrNumber, { isDemo: data.isDemo }).then(
-      (detail) => {
-        if (!active) return;
-        setPrState({ key: prKey, detail });
-      },
-    );
+    fetchImpactPrDetail(number, { isDemo: data.isDemo }).then((detail) => {
+      if (active) setPrState({ key: prKey, detail });
+    });
     return () => {
       active = false;
     };
-  }, [prKey, selectedPrNumber, data]);
+  }, [prKey, number, data]);
 
-  const prLoading = prKey !== null && prState?.key !== prKey;
-  const prDetail = prKey !== null && prState?.key === prKey ? prState.detail : null;
-
-  const index = data?.index ?? null;
-  const inventory = data?.inventory ?? null;
-  const openPrCount =
-    index?.prs.filter((p) => p.state === 'open').length ?? 0;
-  const cutCount = index?.cuts.length ?? 0;
-
-  const navItems: Array<{
-    id: ImpactSection;
-    label: string;
-    icon: React.ReactNode;
-    count?: number;
-  }> = [
-    { id: 'overview', label: t('Overview'), icon: <LayoutGrid size={15} /> },
+  const navItems = [
+    { id: 'cuts', label: t('Versions'), icon: <GitCompareArrows size={15} /> },
+    { id: 'prs', label: t('Changes'), icon: <GitPullRequest size={15} /> },
     { id: 'graph', label: t('Graph'), icon: <Network size={15} /> },
-    {
-      id: 'prs',
-      label: t('Pull requests'),
-      icon: <GitPullRequest size={15} />,
-      count: index ? openPrCount : undefined,
-    },
-    {
-      id: 'cuts',
-      label: t('RC Cuts'),
-      icon: <GitCompareArrows size={15} />,
-      count: index && cutCount > 0 ? cutCount : undefined,
-    },
-    { id: 'settings', label: t('Settings'), icon: <Settings size={15} /> },
-  ];
+  ] as const;
+  const openGraph = (componentId?: string, symbol?: string) => {
+    setOrigin(section);
+    onFocusGraph(componentId, symbol);
+    onChangeSection('graph');
+  };
 
   const renderBody = () => {
-    if (section === 'graph') {
+    if (section === 'graph' && (requestedSection || !loading)) {
       return (
-        <Suspense
-          fallback={<div className="graph-loading">{t('Loading graph…')}</div>}
-        >
+        <Suspense fallback={<div className="graph-loading">{t('Loading graph…')}</div>}>
           <GraphView
+            demoGraph={data?.isDemo && !graphUrlOverride ? DEMO_IMPACT_GRAPH : undefined}
             branchSlug={graphBranch}
             version={graphVersion}
             urlOverride={graphUrlOverride}
@@ -168,18 +149,6 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
             onOpenComponent={onOpenComponentFromGraph}
           />
         </Suspense>
-      );
-    }
-
-    if (section === 'settings') {
-      return (
-        <div className="impact-scroll">
-          <ImpactSettingsView
-            config={index?.config}
-            source={data?.source ?? 'static'}
-            onNotify={onNotify}
-          />
-        </div>
       );
     }
 
@@ -207,13 +176,6 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
               <div className="impact-page-actions">
                 <button
                   type="button"
-                  className="action-btn primary"
-                  onClick={() => onChangeSection('settings')}
-                >
-                  {t('Configure morphix.yaml')}
-                </button>
-                <button
-                  type="button"
                   className="action-btn"
                   onClick={() => onChangeSection('graph')}
                 >
@@ -227,80 +189,66 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
       );
     }
 
-    if (section === 'overview') {
-      return (
-        <div className="impact-scroll">
-          {inventory ? (
-            <ImpactOverview
-              inventory={inventory}
-              onOpenGraph={(compId, symbol) => {
-                onFocusGraph(compId, symbol);
-                onChangeSection('graph');
-              }}
-              onNotify={onNotify}
-            />
-          ) : (
-            <div className="impact-empty">
-              <p>{t('No items match these filters.')}</p>
-            </div>
-          )}
-        </div>
-      );
-    }
-
     if (section === 'prs') {
-      if (selectedPrNumber) {
-        return (
-          <div className="impact-scroll">
-            {prLoading ? (
-              <div className="impact-empty">
-                <p>{t('Loading…')}</p>
-              </div>
-            ) : prDetail ? (
+      return (
+        <div className={`impact-split ${selectedPrNumber ? 'has-selection' : ''}`}>
+          <ImpactPrList
+            title={index.title}
+            prs={prs}
+            selected={number}
+            query={query}
+            filter={filter}
+            onQuery={(value) => {
+              setQuery(value);
+              onSelectPr();
+              setFromVersion(false);
+            }}
+            onFilter={(value) => {
+              setFilter(value);
+              onSelectPr();
+              setFromVersion(false);
+            }}
+            onSelectPr={(num) => {
+              setFromVersion(false);
+              onSelectPr(num);
+            }}
+            onNotify={onNotify}
+          />
+          <div className="impact-scroll impact-report" key={number}>
+            <div className="impact-return">
+              <button className="text-btn impact-mobile" onClick={() => onSelectPr()}>
+                ← {t('Changes')}
+              </button>
+              {fromVersion && (
+                <button className="text-btn" onClick={() => onChangeSection('cuts')}>
+                  ← {t('Back to version')}
+                </button>
+              )}
+            </div>
+            {!number ? (
+              <p className="impact-empty">{t('Select a change to see its impact.')}</p>
+            ) : prState?.key !== prKey ? (
+              <p role="status">{t('Loading…')}</p>
+            ) : prState?.detail ? (
               <ImpactPrDetail
-                pr={prDetail}
-                onBack={() => onSelectPr(undefined)}
+                pr={prState.detail}
                 onOpenCompare={onOpenCompareFromPr}
-                onOpenGraph={(compId, symbol) => {
-                  onFocusGraph(compId, symbol);
-                  onChangeSection('graph');
-                }}
+                onOpenGraph={openGraph}
                 onNotify={onNotify}
               />
             ) : (
-              <div className="impact-card">
-                <div className="impact-empty">
-                  <p>{t('No pull requests match these filters.')}</p>
-                  <button
-                    type="button"
-                    className="action-btn"
-                    onClick={() => onSelectPr(undefined)}
-                  >
-                    {t('Back to PRs')}
-                  </button>
-                </div>
-              </div>
+              <p className="impact-empty">
+                {t('Report unavailable for PR #{number}.', { number })}
+              </p>
             )}
           </div>
-        );
-      }
-
-      return (
-        <div className="impact-scroll">
-          <ImpactPrList
-            title={index.title}
-            prs={index.prs}
-            retentionDays={index.retentionDays}
-            onSelectPr={(num) => onSelectPr(num)}
-            onNotify={onNotify}
-          />
         </div>
       );
     }
 
     const trackedPrNumbers = new Set(index.prs.map((p) => p.number));
     return (
-      <div className="impact-scroll">
+      <div className="impact-scroll impact-versions">
         <ImpactCutsView
           cuts={index.cuts}
           trackedPrNumbers={trackedPrNumbers}
@@ -309,11 +257,13 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
           isDemo={data?.isDemo ?? false}
           config={index.config}
           onChangeCuts={onChangeCuts}
-          onSelectPr={(num) => onSelectPr(num)}
-          onOpenGraph={(compId, symbol) => {
-            onFocusGraph(compId, symbol);
-            onChangeSection('graph');
+          onSelectPr={(num) => {
+            setQuery('');
+            setFilter('all');
+            setFromVersion(true);
+            onSelectPr(num);
           }}
+          onOpenGraph={openGraph}
           onNotify={onNotify}
         />
       </div>
@@ -322,46 +272,41 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
 
   return (
     <div className="impact-center-shell">
-      <aside className={`impact-nav ${sidebarOpen ? '' : 'collapsed'}`}>
-        <div className="impact-nav-header">{t('Impact Center')}</div>
-        <nav className="impact-nav-list" aria-label={t('Impact Center')}>
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`impact-nav-item ${section === item.id ? 'active' : ''}`}
-              aria-current={section === item.id ? 'page' : undefined}
-              onClick={() => {
-                onChangeSection(item.id);
-                if (window.innerWidth <= 840) onCloseMobileNav();
-              }}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-              {item.count !== undefined && (
-                <span className="impact-nav-count">{item.count}</span>
-              )}
-            </button>
-          ))}
-        </nav>
-        <div className="impact-nav-footer">
-          <span className="impact-nav-meta">
-            {index?.defaultBranch ?? graphBranch}
-            {index?.inventory?.sha
-              ? ` · ${index.inventory.sha.slice(0, 7)}`
-              : ''}
-          </span>
-          <span
-            className={`impact-mode-pill ${data?.source === 'demo' ? 'demo' : ''}`}
+      <nav className="impact-nav" aria-label={t('Impact')}>
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`impact-nav-item ${section === item.id && (requestedSection || data) ? 'active' : ''}`}
+            aria-current={section === item.id && (requestedSection || data) ? 'page' : undefined}
+            onClick={() => {
+              setOrigin(null);
+              setFromVersion(false);
+              onChangeSection(item.id);
+            }}
           >
-            {data?.source === 'api'
-              ? t('API connected')
-              : data?.source === 'demo'
-                ? t('Demo data')
-                : t('Read-only')}
+            {item.icon}
+            {item.label}
+          </button>
+        ))}
+        {data?.isDemo && <span className="impact-mode-pill demo">{t('Demo data')}</span>}
+      </nav>
+      {section === 'graph' && origin && (
+        <div className="impact-graph-context">
+          <button
+            className="text-btn"
+            onClick={() => {
+              onChangeSection(origin);
+              setOrigin(null);
+            }}
+          >
+            ← {origin === 'cuts' ? t('Back to version') : t('Back to change')}
+          </button>
+          <span>
+            {t('Graph for {branch} · may differ from the report', { branch: graphBranch })}
           </span>
         </div>
-      </aside>
+      )}
       <div className="impact-main">{renderBody()}</div>
     </div>
   );

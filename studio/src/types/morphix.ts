@@ -1,6 +1,6 @@
 export type StudioView = 'compare' | 'catalog' | 'graph' | 'impact';
 
-export type ImpactSection = 'overview' | 'graph' | 'prs' | 'cuts' | 'settings';
+export type ImpactSection = 'graph' | 'prs' | 'cuts';
 
 export type CompareMode =
   | 'side-by-side'
@@ -335,6 +335,8 @@ export interface GraphNode {
   file?: string;
   /** Manifest component id (widgets, their State and their stories). */
   component?: string;
+  /** Product classification when the catalog lacks this widget. */
+  componentKind?: string;
   hash?: string;
   /** Theme or brand: a change reaches everything, reported as one line. */
   global?: boolean;
@@ -583,6 +585,7 @@ export interface ImpactPrDetail {
 }
 
 export interface ImpactPrIndexEntry {
+  componentNames?: string[];
   number: string;
   title: string;
   branch: string;
@@ -726,9 +729,9 @@ export interface ImpactCutRefMeta {
 }
 
 export interface ImpactCutDiffSummary {
-  commitsCount: number;
-  prsCount: number;
-  authorsCount: number;
+  commitsCount: number | null;
+  prsCount: number | null;
+  authorsCount: number | null;
   componentsAdded: number;
   componentsModified: number;
   componentsRemoved: number;
