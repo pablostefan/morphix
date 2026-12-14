@@ -28,6 +28,178 @@ Future<String> messageOf(Future<Object?> Function() run) async {
 }
 
 void main() {
+  group('review requests', () {
+    const head = 'abcdef1234567890abcdef1234567890abcdef12';
+    const base = '1111111111111111111111111111111111111111';
+
+    String body(Map<String, Object?> payload) =>
+        'worker note\n<!-- morphix-review-v1:'
+        '${base64Encode(utf8.encode(jsonEncode(payload)))} -->';
+
+    Map<String, Object?> comment(int id, String login, String text) => {
+      'id': id,
+      'user': {'login': login},
+      'body': text,
+    };
+
+    test('paginates and accepts only matching trusted requests', () async {
+      final firstPage = [
+        for (var i = 0; i < 100; i++) comment(i + 1, 'morphix-worker', 'note'),
+      ];
+      final valid = <String, Object?>{
+        'repo': 'Acme/DS',
+        'pr': 12,
+        'headSha': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        'baseSha': base,
+        'kind': 'request',
+        'text': 'Confira o estado de loading.',
+        'component': 'ds_button',
+        'story': 'loading',
+        'side': 'head',
+        'theme': 'dark',
+        'region': {'x': 0.1, 'y': 0.2, 'width': 0.3, 'height': 0.4},
+      };
+      final approval = {...valid, 'kind': 'approve'};
+      final wrongRepo = {...valid, 'repo': 'other/ds'};
+      final wrongPr = {...valid, 'pr': 13};
+      final requests = <http.BaseRequest>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        final page = int.parse(request.url.queryParameters['page']!);
+        return http.Response(
+          jsonEncode(
+            page == 1
+                ? firstPage
+                : [
+                    comment(201, 'other-worker', body(valid)),
+                    comment(202, 'morphix-worker', body(approval)),
+                    comment(203, 'morphix-worker', body(wrongRepo)),
+                    comment(204, 'morphix-worker', body(wrongPr)),
+                    comment(205, 'morphix-worker', body(valid)),
+                    comment(206, 'morphix-worker', 'not a marker'),
+                  ],
+          ),
+          200,
+        );
+      });
+
+      final result = await api(client).reviewRequests(
+        'acme/ds',
+        12,
+        trustedLogin: 'morphix-worker',
+        headSha: head,
+        baseSha: base,
+      );
+
+      expect(requests, hasLength(2));
+      expect(requests.last.url.queryParameters['page'], '2');
+      expect(
+        requests.every((r) => r.url.path.endsWith('/issues/12/comments')),
+        isTrue,
+      );
+      expect(result, hasLength(1));
+      expect(result.single.id, 205);
+      expect(result.single.stale, isTrue);
+      expect(result.single.theme, 'dark');
+      expect(result.single.region, {
+        'x': 0.1,
+        'y': 0.2,
+        'width': 0.3,
+        'height': 0.4,
+      });
+    });
+
+    test('ignores malformed marker and out-of-bounds region', () async {
+      final invalidRegion = {
+        'repo': 'acme/ds',
+        'pr': 12,
+        'headSha': head,
+        'baseSha': base,
+        'kind': 'request',
+        'text': 'Check this.',
+        'component': 'ds_button',
+        'story': 'primary',
+        'side': 'base',
+        'region': {'x': 0.9, 'y': 0.2, 'width': 0.3, 'height': 0.4},
+      };
+      final invalidTheme = {...invalidRegion, 'theme': 'sunset'};
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode([
+            comment(1, 'morphix-worker', body(invalidRegion)),
+            comment(2, 'morphix-worker', '${body(invalidRegion)} trailing'),
+            comment(3, 'morphix-worker', body(invalidTheme)),
+          ]),
+          200,
+        ),
+      );
+      expect(
+        await api(client).reviewRequests(
+          'acme/ds',
+          12,
+          trustedLogin: 'morphix-worker',
+          headSha: head,
+          baseSha: base,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('accepts point regions and rejects a single zero dimension', () async {
+      Map<String, Object?> payload(Map<String, double> region) => {
+        'repo': 'acme/ds',
+        'pr': 12,
+        'headSha': head,
+        'baseSha': base,
+        'kind': 'request',
+        'text': 'Check this point.',
+        'component': 'ds_button',
+        'story': 'primary',
+        'side': 'base',
+        'region': region,
+      };
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode([
+            comment(
+              1,
+              'morphix-worker',
+              body(payload({'x': 1, 'y': 1, 'width': 0, 'height': 0})),
+            ),
+            comment(
+              2,
+              'morphix-worker',
+              body(payload({'x': 0.2, 'y': 0.3, 'width': 0, 'height': 0.4})),
+            ),
+            comment(
+              3,
+              'morphix-worker',
+              body(payload({'x': 0.2, 'y': 0.3, 'width': 0.4, 'height': 0})),
+            ),
+          ]),
+          200,
+        ),
+      );
+
+      final result = await api(client).reviewRequests(
+        'acme/ds',
+        12,
+        trustedLogin: 'morphix-worker',
+        headSha: head,
+        baseSha: base,
+      );
+
+      expect(result, hasLength(1));
+      expect(result.single.id, 1);
+      expect(result.single.region, {
+        'x': 1.0,
+        'y': 1.0,
+        'width': 0.0,
+        'height': 0.0,
+      });
+    });
+  });
+
   group('Authorization', () {
     test('goes only to the GitHub API, never to the preview host', () async {
       final fixture = FixtureHttp();

@@ -26,6 +26,7 @@ const VALID_IMPACT_SECTIONS = new Set<ImpactSection>([
   'support',
 ]);
 
+const DEFAULT_VIEWPORT: ViewportPreset = 'mobile';
 const VALID_VIEWPORTS = new Set<ViewportPreset>([
   'auto',
   'mobile',
@@ -80,7 +81,7 @@ export function parseUrlState(search: string): UrlState {
 
   const rawViewport = params.get('vp') as ViewportPreset | null;
   const viewport: ViewportPreset =
-    rawViewport && VALID_VIEWPORTS.has(rawViewport) ? rawViewport : 'auto';
+    rawViewport && VALID_VIEWPORTS.has(rawViewport) ? rawViewport : DEFAULT_VIEWPORT;
 
   const customWidth = clampNumber(
     Number(params.get('w') ?? '390'),
@@ -239,7 +240,7 @@ export function serializeUrlState(state: UrlState): string {
     }
   }
 
-  if (state.viewport !== 'auto') {
+  if (state.viewport !== DEFAULT_VIEWPORT) {
     params.set('vp', state.viewport);
     if (state.viewport === 'custom') {
       params.set('w', String(Math.round(state.customWidth)));

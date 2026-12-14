@@ -18,7 +18,7 @@ import {
 } from '../types/morphix';
 import { formatPercent } from '../lib/format';
 import { FigmaSpecPanel } from './FigmaSpecPanel';
-import { A11yPanel } from './A11yPanel';
+import { A11yPanel, type ReadingRequest } from './A11yPanel';
 import { ImpactPanel } from './ImpactPanel';
 import { KnobsPanel } from './KnobsPanel';
 import { impactPanelModel } from '../lib/impactView';
@@ -27,6 +27,7 @@ import { a11yFindingCount, a11yPanelModel } from '../lib/a11yView';
 export type InspectorTab = 'props' | 'changes' | 'impact' | 'a11y' | 'figma';
 
 interface InspectorProps {
+  onRequestReading?: (request: ReadingRequest) => void;
   view: StudioView;
   comparisonAvailable?: boolean;
   tab: InspectorTab;
@@ -84,6 +85,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   baseKnobIds,
   knobValues,
   review,
+  onRequestReading,
   a11yHead = null,
   a11yBase = null,
   titles,
@@ -356,6 +358,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           <A11yPanel
             key={JSON.stringify([component?.id, a11yModel.story, a11yModel.scale, lang])}
             model={a11yModel}
+            onRequest={onRequestReading}
             onChangeStory={flow ? undefined : setA11yStory}
             onChangeScale={setA11yScale}
           />

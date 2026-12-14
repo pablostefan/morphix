@@ -1,7 +1,7 @@
 import { isFlow } from '../lib/flowSteps';
 import { useT } from '../lib/i18n';
 import React, { useMemo, useState } from 'react';
-import { Check, Search } from 'lucide-react';
+import { Check, Search, MessageSquareText, RotateCcw } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
 import { impactBadge } from '../lib/impactView';
 import type {
@@ -19,9 +19,12 @@ interface ComponentSidebarProps {
   selectedStoryId: string;
   stageTheme?: StageTheme;
   reviewedIds: Set<string>;
+  requested: Set<string>;
+  pending: Set<string>;
   review?: MorphixReview | null;
   titles?: Record<string, string>;
   onSelectComponent: (componentId: string, storyId?: string) => void;
+  onShowRequests: (componentId: string) => void;
   onToggleReviewed: (componentId: string) => void;
 }
 
@@ -52,10 +55,11 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   selectedComponentId,
   selectedStoryId,
   stageTheme,
-  reviewedIds,
+  reviewedIds, requested, pending,
   review,
   titles,
   onSelectComponent,
+  onShowRequests,
   onToggleReviewed,
 }) => {
   const t = useT();
@@ -183,6 +187,11 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               {groupItems.map(({ component, status, visualDiff }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
+                const hasRequest = requested.has(component.id);
+                const awaiting = pending.has(component.id);
+                const reviewLabel = hasRequest ? t('Changes requested') : awaiting ? t('Awaiting re-review') :
+                  isReviewed ? t('No changes needed') : t('Not reviewed');
+                const ReviewIcon = hasRequest ? MessageSquareText : awaiting ? RotateCcw : Check;
                 const impact = impactBadge(review?.components?.[component.id]?.impact, titles);
                 const badgeText = view === 'compare' ? statusLabel(status) : null;
                 const primaryCompDiffPct =
@@ -212,12 +221,14 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                         <button
                           id={`review-check-${component.id}`}
                           type="button"
-                          className={`review-checkbox ${isReviewed ? 'checked' : ''}`}
-                          aria-label={t('Mark {name} as reviewed', { name: component.title })}
-                          aria-pressed={isReviewed}
-                          onClick={() => onToggleReviewed(component.id)}
+                          className={`review-checkbox ${hasRequest ? 'requested' : awaiting ? 'pending' : isReviewed ? 'checked' : ''}`}
+                          title={reviewLabel}
+                          aria-haspopup={hasRequest ? 'dialog' : undefined}
+                          aria-label={`${component.title} · ${reviewLabel}`}
+                          aria-pressed={hasRequest ? undefined : isReviewed}
+                          onClick={() => hasRequest ? onShowRequests(component.id) : onToggleReviewed(component.id)}
                         >
-                          <Check size={11} strokeWidth={3} />
+                          <ReviewIcon size={hasRequest || awaiting ? 15 : 11} strokeWidth={hasRequest || awaiting ? 1.75 : 2.5} />
                         </button>
                       )}
 

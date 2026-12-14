@@ -75,6 +75,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Test visual review invites
+        run: node --test tools/review-worker/*.test.mjs tools/review-invite/*.test.mjs
       - name: Analyze and test (Dart)
         shell: bash
         run: |

@@ -1,0 +1,228 @@
+import type { MorphixManifest, UrlState } from '../types/morphix';
+import { resolveBranchBaseUrl } from './iframeBridge';
+
+let inviteToken: string | null = null;
+
+/** Capture the URL fragment before the app router rewrites the address. */
+export function captureReviewInviteToken(): string | null {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const token = params.get('review')?.trim() || null;
+  if (token) {
+    inviteToken = token;
+    const search = new URLSearchParams(window.location.search);
+    // Invitation URLs always load the latest preview builds. A copied version
+    // pin can otherwise keep the reviewer on builds that have since changed.
+    search.delete('vbase');
+    search.delete('vhead');
+    const query = search.toString();
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}`,
+    );
+  }
+  return inviteToken;
+}
+
+export function getReviewInviteToken(): string | null {
+  return inviteToken;
+}
+
+export interface ReviewInviteEvent {
+  id: string;
+  kind: 'request' | 'approve';
+  text: string;
+  component: string;
+  story: string;
+  side: 'head' | 'base';
+  theme?: 'light' | 'dark';
+  region?: { x: number; y: number; width: number; height: number };
+  headSha: string;
+  baseSha: string;
+  createdAt: string;
+}
+
+export interface ReviewInvite {
+  repo: string;
+  pr: number;
+  headSha: string;
+  baseSha: string;
+  baseUrl: string;
+  headUrl: string;
+  allowComments: boolean;
+  allowApproval: boolean;
+  expiresAt: string | null;
+  events: ReviewInviteEvent[];
+  previousRequestComponents?: string[];
+}
+
+export interface ReviewInvitePayload {
+  kind: 'request' | 'approve';
+  text: string;
+  component: string;
+  story: string;
+  side: 'head' | 'base';
+  theme?: 'light' | 'dark';
+  region?: { x: number; y: number; width: number; height: number };
+  headSha: string;
+  baseSha: string;
+}
+
+export function reviewApiUrl(): string {
+  const url = new URL('/api/review', window.location.origin);
+  if (url.origin !== window.location.origin) {
+    throw new Error('Review API must use the Studio origin.');
+  }
+  return url.toString();
+}
+
+export function validateReviewInvite(
+  invite: ReviewInvite,
+  state: UrlState,
+  baseManifest: MorphixManifest | null,
+  headManifest: MorphixManifest | null,
+): string | null {
+  if (!baseManifest || !headManifest) return 'The invited builds are not loaded.';
+  if (!state.repoSlug || invite.repo.toLowerCase() !== state.repoSlug.toLowerCase()) {
+    return 'This review link does not match the selected repository.';
+  }
+  if (!state.prNumber || invite.pr !== state.prNumber) {
+    return 'This review link does not match the selected pull request.';
+  }
+
+  const studioOrigin = window.location.origin;
+  const resolvedBase = new URL(
+    resolveBranchBaseUrl(state.baseBranch, state.baseUrlOverride),
+    window.location.href,
+  );
+  const resolvedHead = new URL(
+    resolveBranchBaseUrl(
+      state.headBranch,
+      state.headUrlOverride || state.localUrlOverride,
+    ),
+    window.location.href,
+  );
+  const invitedBase = safeUrl(invite.baseUrl);
+  const invitedHead = safeUrl(invite.headUrl);
+  if (!invitedBase || !invitedHead) return 'This review link has invalid preview URLs.';
+  if (invitedBase.origin === studioOrigin || invitedHead.origin === studioOrigin) {
+    return 'Preview builds must be served from a separate origin from the Studio.';
+  }
+  if (!sameUrl(resolvedBase, invitedBase) || !sameUrl(resolvedHead, invitedHead)) {
+    return 'The preview URLs do not match this review link.';
+  }
+
+  const headSha = headManifest.build?.sha;
+  const baseSha = baseManifest.build?.sha;
+  if (!headSha || !baseSha || headSha !== invite.headSha || baseSha !== invite.baseSha) {
+    return 'The preview builds are out of date. Refresh both previews, then reopen this same invitation link.';
+  }
+  return null;
+}
+
+export function validateReviewPayload(payload: ReviewInvitePayload): string | null {
+  if (!payload.text.trim()) return 'Add a message before sending.';
+  if (payload.text.length > 2000) return 'Messages can be at most 2,000 characters.';
+  if (!payload.component || payload.component.length > 200) return 'The component ID is invalid.';
+  if (!payload.story || payload.story.length > 200) return 'The story ID is invalid.';
+  if (payload.region) {
+    const { x, y, width, height } = payload.region;
+    if (
+      ![x, y, width, height].every(Number.isFinite) ||
+      payload.kind !== 'request' || x < 0 || y < 0 ||
+      !((width === 0 && height === 0) || (width > 0 && height > 0)) ||
+      x + width > 1 || y + height > 1
+    ) return 'The marked area is outside the capture.';
+  }
+  return null;
+}
+
+export async function fetchReviewInvite(token: string): Promise<ReviewInvite> {
+  const response = await fetch(reviewApiUrl(), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'no-store',
+    redirect: 'error',
+  });
+  if (!response.ok) throw new ReviewInviteHttpError(response.status);
+  return response.json() as Promise<ReviewInvite>;
+}
+
+export async function postReviewInvite(
+  token: string,
+  payload: ReviewInvitePayload,
+): Promise<{ id: string }> {
+  const invalid = validateReviewPayload(payload);
+  if (invalid) throw new Error(invalid);
+  const response = await fetch(reviewApiUrl(), {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+    redirect: 'error',
+  });
+  if (!response.ok) throw new ReviewInviteHttpError(response.status);
+  return response.json() as Promise<{ id: string }>;
+}
+
+export class ReviewInviteHttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`Review invite request failed with status ${status}`);
+    this.name = 'ReviewInviteHttpError';
+    this.status = status;
+  }
+}
+
+export function reviewInviteErrorMessage(status: number): string {
+  switch (status) {
+    case 401: return 'This review link is invalid or has expired.';
+    case 403: return 'This review link does not allow that action.';
+    case 409: return 'The preview builds are out of date. Refresh both previews, then reopen this same invitation link.';
+    case 410: return 'This review invitation has ended because the pull request was closed or merged.';
+    case 429: return 'Too many review requests. Try again shortly.';
+    case 502: return 'The review service is temporarily unavailable.';
+    default: return 'Could not connect to the review service.';
+  }
+}
+
+function safeUrl(value: string): URL | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function sameUrl(a: URL, b: URL): boolean {
+  const normalizePath = (path: string) => path.replace(/\/+$/, '');
+  const normalizeSearch = (url: URL) =>
+    [...url.searchParams.entries()].sort(([ak, av], [bk, bv]) =>
+      ak.localeCompare(bk) || av.localeCompare(bv),
+    ).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`).join('&');
+  return a.origin === b.origin &&
+    normalizePath(a.pathname) === normalizePath(b.pathname) &&
+    normalizeSearch(a) === normalizeSearch(b);
+}
+
+
+export function reviewProgress(targets: string[], manual: Set<string>, invite: ReviewInvite | null) {
+  const currentRequests = invite?.events.filter(event =>
+    event.kind === 'request' && event.headSha === invite.headSha && event.baseSha === invite.baseSha,
+  ) ?? [];
+  const requested = new Set(currentRequests.map(event => event.component));
+  const reviewedIds = new Set([...manual, ...requested]);
+  const pending = new Set(invite?.previousRequestComponents?.filter(id => !reviewedIds.has(id)));
+  const requestedCount = targets.filter(id => requested.has(id)).length;
+  const reviewedCount = targets.filter(id => reviewedIds.has(id)).length;
+  const pendingCount = targets.filter(id => pending.has(id)).length;
+  return {
+    currentRequests, requested, pending, reviewedIds, reviewedCount, requestedCount, pendingCount,
+    total: targets.length,
+    unreviewedCount: targets.length - reviewedCount - pendingCount,
+    manualCount: reviewedCount - requestedCount,
+  };
+}
