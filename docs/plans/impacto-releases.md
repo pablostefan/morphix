@@ -50,7 +50,7 @@ O [MCP atual](../mcp.md) já oferece `morphix_pr_summary`, `morphix_impact_repor
 
 **Aceite** — com zero RCs cadastradas, abrir uma PR, publicar a análise e consultar o mesmo número no Studio e no MCP. Enviar outro commit e conferir a atualização do SHA e dos resultados. Após encerrar a PR e remover a prévia, verificar que o relatório permanece consultável durante a retenção, sem oferecer links expirados.
 
-## Fluxo principal do SOMA · abrir a RC 3 e entender a entrega
+## Fluxo principal do Design System · abrir a RC 3 e entender a entrega
 
 **Requisito** — criar a RC 3 dispara a geração do relatório RC 2 → RC 3, mesmo que ninguém abra o Studio ou consulte uma IA. Ao clicar na RC 3 no histórico, o usuário vê esse relatório imediatamente. Comparar com outra base continua disponível como ação secundária e não altera o relatório original.
 
@@ -61,7 +61,7 @@ Na PR #34, o clique já usa `previousCutId` e a CI salva o comparativo JSON quan
 | Pergunta | Evidência necessária |
 | --- | --- |
 | O que entrou desde a RC 2? | Histórico de commits alcançáveis pela RC 3 e ausentes da RC 2, agrupados por PR quando possível. Incluir commits diretos, reversões, documentação, testes e infraestrutura. Preservar os SHAs sem PR identificada. |
-| O que mudou de fato no SOMA? | Saldo entre os dois SHAs por componente, API, token, tema, página e fluxo. Distinguir adição, modificação e remoção. Mostrar valor anterior e atual quando medidos. |
+| O que mudou de fato no Design System? | Saldo entre os dois SHAs por componente, API, token, tema, página e fluxo. Distinguir adição, modificação e remoção. Mostrar valor anterior e atual quando medidos. |
 | Onde pode haver impacto? | Caminhos de dependência, telas e fluxos relacionados, risco com motivos e cobertura do grafo. Identificar apps externos somente quando houver dados desses consumidores. |
 | O que já foi validado? | Comparações visuais, acessibilidade e testes vinculados ao par exato. Sinalizar separadamente evidências de PRs e verificações ausentes. |
 | O que devo testar? | Lista priorizada de cenários com motivo, link para prévia ou evidência e lacunas. Marcar recomendações como sugestões. |
@@ -73,7 +73,7 @@ Exemplo de aceite — uma PR altera a cor de um token e outra desfaz a alteraç�
 1. **CI** — ao publicar a tag ou branch configurada, resolver os dois SHAs e registrar a base escolhida. Gerar o JSON do par em `_morphix/impact/cuts/diffs/` e derivar dele um Markdown com o mesmo nome base. Incluir identidade do projeto, versões, SHAs, data, cobertura por seção e links. Publicar os arquivos antes de atualizar o índice. Preservar o par consultável enquanto a RC alvo estiver retida, mesmo após a remoção da prévia ou do snapshot anterior.
 2. **Studio** — abrir o resumo do par salvo com atalhos para histórico, mudanças finais, impactados e validações. Oferecer “Copiar relatório”, Markdown e JSON. O link permanente identifica o par de versões. Se o relatório estiver parcial, exibir a causa e quais seções ainda são confiáveis.
 3. **MCP somente leitura** — usar as ferramentas propostas em IC5. `morphix_list_cuts` resolve a versão e `morphix_cut_report(to: "v1.4.0-rc.3")` lê o par registrado. Um `from` explícito consulta outro par. Começar pelo resumo com links e permitir buscar detalhes por seção, sem enviar todo o histórico em cada pergunta. Se o rótulo for ambíguo, devolver as opções com SHA. Sem relatório exato, declarar a limitação e não reconstruir o histórico por inferência.
-4. **Outras ferramentas** — disponibilizar o mesmo Markdown para anexar a uma conversa e o JSON para automações. Prever `morphix_mcp report --cut v1.4.0-rc.3 --out rc3.md`. A geração independe de credencial de IA. Para uso interno, respeitar as permissões do SOMA e tratar texto de commits e PRs como dados não confiáveis.
+4. **Outras ferramentas** — disponibilizar o mesmo Markdown para anexar a uma conversa e o JSON para automações. Prever `morphix_mcp report --cut v1.4.0-rc.3 --out rc3.md`. A geração independe de credencial de IA. Para uso interno, respeitar as permissões do repositório e tratar texto de commits e PRs como dados não confiáveis.
 
 **Aceite de ponta a ponta** — antes de abrir o Studio, baixar os dois arquivos gerados pelo pipeline. Clicar na RC 3 e consultar o MCP apenas pelo alvo. Conferir que Base, Alvo, SHAs, contagens, reversões, commits sem PR e lacunas coincidem nos três canais. Publicar uma RC 4 e repetir a consulta da RC 3. Ela deve continuar mostrando RC 2 → RC 3.
 

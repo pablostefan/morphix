@@ -544,18 +544,19 @@ MorphixDoctorCheck _impactCenterCheck(
         'a variavel de ambiente ${ic.apiTokenEnv} nao esta definida neste '
             'ambiente',
     ],
-    if (ic.teams.enabled) ...[
-      if (ic.teams.webhookEnv.trim().toLowerCase().startsWith('http'))
-        'impact_center.notifications.teams.webhook_env deve ser o nome de '
-            'uma variavel de ambiente, nunca a URL do webhook'
-      else if ((env[ic.teams.webhookEnv] ?? '').trim().isEmpty)
-        'MX-853: a variavel de ambiente ${ic.teams.webhookEnv} nao esta '
-            'definida neste ambiente',
+    for (final provider in ic.releaseDestinations.entries) ...[
+      if (provider.value.isEmpty)
+        'MX-853: ${provider.key} sem destinos configurados',
+      for (final name in provider.value)
+        if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name))
+          'impact_center.notifications.${provider.key} deve usar o nome de '
+              'uma variavel de ambiente, nunca a URL do webhook'
+        else if ((env[name] ?? '').trim().isEmpty)
+          'MX-853: a variavel de ambiente $name nao esta definida neste ambiente',
     ],
   ];
 
-  final summary =
-      'storage ${ic.storage}, retencao ${ic.retentionDays} dias, '
+  final summary = 'storage ${ic.storage}, retencao ${ic.retentionDays} dias, '
       'cuts ${ic.cuts.enabled ? 'ligado' : 'desligado'}, '
       'Teams ${ic.teams.enabled ? 'ligado' : 'desligado'}.';
 

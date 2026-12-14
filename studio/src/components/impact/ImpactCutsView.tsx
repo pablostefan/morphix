@@ -168,7 +168,7 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                 {cut.ref !== cut.label && <span className="cuts-list-ref">{cut.ref}</span>}
                 <span className="cuts-list-meta">
                   <span>
-                    {cut.summary
+                    {cut.summary && cut.historyAvailable !== false
                       ? t('{count} PRs', { count: cut.summary.prsCount })
                       : t('PR data unavailable')}
                   </span>

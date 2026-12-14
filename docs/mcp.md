@@ -246,6 +246,12 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 | `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
+| `morphix_list_cuts` | sem argumentos | Versões do `_morphix/impact/index.json`, com id, rótulo, SHA e resumo publicado. Lista até 50 itens. | "Quais versões do DS estão publicadas?" |
+| `morphix_cut_report` | `to` (id ou rótulo, obrigatório), `from` (id ou rótulo, opcional), `sections` (opcional) | Resumo e risco do relatório JSON estático. Sem `from`, usa `previousCutId`. `sections` pede chaves do JSON: `from`, `to`, `historyAvailable`, `risk`, `summary`, `prs`, `components`, `tokens`, `impacted`, `globals`, `a11y`, `nonComponentFilesCount`. | "O que mudou da RC 2 para a RC 3 e onde conferir?" |
+
+As duas consultas de versões são somente leitura. Elas usam o índice estático publicado na raiz do site em `_morphix/impact/index.json` e o arquivo indicado por `diffFile` em `_morphix/impact/cuts/diffs/`. Para um par explícito, o MCP procura o arquivo nomeado `<from-id>__<to-id>.json`; para o primeiro corte, aceita `<to-id>.json` com `from: null`. Os ids devem conter apenas letras, números, ponto, sublinhado ou hífen; os SHAs do índice e do relatório são conferidos. Rótulos duplicados são ambíguos: use o id ou escolha pela opção com SHA.
+
+`morphix_cut_report` não calcula um diff a partir dos snapshots, commits ou PRs. Se o arquivo exato não estiver publicado, ele explica que o relatório está ausente. As seções são copiadas do JSON real; campos ausentes são indicados como ausentes, sem converter a ausência em zero. Se o relatório trouxer `from: null`, não há base para comparação. `historyAvailable` é incluído no resumo padrão quando publicado. Quando for `false`, o resumo numérico é omitido para que zeros não sugiram ausência de atividade; peça explicitamente `sections: ["summary"]` para inspecionar os valores publicados, com o aviso de cobertura incompleta.
 
 ### Como interpretar os resultados
 
@@ -306,4 +312,4 @@ Consultadas em 08/12/2026:
 
 ## Catálogo local para agentes
 
-Gere o snapshot com `dart run morphix catalog build --json`. Inicie o servidor com `--local-catalog --root <projeto>` para expor as duas consultas offline ou use `--catalog` para adicioná-las às seis ferramentas de PR. Veja [catálogo](agent-catalog.md) e [uso pelos agentes](agent-tools.md).
+Gere o snapshot com `dart run morphix catalog build --json`. Inicie o servidor com `--local-catalog --root <projeto>` para expor as duas consultas offline ou use `--catalog` para adicioná-las às ferramentas de PR. Veja [catálogo](agent-catalog.md) e [uso pelos agentes](agent-tools.md).
