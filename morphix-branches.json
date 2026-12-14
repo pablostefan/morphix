@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T06:37:45Z",
+  "generatedAt": "2026-12-14T06:39:50Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,13 +14,6 @@
       "branch": "codex/graph-rendering",
       "shortSha": "8bfdcce13e42",
       "builtAt": "2026-12-14T06:23:27Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-phase-two",
-      "branch": "codex/phase-two",
-      "shortSha": "97d8022186b3",
-      "builtAt": "2026-12-14T06:33:52Z",
       "componentCount": 12
     }
   ]
