@@ -490,8 +490,8 @@
   "build": {
     "branch": "codex/team-scopes",
     "branchSlug": "codex-team-scopes",
-    "sha": "c8bc3925b597ce8b6009992070ca325e8d28e0be",
-    "shortSha": "c8bc3925b597",
-    "builtAt": "2026-12-14T05:52:13Z"
+    "sha": "cfa075a3a725d3541236eb9f18de46c9c6e83e6f",
+    "shortSha": "cfa075a3a725",
+    "builtAt": "2026-12-14T05:58:32Z"
   }
 }
