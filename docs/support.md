@@ -124,9 +124,32 @@ A prova exige sucesso na correção e uma falha de expectativa identificada pelo
 
 ### Automação no GitHub
 
-Para um pacote na raiz, copie [o workflow](../templates/github/regressions.yml) para `.github/workflows/` e ajuste a versão do Flutter. O modelo verifica arquivos adicionados ou modificados no formato `test/regressions/issue_107_test.dart` para o chamado `#107`, após merge de PR interna na branch padrão. Ele exige que o número da PR coincida com `fixPr`. O job é independente do diff visual. Em outros provedores use o mesmo comando em job confiável após a integração.
+Para um pacote na raiz, copie [o workflow](../templates/github/regressions.yml) para `.github/workflows/` e ajuste a versão do Flutter e, se houver dependência privada, o acesso somente leitura antes do `pub get`. O modelo verifica arquivos adicionados ou modificados em `test/regressions/` após o merge de uma PR interna na branch padrão:
 
-O modelo lê a branch `gh-pages` e publica somente `_morphix/impact/regressions.json`. Valem os mesmos cuidados de acesso e token da sincronização. Se a lista ainda não tiver sido atualizada ou outro deploy avançar a branch, repita o job com o site atualizado. Preserve esse arquivo nos deploys e remova os registros antigos conforme a política de retenção da equipe, inclusive ao retirar um chamado do suporte.
+| Arquivo | Chamado |
+| --- | --- |
+| `issue_107_test.dart` | `#107` |
+| `issue_DEMO-103_test.dart` | `DEMO-103` (letras maiúsculas, hífen e número) |
+
+O número da PR precisa coincidir com `fixPr`. A **base** é o commit anterior ao merge (`merge_commit_sha^1`), não o `base.sha` do evento, que pode estar defasado. Merge por rebase de vários commits não é suportado: a base já contém parte da correção e o teste é rejeitado como `passed-on-base`. O job é independente do diff visual, roda um de cada vez (`concurrency`) e, se o deploy do Morphix avançar o `gh-pages` no meio, refaz o rebase e tenta publicar até 4 vezes. Em outros provedores use o mesmo comando em job confiável após a integração.
+
+O modelo lê a branch `gh-pages` e publica somente `_morphix/impact/regressions.json`. Valem os mesmos cuidados de acesso e token da sincronização. O deploy do pipeline do Morphix preserva esse arquivo (validado no playground). Remova os registros antigos conforme a política de retenção da equipe, inclusive ao retirar um chamado do suporte. A associação do chamado à PR (`fixPr`) é dado de triagem: com lista manual, grave-a no `support.json` **antes** do merge.
+
+### Diagnóstico de falhas
+
+O verificador nunca grava evidência em caso de falha e informa um código (também no resumo da execução do GitHub Actions):
+
+| Código | Significado | Saída |
+| --- | --- | --- |
+| `compile-or-infra` | Nenhum teste rodou (erro de compilação, arquivo ausente, falha de infraestrutura). Não é regressão. | 2 |
+| `infra-or-input` | Argumento, site, escopo, git ou Flutter inválidos. | 2 |
+| `passed-on-base` | O teste passou na base: não reproduz o defeito. | 1 |
+| `failed-on-head` | O teste não passou na correção. | 1 |
+| `skipped` | O teste foi ignorado. | 1 |
+| `not-an-assertion` | A base falhou por exceção, timeout ou erro que não é uma expectativa do Flutter. | 1 |
+| `inconsistent-output` | Saída do Flutter incompatível com o esperado. | 1 |
+
+O MCP (`morphix_regression_context`) lê o mesmo arquivo e informa a cobertura comprovada (teste, commits e PR) ou o motivo de não haver prova: arquivo ausente, sem registro, escopo divergente, ou componente, cenário ou PR que não correspondem mais ao chamado.
 
 ### Contrato das evidências
 
