@@ -43,35 +43,29 @@ Planos relacionados — [Impact Center](impact-center.md), [versões](impacto-re
 
 #### Adoção independente por time
 
-**Primeira entrega local** — [seleção por escopo na CI](../ci.md#equipes-em-um-monorepo). O comando `ci scopes` monta uma matriz a partir das configurações de cada equipe e dos caminhos alterados. A action aceita o escopo para distinguir artefatos, comentários e status. Testes locais com Git cobrem alterações exclusivas, compartilhadas, renomeações e consumidores sem adesão. O exemplo de workflow ainda precisa de validação remota.
+A [seleção por escopo](../ci.md#equipes-em-um-monorepo) usa `morphix.workspace.yaml` e `ci scopes`. Cada equipe mantém seu catálogo e sua configuração. Pacotes na raiz declaram caminhos explícitos. Em subdiretórios, a própria pasta já entra na seleção. Caminhos compartilhados podem acionar várias equipes. Para escolher uma delas manualmente, use `--scope`. Projetos com uma configuração única continuam funcionando.
 
-**Segunda entrega local** — identificação da equipe no Studio e no MCP a partir do manifesto e do índice de impacto. A CI valida prefixos de publicação e protege o histórico estático contra gravações com escopo divergente. Testes locais cobrem a tentativa de sobrescrever a mesma RC por outra equipe.
-
-**Próximos passos** — validar a publicação por equipe em CI remota com consumidores de outros pacotes. A seleção por caminhos não determina o alcance do grafo.
-
-Uma organização pode distribuir um plugin do Design System a todos os times. Abrir um suporte deve funcionar mesmo sem Morphix instalado ou configurado no projeto consumidor. O plugin pode distribuir o MCP do Morphix independentemente da adoção do SDK, Studio ou CI por cada time.
-
-A proposta é permitir que cada time opte pelo Morphix para um ou mais pacotes ou diretórios. Partir do suporte atual a pacote e `--config` no CI e validar as regras a seguir antes de definir um novo formato de configuração.
-
-- A equipe do Design System configura apenas seus caminhos. Outro time pode ativar o Morphix nos próprios caminhos sem alterar a configuração do Design System. Preservar o uso atual com uma única configuração.
-- Distinguir o escopo de execução do alcance do grafo. Um módulo consumidor pode aparecer na análise de impacto do Design System sem precisar manter catálogo, configuração ou pipeline do Morphix.
-- Identificar o escopo nos resultados de CI, Studio e MCP. Separar catálogos, históricos de RCs e relatórios para impedir que uma execução sobrescreva outra.
-- Quando uma PR atingir dois escopos configurados, executar ambos e identificar os resultados por time. Se houver ambiguidade na seleção local, oferecer escolha explícita.
-
-**Validação proposta** — usar um monorepo com um Design System, um segundo time com configuração própria e um terceiro apenas consumidor. Verificar uma PR exclusiva de cada time, uma PR compartilhada e a descoberta de um uso do Design System no terceiro módulo sem ativar o Morphix nele.
+O identificador da equipe acompanha comentários, status, artefatos, manifestos e índices de impacto. Studio e MCP leem o escopo publicado. A CI valida prefixos e rejeita a gravação de histórico estático de outra equipe. O teste de colisão de RCs é local. A separação dos relatórios não substitui controles de acesso.
 
 #### Grafo e localização de usos depreciados
 
-**Terceira entrega local** — [grafo de consumidores e usos depreciados](../ci.md#consumidores-e-usos-depreciados). O Dart Analyzer percorre os módulos de `graph.consumers`, inclusive sem anotações do Morphix. O Studio agrupa e filtra ocorrências. O MCP lê o JSON local ou o de uma PR. Com cobertura equivalente, a PR destaca aumentos por declaração e símbolo. A validação local incluiu dois pacotes sem CI e uma consulta MCP por stdio. Falta validar a publicação em um monorepo remoto e a identificação individual de chamadas adicionadas entre ocorrências iguais.
+O Dart Analyzer percorre os [consumidores configurados](../ci.md#consumidores-e-usos-depreciados), inclusive sem catálogo, anotações ou CI próprios. O grafo registra declaração, símbolo, módulo, arquivo, linha e coluna, além de erros e pacotes ignorados. O Studio oferece filtros e agrupamento. O MCP consulta o grafo publicado ou um arquivo local com paginação.
 
-- Reconhecer `@Deprecated` e `@deprecated` em classes, construtores, métodos e propriedades. Associar cada uso à declaração correta.
-- Mostrar módulo, pacote, arquivo, linha e coluna, com contagem por módulo e filtro de depreciados no grafo.
-- Expor resultados paginados pelo MCP local, sem exigir PR ou CI. Em PRs, destacar usos introduzidos pela alteração.
-- Informar o escopo analisado e eventuais falhas de resolução para evitar interpretar uma análise incompleta como ausência de usos.
+Com cobertura completa e equivalente, a PR informa a soma dos aumentos por declaração e símbolo. Quando as linhas adicionadas permitem identificar as ocorrências, Studio e MCP exibem **Novo na PR**. Em casos ambíguos, apenas o total é informado. A correção do código fica a cargo das ferramentas de cada equipe.
 
-O Morphix localiza as ocorrências. Plugins e skills escolhidos pela equipe podem orientar e executar as correções. Ver [grafo de impacto](impact-graph.md).
+#### Validação no playground
+
+O [monorepo de demonstração](https://github.com/pablostefan/morphix-ds-playground/blob/codex/monorepo/MONOREPO.md) usa artefatos de CI com retenção de 14 dias. A branch de testes preserva o site principal.
+
+| Cenário | Equipes selecionadas | Evidência a conferir |
+| --- | --- | --- |
+| [Cartão e checkout #5](https://github.com/pablostefan/morphix-ds-playground/pull/5) | `ds` | Checkout sem catálogo, três usos depreciados, um novo |
+| [Perfil #6](https://github.com/pablostefan/morphix-ds-playground/pull/6) | `profile` | Catálogo próprio com o cartão de perfil |
+| [Token compartilhado #7](https://github.com/pablostefan/morphix-ds-playground/pull/7) | `ds` e `profile` | Dois relatórios, manifestos e artefatos independentes |
 
 ### 3. Suporte e rastreabilidade de issues · prioridade alta
+
+Abrir suporte deve funcionar sem Morphix instalado ou configurado no projeto consumidor. O plugin do Design System pode distribuir o MCP independentemente da adoção do SDK, Studio ou CI pela equipe.
 
 **Fluxo em discussão.** Uma skill poderia coletar contexto disponível, perguntar pelos campos obrigatórios definidos pela equipe e apresentar um rascunho para revisão. Com confirmação e permissão, uma integração opcional registraria uma issue ou item de backlog no sistema adotado pela organização. Sem integração, oferecer o texto pronto para encaminhar. O MCP de consulta permanece somente leitura.
 

@@ -165,6 +165,7 @@ void main() {
             'file': 'lib/buttons.dart',
             'line': 8,
             'column': 4,
+            'introduced': true,
           },
         ],
         'analyzedPackages': ['design_system'],
@@ -173,6 +174,7 @@ void main() {
       });
       expect(graph.hasDeprecatedUsages, isTrue);
       expect(graph.deprecatedUsages.single.symbol, 'OldButton');
+      expect(graph.deprecatedUsages.single.introduced, isTrue);
       expect(graph.analyzedPackages, ['design_system']);
       expect(graph.skippedPackages, isEmpty);
       expect(graph.errors, 0);
@@ -184,6 +186,29 @@ void main() {
     expect(graph.hasDeprecatedUsages, isFalse);
     expect(graph.deprecatedUsages, isEmpty);
   });
+
+  test(
+    'defaults introduced to false when deprecated usage predates metadata',
+    () {
+      final graph = GraphIndex.fromJson({
+        'schemaVersion': 1,
+        'deprecatedUsages': [
+          {
+            'from': 'callsite',
+            'to': 'old-api',
+            'symbol': 'OldButton',
+            'package': 'design_system',
+            'module': 'buttons',
+            'file': 'lib/button.dart',
+            'line': 1,
+            'column': 1,
+          },
+        ],
+      });
+      expect(graph.hasDeprecatedUsages, isTrue);
+      expect(graph.deprecatedUsages.single.introduced, isFalse);
+    },
+  );
 
   test('rejects malformed deprecated usage entries', () {
     expect(

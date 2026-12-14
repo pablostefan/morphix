@@ -539,11 +539,12 @@ class MorphixService {
       out.writeln('\nNenhum uso nesta página.');
     } else {
       for (final usage in entries) {
+        final introducedLabel = usage.introduced ? ' · Novo na PR' : '';
         out.writeln(
           '- ${mdCode(usage.symbol)} · módulo ${mdCode(usage.module)} · '
           '${mdCode(usage.file)}:${usage.line}:${usage.column} · '
           'pacote ${mdCode(usage.package)} · '
-          'de ${mdCode(usage.from)} para ${mdCode(usage.to)}',
+          'de ${mdCode(usage.from)} para ${mdCode(usage.to)}$introducedLabel',
         );
       }
     }

@@ -803,6 +803,9 @@ const DeprecatedUsagePanel: React.FC<{
                           >
                             {usage.symbol}
                           </button>
+                          {usage.introduced && (
+                            <span className="graph-deprecated-new">{t('New in PR')}</span>
+                          )}
                           <span className="graph-deprecated-package">{t('Package {name}', { name: usage.package })}</span>
                         </li>
                       );

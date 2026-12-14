@@ -83,6 +83,7 @@ export function normalizeGraph(raw: unknown): MorphixGraph | null {
       file: item.file,
       line: item.line,
       column: item.column,
+      ...(item.introduced === true ? { introduced: true } : {}),
     });
   }
   return {

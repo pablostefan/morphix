@@ -301,6 +301,16 @@
   text-overflow: ellipsis;
 }
 
+.graph-deprecated-new {
+  margin-top: 1px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.4;
+}
+
 .graph-deprecated-symbol {
   color: var(--text-primary);
 }

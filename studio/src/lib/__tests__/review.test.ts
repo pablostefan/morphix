@@ -157,7 +157,7 @@ describe('fetchGraph', () => {
       schemaVersion: 1,
       nodes: [],
       deprecatedUsages: [
-        { from: 'a', to: 'b', symbol: 'OldApi', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 3, column: 7 },
+        { from: 'a', to: 'b', symbol: 'OldApi', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 3, column: 7, introduced: true },
         { from: 'invalid' },
       ],
       analyzedPackages: ['ds', 4],
@@ -165,7 +165,7 @@ describe('fetchGraph', () => {
       addedDeprecatedUsageCount: 2,
     });
     expect(result?.deprecatedUsages).toEqual([
-      { from: 'a', to: 'b', symbol: 'OldApi', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 3, column: 7 },
+      { from: 'a', to: 'b', symbol: 'OldApi', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 3, column: 7, introduced: true },
     ]);
     expect(result?.analyzedPackages).toEqual(['ds']);
     expect(result?.skippedPackages).toEqual(['legacy']);

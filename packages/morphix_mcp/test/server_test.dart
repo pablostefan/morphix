@@ -511,6 +511,7 @@ void main() {
             'file': 'lib/button$i.dart',
             'line': i,
             'column': 2,
+            if (i == 2) 'introduced': true,
           },
       ],
       'analyzedPackages': ['design_system'],
@@ -541,6 +542,7 @@ void main() {
         expect(textOf(result), contains('Resultados do filtro: 2'));
         expect(textOf(result), contains('Página: 2 · tamanho: 1'));
         expect(textOf(result), contains('OldButton2'));
+        expect(textOf(result), contains('Novo na PR'));
         expect(textOf(result), isNot(contains('OldButton1')));
         expect(textOf(result), contains('incompleta'));
         expect(http.requests, isEmpty);

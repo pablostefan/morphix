@@ -106,7 +106,7 @@ describe('GraphPanel', () => {
       graph: {
         ...dsGraph(),
         deprecatedUsages: [
-          { from: id('DsCard'), to: id('DsButton'), symbol: 'DsButton.old', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 12, column: 4 },
+          { from: id('DsCard'), to: id('DsButton'), symbol: 'DsButton.old', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 12, column: 4, introduced: true },
           { from: id('DsBadge'), to: id('DsButton'), symbol: 'DsButton.old', package: 'ds', module: 'badges', file: 'lib/badge.dart', line: 8, column: 2 },
           { from: id('DsCard'), to: id('DsButton'), symbol: 'DsButton.old', package: 'ds', module: 'cards', file: 'lib/card.dart', line: 19, column: 4 },
         ],
@@ -121,6 +121,7 @@ describe('GraphPanel', () => {
     expect(html).toContain('>badges</span><span class="graph-muted">1</span>');
     expect(html).toContain('lib/card.dart:12:4');
     expect(html).toContain('DsButton.old');
+    expect(html).toContain(PT['New in PR']);
     expect(html).toContain(PT['Analysis incomplete']);
     expect(html).toContain(PT['Analysis covers {n} packages'].replace('{n}', '2'));
     expect(html).toContain(PT['{n} skipped packages'].replace('{n}', '1'));

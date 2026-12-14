@@ -80,6 +80,37 @@ previews:
   });
 
   group('planCiScopes', () {
+    test('root package only owns explicit paths and its config', () async {
+      final repo = await _ScopeRepo.create();
+      addTearDown(repo.dispose);
+      await repo.write('morphix.yaml', 'previews:\n  target: artifact\n');
+      const workspace = '''
+scopes:
+  one:
+    config: packages/one/morphix.yaml
+  ds:
+    config: morphix.yaml
+''';
+      await repo.writeWorkspace(workspace);
+      await expectLater(planCiScopes(workspace: repo.workspacePath),
+          throwsA(isA<MorphixCiError>()));
+      await repo.writeWorkspace('$workspace    paths: [lib, pubspec.yaml]\n');
+      final base = await repo.commit('base');
+      await repo.write('packages/one/lib/widget.dart', 'updated');
+      final team = await repo.commit('team');
+      Future<List<Map<String, Object>>> jobs(String from) async => _entries(
+          await planCiScopes(workspace: repo.workspacePath, from: from));
+      expect((await jobs(base)).single['scope'], 'one');
+      await repo.write('lib/button.dart', 'button');
+      final ds = await repo.commit('ds');
+      expect((await jobs(team)).single['package'], '.');
+      expect(await jobs(base), hasLength(2));
+      await repo.write(
+          'morphix.yaml', 'previews:\n  target: artifact\n# new\n');
+      await repo.commit('config');
+      expect((await jobs(ds)).single['scope'], 'ds');
+    });
+
     test('an unrelated consumer does not trigger jobs', () async {
       final repo = await _ScopeRepo.create();
       addTearDown(repo.dispose);

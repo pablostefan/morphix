@@ -20,7 +20,7 @@ as notas e os logs da execução.
 
 ## Equipes em um monorepo
 
-Quem já usa uma configuração única pode continuar com `ci run --config`. Para escolher jobs por equipe, crie `morphix.workspace.yaml` na raiz Git. Cada escopo tem um identificador único em minúsculas e um `morphix.yaml` próprio em um subdiretório.
+Quem já usa uma configuração única pode continuar com `ci run --config`. Para escolher jobs por equipe, crie `morphix.workspace.yaml` na raiz Git. Cada escopo tem um identificador único em minúsculas e um `morphix.yaml` próprio. Para um pacote na raiz, use `config: morphix.yaml` e declare `paths` explicitamente (por exemplo, `[lib, test, pubspec.yaml]`). A própria configuração da raiz sempre dispara esse escopo.
 
 ```yaml
 scopes:
@@ -32,7 +32,7 @@ scopes:
     paths: [shared/tokens]
 ```
 
-A pasta que contém cada configuração já é monitorada. Em `paths`, inclua arquivos ou diretórios adicionais relativos à raiz, sem glob, barra final ou `..`. Esses caminhos só disparam jobs. O catálogo continua usando `widgets_dirs` do respectivo pacote. Um consumidor sem entrada no arquivo não ganha um job. Uma alteração em `shared/tokens` seleciona ambos. Mover um arquivo entre pacotes inclui origem e destino.
+Para pacotes em subdiretórios, a pasta que contém cada configuração já é monitorada. Em `paths`, inclua arquivos ou diretórios adicionais relativos à raiz, sem glob, barra final ou `..`. Esses caminhos só disparam jobs. O catálogo continua usando `widgets_dirs` do respectivo pacote. Um consumidor sem entrada no arquivo não ganha um job. Uma alteração em `shared/tokens` seleciona ambos. Mover um arquivo entre pacotes inclui origem e destino.
 
 Para começar sem hospedagem, use em **cada** `morphix.yaml` do exemplo, com o `pubspec.yaml` ao lado:
 
@@ -423,7 +423,7 @@ No Studio, abra **Grafo → Usos depreciados**. Filtre por módulo ou símbolo e
 
 O JSON v1 inclui `deprecatedUsages` com arquivo relativo ao workspace, linha e coluna a partir de 1. `analyzedPackages` e `skippedPackages` listam os módulos analisados e ignorados. `errors` conta arquivos com falhas de resolução. Grafos antigos sem `deprecatedUsages` não permitem concluir que há zero usos.
 
-A PR mostra a soma dos aumentos de ocorrências por declaração consumidora, destino e símbolo (`addedDeprecatedUsageCount`). Mudar apenas o número da linha não conta. Renomear uma declaração ou depreciar uma API já utilizada pode aumentar a contagem. A comparação só aparece com Base e Head completos, do mesmo pacote e com os mesmos módulos. O número não identifica qual chamada foi adicionada entre várias iguais.
+A PR mostra a soma dos aumentos de ocorrências por declaração consumidora, destino e símbolo (`addedDeprecatedUsageCount`). Mudar apenas o número da linha não conta. Renomear uma declaração ou depreciar uma API já utilizada pode aumentar a contagem. A comparação só aparece com Base e Head completos, do mesmo pacote e com os mesmos módulos. Quando o diff Git permite localizar uma chamada nova com segurança, a ocorrência recebe `introduced: true` e o Studio e o MCP indicam **Novo na PR**. Se houver ambiguidade, consulte o total. Ao reconstruir a Base, a CI tenta resolver com `flutter pub get` as dependências dos consumidores no checkout temporário. Confira `skippedPackages` antes de interpretar os resultados.
 
 #### Escopo `affected`
 
