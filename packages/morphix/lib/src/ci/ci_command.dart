@@ -419,6 +419,7 @@ class CiRunner {
     required Directory headDir,
     required Directory baseDir,
     required bool hasBase,
+    required List<String> changedFiles,
     required List<String> packageFiles,
     required Set<String> componentIds,
     required List<String> notes,
@@ -435,7 +436,17 @@ class CiRunner {
       final baseFile = '${baseDir.path}/$graphDirName/$graphFileName';
       final hasBaseGraph = hasBase && File(baseFile).existsSync();
       if (hasBaseGraph) {
-        compareDeprecatedUsages(File(headGraph), File(baseFile));
+        final diff = gitUnifiedDiff(
+          _gitRoot,
+          ctx.baseSha,
+          ctx.sha,
+          changedFiles,
+        );
+        compareDeprecatedUsages(
+          File(headGraph),
+          File(baseFile),
+          diff: diff,
+        );
       }
       if (!hasBaseGraph) {
         final e = MorphixCiError.of(MorphixCiCode.graphBaseUnavailable);
@@ -1261,6 +1272,7 @@ class CiRunner {
             headDir: headDir,
             baseDir: baseDir,
             hasBase: hasBase || hasBaseGraphSource,
+            changedFiles: files,
             packageFiles: packageFiles,
             componentIds: {for (final c in headComps) '${c['id']}'},
             notes: notes,
@@ -1749,6 +1761,7 @@ class CiRunner {
       copyDirectory(web, dest);
       if (config.graph.enabled) {
         try {
+          await resolveBaseConsumers(tree, baseConfig.graph.consumers);
           await _buildGraph(
             packageRoot: baseConfig.packageDir.isEmpty
                 ? baseRoot

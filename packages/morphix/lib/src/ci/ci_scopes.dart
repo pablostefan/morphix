@@ -103,12 +103,16 @@ Future<Map<String, Object>> planCiScopes({
       }
       final config = _path(settings['config']);
       final dir = p.posix.dirname(config);
-      if (!config.endsWith('/morphix.yaml') || !roots.add(dir)) {
+      if (p.posix.basename(config) != 'morphix.yaml' || !roots.add(dir)) {
         _invalid('$id needs its own directory with morphix.yaml.');
       }
       final extra = settings['paths'] ?? const [];
       if (extra is! List) _invalid('$id.paths must be a list.');
-      final paths = {dir, ...extra.map(_path)};
+      // A root package must not implicitly claim every nested team.
+      if (dir == '.' && extra.isEmpty) {
+        _invalid('$id needs explicit paths for the root package.');
+      }
+      final paths = {if (dir == '.') config else dir, ...extra.map(_path)};
       final local = File(p.normalize(p.join(root, config)));
       if (local.resolveSymbolicLinksSync() != local.path) {
         _invalid('$config must not follow symbolic links.');
@@ -116,7 +120,7 @@ Future<Map<String, Object>> planCiScopes({
       final ci = MorphixCiConfig.load(local.path);
       final package = ci.packageDir.isEmpty || ci.packageDir == '.'
           ? dir
-          : '$dir/${_path(ci.packageDir)}';
+          : p.posix.join(dir, _path(ci.packageDir));
       final folder = Directory(p.normalize(p.join(root, package)));
       if (folder.resolveSymbolicLinksSync() != folder.path) {
         _invalid('$package must not follow symbolic links.');

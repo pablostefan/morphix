@@ -365,6 +365,7 @@ export interface DeprecatedUsage {
   file: string;
   line: number;
   column: number;
+  introduced?: boolean;
 }
 
 export interface MorphixGraph {

@@ -21,6 +21,7 @@ export const PT: Record<string, string> = {
   'Full graph': 'Grafo completo',
   'Deprecated usages': 'Usos depreciados',
   'Deprecated usage': 'Uso depreciado',
+  'New in PR': 'Novo na PR',
   'No deprecated usages found': 'Nenhum uso depreciado encontrado',
   'No matching deprecated usages': 'Nenhum uso depreciado corresponde ao filtro',
   'Filter deprecated usages': 'Filtrar usos depreciados',

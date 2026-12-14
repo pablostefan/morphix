@@ -9,6 +9,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import '../generator/morphix_hidden_catalog.dart';
 import 'ci_assets.dart';
 import 'ci_cross.dart';
@@ -164,6 +166,34 @@ Future<GraphTool> prepareGraphTool({
     );
   }
   return GraphTool(dir.path, dart: dart, localPath: localPath);
+}
+
+/// A rebuilt Base lives in a fresh Git worktree, without the dependencies
+/// resolved by the workflow for Head. Keep missing consumers visible as skipped.
+Future<void> resolveBaseConsumers(
+    String workspace, List<String> consumers) async {
+  if (consumers.isEmpty) return;
+  final root = Directory(workspace).resolveSymbolicLinksSync();
+  for (final consumer in consumers.toSet()) {
+    final dir = p.normalize(p.join(root, consumer));
+    final spec = File(p.join(dir, 'pubspec.yaml'));
+    if (!p.isWithin(root, dir) || !spec.existsSync()) continue;
+    try {
+      if (spec.resolveSymbolicLinksSync() != spec.path ||
+          File(p.join(dir, '.dart_tool', 'package_config.json')).existsSync()) {
+        continue;
+      }
+      await runStreaming(
+        'flutter',
+        ['pub', 'get'],
+        workingDirectory: dir,
+        failCode: MorphixCiCode.graphFailed,
+        timeout: const Duration(minutes: 2),
+      );
+    } on Object catch (e) {
+      logWarn('Could not resolve Base consumer $consumer: $e');
+    }
+  }
 }
 
 /// Builds the structural graph of the package at [packageRoot] into

@@ -58,6 +58,7 @@ class DeprecatedUsage {
     required this.file,
     required this.line,
     required this.column,
+    this.introduced = false,
   });
 
   factory DeprecatedUsage.fromJson(Map<String, Object?> json) =>
@@ -70,6 +71,7 @@ class DeprecatedUsage {
         file: json['file']! as String,
         line: json['line']! as int,
         column: json['column']! as int,
+        introduced: json['introduced'] == true,
       );
 
   final String from;
@@ -80,6 +82,7 @@ class DeprecatedUsage {
   final String file;
   final int line;
   final int column;
+  final bool introduced;
 }
 
 class DependentsResult {
