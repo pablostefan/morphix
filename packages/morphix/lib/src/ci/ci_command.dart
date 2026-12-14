@@ -5,6 +5,7 @@ import 'ai/anthropic.dart';
 import 'ai/narrate.dart';
 import 'ai/on_demand.dart';
 import 'ci_assets.dart';
+import 'ci_analytics.dart';
 import 'ci_build.dart';
 import 'ci_config.dart';
 import 'ci_context.dart';
@@ -384,6 +385,16 @@ class CiRunner {
     );
     deleteIfExists(dest.path);
     copyDirectory(web, dest);
+    if (Platform.environment['MORPHIX_PUBLISH_ANALYTICS'] == 'true') {
+      try {
+        publishAnalyticsReport(
+          sourcePath: '${config.commandDir}/build/morphix/analytics.json',
+          dest: dest,
+        );
+      } on MorphixCiError catch (e) {
+        logWarn(e.message);
+      }
+    }
     return dest;
   }
 

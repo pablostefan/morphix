@@ -923,10 +923,11 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-901 | A leitura de VoiceOver (`morphix a11y`) falhou | Veja o log do teste; rode `flutter test test/morphix_a11y_test.dart` em `.dart_tool/morphix/catalog` |
 | MX-902 | A PR introduz problemas de VoiceOver (`a11y.gate: block`) | Corrija o achado citado, ou aplique a label de aprovação |
 | MX-903 | Leitura de VoiceOver da Base indisponível | Ligue o `a11y` na branch padrão para publicá-la; até lá nada bloqueia |
+| MX-904 | Relatório de analytics indisponível ou inválido | Confira a [publicação do relatório](analytics-testing.md) e o limite de 1 MiB |
 
 `MX-305` e `MX-306` são avisos da publicação: viram nota no comentário (ou no resumo do job) e nunca mudam o status da PR nem derrubam o diff visual.
 
-Os códigos `MX-25x` (fuzz de knobs), `MX-6xx`, `MX-7xx`, `MX-8xx` e `MX-9xx` são dos eixos opcionais (fuzz, Figma, IA, grafo, acessibilidade). Viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` e o `MX-252` (este com `fuzz.gate: block`) mudam o status da PR.
+Os códigos `MX-25x` (fuzz de knobs), `MX-6xx`, `MX-7xx`, `MX-8xx` e `MX-9xx` são dos eixos opcionais (fuzz, Figma, IA, grafo, acessibilidade e analytics). Exceto o `MX-904`, que aparece apenas no log, viram nota no comentário e nunca derrubam o diff visual; só o `MX-604` e o `MX-252` (este com `fuzz.gate: block`) mudam o status da PR.
 
 ## Saídas do job
 

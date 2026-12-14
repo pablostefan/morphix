@@ -92,7 +92,9 @@ Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem 
 
 **6.3 · Relatório de CI implementado e validado localmente.** O workflow do playground salva o artefato `morphix-analytics` com contagens e problemas por cenário, sem os valores dos eventos. Pendente executar no GitHub Actions.
 
-**Próximas entregas.** Exibir os resultados no Studio e disponibilizar a consulta pelo MCP.
+**6.4 · Studio validado localmente.** A aba Impacto → Analytics mostra eventos por cenário e problemas por etapa. Publicação opcional na prévia da branch. Pendente validar no GitHub Pages.
+
+**6.5 · Próxima entrega.** Disponibilizar a consulta por cenário e etapa pelo MCP.
 
 Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplicações e propriedades incorretas ou proibidas. Exercitar combinações relevantes de flags. Começar com um fluxo crítico e um coletor de teste, usando adaptadores opcionais.
 

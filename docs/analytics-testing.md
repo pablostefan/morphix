@@ -99,4 +99,24 @@ Cada problema contém `problem` e, quando conhecidos, `step`, `event` e
 nomes desconhecidos ficam fora do arquivo.
 
 Se a suíte não iniciar ou for interrompida antes do encerramento, o arquivo
-pode faltar. O upload exige o arquivo. Studio e MCP ainda não o consomem.
+pode faltar. O upload exige o arquivo.
+
+## Publicação e leitura no Studio
+
+No job que executa `dart run morphix ci run`, restaure o artefato da mesma
+execução em `build/morphix/analytics.json` no diretório do comando. Defina
+`MORPHIX_PUBLISH_ANALYTICS=true` apenas se a restauração funcionar. A publicação
+é opcional. Permita que esse job rode mesmo após uma falha nas asserções
+para que os problemas fiquem visíveis.
+
+A CLI aceita um arquivo regular de até 1 MiB com o esquema acima e grava
+`morphix-analytics/analytics.json` na prévia da branch. Arquivo ausente ou
+inválido gera o aviso `MX-904` no log e o diff visual continua. Quem acessa
+a prévia também pode ler o JSON. Revise os identificadores antes de publicar.
+
+Abra **Impacto → Analytics** ou use
+`?view=impact&section=analytics&head=nome-da-branch`. Os cenários com falha
+aparecem primeiro. Mesmo com todos os eventos presentes, uma propriedade
+incorreta pode reprovar o cenário. Cada problema mostra a etapa, o evento e
+a propriedade quando conhecidos. Sem relatório válido, a aba indica que o
+resultado está indisponível. A consulta pelo MCP está prevista para a etapa 6.5.

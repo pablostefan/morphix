@@ -23,6 +23,7 @@ const VALID_IMPACT_SECTIONS = new Set<ImpactSection>([
   'graph',
   'prs',
   'cuts',
+  'analytics',
   'support',
 ]);
 
