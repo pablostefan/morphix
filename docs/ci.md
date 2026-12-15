@@ -106,13 +106,32 @@ jobs:
         with:
           config: ${{ matrix.config }}
           scope: ${{ matrix.scope }}
+          team-sites: ${{ matrix.teamSites }}
 ```
 
 A action nomeia o artefato `morphix-site-<escopo>`. Para outros provedores, defina `MORPHIX_SCOPE` no job e use `ci run --config` com o caminho absoluto da configuração. O escopo diferencia comentários e status quando há permissão de escrita. Mantenha o mesmo identificador ao reavaliar a PR. A aprovação por label continua sujeita à configuração de cada equipe. Não entregue segredos ou credenciais de escrita a código de PRs não confiáveis.
 
 ### Identificação da equipe e histórico de releases
 
-O Studio e o MCP leem o identificador da equipe em `build.teamScope` do manifesto da prévia e em `teamScope` do índice do Impact Center. Os campos são opcionais. Projetos sem escopo mantêm o formato anterior. Para consultar uma equipe pelo MCP, aponte a configuração para a URL das prévias dela.
+O Studio e o MCP leem o identificador da equipe em `build.teamScope` do manifesto da prévia e em `teamScope` do índice do Impact Center. Os campos são opcionais. Projetos sem escopo mantêm o formato anterior. No MCP, use [`--root <raiz> --scope ui`](mcp.md#selecionar-uma-equipe-no-workspace) ou `MORPHIX_SCOPE=ui`. Cada equipe mantém os destinos de notificação no próprio `morphix.yaml`. Para identificar impacto entre pacotes, configure [os consumidores do grafo](#consumidores-e-usos-depreciados) na equipe que fornece a biblioteca.
+
+Para habilitar a troca de equipe no Studio, adicione `studio_url` aos escopos que querem compartilhar seus links.
+
+```yaml
+scopes:
+  ui:
+    config: packages/ui/morphix.yaml
+    paths: [shared/tokens, pubspec.lock]
+    studio_url: https://example.org/ui/
+  checkout:
+    config: apps/checkout/morphix.yaml
+    paths: [shared/tokens]
+    studio_url: https://example.org/checkout/
+```
+
+Com pelo menos dois endereços distintos, `ci scopes` inclui `teamSites` nos jobs das equipes participantes. A action recebe esse JSON em `team-sites`. Em outras CIs, use `MORPHIX_TEAM_SITES`. Mesmo ao filtrar uma única equipe, o manifesto dela publica em `build.teamSites` todos os identificadores e endereços participantes. Use apenas links HTTPS destinados a esse público, sem credenciais, parâmetros ou fragmentos. Revise esses destinos antes de publicar.
+
+Clique na equipe atual para abrir o diretório. A navegação abre a página inicial da equipe escolhida sem repassar convites, parâmetros da revisão ou o endereço de origem. Cada site mantém seus relatórios e suas permissões. Sem diretório, o Studio mantém o identificador simples.
 
 Reserve um destino e uma URL por equipe. O plano rejeita a mesma branch de Pages, a mesma URL da API de impacto e prefixos iguais ou aninhados no mesmo provedor e bucket. Por exemplo, `ui` e `ui/cards` conflitam. Já `ui` e `ui-kit` podem coexistir. O plano não provisiona sites nem controla acesso.
 

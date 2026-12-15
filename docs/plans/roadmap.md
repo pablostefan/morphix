@@ -54,7 +54,7 @@ Planos relacionados — [Impact Center](impact-center.md), [versões](impacto-re
 
 A [seleção por escopo](../ci.md#equipes-em-um-monorepo) usa `morphix.workspace.yaml` e `ci scopes`. Cada equipe mantém seu catálogo e sua configuração. Pacotes na raiz declaram caminhos explícitos. Em subdiretórios, a própria pasta já entra na seleção. Caminhos compartilhados podem acionar várias equipes. Para escolher uma delas manualmente, use `--scope`. Projetos com uma configuração única continuam funcionando.
 
-O identificador da equipe acompanha comentários, status, artefatos, manifestos e índices de impacto. Studio e MCP leem o escopo publicado. A CI valida prefixos e rejeita a gravação de histórico estático de outra equipe. O teste de colisão de RCs é local. A separação dos relatórios não substitui controles de acesso.
+O identificador da equipe acompanha comentários, status, artefatos, manifestos e índices de impacto. O Studio oferece um diretório opcional por `studio_url`. O MCP aceita `--scope` ou `MORPHIX_SCOPE` na raiz do workspace e confere a equipe publicada quando disponível. O diretório não consolida relatórios de equipes diferentes. A CI valida prefixos e rejeita a gravação de histórico estático de outra equipe. O teste de colisão de RCs é local. A separação dos relatórios não substitui controles de acesso.
 
 #### Grafo e localização de usos depreciados
 

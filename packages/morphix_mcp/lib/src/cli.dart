@@ -13,6 +13,7 @@ import 'server.dart';
 import 'service.dart';
 import 'snapshot.dart';
 import 'sources.dart';
+import 'workspace.dart';
 
 const _usage = '''
 morphix_mcp: servidor MCP (stdio) só de leitura e relatório de impacto.
@@ -27,6 +28,7 @@ Uso:
 
 Opções:
   --root <pasta>          pasta do projeto com morphix.yaml (padrão: atual)
+  --scope <id>            equipe em morphix.workspace.yaml (ou MORPHIX_SCOPE)
   --local-catalog        servidor de catálogo somente local (sem GitHub)
   --catalog              adiciona tools de catálogo ao MCP de PR
   --json                 relatório JSON estruturado (report)
@@ -67,6 +69,7 @@ String? _firstNonEmpty(List<String?> values) {
 
 ArgParser _parser() => ArgParser()
   ..addOption('root')
+  ..addOption('scope')
   ..addFlag('local-catalog', negatable: false)
   ..addFlag('catalog', negatable: false)
   ..addFlag('json', negatable: false)
@@ -106,7 +109,18 @@ Future<int> runCli(
     stderr.writeln('Comando desconhecido: $command\n\n$_usage');
     return 64;
   }
-  final root = a.option('root') ?? Directory.current.path;
+  final e = env ?? Platform.environment;
+  final WorkspaceSelection selection;
+  try {
+    selection = WorkspaceSelection.resolve(
+      a.option('root') ?? Directory.current.path,
+      a.option('scope') ?? _firstNonEmpty([e['MORPHIX_SCOPE']]),
+    );
+  } on MorphixMcpException catch (err) {
+    stderr.writeln(err.message);
+    return 65;
+  }
+  final root = selection.root;
   if (a.flag('local-catalog') && (a.flag('catalog') || command != 'serve')) {
     stderr.writeln(
       '--local-catalog requires serve and cannot be combined with --catalog.',
@@ -134,7 +148,6 @@ Future<int> runCli(
     stderr.writeln(err.message);
     return 65;
   }
-  final e = env ?? Platform.environment;
   final Set<String>? allowedTools;
   try {
     allowedTools = toolsForProfiles([
@@ -151,7 +164,9 @@ Future<int> runCli(
   final MorphixProject project;
   try {
     project = MorphixProject.load(
-      root: a.option('root') ?? Directory.current.path,
+      root: root,
+      teamScope: selection.scope,
+      studioUrl: selection.studioUrl,
       env: e,
       repoOverride: a.option('repo'),
       previewsUrlOverride: a.option('previews-url'),

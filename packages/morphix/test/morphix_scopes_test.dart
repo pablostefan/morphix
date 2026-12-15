@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +81,80 @@ previews:
   });
 
   group('planCiScopes', () {
+    test(
+      'only opted-in jobs publish the full directory after filtering',
+      () async {
+        final repo = await _ScopeRepo.create();
+        addTearDown(repo.dispose);
+        const workspace = '''
+scopes:
+  one:
+    config: packages/one/morphix.yaml
+    studio_url: https://example.org/one
+  two:
+    config: packages/two/morphix.yaml
+''';
+        await repo.writeWorkspace(workspace);
+        expect(
+          _entries(
+            await planCiScopes(workspace: repo.workspacePath),
+          ).every((job) => !job.containsKey('teamSites')),
+          isTrue,
+        );
+        await repo.writeWorkspace(
+          '$workspace    studio_url: https://example.org/two/\n',
+        );
+        final job = _entries(
+          await planCiScopes(workspace: repo.workspacePath, scope: 'two'),
+        ).single;
+        final raw = job['teamSites'] as String;
+        expect(
+          readCiTeamSites({'MORPHIX_SCOPE': 'two', 'MORPHIX_TEAM_SITES': raw}),
+          {'one': 'https://example.org/one', 'two': 'https://example.org/two/'},
+        );
+        await repo.writeWorkspace(
+          '$workspace    studio_url: https://EXAMPLE.org/one/\n',
+        );
+        await expectLater(
+          planCiScopes(workspace: repo.workspacePath, scope: 'one'),
+          throwsA(isA<MorphixCiError>()),
+        );
+      },
+    );
+
+    test('rejects unsafe or unrelated directories at the job boundary', () {
+      expect(readCiTeamSites({}), isEmpty);
+      for (final raw in [
+        'invalid',
+        '[]',
+        '{}',
+        '{"other":"https://example.org"}',
+        for (final value in [
+          null,
+          42,
+          'http://host',
+          'https://user@host',
+          'https://@host',
+          'https:host',
+          'https://host:70000',
+          'https://host?a',
+          'https://host#invite',
+          'https://host/ a',
+          r'https://host\path',
+        ])
+          jsonEncode({'one': value}),
+      ]) {
+        expect(
+          () => readCiTeamSites({
+            'MORPHIX_SCOPE': 'one',
+            'MORPHIX_TEAM_SITES': raw,
+          }),
+          throwsA(isA<MorphixCiError>()),
+          reason: raw,
+        );
+      }
+    });
+
     test('root package only owns explicit paths and its config', () async {
       final repo = await _ScopeRepo.create();
       addTearDown(repo.dispose);

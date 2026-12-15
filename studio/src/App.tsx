@@ -746,6 +746,7 @@ export const App: React.FC = () => {
         sidebarOpen={sidebarOpen}
         isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
         teamScope={studioData?.headManifest?.build?.teamScope}
+        teamSites={studioData?.headManifest?.build?.teamSites}
         branches={branches}
         baseBranch={urlState.baseBranch}
         headBranch={urlState.headBranch}
