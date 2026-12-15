@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "sha": "a0463d27a10f3e53208dc6c32cbbb2b5e0bc20ce",
+  "sha": "54954b1366e2167760a5f9b526e6f9d4d817d8d5",
   "analyzer": "14.7.0",
   "package": "morphix_ds_playground",
   "errors": 0,
@@ -130,7 +130,7 @@
       "kind": "file",
       "name": "lib/src/pages/order_history_page.dart",
       "file": "lib/src/pages/order_history_page.dart",
-      "hash": "3ea11ddb3896276e"
+      "hash": "601fd65ba5ff1a03"
     },
     {
       "id": "package:morphix_ds_playground/src/pages/order_history_page.dart#OrderHistoryPage",
@@ -138,14 +138,14 @@
       "name": "OrderHistoryPage",
       "file": "lib/src/pages/order_history_page.dart",
       "component": "order_history_page",
-      "hash": "63c7728ec77d692c"
+      "hash": "002d5977c8762559"
     },
     {
       "id": "package:morphix_ds_playground/src/pages/signup_flow.dart",
       "kind": "file",
       "name": "lib/src/pages/signup_flow.dart",
       "file": "lib/src/pages/signup_flow.dart",
-      "hash": "41325dac738d3ee3"
+      "hash": "e748b2b93543e2c2"
     },
     {
       "id": "package:morphix_ds_playground/src/pages/signup_flow.dart#SignupFlow",
@@ -153,7 +153,7 @@
       "name": "SignupFlow",
       "file": "lib/src/pages/signup_flow.dart",
       "component": "signup_flow",
-      "hash": "72eaaa364d07f374"
+      "hash": "1c1ada76ec343822"
     },
     {
       "id": "package:morphix_ds_playground/src/pages/signup_flow.dart#_SignupFlowState",
@@ -168,14 +168,14 @@
       "kind": "file",
       "name": "lib/src/theme/ds_theme.dart",
       "file": "lib/src/theme/ds_theme.dart",
-      "hash": "c15f965ed0c1c476"
+      "hash": "4718269880179948"
     },
     {
       "id": "package:morphix_ds_playground/src/theme/ds_theme.dart#buildDsTheme",
       "kind": "theme",
       "name": "buildDsTheme",
       "file": "lib/src/theme/ds_theme.dart",
-      "hash": "e29c5416dda43729",
+      "hash": "a497435392e276c7",
       "global": true
     },
     {
@@ -262,7 +262,7 @@
       "kind": "file",
       "name": "lib/src/widgets/display/ds_badge.dart",
       "file": "lib/src/widgets/display/ds_badge.dart",
-      "hash": "ab5bc3cc3c8a2e23"
+      "hash": "f25225a46c1484cf"
     },
     {
       "id": "package:morphix_ds_playground/src/widgets/display/ds_badge.dart#DsBadge",
@@ -270,7 +270,7 @@
       "name": "DsBadge",
       "file": "lib/src/widgets/display/ds_badge.dart",
       "component": "ds_badge",
-      "hash": "6c1141ecfbca2bae"
+      "hash": "78bd8590d08be76d"
     },
     {
       "id": "package:morphix_ds_playground/src/widgets/display/ds_badge.dart#DsBadgeTone",
