@@ -118,6 +118,19 @@ export function detectBackgroundColor(png) {
   ];
 }
 
+// A solid fill can be intentional. Flag it for review independently per side.
+function isUniformFrame(png) {
+  const bg = detectBackgroundColor(png);
+  for (let i = 0; i < png.data.length; i += 4) {
+    if (isPixelForeground(png.data, i, bg, 6)) return false;
+  }
+  return true;
+}
+
+export function isUniformPng(buffer) {
+  return isUniformFrame(PNG.sync.read(buffer));
+}
+
 function isPixelForeground(data, idx, bg, bgTolerance) {
   const dr = Math.abs(data[idx] - bg[0]);
   const dg = Math.abs(data[idx + 1] - bg[1]);
@@ -440,6 +453,8 @@ export function comparePngBuffers(baseBuffer, headBuffer, options = {}) {
   );
 
   return {
+    baseEmpty: isUniformFrame(basePng),
+    headEmpty: isUniformFrame(headPng),
     diffBuffer: PNG.sync.write(overlay),
     regions,
     diffPixels,

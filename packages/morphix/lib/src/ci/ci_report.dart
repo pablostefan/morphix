@@ -65,7 +65,8 @@ Map<String, Object?>? readDiffReport(String path) {
 /// the worst of the visual, the Figma (`axes.figma`, see [FigmaAxisKeys])
 /// and the knob fuzz (`axes.fuzz.blocking`, see [FuzzAxisKeys]) states; the
 /// graph and the AI axes never change the gate. One approval ([approved])
-/// accepts every axis. Without a Figma or blocking fuzz axis the result is
+/// accepts changes but cannot validate a missing or suspect capture.
+/// Without a Figma or blocking fuzz axis the result is
 /// exactly the visual one.
 GateVerdict evaluateGate({
   required DiffConfig diff,
@@ -142,9 +143,23 @@ GateVerdict _visualGate(DiffConfig diff, DiffSummary? summary, bool approved) {
       'A versão base ainda não foi publicada ou a comparação está desativada.',
     );
   }
+  if (summary.captureFailures > 0) {
+    return GateVerdict(
+      GateState.failed,
+      '${MorphixCiCode.captureFailed.code}: falha na captura da prévia da PR',
+      '${summary.captureFailures} captura(s) sem renderização confirmada. '
+          'Verifique a prévia e execute a comparação novamente.',
+    );
+  }
   final pct = summary.maxPercent.toStringAsFixed(2);
-  final exceeds = summary.changedComponents > 0 &&
-      summary.maxPercent > diff.maxAllowedPercent;
+  final exceeds = summary.exceedsLimit(diff.maxAllowedPercent);
+  if (summary.captureWarnings > 0 && (!exceeds || approved)) {
+    return GateVerdict(
+      GateState.pending,
+      'Comparação visual inconclusiva',
+      'Confira ${summary.captureWarnings} captura(s) no Studio.',
+    );
+  }
   if (!exceeds) {
     return GateVerdict(
       GateState.passed,
@@ -401,6 +416,35 @@ String buildPrComment({
     ..writeln('**Base** ${ctx.baseBranch} → **Head** ${ctx.branch}')
     ..writeln();
 
+  final issues =
+      (report?['captureIssues'] as List? ?? const []).whereType<Map>().toList();
+  if (issues.isNotEmpty) {
+    String label(Object? value) =>
+        '$value'.replaceAll(RegExp(r'[^a-zA-Z0-9_.-]'), '_');
+    out
+      ..writeln('### Capturas a verificar (${issues.length})')
+      ..writeln();
+    for (final issue in issues.take(8)) {
+      final side = issue['side'] == 'base' ? 'Antes' : 'Depois';
+      final reason = switch (issue['reason']) {
+        'renderError' => 'falha de renderização do Flutter',
+        'empty' => 'imagem possivelmente vazia',
+        _ => 'Flutter não confirmou a prévia',
+      };
+      out.writeln(
+          '- `${label(issue['componentId'])}/${label(issue['storyId'])}` '
+          '· $side · ${label(issue['theme'])} · $reason');
+    }
+    if (issues.length > 8) {
+      out.writeln('Mais ${issues.length - 8} no relatório.');
+    }
+    out
+      ..writeln()
+      ..writeln(
+          'Para telas e etapas de fluxo, confira se a anotação é `@MorphixPage`.')
+      ..writeln();
+  }
+
   if (changes.containsValue(ComponentChange.added) &&
       diffComps.values.any((c) => c is Map && c['status'] == 'added')) {
     out
@@ -409,7 +453,7 @@ String buildPrComment({
       ..writeln();
   }
 
-  if (links.hasSite && changes.isNotEmpty) {
+  if (links.hasSite && (changes.isNotEmpty || issues.isNotEmpty)) {
     out
       ..writeln(
           '[**Abrir no Morphix Studio**](${links.compare(component: comparisonId, diff: hasComparison)})')
@@ -433,7 +477,9 @@ String buildPrComment({
   var tableHeader = '';
   final thumbsOut = StringBuffer();
   if (changes.isEmpty) {
-    out.writeln('Nenhum componente foi alterado nesta pull request.');
+    if (issues.isEmpty) {
+      out.writeln('Nenhum componente foi alterado nesta pull request.');
+    }
   } else {
     tableHeader = [
       '| ${[
@@ -540,7 +586,9 @@ String buildPrComment({
         } else if (status == 'removed') {
           cell = '🗑️ removido';
         } else {
-          cell = '🟢 0.00%';
+          cell = issues.any((issue) => issue['componentId'] == id)
+              ? '⚠️ Verificar captura'
+              : '🟢 0.00%';
         }
       }
       final linkCell = links.hasSite
@@ -639,7 +687,9 @@ String buildPrComment({
 
   final tail = StringBuffer();
   if (verdict.state == GateState.blocked ||
-      verdict.state == GateState.pending) {
+      (verdict.state == GateState.pending &&
+          ((summary?.captureWarnings ?? 0) == 0 ||
+              summary!.exceedsLimit(config.diff.maxAllowedPercent)))) {
     final how = ctx.provider == CiProvider.github
         ? 'comente `/morphix approve` ou adicione a etiqueta `${config.diff.approvalLabel}`'
         : 'adicione a etiqueta `${config.diff.approvalLabel}`';
@@ -765,6 +815,10 @@ class CommentState {
           'changedStories': summary!.changedStories,
           'totalStories': summary!.totalStories,
           'maxContentDiffPercent': summary!.maxPercent,
+          if (summary!.captureFailures > 0)
+            'captureFailures': summary!.captureFailures,
+          if (summary!.captureWarnings > 0)
+            'captureWarnings': summary!.captureWarnings,
         },
       if (axes != null && axes!.hasExtraAxes) 'axes': axes!.toJson(),
     });

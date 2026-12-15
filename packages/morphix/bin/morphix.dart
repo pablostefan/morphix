@@ -105,6 +105,12 @@ void _handleGenerate(List<String> args) {
     'Gerado: ${catalog.result.components.length} componente(s) em '
     '$hiddenCatalogRelativePath (catalogo gerado, nao vai para o Git).',
   );
+  for (final suggestion in catalog.result.pageSuggestions) {
+    stdout.writeln(
+      'Aviso: ${suggestion.className} em ${suggestion.file} pode ser uma '
+      'página. Considere usar @MorphixPage.',
+    );
+  }
 }
 
 Future<void> _handleServe(List<String> args) async {

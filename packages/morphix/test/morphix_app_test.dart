@@ -218,6 +218,91 @@ void main() {
   );
 
   testWidgets(
+      'capture embed reports generic Flutter errors and restores handler', (
+    tester,
+  ) async {
+    final previousHandler = FlutterError.onError;
+    var originalHandlerCalled = false;
+    void originalHandler(FlutterErrorDetails _) {
+      originalHandlerCalled = true;
+    }
+
+    FlutterError.onError = originalHandler;
+    addTearDown(() => FlutterError.onError = previousHandler);
+    final fakeBridge = _FakeBridge();
+
+    await tester.pumpWidget(
+      MorphixApp(
+        components: _sampleComponents(),
+        initialUri: Uri.parse(
+          'http://localhost:8080/?embed=1&morphixCapture=1',
+        ),
+        bridge: fakeBridge,
+      ),
+    );
+
+    final details = FlutterErrorDetails(
+      exception: StateError('sensitive widget details'),
+      library: 'test widget',
+    );
+    FlutterError.onError!(details);
+    FlutterError.onError!(details);
+
+    fakeBridge.simulateStudioSync(<String, dynamic>{
+      'source': 'morphix-studio',
+      'type': 'sync',
+      'componentId': 'ds_button',
+      'storyId': 'disabled',
+      'theme': 'dark',
+    });
+    await tester.pump();
+    FlutterError.onError!(details);
+
+    final renderErrors = fakeBridge.postedMessages
+        .where((message) => message['type'] == 'renderError')
+        .toList();
+    expect(renderErrors, <Map<String, dynamic>>[
+      <String, dynamic>{
+        'type': 'renderError',
+        'code': 'flutter_render_error',
+        'componentId': 'ds_button',
+        'storyId': 'primary',
+        'theme': 'light',
+      },
+      <String, dynamic>{
+        'type': 'renderError',
+        'code': 'flutter_render_error',
+        'componentId': 'ds_button',
+        'storyId': 'disabled',
+        'theme': 'dark',
+      },
+    ]);
+    expect(originalHandlerCalled, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(FlutterError.onError, same(originalHandler));
+  });
+
+  testWidgets('regular embed leaves Flutter error handler untouched', (
+    tester,
+  ) async {
+    final previousHandler = FlutterError.onError;
+    void originalHandler(FlutterErrorDetails _) {}
+    FlutterError.onError = originalHandler;
+    addTearDown(() => FlutterError.onError = previousHandler);
+
+    await tester.pumpWidget(
+      MorphixApp(
+        components: _sampleComponents(),
+        initialUri: Uri.parse('http://localhost:8080/?embed=1'),
+        bridge: _FakeBridge(),
+      ),
+    );
+
+    expect(FlutterError.onError, same(originalHandler));
+  });
+
+  testWidgets(
     'MorphixApp supports multi-brand themePresets in local catalog and embed bridge',
     (tester) async {
       final presets = <MorphixThemePreset>[

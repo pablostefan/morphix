@@ -205,6 +205,14 @@ export interface VisualDiffComponentReport {
   stories: Record<string, VisualDiffStoryReport>;
 }
 
+export interface CaptureIssue {
+  componentId: string;
+  storyId: string;
+  theme: string;
+  side: 'base' | 'head';
+  reason: 'renderError' | 'notReady' | 'empty';
+}
+
 export interface VisualDiffReport {
   schemaVersion: number;
   generatedAt?: string;
@@ -229,6 +237,7 @@ export interface VisualDiffReport {
     maxContentDiffPercent?: number;
   };
   components: Record<string, VisualDiffComponentReport>;
+  captureIssues?: CaptureIssue[];
 }
 
 export interface ReviewAxisSummary {

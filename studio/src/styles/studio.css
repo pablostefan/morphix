@@ -1201,6 +1201,42 @@ button {
   color: var(--accent-success);
 }
 
+.capture-issue-badge {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid var(--accent-danger);
+  border-radius: 999px;
+  background: var(--accent-danger-soft);
+  color: var(--accent-danger);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.capture-issue-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--accent-danger);
+  box-shadow: 0 0 0 2px var(--accent-danger-soft);
+}
+
+.capture-issues {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-danger);
+  border-radius: 8px;
+  background: var(--accent-danger-soft);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.capture-issues strong {
+  color: var(--accent-danger);
+}
+
 .diff-metric-pct {
   font-family: var(--font-mono);
   font-size: 13px;

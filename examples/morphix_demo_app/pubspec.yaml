@@ -15,6 +15,11 @@ dependencies:
       url: https://github.com/pablostefan/morphix-ds-playground.git
       ref: 03ad232a0bbe41fdf06b40f15a155d49cd5d813f
 
+# Use the checkout under test without requiring private Git credentials.
+dependency_overrides:
+  morphix_annotations:
+    path: ../../packages/morphix_annotations
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

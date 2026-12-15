@@ -78,6 +78,7 @@ class MorphixApp extends StatelessWidget {
               darkTheme: darkTheme,
               themePresets: themePresets,
               bridge: bridge,
+              captureMode: uri.queryParameters['morphixCapture'] == '1',
             )
           : MorphixLocalCatalog(
               title: title,
