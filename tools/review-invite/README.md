@@ -15,6 +15,25 @@ review:
 
 O endpoint deve ser a origem HTTPS do serviço, sem caminho, query ou fragmento. `token_expiration` é opcional: se omitido, o link vale enquanto a PR permanecer aberta. Fechar ou integrar encerra o convite, mesmo que a PR seja reaberta. Se definido, `token_expiration` aceita de `1d` a `30d`. Nesse modo padrão, o serviço pode responder com `expiresAt: null`. Não coloque credenciais no arquivo de configuração. O secret `MORPHIX_INVITE_SECRET` autentica o `POST <endpoint>/api/invites`. O serviço valida a credencial, resolve os SHAs Base e Head e os slugs da PR, e responde `201` com `{ "url", "id", "expiresAt" }`. É preciso permitir comentários, aprovação ou ambos.
 
+## Limpeza de evidências
+
+Copie [`../../templates/github-review-cleanup.yml`](../../templates/github-review-cleanup.yml) para `.github/workflows/`. Configure a variável `MORPHIX_REVIEW_ORIGIN` com a origem HTTPS do serviço e o secret `MORPHIX_CLEANUP_SECRET`. **Morphix Review Cleanup** solicita a limpeza ao fechar ou integrar uma PR, inclusive quando ela vem de fork. Também pode ser executado manualmente, informando o número da PR; o disparo manual só roda na branch padrão. O workflow não faz checkout nem executa código da PR. O endpoint confirma o estado atual no GitHub e remove somente evidências expiradas, de PRs fechadas ou de ciclos anteriores.
+
+Para solicitar a limpeza manualmente com `curl`, use uma sessão autenticada do GitHub CLI no repositório e mantenha o secret em uma variável de ambiente, sem colocá-lo no comando ou no histórico do shell:
+
+```bash
+read -r -p 'Número da PR: ' pr
+[[ "$pr" =~ ^[1-9][0-9]*$ ]] || { echo 'Número inválido' >&2; exit 2; }
+repo="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
+payload="$(jq -n --arg repo "$repo" --argjson pr "$pr" '{repo: $repo, pr: $pr}')"
+curl --fail --silent --show-error --output /dev/null \
+  --request POST \
+  --header "Authorization: Bearer $MORPHIX_CLEANUP_SECRET" \
+  --header 'Content-Type: application/json' \
+  --data "$payload" \
+  "$MORPHIX_REVIEW_ORIGIN/api/evidence/cleanup"
+```
+
 ## GitHub Actions
 
 Copie [`../../templates/github-review-invite.yml`](../../templates/github-review-invite.yml) para `.github/workflows/`. Configure os secrets `MORPHIX_INVITE_SECRET` e `MORPHIX_INVITE_DELIVERY_WEBHOOK`. O segundo deve apontar por HTTPS para um receptor privado que só permita acesso às pessoas autorizadas; ele recebe um `POST` JSON com `pr`, `repo`, `url`, `id` e `expiresAt`.

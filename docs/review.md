@@ -34,14 +34,12 @@ Ao abrir uma solicitação, o painel mostra a imagem **Original** com o marcador
 
 ### Imagem original
 
-A prévia da branch é sobrescrita a cada commit. Para manter a imagem marcada, o Worker pode guardar uma cópia em um bucket R2 opcional (binding `EVIDENCE`):
+A prévia da branch é substituída a cada commit. Sem armazenamento opcional, o pedido mantém posição e versão, mas a imagem original pode ficar indisponível.
 
-- **Decisão atual (14/12/2026):** nenhum bucket é criado por padrão; a escolha de armazenamento e retenção foi adiada. Detalhes em [handoff da fase 5](plans/phase-5-handoff.md).
-- O armazenamento é um adaptador (`evidenceStore` no Worker): outro destino pode ser plugado sem mudar o formato dos comentários, o endpoint nem o Studio.
-- Sem o binding, tudo funciona, mas a imagem original de commits antigos fica indisponível e o painel avisa. O pedido continua com posição e versão.
-- Só imagens PNG da própria prévia (caminho validado, até 3 MB) são copiadas, com nome pelo hash do conteúdo. O bucket é privado e a imagem só é servida a convites válidos da mesma PR, enquanto a PR estiver aberta.
-- Retenção: o Worker não apaga nada. Configure uma [regra de ciclo de vida](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) para o prefixo `evidence/` (por exemplo, 90 dias). O custo é de armazenamento de PNGs pequenos, sem taxa de saída no R2.
-- A resposta do envio informa `evidence: stored | skipped | failed` e falhas ficam no log do Worker (`review_evidence_failed`). Uma falha nunca bloqueia a solicitação.
+- **Azure Functions** — consulte o [inventário, configuração e retenção](azure-review.md). A cópia privada está desligada por padrão. Quando habilitada, a limpeza ocorre no fechamento ou merge e após inatividade, com verificação diária.
+- **Cloudflare Workers** — o binding opcional `EVIDENCE` usa R2. Configure a [expiração no bucket](https://developers.cloudflare.com/r2/buckets/object-lifecycles/) para o prefixo `evidence/`. O timer do Azure não se aplica ao R2.
+- Só imagens PNG da própria prévia (caminho validado, até 3 MB) são copiadas. A API exige convite válido da mesma PR aberta.
+- A resposta informa `evidence: stored | skipped | failed`. Uma falha na cópia não bloqueia o pedido.
 
 ### Resumo único na PR
 
@@ -102,4 +100,4 @@ Para consultar os pedidos no assistente, configure o [MCP](../packages/morphix_m
 - A posse do link autoriza o uso. Não há identificação pessoal. O fragmento é removido da barra e mantido em memória. Após recarregar, reabra o convite original. Proteja o canal de entrega e o histórico de mensagens.
 - Para revogar, acrescente o ID do convite a `REVOKED_INVITES`, separado por vírgula, e publique a configuração. Mantenha o ID até o fechamento da PR ou o fim do prazo configurado. Trocar `MORPHIX_SIGNING_SECRET` invalida todos. Trocar só a chave de emissão preserva os links existentes.
 - O serviço valida a PR, as duas revisões e as permissões. Antes de comentar, verifica os SHAs dos manifests publicados. Se a branch de destino mudar para outra URL de prévia, emita um novo convite. As URLs de branch são mutáveis. Os SHAs não garantem a imutabilidade dos pixels de um build republicado com o mesmo commit.
-- A leitura das conversas considera também versões anteriores e falha se a paginação exceder 20 páginas de 100 comentários. O limite por convite é de 10 leituras e 10 escritas por minuto, por processo no Azure e por localidade no Cloudflare. Sem o bucket `EVIDENCE` não há arquivo permanente de imagens. Não há trilha de identidade verificada. Edições e exclusões no GitHub afetam o histórico disponível.
+- A leitura das conversas considera também versões anteriores e falha se a paginação exceder 20 páginas de 100 comentários. O limite por convite é de 10 leituras e 10 escritas por minuto, por processo no Azure e por localidade no Cloudflare. Sem armazenamento opcional, o serviço não guarda imagens antigas. Não há trilha de identidade verificada. Edições e exclusões no GitHub afetam o histórico disponível.

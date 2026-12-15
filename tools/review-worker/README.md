@@ -1,6 +1,6 @@
 # Serviço de revisão por convite
 
-O Azure Functions serve o Studio de revisão e a API na mesma origem. As prévias e o catálogo continuam no GitHub Pages, em outra origem. O serviço usa o GitHub para o histórico. O adaptador Azure dispensa Cloudflare e não arquiva capturas antigas.
+O Azure Functions serve o Studio de revisão e a API na mesma origem. As prévias e o catálogo continuam no GitHub Pages, em outra origem. O serviço usa o GitHub para o histórico. O adaptador Azure dispensa Cloudflare. A retenção temporária em Blob Storage é opcional e vem desligada. Consulte o [inventário da Azure, variáveis e política de limpeza](../../docs/azure-review.md).
 
 ## Azure Functions
 

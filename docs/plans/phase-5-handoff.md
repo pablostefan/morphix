@@ -4,7 +4,7 @@ PR: [#46](https://github.com/pablostefan/morphix/pull/46) (rascunho, sem merge).
 
 ## Atualização após a auditoria
 
-O registro abaixo descreve a entrega original da #46. A revisão em `codex/azure-review` adiciona o [adaptador Azure Functions](../../tools/review-worker/README.md#azure-functions), conecta `morphix_review_threads` ao servidor MCP e mantém a consulta anterior. O resumo público aponta para o comentário original e oferece um link separado para a comparação. A conversa privada exige convite. No Studio, a lista contextual abre no componente, os filtros respeitam o escopo e os dados são atualizados ao abrir a lista ou recuperar o foco. Apenas revisores com permissão solicitam ajustes de acessibilidade. O Azure não arquiva imagens antigas.
+O registro abaixo descreve a entrega original da #46. A revisão em `codex/azure-review` adiciona o [adaptador Azure Functions](../../tools/review-worker/README.md#azure-functions), conecta `morphix_review_threads` ao servidor MCP e mantém a consulta anterior. O resumo público aponta para o comentário original e oferece um link separado para a comparação. A conversa privada exige convite. No Studio, a lista contextual abre no componente, os filtros respeitam o escopo e os dados são atualizados ao abrir a lista ou recuperar o foco. Apenas revisores com permissão solicitam ajustes de acessibilidade. O ambiente Azure publicado está sem arquivo de imagens. A [retenção temporária opcional](../azure-review.md) usa um contêiner privado e separa os ciclos de reabertura.
 
 ## 1. Resumo executivo
 
