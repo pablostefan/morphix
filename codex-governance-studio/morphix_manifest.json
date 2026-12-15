@@ -502,8 +502,8 @@
   "build": {
     "branch": "codex/governance-studio",
     "branchSlug": "codex-governance-studio",
-    "sha": "f3b923c9042337eff9e3e2245a636f34d594c612",
-    "shortSha": "f3b923c90423",
-    "builtAt": "2026-12-15T18:56:56Z"
+    "sha": "40ec732b4c65efb734926ce187ac271ea57c098c",
+    "shortSha": "40ec732b4c65",
+    "builtAt": "2026-12-15T19:05:10Z"
   }
 }
