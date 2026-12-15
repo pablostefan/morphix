@@ -8,7 +8,7 @@ O registro abaixo descreve a entrega original da #46. A revisão em `codex/azure
 
 ## Validação final (15/12/2026)
 
-A [validação final](phase-5-final-validation.md) exercitou o fluxo completo no ambiente real (Azure, GitHub e Pages) com as PRs descartáveis #14 e #15 do playground. Ela substitui as pendências de validação real das seções 4, 6 e 8 deste documento. Dois problemas foram corrigidos: o workflow de limpeza terminava em `startup_failure` porque o GitHub bloqueia `pull_request_target` em repositórios públicos, e o status informativo do Azure Pipelines ficava pendente para sempre. Após a auditoria, o workflow corrigido e o Morphix `e6d74e8` chegaram à `main` do playground, e o disparo automático foi confirmado pela `main`. Continuam pendentes: o merge da correção das páginas em branco do playground, um merge real com evidência guardada e a revogação por `REVOKED_INVITES`.
+A [validação final](phase-5-final-validation.md) exercitou o fluxo completo no ambiente real (Azure, GitHub e Pages) com as PRs descartáveis #14 e #15 do playground. Ela substitui as pendências de validação real das seções 4, 6 e 8 deste documento. Dois problemas foram corrigidos: o workflow de limpeza terminava em `startup_failure` porque o GitHub bloqueia `pull_request_target` em repositórios públicos, e o status informativo do Azure Pipelines ficava pendente para sempre. Após a auditoria, o workflow corrigido e o Morphix `e6d74e8` chegaram à `main` do playground, e o disparo automático foi confirmado pela `main`. A correção das páginas em branco do playground também foi integrada (PR #19 do playground). Continuam pendentes: um merge real com evidência guardada e a revogação por `REVOKED_INVITES`.
 
 ## 1. Resumo executivo
 

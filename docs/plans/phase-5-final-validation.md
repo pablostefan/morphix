@@ -31,7 +31,7 @@ Registro da execução de 15/12/2026 (UTC; Brasília = UTC−3), escrito para um
 | P1 | `Morphix Review Cleanup` termina em `startup_failure` em todo fechamento de PR, não só no da #12 | Anotação do run: “GitHub restricts `pull_request_target` on public repositories by default. To allow the event trigger, configure an Actions policy.” O playground é público. A execução manual funciona porque usa `workflow_dispatch` | Corrigido (`6e34e34`) e validado no ambiente real. Workflow na `main` do playground desde `5cb9436` (#16) e disparo validado pela `main` (seção 11) |
 | P2 | O check `Morphix Visual Review` do Azure Pipelines fica `pending` para sempre nas PRs | O pipeline usa um PAT. Check Runs exigem GitHub App (403), então o Morphix cai para Commit Status. Lá o veredito informativo (`fail_on_changes: false`) era publicado como `pending`, que nenhuma execução posterior conclui. No GitHub Actions o mesmo veredito vira `neutral` | Corrigido (`623ce8d`) com teste de regressão. Morphix atualizado na `main` do playground e na PR #1 (seção 11) |
 | P3 | Builds do Azure Pipelines esperam na fila | Plano gratuito com 1 job paralelo hospedado (`totalCount: 1`, 1.800 min/mês). Builds de PRs diferentes e o agendamento das 03h00 entram em fila única | Diagnóstico, sem ação (seção 8) |
-| P4 | Na `main` do playground, páginas e fluxos aparecem em branco no diff (`contentAreaPixels: 0`) | **Hipótese inicial descartada:** a versão do Morphix não é a causa; a auditoria não achou diferenças no SDK nem no visual-diff entre `31716f6` e `8c1ce8b`. **Causa confirmada:** na `main`, `OrderHistoryPage` e `SignupFlow` usam `@Morphix` e são tratados como componentes; na PR #1 usam `@MorphixPage`. A/B isolado na PR descartável [#17](https://github.com/pablostefan/morphix-ds-playground/pull/17), com o mesmo Morphix `31716f6`, mudando só a página: `order_history_page` passou a renderizar (2.490.240 px de conteúdo, `changed`), e `signup_flow`, mantido com `@Morphix`, continuou em branco (0 px) | Correção aberta na PR [#19](https://github.com/pablostefan/morphix-ds-playground/pull/19) do playground, sem merge |
+| P4 | Na `main` do playground, páginas e fluxos aparecem em branco no diff (`contentAreaPixels: 0`) | **Hipótese inicial descartada:** a versão do Morphix não é a causa; a auditoria não achou diferenças no SDK nem no visual-diff entre `31716f6` e `8c1ce8b`. **Causa confirmada:** na `main`, `OrderHistoryPage` e `SignupFlow` usam `@Morphix` e são tratados como componentes; na PR #1 usam `@MorphixPage`. A/B isolado na PR descartável [#17](https://github.com/pablostefan/morphix-ds-playground/pull/17), com o mesmo Morphix `31716f6`, mudando só a página: `order_history_page` passou a renderizar (2.490.240 px de conteúdo, `changed`), e `signup_flow`, mantido com `@Morphix`, continuou em branco (0 px) | Corrigido e integrado na PR [#19](https://github.com/pablostefan/morphix-ds-playground/pull/19) do playground (`main` em `249f5e2`): `@MorphixPage` nas duas telas e `Flexible` na previsão de entrega de `order_history_page.dart`, que transbordava ao renderizar como página (achado reproduzido pelo Codex). Na prévia da #19 (`5907c4a`), `order_history_page` tem 2.446.272 px de conteúdo e `signup_flow` 2.804.193 px. Todos os checks verdes |
 | P5 | Convite pedido para uma PR inexistente devolve 502 em vez de 404 | `pullState` trata erro `NOT_FOUND` do GraphQL como falha do GitHub | Registrado como limitação, sem correção (não afeta o fluxo válido) |
 
 ## 4. Correções realizadas
@@ -172,15 +172,14 @@ A auditoria do Codex foi aprovada e o Pablo autorizou a sequência abaixo.
 | Morphix fixado na `main` do playground | PR [#18](https://github.com/pablostefan/morphix-ds-playground/pull/18), `31716f6` → `e6d74e8`, `main` em `85d44e2`. O merge também disparou a limpeza ([run](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49461332606), sucesso, sem evidências a apagar) | Real |
 | Morphix fixado na PR #1 | Commit `6deba59` na branch `codex/test-latest-morphix` (`8c1ce8b` → `e6d74e8`). PR #1 continua aberta | Real |
 | Status `Morphix Visual Review` do Azure Pipelines | Build [37](https://dev.azure.com/pablostefan744/57dad8c7-e3bf-4b77-8c80-a3eb4e0a4cda/_build/results?buildId=37) da PR #1 (commit `6deba59`) com sucesso. Commit Status `Morphix Visual Review`: `success`, “Alterações visuais detectadas (informativo)”, criado às 04h25 UTC. Antes, no `135a2f9`, o mesmo veredito ficava `pending`. O build esperou na fila atrás de outros três (1 job paralelo) | Real |
-| Páginas e fluxos em branco | Ver P4 na seção 3 | Real (causa) · correção sem merge |
+| Páginas e fluxos em branco | Causa confirmada por A/B e correção integrada na #19 (ver P4 na seção 3) | Real |
 
 ## 12. Pendências que dependem de autorização
 
-1. **Merge da PR [#19](https://github.com/pablostefan/morphix-ds-playground/pull/19) do playground** para corrigir as páginas e fluxos em branco na `main`.
-2. **Merge real com evidência guardada.** Os merges das #16 e #18 dispararam a limpeza, mas nenhuma das duas tinha evidência. O caminho do serviço é o mesmo do fechamento (`state != OPEN`).
-3. **Revogação por `REVOKED_INVITES`** no ambiente real (exige alterar configuração da Function App).
-4. **Azure Pipelines e `$web`**: mantidos por decisão do Pablo. Reavaliar quando o suporte ao Azure Pipelines deixar de ser objeto de teste.
-5. **Fim do Free Trial em 06/01/2027**: tudo para sem cobrança, salvo upgrade, que está descartado.
+1. **Merge real com evidência guardada.** Os merges das #16 e #18 dispararam a limpeza, mas nenhuma das duas tinha evidência. O caminho do serviço é o mesmo do fechamento (`state != OPEN`).
+2. **Revogação por `REVOKED_INVITES`** no ambiente real (exige alterar configuração da Function App).
+3. **Azure Pipelines e `$web`**: mantidos por decisão do Pablo. Reavaliar quando o suporte ao Azure Pipelines deixar de ser objeto de teste.
+4. **Fim do Free Trial em 06/01/2027**: tudo para sem cobrança, salvo upgrade, que está descartado.
 
 ## 13. Limitações conhecidas
 
@@ -208,6 +207,7 @@ A auditoria do Codex foi aprovada e o Pablo autorizou a sequência abaixo.
 - [ ] Contêiner `morphix-review-evidence` vazio após a validação.
 - [ ] PR #1 do playground aberta; única mudança desta entrega é o commit `6deba59` (Morphix fixado). PRs #14, #15 e #17 fechadas sem merge.
 - [ ] `main` do playground com o workflow `pull_request` (`5cb9436`) e Morphix `e6d74e8` (`85d44e2`); run da #17 com sucesso e contêiner vazio.
+- [ ] PR #19 do playground integrada (`249f5e2`): `@MorphixPage` em `OrderHistoryPage` e `SignupFlow` e `Flexible` na previsão de entrega.
 - [ ] A/B da #17: `order_history_page` com `@MorphixPage` renderiza e `signup_flow` com `@Morphix` fica em branco, com o mesmo Morphix `31716f6`.
 - [ ] Status `Morphix Visual Review` do Azure Pipelines no commit `6deba59` da PR #1 (seção 11).
 - [ ] Nenhuma configuração da Azure, do GitHub ou do Azure DevOps alterada; `spendingLimit: On`.
