@@ -59,6 +59,15 @@ Ambiente de reprodução e verificação das correções em 15/12/2026 — Chrom
 - **Prevenção e prova depois** — Em `studio/e2e/studio.e2e.ts`, o teste `static captures` usa manifesto, relatório e resposta Flutter simulados. Em Chromium 1440×900 e 390×844, verificou a entrada por navegação e recarga, a restauração de Label ao voltar e a edição em outra variação sem captura.
 - **Estado** — Corrigida localmente, aguardando reteste independente com os artefatos do playground.
 
+## Rodada 09 — Studio em `d02c0ff`
+
+### QA-RC-A11Y-01 — Landmarks no relatório de versões
+
+- **Estado** — Corrigida localmente, aguardando reteste independente com dados publicados.
+- **Antes e causa** — Em Chromium 1440×850 e 390×850, o teste da demo encontrou as quatro violações `landmark-no-duplicate-banner`, `landmark-unique`, `landmark-one-main` e `region`. Impacto não tinha um `main`, fazendo o cabeçalho do relatório ser exposto como segundo banner e conteúdo ficar fora de landmarks.
+- **Correção** — O contêiner compartilhado de Impacto é um `main`, preservando classes e layout. O cabeçalho do relatório passa a ser contextual, sem criar outro banner global.
+- **Prova e prevenção** — `cd studio && npm run qa -- --grep 'Impact views expose'` passou no desktop e celular. O teste varre a página completa nas quatro regras, com relatório RC da demo carregado, e confere também Alterações, Suporte, Grafo e Analytics. O reteste independente deve repetir a jornada com os artefatos publicados.
+
 ## Plugin de IA · PR #51 em `ef93619`
 
 Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente para todas as entradas. [Ambiente e evidências](../plans/ai-plugin-audit.md).

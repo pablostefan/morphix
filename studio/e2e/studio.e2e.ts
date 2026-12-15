@@ -162,3 +162,21 @@ test('static captures explain how to edit properties on navigation and reload', 
   await expect(label).toBeVisible();
   await expect(notice).toHaveCount(0);
 });
+
+test('Impact views expose one main landmark and no duplicate banners', async ({ page }, info) => {
+  await page.setViewportSize({ width: info.project.name === 'mobile' ? 390 : 1440, height: 850 });
+  await page.goto('/?view=impact&section=cuts&to=v1-4-0-rc-2');
+  await expect(page.locator('.cuts-section-heading')).toBeVisible();
+  for (const section of ['cuts', 'prs', 'support', 'graph', 'analytics'] as const) {
+    if (section !== 'cuts') {
+      await page.locator('.impact-nav-item').filter({ hasText: {
+        prs: 'Alterações', support: 'Suporte', graph: 'Grafo', analytics: 'Analytics',
+      }[section] }).click();
+    }
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(['landmark-no-duplicate-banner', 'landmark-unique', 'landmark-one-main', 'region'])
+      .analyze();
+    expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);
+    await expect(page.getByRole('main')).toHaveCount(1);
+  }
+});

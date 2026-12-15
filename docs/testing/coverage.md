@@ -20,6 +20,7 @@ Quando uma área não puder ser validada localmente, indique o motivo e o aceite
 | Catálogo → revisão | Automática na demo. Teclado no desktop e toque no celular, mantendo o componente na URL |
 | Revisão → Impacto → catálogo | Automática por teclado no desktop e por toque em 390, 840, 841 e 1440 px, preservando o componente |
 | Acessibilidade e largura | Automática no catálogo da demo nas duas larguras. Revisar manualmente foco, leitura e cortes internos |
+| Landmarks de Impacto | Playwright `Impact views expose` aplica quatro regras axe à página completa em desktop e celular, incluindo relatório RC e outras seções de Impacto |
 | Voz da leitura | Playwright `voice.e2e.ts` verifica texto e idioma enviados à síntese de voz, troca de idioma da interface e relatório legado. Conferir áudio nativo separadamente |
 | Propriedades e novos componentes | Playwright `static captures` cobre troca de variação, recarga e retorno à edição. Pendente validar item novo sem base |
 | Páginas e fluxos | Pendente. Selecionar uma etapa e conferir imagens reais de Antes e Depois, inclusive captura inválida |
