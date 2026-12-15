@@ -1,4 +1,5 @@
 import 'a11y.dart';
+import 'fuzz.dart';
 import 'project.dart';
 import 'sources.dart';
 
@@ -27,6 +28,7 @@ abstract final class PublishedFiles {
   static const analytics = 'morphix-analytics/analytics.json';
   static const governance = 'morphix-governance/governance.json';
   static const governancePr = 'morphix-governance/pr.json';
+  static const fuzz = 'morphix-fuzz/fuzz.json';
   static const a11y = 'morphix-a11y/a11y.json';
 }
 
@@ -76,6 +78,7 @@ class PrSnapshot {
     required this.check,
     required this.a11y,
     required this.baseA11y,
+    this.fuzz,
     required this.store,
     required this.problems,
   });
@@ -91,6 +94,7 @@ class PrSnapshot {
   final ReviewCheck? check;
   final A11yReport? a11y;
   final A11yReport? baseA11y;
+  final FuzzReport? fuzz;
   final PreviewStore store;
 
   /// Published file (path) to why it was left out: the preview answered an
@@ -256,6 +260,9 @@ class PrSnapshot {
     final known = manifestIds.toSet();
     final ids = <String>[
       ..._map(review?['components']).keys,
+      if (fuzz != null)
+        for (final e in fuzz!.byComponent.entries)
+          if (e.value.isNotEmpty) e.key,
       for (final e in _map(report?['components']).entries)
         if (_map(e.value)['status'] != 'unchanged') e.key,
       for (final id in _map(impact?['components']).keys)
@@ -414,12 +421,33 @@ class PrLoader {
       }
     }
 
+    final review = results[2] as Map<String, Object?>?;
+    final axis = _map(_map(review?['axes'])['fuzz']);
+    FuzzReport? fuzz;
+    if (axis['enabled'] == true &&
+        axis['failed'] != true &&
+        review?['sha'] == info.headSha) {
+      final data = await json(PublishedFiles.fuzz);
+      if (data != null) {
+        fuzz = FuzzReport.parse(
+          data,
+          axis,
+          matchesBase:
+              info.baseSha.isNotEmpty && review?['baseSha'] == info.baseSha,
+        );
+        if (fuzz == null) {
+          problems[PublishedFiles.fuzz] =
+              'relatório de limites inválido ou divergente';
+        }
+      }
+    }
     final snap = PrSnapshot(
       project: project,
       pr: info,
       files: results[0]! as List<PullFile>,
       manifest: manifest,
-      review: results[2] as Map<String, Object?>?,
+      review: review,
+      fuzz: fuzz,
       report: results[3] as Map<String, Object?>?,
       impact: results[4] as Map<String, Object?>?,
       explain: results[5] as Map<String, Object?>?,

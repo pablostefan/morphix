@@ -297,6 +297,7 @@ String renderSummary(PrSnapshot s) {
       '${impact['baseAvailable'] == false ? ' (sem grafo da Base: MX-802)' : ''}',
     );
   }
+  _writeLimits(out, s);
   _writeA11ySummary(out, s);
   final ids = s.componentIds;
   out.writeln();
@@ -424,6 +425,7 @@ String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
       'com arquivo e linha, sinais da triagem e checagem de tokens).',
     );
   }
+  _writeLimits(out, s, id: id);
   _writeA11yComponent(out, s, id);
   final impact = s.impactOf(id);
   final path = _strings(impact['path']);
@@ -510,6 +512,65 @@ String renderComponent(PrSnapshot s, String id, {GraphIndex? graph}) {
     }
   }
   return out.toString();
+}
+
+String? _limitsNotice(PrSnapshot s) {
+  final axis = s.axis('fuzz');
+  if (axis['enabled'] != true) return null;
+  if (axis['failed'] == true) return 'falha na execução da CI';
+  if (s.fuzz == null) return 'relatório indisponível para este commit';
+  if (!s.fuzz!.comparable) {
+    return 'comparação indisponível (Base ou cobertura incompleta)';
+  }
+  return null;
+}
+
+void _writeLimits(StringBuffer out, PrSnapshot s, {String? id, int limit = 8}) {
+  if (s.axis('fuzz')['enabled'] != true) return;
+  final report = s.fuzz;
+  final notice = _limitsNotice(s);
+  const title = '- Limites visuais';
+  if (report == null) {
+    out.writeln('$title: $notice.');
+    return;
+  }
+  if (id != null && !report.byComponent.containsKey(id)) {
+    out.writeln('$title: componente fora da cobertura publicada.');
+    return;
+  }
+  final hits = id == null ? report.findings : report.byComponent[id]!;
+  final scope = id == null
+      ? ' (${report.stories} variações, ${report.cases} casos)'
+      : '';
+  final total = hits.isEmpty && notice != null
+      ? 'sem resultado conclusivo'
+      : '${hits.length} achado(s)';
+  final status =
+      notice ?? '${hits.where((f) => f.status == 'new').length} novo(s)';
+  out.writeln('$title$scope: $total, $status.');
+  if (id == null) return;
+  final ordered = report.comparable
+      ? [
+          ...hits.where((f) => f.status == 'new'),
+          ...hits.where((f) => f.status != 'new'),
+        ]
+      : hits;
+  for (final f in ordered.take(limit)) {
+    final state = !report.comparable
+        ? 'sem comparação'
+        : f.status == 'new'
+        ? 'novo'
+        : 'preexistente';
+    out.writeln(
+      '  - ${mdCode(f.story)} · ${f.kind} ($state, ${f.cases} caso(s)): '
+      '${mdInline(f.message, max: 160)} '
+      'Reproduzir: ${mdCode(f.label)}, largura ${f.width}, texto ${f.scale}x.'
+      '${f.location == null ? '' : ' ${mdCode(f.location)}'}',
+    );
+  }
+  if (hits.length > limit) {
+    out.writeln('  - … mais ${hits.length - limit} achado(s).');
+  }
 }
 
 void _writeA11ySummary(StringBuffer out, PrSnapshot s, {bool bullet = true}) {
@@ -862,6 +923,7 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
     ..writeln()
     ..writeln('## Acessibilidade (leitura simulada)')
     ..writeln();
+  _writeLimits(out, s);
   _writeA11ySummary(out, s, bullet: false);
 
   // Files of the PR not covered by any component.

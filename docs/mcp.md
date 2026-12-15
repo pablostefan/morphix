@@ -243,6 +243,8 @@ Observações:
 
 Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `packages/morphix_mcp/lib/src/server.dart`.
 
+**Limites visuais.** Pergunte “Quais componentes quebraram com texto ampliado na PR 12 e como reproduzir?”. O MCP lê `morphix-fuzz/fuzz.json` publicado pela CI, sem executar Flutter. O resumo informa a cobertura e as tarefas destacam os novos achados. O detalhe do componente mostra a variação, a largura, a escala de texto e o exemplo registrado. Sem Base compatível ou com cobertura parcial, a novidade fica indeterminada. Um componente fora do escopo não conta como testado.
+
 | Ferramenta | Argumentos | O que devolve | Exemplo de pergunta |
 | --- | --- | --- | --- |
 | `morphix_pr_todo` | `pr` (obrigatório) | O que falta fazer na PR, por prioridade (alta, média, baixa): dados desatualizados, gate, dependentes que mudaram, triagem "revisar", achados de acessibilidade novos, tokens e conversas de revisão abertas. Cada item diz a próxima chamada. É o ponto de partida recomendado. | "O que falta na PR 12?" |

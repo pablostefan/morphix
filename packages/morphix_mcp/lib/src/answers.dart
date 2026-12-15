@@ -42,6 +42,9 @@ bool _hasChange(PrSnapshot s, String id) {
   if (s.explainOf(id).isNotEmpty) return true;
   final role = '${s.impactOf(id)['role'] ?? ''}';
   if (role == 'changed') return true;
+  if (s.fuzz?.comparable == true && (s.fuzz?.newCount(id) ?? 0) > 0) {
+    return true;
+  }
   return s.a11yComparison?.stories.any(
         (d) =>
             d.head.component == id &&
@@ -77,6 +80,7 @@ List<(String, num?, List<String>, String)> _changedStories(
 /// `morphix_what_changed`: the change of each component in words.
 String renderWhatChanged(PrSnapshot s, {String? id}) {
   final out = StringBuffer(renderHeader(s, 'O que mudou'))..writeln();
+  if (_limitsNotice(s) != null) _writeLimits(out, s);
   final ids = id != null
       ? [id]
       : _byVerdictThenRest(s, [
@@ -204,6 +208,10 @@ void _writeWhatChanged(StringBuffer out, PrSnapshot s, String id) {
       );
     }
     if (tokens.length > 3) out.writeln('  - … mais ${tokens.length - 3}');
+  }
+
+  if (s.fuzz?.byComponent[id]?.isNotEmpty == true) {
+    _writeLimits(out, s, id: id, limit: 1);
   }
 
   // Accessibility regressions.
@@ -392,6 +400,24 @@ String renderPrTodo(
           'Revisar o componente novo $name: não há Base, a primeira prévia '
           'vira referência.',
           next: detail,
+        ),
+      );
+    }
+  }
+
+  final limits = s.fuzz;
+  final notice = _limitsNotice(s);
+  if (notice != null) {
+    items.add(TodoItem(1, 'Verificar limites visuais: $notice.'));
+  } else if (limits != null) {
+    for (final id in limits.byComponent.keys) {
+      final count = limits.newCount(id);
+      if (count == 0) continue;
+      items.add(
+        TodoItem(
+          0,
+          '$count achado(s) novo(s) de limites visuais em ${mdCode(id)}.',
+          next: nextCall('morphix_component', {'pr': pr, 'component': id}),
         ),
       );
     }
