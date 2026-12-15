@@ -85,8 +85,10 @@ String renderNotices(PrSnapshot s) {
           'Limite do M1: defina `previews.public_url` ou '
           '`MORPHIX_PREVIEWS_URL`.',
     if (gaps.contains(Gap.noPreview) && !gaps.contains(Gap.fork))
-      '> Nenhum preview publicado para a branch ${mdCode(s.slug)}: o job do '
-          'Morphix ainda não rodou, falhou ou não publica esta branch.',
+      s.pr.state == 'merged'
+          ? '> Prévia indisponível após a integração da PR.'
+          : '> Nenhum preview publicado para a branch ${mdCode(s.slug)}: o job do '
+                'Morphix ainda não rodou, falhou ou não publica esta branch.',
     if (gaps.contains(Gap.noVisual)) '> $noVisualNotice',
     if (gaps.contains(Gap.noExplain))
       '> Sem explicação de código: este preview não tem '
@@ -696,6 +698,50 @@ void _writeA11yComponent(StringBuffer out, PrSnapshot s, String id) {
     out.writeln('${stories.length - maxRows} story(ies) a mais.');
   }
   out.writeln('A leitura é uma simulação, não uma validação em dispositivo.');
+}
+
+String renderArchivedImpact(
+  PrSnapshot s,
+  Map<String, Object?> detail,
+  String path,
+) {
+  final out = StringBuffer(renderHeader(s, 'Relatório de impacto'))
+    ..writeln()
+    ..writeln('**Veredito do gate:** ${_verdict(s)}')
+    ..writeln()
+    ..writeln('## Registro da Central de Impacto')
+    ..writeln(
+      'Fonte: ${mdCode(path)} · Base ${mdCode(detail['baseSha'])} · Head ${mdCode(detail['sha'])}.',
+    )
+    ..writeln(
+      'O registro preserva os resultados da revisão. Dependentes indicam impacto potencial. As capturas não estão disponíveis.',
+    );
+  for (final (key, label) in const [
+    ('changedComponents', 'Componentes alterados'),
+    ('impacted', 'Dependentes potenciais'),
+    ('globals', 'Mudanças globais'),
+  ]) {
+    out.writeln('\n### $label');
+    final items = detail[key];
+    if (items is! List) {
+      out.writeln('Seção indisponível.');
+    } else if (items.isEmpty) {
+      out.writeln('Nenhum item registrado.');
+    } else {
+      for (final raw in items.take(maxRows)) {
+        final item = _map(raw);
+        out.writeln(
+          '- ${mdCode(item['id'] ?? item['name'])} ${mdInline(item['title'] ?? '')}'
+          "${item['change'] == null ? '' : ' · ${mdCode(item['change'])}'}"
+          "${item['visualStatus'] == null ? '' : ' · visual ${mdCode(item['visualStatus'])}'}",
+        );
+      }
+      if (items.length > maxRows) {
+        out.writeln('Mais ${items.length - maxRows} itens.');
+      }
+    }
+  }
+  return out.toString();
 }
 
 /// `morphix_impact_report`, the `morphix://pr/<n>/impact-report` resource

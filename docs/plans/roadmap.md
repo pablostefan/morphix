@@ -41,7 +41,7 @@ K1 e K2 integrados ([#74](https://github.com/pablostefan/morphix/pull/74)). Test
 
 **Integrado na [PR #77](https://github.com/pablostefan/morphix/pull/77) e validado pelo Tester.** O MCP usa o relatório publicado para resumir limites visuais, sugerir tarefas e reproduzir os achados no detalhe por componente, sem executar Flutter. Comparação sem Base disponível permanece indisponível, sem tratar ausência como zero. O comentário de PR foi atualizado na [PR #76](https://github.com/pablostefan/morphix/pull/76).
 
-**Comparação entre RCs em desenvolvimento local.** A Central de Impacto compara os limites visuais entre RCs completas e compatíveis, mostra achados novos, existentes e resolvidos, e oferece exportações Markdown, JSON e CSV no Studio. Um snapshot compacto opcional (schema 1) permite calcular o delta sem incluir mensagens ou exemplos dos achados. Primeira RC, relatório legado ou configuração incompatível deixam a comparação indisponível; truncamento ou casos ignorados indicam resultado parcial. Ausência de variação não comprova resolução. A etapa não altera o gate nem o risco da revisão. O MCP lê o diff publicado.
+**Comparação entre RCs integrada na [PR #78](https://github.com/pablostefan/morphix/pull/78).** A Central de Impacto compara os limites visuais entre RCs completas e compatíveis, mostra achados novos, existentes e resolvidos, e oferece exportações Markdown, JSON e CSV no Studio. Um snapshot compacto opcional (schema 1) permite calcular o delta sem incluir mensagens ou exemplos dos achados. Primeira RC, relatório legado ou configuração incompatível deixam a comparação indisponível; truncamento ou casos ignorados indicam resultado parcial. Ausência de variação não comprova resolução. A etapa não altera o gate nem o risco da revisão. O MCP lê o diff publicado.
 
 ### 1. Relatórios de releases e MCP · prioridade máxima
 
@@ -52,7 +52,7 @@ Aproveitar os cortes automáticos do CI. Ao abrir a RC 3, apresentar por padrão
 - Diferenciar histórico indisponível de uma lista comprovadamente vazia. Validar com três RCs e uma PR integrada no DS de teste.
 - Enviar um resumo com link direto para o corte a grupos e canais configuráveis no Teams, Slack ou via webhook JSON. Começar em simulação e manter as URLs nos segredos do CI.
 
-**Em validação local** — [Publicação de relatórios e avisos](../ci.md#relatórios-e-avisos-de-rc) e [consultas MCP](../mcp.md). O MCP consulta intervalos publicados. A acessibilidade cobre a versão alvo. Ainda falta validar o ciclo no DS externo e a entrega real nos canais.
+**Validação parcial em 15/12/2026.** [Relatórios e avisos](../ci.md#relatórios-e-avisos-de-rc) · [Consultas MCP por público](../mcp.md). O índice público do playground contém RC1, RC2 e RC3. O MCP local via stdio selecionou RC2 (`f897bb736a29`) ao consultar RC3 (`3c2360b97c12`) nos quatro públicos, com alterações em `order_history_page` e `signup_flow`. Os relatórios antigos não confirmam o histórico Git. Separadamente, a [PR integrada #19](https://github.com/pablostefan/morphix-ds-playground/pull/19) retornou os dois itens arquivados mesmo após a remoção da prévia. A simulação local de Teams, Slack e webhook preservou o link RC2 → RC3. Faltam um novo ciclo com uma PR integrada **dentro** do intervalo, histórico confirmado e acessibilidade publicada, além da entrega real nos canais.
 
 Planos relacionados — [Impact Center](impact-center.md), [versões](impacto-releases.md) e [MCP](mcp-integration.md).
 
