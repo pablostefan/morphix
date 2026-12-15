@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T08:15:41Z",
+  "generatedAt": "2026-12-15T08:15:47Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "e006cdbc69bb",
       "builtAt": "2026-12-15T08:15:04Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "fix-studio-voice-locale",
-      "branch": "fix/studio-voice-locale",
-      "shortSha": "bb9ca859dadd",
-      "builtAt": "2026-12-15T08:05:29Z",
       "componentCount": 12
     }
   ]
