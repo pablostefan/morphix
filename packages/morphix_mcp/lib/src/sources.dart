@@ -125,6 +125,13 @@ class ReviewRequest {
     required this.stale,
     this.theme,
     this.region,
+    this.kind = 'request',
+    this.target,
+    this.role,
+    this.name,
+    this.topic,
+    this.evidence,
+    this.createdAt,
   });
 
   final int id;
@@ -138,6 +145,25 @@ class ReviewRequest {
   final String? theme;
   final Map<String, double>? region;
 
+  /// `request`, or a conversation event: `reply`, `fix`, `resolve`, `reopen`.
+  final String kind;
+
+  /// Comment id of the request a conversation event refers to.
+  final String? target;
+
+  /// `reviewer` or `developer`, from the invitation. Never verified identity.
+  final String? role;
+
+  /// Name typed by the person. Untrusted and unverified.
+  final String? name;
+
+  /// `a11y` for accessibility requests.
+  final String? topic;
+
+  /// SHA-256 and size of the original capture kept by the review service.
+  final Map<String, Object?>? evidence;
+  final String? createdAt;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'text': text,
@@ -149,7 +175,93 @@ class ReviewRequest {
     'stale': stale,
     if (theme != null) 'theme': theme,
     if (region != null) 'region': region,
+    if (kind != 'request') 'kind': kind,
+    if (target != null) 'target': target,
+    if (role != null) 'role': role,
+    if (name != null) 'name': name,
+    if (topic != null) 'topic': topic,
+    if (evidence != null) 'evidence': evidence,
+    if (createdAt != null) 'createdAt': createdAt,
   };
+}
+
+final _a11yText = RegExp(r'^(Accessibility|Acessibilidade) · VoiceOver');
+
+/// Lifecycle of a request: open -> awaiting (fix) -> resolved. Mirrors the
+/// review worker. A new commit never changes it; invalid transitions are ignored.
+class ReviewThread {
+  ReviewThread(this.request) : updatedAt = request.createdAt;
+
+  final ReviewRequest request;
+  final List<ReviewRequest> messages = [];
+  String status = 'open';
+  String? updatedAt;
+
+  bool get a11y => request.topic == 'a11y' || _a11yText.hasMatch(request.text);
+
+  /// Open again after a reviewer reopened it.
+  bool get reopened =>
+      status == 'open' && messages.any((m) => m.kind == 'reopen');
+
+  void apply(ReviewRequest event) {
+    messages.add(event);
+    updatedAt = event.createdAt ?? updatedAt;
+    const transitions = {
+      'fix': {'open': 'awaiting'},
+      'resolve': {'open': 'resolved', 'awaiting': 'resolved'},
+      'reopen': {'awaiting': 'open', 'resolved': 'open'},
+    };
+    final next = transitions[event.kind]?[status];
+    if (next != null) status = next;
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': request.id,
+    'status': status,
+    'reopened': reopened,
+    'a11y': a11y,
+    'component': request.component,
+    'story': request.story,
+    'side': request.side,
+    if (request.theme != null) 'theme': request.theme,
+    if (request.region != null) 'region': request.region,
+    'text': request.text,
+    'headSha': request.headSha,
+    'baseSha': request.baseSha,
+    'stale': request.stale,
+    if (request.role != null) 'role': request.role,
+    if (request.name != null) 'name': request.name,
+    if (request.evidence != null) 'evidence': request.evidence,
+    if (request.createdAt != null) 'createdAt': request.createdAt,
+    if (updatedAt != null) 'updatedAt': updatedAt,
+    'messages': [
+      for (final m in messages)
+        {
+          'id': m.id,
+          'kind': m.kind,
+          'text': m.text,
+          'headSha': m.headSha,
+          'baseSha': m.baseSha,
+          if (m.role != null) 'role': m.role,
+          if (m.name != null) 'name': m.name,
+          if (m.createdAt != null) 'createdAt': m.createdAt,
+        },
+    ],
+  };
+}
+
+/// Groups requests and conversation events (in comment order) into threads.
+/// Events whose target request is unknown are dropped.
+List<ReviewThread> buildReviewThreads(List<ReviewRequest> events) {
+  final threads = <String, ReviewThread>{};
+  for (final event in events) {
+    if (event.kind == 'request') {
+      threads['${event.id}'] = ReviewThread(event);
+    } else {
+      threads[event.target]?.apply(event);
+    }
+  }
+  return threads.values.toList();
 }
 
 /// Read-only GitHub REST client. The token is only sent in the
@@ -233,6 +345,24 @@ class GitHubApi {
     required String trustedLogin,
     required String headSha,
     required String baseSha,
+  }) async => [
+    for (final event in await reviewEvents(
+      repo,
+      number,
+      trustedLogin: trustedLogin,
+      headSha: headSha,
+      baseSha: baseSha,
+    ))
+      if (event.kind == 'request') event,
+  ];
+
+  /// Requests and conversation events (reply, fix, resolve, reopen).
+  Future<List<ReviewRequest>> reviewEvents(
+    String repo,
+    int number, {
+    required String trustedLogin,
+    required String headSha,
+    required String baseSha,
   }) async {
     final out = <ReviewRequest>[];
     for (var page = 1; ; page++) {
@@ -292,14 +422,40 @@ class GitHubApi {
               'side',
               'theme',
               'region',
+              'target',
+              'role',
+              'by',
+              'name',
+              'topic',
+              'evidence',
             }.contains(key),
           ) ||
           decoded['repo'] is! String ||
           (decoded['repo'] as String).toLowerCase() != repo.toLowerCase() ||
           decoded['pr'] != number ||
-          decoded['kind'] != 'request' ||
+          !const {
+            'request',
+            'reply',
+            'fix',
+            'resolve',
+            'reopen',
+          }.contains(decoded['kind']) ||
           decoded['text'] is! String ||
-          (decoded['text'] as String).trim().isEmpty ||
+          ((decoded['text'] as String).trim().isEmpty &&
+              const {'request', 'reply', 'reopen'}.contains(decoded['kind'])) ||
+          (decoded['kind'] != 'request' &&
+              (decoded['target'] is! String ||
+                  !RegExp(
+                    r'^\d{1,15}$',
+                  ).hasMatch(decoded['target'] as String))) ||
+          (decoded['kind'] == 'request' && decoded['target'] != null) ||
+          (decoded['role'] != null &&
+              !const {'reviewer', 'developer'}.contains(decoded['role'])) ||
+          (decoded['name'] != null &&
+              (decoded['name'] is! String ||
+                  (decoded['name'] as String).trim().isEmpty ||
+                  (decoded['name'] as String).length > 60)) ||
+          (decoded['topic'] != null && decoded['topic'] != 'a11y') ||
           (decoded['text'] as String).length > 2000 ||
           decoded['component'] is! String ||
           (decoded['component'] as String).trim().isEmpty ||
@@ -361,6 +517,23 @@ class GitHubApi {
         }
         region = coordinates;
       }
+      Map<String, Object?>? evidence;
+      final evidenceValue = decoded['evidence'];
+      if (evidenceValue != null) {
+        if (evidenceValue is! Map<String, Object?> ||
+            decoded['kind'] != 'request' ||
+            evidenceValue['sha256'] is! String ||
+            !RegExp(
+              r'^[a-f0-9]{64}$',
+            ).hasMatch(evidenceValue['sha256'] as String) ||
+            evidenceValue['bytes'] is! int) {
+          return null;
+        }
+        evidence = {
+          'sha256': evidenceValue['sha256'],
+          'bytes': evidenceValue['bytes'],
+        };
+      }
       final requestHeadSha = decoded['headSha'] as String;
       final requestBaseSha = decoded['baseSha'] as String;
       return ReviewRequest(
@@ -374,6 +547,15 @@ class GitHubApi {
         stale: requestHeadSha != headSha || requestBaseSha != baseSha,
         theme: decoded['theme'] as String?,
         region: region,
+        kind: decoded['kind'] as String,
+        target: decoded['target'] as String?,
+        role: decoded['role'] as String?,
+        name: decoded['name'] as String?,
+        topic: decoded['topic'] as String?,
+        evidence: evidence,
+        createdAt: comment['created_at'] is String
+            ? comment['created_at'] as String
+            : null,
       );
     } on Object {
       return null;

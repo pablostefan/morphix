@@ -11,6 +11,8 @@ const event = {
   side: 'head', theme: 'dark', region: { x: 0.1, y: 0.2, width: 0.2, height: 0.3 }, headSha, baseSha,
 };
 
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('fake image')]);
+
 function setup(t) {
   const env = {
     REPOSITORY: repo, PREVIEW_ROOT: 'https://pages.example/repo/',
@@ -24,12 +26,16 @@ function setup(t) {
     base: { ref: 'main', sha: baseSha, repo: { full_name: repo } },
   };
   const comments = [];
+  const summaries = [];
   const builds = { main: baseSha, 'feature-ui': headSha };
   t.mock.method(globalThis, 'fetch', async (href, options) => {
     const url = new URL(href);
     assert.equal(options.redirect, 'error');
     if (url.origin === 'https://pages.example') {
       assert.equal(options.headers, undefined);
+      if (url.pathname.endsWith('.png')) {
+        return new Response(png, { headers: { 'content-type': 'image/png' } });
+      }
       return Response.json({ build: { sha: builds[url.pathname.split('/')[2]] } });
     }
     assert.equal(url.origin, 'https://api.github.com');
@@ -41,20 +47,31 @@ function setup(t) {
       return Response.json({ data: { repository: { pullRequest: {
         state: pr.state, id: 'PR_42',
         headRefName: pr.head.ref, baseRefName: pr.base.ref,
-        headRefOid: pr.head.sha, baseRefOid: pr.base.sha,
+        headRefOid: pr.head.sha, baseRefOid: pr.base.staleSha ?? pr.base.sha,
+        baseRef: { target: { oid: pr.base.sha } },
         headRepository: { nameWithOwner: pr.head.repo.full_name },
         baseRepository: { nameWithOwner: pr.base.repo.full_name },
         timelineItems: { nodes: pr.reopens },
       } } } });
     }
+    const patch = url.pathname.match(/^\/repos\/owner\/repo\/issues\/comments\/(\d+)$/);
+    if (patch) {
+      assert.equal(options.method, 'PATCH');
+      const found = summaries.find(item => item.id === Number(patch[1]));
+      assert(found);
+      found.body = JSON.parse(options.body).body;
+      return Response.json(found);
+    }
     assert.equal(url.pathname, '/repos/owner/repo/issues/42/comments');
     if (!options.body) {
       const start = (Number(url.searchParams.get('page')) - 1) * 100;
-      return Response.json(comments.slice(start, start + 100));
+      return Response.json([...comments, ...summaries].slice(start, start + 100));
     }
-    const comment = { ...JSON.parse(options.body), id: comments.length + 1,
+    const body = JSON.parse(options.body);
+    const list = body.body.endsWith('<!-- morphix-review-summary-v1 -->') ? summaries : comments;
+    const comment = { ...body, id: list === summaries ? 1000 + summaries.length : comments.length + 1,
       user: { login: env.MORPHIX_REVIEW_BOT }, created_at: new Date().toISOString() };
-    comments.push(comment);
+    list.push(comment);
     return Response.json(comment, { status: 201 });
   });
   function call(path, token, body, from = origin) {
@@ -73,9 +90,9 @@ function setup(t) {
     const { url, id } = await response.json();
     const link = new URL(url);
     const token = new URLSearchParams(link.hash.slice(1)).get('review');
-    return { link, token, id, review: body => call('/api/review', token, body) };
+    return { link, token, id, call: (path) => call(path, token), review: body => call('/api/review', token, body) };
   }
-  return { env, pr, comments, builds, call, issue, invite };
+  return { env, pr, comments, summaries, builds, call, issue, invite };
 }
 
 test('issued link → GitHub comment → trusted history with pagination', async t => {
@@ -90,7 +107,10 @@ test('issued link → GitHub comment → trusted history with pagination', async
   assert(!body.includes(token) && !body.includes('#review='));
   assert(body.includes('\n    @team'));
   const marker = body.match(/<!-- morphix-review-v1:(\S+) -->$/);
-  assert.deepEqual(JSON.parse(Buffer.from(marker[1], 'base64')), { repo, pr: 42, ...event });
+  const { role, by, ...stored } = JSON.parse(Buffer.from(marker[1], 'base64'));
+  assert.deepEqual(stored, { repo, pr: 42, ...event });
+  assert.equal(role, 'reviewer');
+  assert.match(by, /^[0-9a-f]{8}$/);
   comments.unshift(...Array(100).fill({ body, user: { login: 'other' } }));
   const result = await (await review()).json();
   assert.equal(result.events.length, 1);
@@ -282,4 +302,95 @@ test('missing reopening history fails closed', async t => {
   pr.reopens = null;
   assert.equal((await review(event)).status, 502);
   assert.equal(comments.length, 0);
+});
+
+const post = (who, body) => who.review({ headSha, baseSha, ...body });
+
+test('conversation: reply, fix, resolve and reopen follow the lifecycle with roles', async t => {
+  const { invite, summaries } = setup(t);
+  const reviewer = await invite();
+  const developer = await invite({ role: 'developer' });
+  const created = await (await reviewer.review(event)).json();
+  const id = created.id;
+  const status = async () => (await (await reviewer.review()).json()).threads[0].status;
+  assert.equal(await status(), 'open');
+  // Roles: developers cannot resolve, reviewers cannot mark the fix.
+  assert.equal((await post(developer, { kind: 'resolve', target: id, text: '' })).status, 403);
+  assert.equal((await post(reviewer, { kind: 'fix', target: id, text: '' })).status, 403);
+  assert.equal((await post(reviewer, { kind: 'resolve', target: '999', text: '' })).status, 404);
+  assert.equal((await post(developer, { kind: 'reply', target: id, text: 'Vou ajustar', name: ' Ana  Dev ' })).status, 201);
+  assert.equal(await status(), 'open');
+  assert.equal((await post(developer, { kind: 'fix', target: id, text: 'Pronto' })).status, 201);
+  assert.equal(await status(), 'awaiting');
+  assert.equal((await post(developer, { kind: 'fix', target: id, text: '' })).status, 422);
+  assert.equal((await post(reviewer, { kind: 'reopen', target: id, text: 'Ainda cortado' })).status, 201);
+  assert.equal(await status(), 'open');
+  assert.equal((await post(developer, { kind: 'fix', target: id, text: '' })).status, 201);
+  assert.equal((await post(reviewer, { kind: 'resolve', target: id, text: '' })).status, 201);
+  const [thread] = (await (await reviewer.review()).json()).threads;
+  assert.equal(thread.status, 'resolved');
+  assert.deepEqual(thread.messages.map(m => m.kind), ['reply', 'fix', 'reopen', 'fix', 'resolve']);
+  assert.deepEqual(thread.messages[0].author.role, 'developer');
+  assert.equal(thread.messages[0].author.name, 'Ana Dev');
+  assert.equal(thread.author.role, 'reviewer');
+  assert.deepEqual(thread.region, event.region);
+  // One consolidated summary comment is updated in place, with no credentials.
+  assert.equal(summaries.length, 1);
+  assert.match(summaries[0].body, /\| 1 \| 0 \| 0 \| 1 \|/);
+  assert(!summaries[0].body.includes('#review=') && !summaries[0].body.includes(reviewer.token));
+  const result = await (await reviewer.review()).json();
+  assert.equal(result.events.every(e => ['request', 'approve'].includes(e.kind)), true);
+});
+
+test('a new commit never resolves a thread and the original context survives', async t => {
+  const { invite, pr, builds } = setup(t);
+  const reviewer = await invite();
+  await reviewer.review({ ...event, topic: 'a11y' });
+  pr.head.sha = 'c'.repeat(40);
+  builds['feature-ui'] = pr.head.sha;
+  const [thread] = (await (await reviewer.review()).json()).threads;
+  assert.equal(thread.status, 'open');
+  assert.equal(thread.stale, true);
+  assert.equal(thread.headSha, headSha);
+  assert.equal(thread.topic, 'a11y');
+  // Replies need the current version of the invitation.
+  assert.equal((await reviewer.review({ kind: 'reply', target: thread.id, text: 'x', headSha, baseSha })).status, 409);
+});
+
+test('developer invites cannot approve, and invalid roles are refused', async t => {
+  const { issue } = setup(t);
+  assert.equal((await issue({ role: 'developer', allowApproval: true })).status, 400);
+  assert.equal((await issue({ role: 'admin' })).status, 400);
+  assert.equal((await issue({ role: 'developer' })).status, 201);
+});
+
+test('evidence keeps the marked capture and is served only to this pull request', async t => {
+  const { invite, env } = setup(t);
+  const store = new Map();
+  env.EVIDENCE = {
+    put: async (key, bytes) => { store.set(key, bytes); },
+    get: async key => store.has(key) ? { body: store.get(key) } : null,
+  };
+  const reviewer = await invite();
+  const response = await reviewer.review({ ...event, capture: 'morphix-diff/card/open-dark.png' });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).evidence, 'stored');
+  const [thread] = (await (await reviewer.review()).json()).threads;
+  assert.match(thread.evidence.sha256, /^[0-9a-f]{64}$/);
+  const image = await reviewer.call('/api/evidence/' + thread.evidence.sha256);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get('content-type'), 'image/png');
+  assert.equal((await reviewer.call('/api/evidence/' + 'f'.repeat(64))).status, 404);
+  // Unsafe paths never block the request; evidence is reported as failed.
+  const bad = await reviewer.review({ ...event, capture: '../secret.png' });
+  assert.equal((await bad.json()).evidence, 'failed');
+});
+
+test('a base branch that advanced past the PR still matches its published preview', async t => {
+  const { invite, pr } = setup(t);
+  pr.base.staleSha = 'c'.repeat(40);
+  const reviewer = await invite();
+  const result = await (await reviewer.review()).json();
+  assert.equal(result.baseSha, baseSha);
+  assert.equal((await reviewer.review(event)).status, 201);
 });

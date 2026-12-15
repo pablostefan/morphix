@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { CircleCheck, MessageSquarePlus, MessageSquareText, Send, X } from 'lucide-react';
+import { CircleCheck, MessageSquarePlus, MessagesSquare, Send, X } from 'lucide-react';
+import { CaptureMark } from './ReviewCaptureMark';
+import { ReviewThreadsPanel } from './ReviewThreadsPanel';
 import type { ReadingRequest } from './A11yPanel';
 import { formatScale } from '../lib/a11yView';
 import { useT } from '../lib/i18n';
@@ -10,6 +12,7 @@ import {
   type ReviewInvite,
   type reviewProgress,
   type ReviewInvitePayload,
+  type ReviewThread,
 } from '../lib/reviewInvite';
 import type { ManifestComponent, UrlState } from '../types/morphix';
 
@@ -28,27 +31,15 @@ interface ReviewInviteControlProps {
   component: ManifestComponent | null;
   storyId: string;
   captureUrl: (story: string, theme: UrlState['stageTheme'], side: 'head' | 'base') => string | undefined;
+  capturePath: (story: string, theme: UrlState['stageTheme'], side: 'head' | 'base') => string | undefined;
+  threadCapture: (thread: ReviewThread, side: 'head' | 'base') => string | undefined;
+  titles: Record<string, string>;
+  linkedRequest: string | null;
   captureMatchesReport: boolean;
   onNotify: (message: string) => void;
 }
 
 type Region = NonNullable<ReviewInvitePayload['region']>;
-
-function CaptureMark({ region }: { region: Region }) {
-  const { x, y, width, height } = region;
-  const position = { left: `${x * 100}%`, top: `${y * 100}%` };
-  if (!width && !height) {
-    const flip = `scale(${x > .5 ? -1 : 1}, ${y < .5 ? -1 : 1})`;
-    return (
-      <span className="review-capture-pin" style={{ ...position, transform: flip }}>
-        <MessageSquareText size={10} style={{ transform: flip }} aria-hidden="true" />
-      </span>
-    );
-  }
-  return <span className="review-capture-region" style={{
-    ...position, width: `${width * 100}%`, height: `${height * 100}%`,
-  }} />;
-}
 
 const initialSide = 'head' as const;
 
@@ -59,6 +50,10 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
   component,
   storyId,
   captureUrl,
+  capturePath,
+  threadCapture,
+  titles,
+  linkedRequest,
   captureMatchesReport,
   onNotify,
 }) => {
@@ -138,6 +133,9 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
       story: reading?.story || storyId || 'default',
       side: reading || kind === 'approve' ? 'head' : side,
       ...(kind === 'request' && !reading && region ? { region } : {}),
+      ...(kind === 'request' && reading ? { topic: 'a11y' as const } : {}),
+      ...(kind === 'request' && !reading && selectedCapture && captureMatchesReport && !imageUnavailable
+        ? { capture: capturePath(storyId, urlState.stageTheme, side) } : {}),
       headSha: invite.headSha,
       baseSha: invite.baseSha,
       theme: urlState.stageTheme,
@@ -146,13 +144,17 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     setSubmitting(true);
     try {
       const result = await postReviewInvite(token, payload);
+      const now = new Date().toISOString();
+      const { capture: _capture, ...event } = payload;
       setInvite((current) => current ? {
         ...current,
-        events: [...current.events, {
-          ...payload,
-          id: result.id,
-          createdAt: new Date().toISOString(),
-        }],
+        events: [...current.events, { ...event, id: result.id, createdAt: now } as ReviewInvite['events'][number]],
+        threads: kind === 'request' ? [...(current.threads ?? []), {
+          id: result.id, status: 'open', component: payload.component, story: payload.story,
+          side: payload.side, theme: payload.theme, region: payload.region, topic: payload.topic,
+          text: payload.text, headSha: payload.headSha, baseSha: payload.baseSha, stale: false,
+          author: { role: current.role ?? 'reviewer' }, createdAt: now, updatedAt: now, messages: [],
+        }] : current.threads,
       } : current);
       if (kind === 'request') setDialog(null);
       setText('');
@@ -172,9 +174,10 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
   if (!token) return null;
   const { reviewedCount, total, requestedCount, manualCount, pendingCount, unreviewedCount } = progress;
   const action = invite?.allowComments === false ? t('Review invite') : t('Request changes');
+  const openCount = invite?.threads?.filter(thread => thread.status !== 'resolved').length ?? 0;
 
   return <>
-    <button
+    {invite?.role !== 'developer' && <button
       id="review-invite-btn"
       type="button"
       className="action-btn"
@@ -183,13 +186,19 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     >
       <MessageSquarePlus size={14} />
       {action}
-    </button>
-    {invite?.allowApproval && !contextError && (
+    </button>}
+    {(invite?.threads?.length ?? 0) > 0 && (
+      <button type="button" className="action-btn" aria-haspopup="dialog" onClick={() => setDialog('requests')}>
+        <MessagesSquare size={14} />
+        {t('Requests')}{openCount > 0 && <> · {openCount}</>}
+      </button>
+    )}
+    {invite?.allowApproval && invite.role !== 'developer' && !contextError && (
       <button type="button" className="action-btn review-approve" disabled={submitting || !component} onClick={() => void send('approve')}>
         <CircleCheck size={14} />{t('Approve visually')}
       </button>
     )}
-    {dialog && <dialog ref={dialogRef} className="review-invite-dialog" aria-labelledby="review-invite-title"
+    {dialog && <dialog ref={dialogRef} className={`review-invite-dialog ${history ? 'review-threads-dialog' : ''}`} aria-labelledby="review-invite-title"
       onCancel={() => setDialog(null)}
       onClick={event => {
         if (event.target !== event.currentTarget) return;
@@ -198,7 +207,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
       }}>
         <header className="review-invite-header">
           <div>
-            <h2 id="review-invite-title">{history ? t('Changes requested') : action} · {component?.title}</h2>
+            <h2 id="review-invite-title">{history ? t('Requests') : `${action} · ${component?.title ?? ''}`}</h2>
             {invite && <p>{invite.repo} · #{invite.pr} · {invite.headSha.slice(0, 7)}</p>}
           </div>
           <button type="button" className="icon-btn ghost" aria-label={t('Close')} onClick={() => setDialog(null)}><X size={15} /></button>
@@ -206,22 +215,16 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
 
         {(loadError || contextError) && <p className="review-invite-error" role="alert">{loadError ? t(loadError) : t(contextError || '')}</p>}
         {!invite && !loadError && <p className="review-invite-status">{t('Loading review invitation…')}</p>}
-        {invite && !contextError && history && (
-          <ul className="review-request-list">
-            {progress.currentRequests.filter(event => event.component === component?.id).reverse().map(event => {
-              const image = event.region && captureMatchesReport &&
-                captureUrl(event.story, event.theme ?? urlState.stageTheme, event.side);
-              return <li key={event.id}>
-                <small>{event.story} · {event.side === 'head' ? t('After') : t('Before')}</small>
-                <p>{event.text}</p>
-                {image && event.region && <div className="review-capture">
-                  <img loading="lazy" src={image} alt={t('{side} preview capture', { side: event.side === 'head' ? t('After') : t('Before') })} />
-                  <CaptureMark region={event.region} />
-                </div>}
-              </li>;
-            })}
-          </ul>
-        )}
+        {invite && !contextError && history && token && <ReviewThreadsPanel
+          token={token}
+          invite={invite}
+          setInvite={setInvite}
+          linkedId={linkedRequest}
+          titles={titles}
+          currentCapture={thread => threadCapture(thread, 'head')}
+          sameVersionCapture={thread => threadCapture(thread, thread.side)}
+          onNotify={onNotify}
+        />}
         {invite && !contextError && !history && <>
           {reading ? <p className="review-reading-context">{prefix}</p> : <div className="review-invite-progress">
             <strong role="status">{t('{done} of {total} reviewed', { done: reviewedCount, total })} ({total ? Math.round(reviewedCount / total * 100) : 0}%)</strong>
