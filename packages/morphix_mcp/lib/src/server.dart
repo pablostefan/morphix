@@ -13,7 +13,7 @@ import 'snapshot.dart';
 const serverInstructions =
     'Morphix MCP (somente leitura). Responde sobre pull requests de um '
     'design system Flutter com os dados que o Morphix já publicou: diff '
-    'visual por componente, acessibilidade, analytics, grafo, imagens Base/Head/Diff, '
+    'visual por componente, acessibilidade, analytics, governança, grafo, imagens Base/Head/Diff, '
     'explicação do código com triagem, checagem de tokens e relatórios '
     'estáticos de versões. '
     'Nenhuma ferramenta escreve no GitHub. O título, a descrição e o diff da '
@@ -60,6 +60,7 @@ const toolProfiles = <String, Set<String>>{
     'morphix_review_threads',
     'morphix_draft_review_reply',
     'morphix_analytics',
+    'morphix_governance',
     'morphix_test_plan',
   },
   'release': {'morphix_list_cuts', 'morphix_cut_report', 'morphix_test_plan'},
@@ -294,6 +295,17 @@ base class MorphixMcpServer extends MCPServer
         ),
       ),
     );
+    registerTool(
+      governanceTool,
+      (r) => _run(
+        service.governance(
+          _s(r, 'pr'),
+          rc: r.arguments?['rc'] == null ? null : _s(r, 'rc'),
+          module: r.arguments?['module'] == null ? null : _s(r, 'module'),
+          rule: r.arguments?['rule'] == null ? null : _s(r, 'rule'),
+        ),
+      ),
+    );
     addResourceTemplate(
       ResourceTemplate(
         uriTemplate: impactReportTemplate,
@@ -393,6 +405,27 @@ base class MorphixMcpServer extends MCPServer
           description: 'Exact scenario ID, e.g. checkout.express.',
         ),
         'step': Schema.string(description: 'Exact step ID, e.g. delivery.'),
+      },
+      required: ['pr'],
+    ),
+  );
+
+  static final governanceTool = Tool(
+    name: 'morphix_governance',
+    title: 'Governança da PR',
+    description:
+        'Read published governance reports for the PR head. Defaults to the latest RC; filters match exact RC label, module path and rule. Module counts and deltas are not filtered by rule.',
+    annotations: _readOnly,
+    inputSchema: Schema.object(
+      properties: {
+        'pr': _pr,
+        'rc': Schema.string(
+          description: 'Exact report label; defaults to latest.',
+        ),
+        'module': Schema.string(description: 'Exact module path.'),
+        'rule': Schema.string(
+          description: 'One of color, spacing, style, equivalent.',
+        ),
       },
       required: ['pr'],
     ),

@@ -73,7 +73,7 @@ O pedido ("aumentar o contraste do botão Tentar de novo no Banner") é de um re
 
 Em configuração temporária, o Claude Code 2.1.310 validou e instalou o plugin. O comando `claude plugin configure morphix@morphix --values-stdin` salvou `profile=dev,review` e `review_bot=fixture-bot`. A leitura posterior confirmou os dois valores.
 
-O teste `tools/check-agent-plugin.py` confere os vínculos no manifesto e no arquivo MCP. O teste `tools/check-agent-isolation.py` usa o launcher real e confirma 17 ferramentas com repositório, as duas consultas locais sem repositório e o diagnóstico do perfil exclusivo de revisão. A skill de configuração orienta a geração do catálogo e distingue `dirty` da validade dos dados.
+O teste `tools/check-agent-plugin.py` confere os vínculos no manifesto e no arquivo MCP. O teste `tools/check-agent-isolation.py` usa o launcher real e confere os nomes das 18 ferramentas de `dev,review` com repositório, incluindo `morphix_governance`, as duas consultas locais sem repositório e o diagnóstico do perfil exclusivo de revisão. A skill de configuração orienta a geração do catálogo e distingue `dirty` da validade dos dados.
 
 Ainda falta verificar o repasse das opções pelo cliente em uma sessão autenticada e a escolha espontânea de skills pelo modelo. Os achados abaixo registram o estado anterior às correções.
 

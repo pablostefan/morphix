@@ -24,6 +24,7 @@ const VALID_IMPACT_SECTIONS = new Set<ImpactSection>([
   'prs',
   'cuts',
   'analytics',
+  'governance',
   'support',
 ]);
 

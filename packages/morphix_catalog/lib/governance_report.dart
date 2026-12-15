@@ -1,0 +1,115 @@
+/// Public preview contract shared by the CI publisher and read-only clients.
+const maxGovernanceBytes = 5 * 1024 * 1024;
+
+final _hash = RegExp(r'^[0-9a-f]{64}$');
+final _identifier = RegExp(r'^[A-Za-z_$][A-Za-z0-9_$]*$');
+
+bool _text(Object? v) =>
+    v is String && v.trim().isNotEmpty && !v.contains(RegExp(r'[\x00-\x1f]'));
+bool _path(Object? v) =>
+    v is String &&
+    _text(v) &&
+    !v.startsWith('/') &&
+    !v.contains('\\') &&
+    !v.split('/').contains('..');
+bool _count(Object? v) => v is int && v >= 0;
+
+/// Only publish complete, consecutive comparisons. Recompute deltas and
+/// equivalent counts so a malformed base cannot appear as a change in adoption.
+bool isGovernanceBundle(Object? value) {
+  if (value is! Map ||
+      value.length != 2 ||
+      value['schemaVersion'] != 1 ||
+      value['reports'] is! List ||
+      (value['reports'] as List).isEmpty) {
+    return false;
+  }
+  final labels = <String>{};
+  Map? previous;
+  var modules = <String, Map>{};
+  for (final report in value['reports'] as List) {
+    if (report is! Map ||
+        report['schemaVersion'] != 1 ||
+        report.length != (previous == null ? 6 : 7) ||
+        !_text(report['label']) ||
+        !labels.add(report['label']) ||
+        report['scope'] is! String ||
+        report['policyHash'] is! String ||
+        !_hash.hasMatch(report['policyHash']) ||
+        report['modules'] is! List ||
+        report['findings'] is! List) {
+      return false;
+    }
+    if (previous != null &&
+        (report['baseLabel'] != previous['label'] ||
+            report['scope'] != previous['scope'] ||
+            report['policyHash'] != previous['policyHash'])) {
+      return false;
+    }
+    final current = <String, Map>{};
+    final counts = <String, int>{};
+    for (final m in report['modules'] as List) {
+      if (m is! Map ||
+          !_path(m['path']) ||
+          current.containsKey(m['path']) ||
+          m.length != (previous == null ? 4 : 5) ||
+          !_count(m['files']) ||
+          !_count(m['usages']) ||
+          !_count(m['candidates'])) {
+        return false;
+      }
+      if (previous != null) {
+        final old = modules[m['path']];
+        final delta = m['delta'];
+        if (old == null || delta is! Map || delta.length != 2) return false;
+        for (final key in ['usages', 'candidates']) {
+          if (delta[key] is! int || delta[key] != m[key] - old[key]) {
+            return false;
+          }
+        }
+      }
+      current[m['path']] = m;
+      counts[m['path']] = 0;
+    }
+    if (current.isEmpty ||
+        (previous != null && modules.length != current.length)) {
+      return false;
+    }
+    for (final f in report['findings'] as List) {
+      if (f is! Map ||
+          !current.containsKey(f['module']) ||
+          !_path(f['file']) ||
+          !(f['file'] as String).endsWith('.dart') ||
+          !_count(f['line']) ||
+          f['line'] == 0 ||
+          !_count(f['column']) ||
+          f['column'] == 0 ||
+          f['value'] is! String ||
+          !_identifier.hasMatch(f['value'])) {
+        return false;
+      }
+      if (f['rule'] == 'equivalent') {
+        if (f.length != 7 ||
+            f['replacement'] is! String ||
+            !_identifier.hasMatch(f['replacement'])) {
+          return false;
+        }
+        counts.update(f['module'], (n) => n + 1);
+      } else if (f.length != 6 ||
+          const {
+                'color': 'Color',
+                'spacing': 'EdgeInsets',
+                'style': 'TextStyle',
+              }[f['rule']] !=
+              f['value']) {
+        return false;
+      }
+    }
+    if (current.keys.any((k) => current[k]!['candidates'] != counts[k])) {
+      return false;
+    }
+    modules = current;
+    previous = report;
+  }
+  return true;
+}

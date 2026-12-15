@@ -130,6 +130,7 @@ void main() {
       'morphix_test_plan',
       'morphix_regression_context',
       'morphix_analytics',
+      'morphix_governance',
     ]);
     for (final t in tools) {
       expect(t.toolAnnotations?.readOnlyHint, isTrue, reason: t.name);
@@ -263,6 +264,156 @@ void main() {
       expect(textOf(noMatch), contains('Nenhum problema'));
     },
   );
+
+  test(
+    'governance selects latest RC and filters findings without changing totals',
+    () async {
+      final first = {
+        'schemaVersion': 1,
+        'scope': 'team',
+        'label': 'RC1',
+        'policyHash': 'a' * 64,
+        'modules': [
+          {'path': 'lib/a', 'files': 1, 'usages': 1, 'candidates': 2},
+          {'path': 'lib/b', 'files': 1, 'usages': 0, 'candidates': 0},
+        ],
+        'findings': [
+          for (var i = 0; i < 2; i++)
+            {
+              'module': 'lib/a',
+              'file': 'lib/a/main.dart',
+              'line': i + 1,
+              'column': 1,
+              'rule': 'equivalent',
+              'value': 'ElevatedButton',
+              'replacement': 'DsButton',
+            },
+        ],
+      };
+      final second = {
+        'schemaVersion': 1,
+        'scope': 'team',
+        'label': 'RC2',
+        'baseLabel': 'RC1',
+        'policyHash': 'a' * 64,
+        'modules': [
+          {
+            'path': 'lib/a',
+            'files': 1,
+            'usages': 2,
+            'candidates': 1,
+            'delta': {'usages': 1, 'candidates': -1},
+          },
+          {
+            'path': 'lib/b',
+            'files': 1,
+            'usages': 0,
+            'candidates': 0,
+            'delta': {'usages': 0, 'candidates': 0},
+          },
+        ],
+        'findings': [
+          {
+            'module': 'lib/a',
+            'file': 'lib/a/main.dart',
+            'line': 3,
+            'column': 5,
+            'rule': 'equivalent',
+            'value': 'ElevatedButton',
+            'replacement': 'DsButton',
+          },
+          {
+            'module': 'lib/a',
+            'file': 'lib/a/main.dart',
+            'line': 4,
+            'column': 2,
+            'rule': 'color',
+            'value': 'Color',
+          },
+        ],
+      };
+      http = FixtureHttp(
+        overrides: {
+          'governance.json': jsonEncode({
+            'schemaVersion': 1,
+            'reports': [first, second],
+          }),
+        },
+      );
+      server = await connect(http.service());
+      final result = await call(server, 'morphix_governance', {
+        'pr': '12',
+        'module': 'lib/a',
+        'rule': 'equivalent',
+      });
+      final text = textOf(result);
+      expect(result.isError, isNot(true));
+      expect(text, contains('RC2'));
+      expect(text, contains('Usos: 2 (+1)'));
+      expect(text, contains('Candidatos: 1 (-1)'));
+      expect(text, contains('ElevatedButton'));
+      expect(text, contains('DsButton'));
+      expect(text, isNot(contains('`color`')));
+      expect(text, isNot(contains('lib/b')));
+      final old = await call(server, 'morphix_governance', {
+        'pr': '12',
+        'rc': 'RC1',
+      });
+      expect(textOf(old), contains('RC1'));
+      expect(textOf(old), contains('Usos: 1'));
+      final missing = await call(server, 'morphix_governance', {
+        'pr': '12',
+        'rc': 'RC3',
+      });
+      expect(textOf(missing), contains('RC não encontrado'));
+      final invalid = await call(server, 'morphix_governance', {
+        'pr': '12',
+        'rule': 'unknown',
+      });
+      expect(invalid.isError, isTrue);
+      expect(http.requests.map((r) => r.method).toSet(), {'GET'});
+    },
+  );
+
+  test(
+    'governance treats malformed and missing reports as unavailable',
+    () async {
+      http = FixtureHttp(
+        overrides: {
+          'governance.json': jsonEncode({
+            'schemaVersion': 1,
+            'reports': [
+              {'private': 'secret-value'},
+            ],
+          }),
+        },
+      );
+      server = await connect(http.service());
+      final invalid = await call(server, 'morphix_governance', {'pr': '12'});
+      expect(invalid.isError, isNot(true));
+      expect(textOf(invalid), contains('indisponível'));
+      expect(textOf(invalid), isNot(contains('secret-value')));
+      http = FixtureHttp(missing: {'governance.json'});
+      server = await connect(http.service());
+      final missing = await call(server, 'morphix_governance', {'pr': '12'});
+      expect(textOf(missing), contains('indisponível'));
+    },
+  );
+
+  test('governance does not read stale preview', () async {
+    http = FixtureHttp(
+      overrides: {
+        'morphix-review.json': '{"schemaVersion":1,"sha":"deadbeef"}',
+      },
+    );
+    server = await connect(http.service());
+    final result = await call(server, 'morphix_governance', {'pr': '12'});
+    expect(textOf(result), contains('desatualizada'));
+    expect(
+      http.requests.any((r) => r.url.path.endsWith('/governance.json')),
+      isFalse,
+    );
+  });
 
   test('analytics skips the report when the preview is stale', () async {
     http = FixtureHttp(
