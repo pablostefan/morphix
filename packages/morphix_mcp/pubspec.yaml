@@ -12,6 +12,7 @@ environment:
   sdk: ^3.11.0
 
 dependencies:
+  crypto: ^3.0.6
   args: ^2.7.0
   dart_mcp: ^0.5.2
   http: ^1.4.0

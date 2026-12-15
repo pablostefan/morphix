@@ -90,4 +90,41 @@ void main() {
     expect(result.stdout, contains('preservada'));
     expect(config.readAsBytesSync(), configBefore);
   });
+  test('init installs agents only when opted in and refreshes managed skills',
+      () async {
+    final project =
+        await Directory.systemTemp.createTemp('morphix init agents ');
+    addTearDown(() => project.delete(recursive: true));
+    Future<ProcessResult> init(List<String> extra) => Process.run(
+          'dart',
+          [
+            'run',
+            'bin/morphix.dart',
+            'init',
+            '--dir',
+            project.path,
+            '--ci',
+            'none',
+            ...extra
+          ],
+        );
+    final plain = await init([]);
+    expect(plain.exitCode, 0, reason: '${plain.stderr}');
+    expect(Directory(p.join(project.path, '.agents')).existsSync(), isFalse);
+    final installed = await init(['--agents', 'agents']);
+    expect(installed.exitCode, 0, reason: '${installed.stderr}');
+    final skill = File(p.join(project.path, '.agents/skills/morphix/SKILL.md'));
+    final baseline = File(p.join(
+        project.path, '.agents/.morphix-baseline/morphix/SKILL.md'));
+    final current = skill.readAsStringSync();
+    skill.writeAsStringSync('old version');
+    baseline.writeAsStringSync('old version');
+    final refreshed = await init([]);
+    expect(refreshed.exitCode, 0, reason: '${refreshed.stderr}');
+    expect(skill.readAsStringSync(), current);
+    skill.writeAsStringSync('local edit');
+    final preserved = await init([]);
+    expect(preserved.exitCode, 0, reason: '${preserved.stderr}');
+    expect(skill.readAsStringSync(), 'local edit');
+  });
 }

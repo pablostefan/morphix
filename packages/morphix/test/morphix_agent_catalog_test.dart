@@ -68,11 +68,13 @@ void main() {
     AgentJson build({
       String output = agentCatalogRelativePath,
       bool local = true,
+      String? graphFile,
     }) => buildAgentCatalog(
       rootDir: root.path,
       widgetsDirs: const ['lib/src', 'lib/src/widgets'],
       output: output,
       localMetadata: local,
+      graphFile: graphFile,
     );
 
     AgentCatalog open() => AgentCatalog.open(output, localRoot: root.path);
@@ -126,6 +128,94 @@ export 'src/widgets/badge.dart';
         expect(source['inputDigest'], matches(r'^[0-9a-f]{64}$'));
       },
     );
+
+    const buttonId = 'package:ds/src/widgets/button.dart#DsButton';
+    const tokenId = 'package:ds/spacing.dart#spacing';
+    String graph({int consumers = 1}) => jsonEncode({
+      'schemaVersion': 1,
+      'sha': 'abcdef1',
+      'nodes': [
+        {
+          'id': buttonId,
+          'name': 'DsButton',
+          'kind': 'widget',
+          'component': 'ds_button',
+        },
+        {
+          'id': 'package:other/badge.dart#DsBadge',
+          'name': 'DsBadge',
+          'kind': 'widget',
+        },
+        {'id': tokenId, 'name': 'spacing', 'kind': 'token', 'hash': 'PRIVATE'},
+        for (var i = 0; i < consumers; i++)
+          {
+            'id': 'package:app/cart.dart#Cart$i',
+            'name': 'Cart$i',
+            'kind': 'widget',
+          },
+      ],
+      'edges': [
+        {'from': buttonId, 'to': tokenId, 'kind': 'token'},
+        for (var i = 0; i < consumers; i++)
+          {
+            'from': 'package:app/cart.dart#Cart$i',
+            'to': buttonId,
+            'kind': 'uses',
+            'uncertain': true,
+          },
+      ],
+    });
+
+    test(
+      'direct graph evidence includes unannotated consumers and tracks changes',
+      () {
+        final file = write('graph.json', graph());
+        build(graphFile: 'graph.json');
+        final catalog = open();
+        expect(catalog.freshness, 'verified');
+        final detail = catalog.show('ds_button');
+        final relations = detail['relations'] as Map;
+        expect((detail['completeness'] as Map)['relations'], 'partial');
+        expect(relations['status'], 'partial');
+        expect(relations['sha'], 'abcdef1');
+        expect(relations['truncated'], false);
+        expect((relations['dependencies'] as List).single, {
+          'id': tokenId,
+          'kind': 'token',
+          'name': 'spacing',
+          'edgeKind': 'token',
+          'uncertain': false,
+        });
+        final user = (relations['dependents'] as List).single;
+        expect(user['name'], 'Cart0');
+        expect(user['uncertain'], true);
+        expect(catalog.show('ds_badge')['relations'], {
+          'status': 'unavailable',
+        });
+        file.writeAsStringSync(graph(consumers: 26));
+        expect(open().freshness, 'stale');
+        build(graphFile: 'graph.json');
+        final limited = open().show('ds_button')['relations'] as Map;
+        expect(limited['truncated'], true);
+        expect(limited['dependents'], hasLength(25));
+      },
+    );
+
+    test('rejects invalid graph inputs and portable graph exports', () {
+      final invalid = throwsA(isA<AgentCatalogException>());
+      final file = write('graph.json', graph());
+      expect(() => build(graphFile: 'graph.json', local: false), invalid);
+      expect(() => build(graphFile: '../graph.json'), invalid);
+      expect(() => build(graphFile: 'missing.json'), invalid);
+      for (final content in [
+        graph().replaceFirst('"schemaVersion":1', '"schemaVersion":2'),
+        graph().replaceFirst(tokenId, 'missing'),
+        graph().replaceFirst('"uncertain":true', '"uncertain":1'),
+      ]) {
+        file.writeAsStringSync(content);
+        expect(() => build(graphFile: 'graph.json'), invalid);
+      }
+    });
 
     test('public import, declared parameter data, safe usage and stories', () {
       build();

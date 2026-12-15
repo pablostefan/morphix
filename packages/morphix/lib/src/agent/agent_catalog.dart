@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../ci/ci_config.dart';
 import '../generator/morphix_generator.dart';
+import 'catalog_relations.dart';
 
 export 'package:morphix_catalog/morphix_catalog.dart';
 
@@ -84,6 +85,7 @@ AgentJson buildAgentCatalog({
   List<String>? widgetsDirs,
   String output = agentCatalogRelativePath,
   bool localMetadata = true,
+  String? graphFile,
 }) {
   final root = Directory(rootDir).resolveSymbolicLinksSync();
   final outputRelative = catalogRelativePath(
@@ -171,6 +173,33 @@ AgentJson buildAgentCatalog({
     readInput(catalogRelativePath(root, p.join(package.root, 'pubspec.yaml')));
   }
 
+  var relations = <String, AgentJson>{};
+  if (graphFile != null) {
+    if (!localMetadata || output != agentCatalogRelativePath) {
+      throw const AgentCatalogException('Graph relations are local only.');
+    }
+    final relative = catalogRelativePath(
+      root,
+      p.isAbsolute(graphFile) ? graphFile : p.join(root, graphFile),
+    );
+    if (relative == outputRelative ||
+        p.posix.isWithin(outputRelative, relative)) {
+      throw const AgentCatalogException(
+        'Keep the graph outside the catalog output.',
+      );
+    }
+    final content = readCatalogText(
+      checkedCatalogPath(root, relative),
+      maxCatalogIndexBytes,
+    );
+    files[relative] = catalogDigest(content);
+    relations = catalogRelations(content, gitBefore['revision'] as String?, {
+      for (final component in result.components)
+        if (component.declaration case final declaration?)
+          '${declaration.file.importUri}#${declaration.className}',
+    });
+  }
+
   final drafts = <AgentJson>[];
   for (final component in result.components) {
     if (!validCatalogId(component.id)) {
@@ -203,14 +232,21 @@ AgentJson buildAgentCatalog({
               return readInput(catalogRelativePath(root, fullPath));
             },
           );
+    final relation = declaration == null
+        ? null
+        : relations['${file.importUri}#${declaration.className}'];
     final diagnostics = <String>[
+      if (graphFile != null && relation == null)
+        'No matching declaration in the supplied graph.',
+      if (relation != null)
+        'Direct graph evidence only. Regenerate the graph after source changes.',
       if (declaration == null)
         'Preview target; no component constructor was resolved.',
       if (declaration != null && import == null)
         'Public import could not be validated.',
       if (declaration != null && !declaration.hasExplicitUnnamedConstructor)
         'Explicit unnamed constructor was not found.',
-      'Named constructors, inherited types, constraints and token/component relations are not resolved by this scanner.',
+      'Named constructors, inherited types and constraints are not resolved by this scanner.',
     ];
     final constructor =
         declaration != null && declaration.hasExplicitUnnamedConstructor
@@ -250,10 +286,10 @@ AgentJson buildAgentCatalog({
       ],
       'completeness': {
         'api': declaration == null ? 'unavailable' : 'partial',
-        'relations': 'unavailable',
+        'relations': relation?['status'] ?? 'unavailable',
       },
       'constraints': {'source': 'unavailable', 'notes': <String>[]},
-      'relations': {'status': 'unavailable'},
+      'relations': relation ?? {'status': 'unavailable'},
       'diagnostics': diagnostics,
       '_package': packageName,
     });

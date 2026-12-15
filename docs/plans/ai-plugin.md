@@ -10,7 +10,7 @@
 
 Estrutura: [`plugins/morphix/`](../../plugins/morphix/) com manifesto do Claude Code e do Agent Plugins (Copilot e VS Code), launcher do MCP (sh e PowerShell, Dart fixado com SHA-256), hook opcional de tokens, instalador para OpenCode, marketplace na raiz do repositório e as skills: `morphix` (mapa de tudo), `morphix-verify`, `morphix-fix-pr`, `morphix-release-notes`, `morphix-setup` e as quatro anteriores revisadas (movidas de `skills/`). Guia: [docs/agent-plugin.md](../agent-plugin.md).
 
-P2 parcial. `dart run morphix agents install` usa o instalador POSIX para OpenCode, Copilot CLI, Codex e skills locais. Continuam abertos os demais itens de P2, o plugin fino do DS e o modo de escrita (A2/A4).
+P2 parcial. `dart run morphix init --agents <cliente>` e `agents install` instalam as integrações. O instalador POSIX atualiza skills locais intactas. Cada time consumidor mantém seu próprio plugin de DS. O Morphix fornece o plugin genérico e o MCP.
 
 P6 parcial. O [guia de instalação](../agent-plugin.md) pode ser aberto em Impacto → Conectar agente. O Studio oferece comandos por cliente sem executar a instalação. Falta medir o tempo de configuração em projeto novo.
 
@@ -26,7 +26,7 @@ Um time Flutter liga o Morphix no agente com **um comando**, sem ler `docs/mcp.m
 
 Tudo isso com menos contexto gasto e menos chamadas erradas do que hoje, medido (fase P0).
 
-Continua igual: o MCP é somente leitura, não usa IA nem chave do Morphix, o modelo é do cliente e nada escreve no GitHub sem pedido humano. Escrita (A2, A4) vem depois, num modo separado e desligado por padrão.
+O MCP opera em leitura. O modelo pertence ao cliente e o desenvolvedor confirma cada resposta no Studio.
 
 ## Contexto histórico antes da PR #51
 
@@ -38,7 +38,7 @@ Continua igual: o MCP é somente leitura, não usa IA nem chave do Morphix, o mo
 | Quatro skills | `skills/` (`use-design-system`, `review-pr`, `support`, `regression`) | Instalação por cópia, sem atualização e sem saber qual versão do Morphix o app usa. Cada skill traz o caminho com MCP **e** o caminho sem MCP no corpo principal, o que gasta contexto em toda ativação. `morphix init` não instala. |
 | Revisão por Produto e Design | `morphix_review_requests`, `morphix_review_threads` | Existem no MCP, mas nenhuma skill ajuda o **autor** da PR a usar: hoje as skills olham só pelo lado do revisor. |
 | Agentes de manutenção | `.claude/agents/`, `.agents/` | Servem para desenvolver o Morphix. **Não entram** no plugin. |
-| Plugin do DS | citado em [agent-tools.md](../agent-tools.md#suporte-sem-morphix-no-aplicativo) e no roadmap (3.1) | A ideia existe (o plugin do DS distribui `morphix-support`), mas sem formato nem pacote. |
+| Plugin do DS | [Integração de suporte](../agent-tools.md#suporte-sem-morphix-no-aplicativo) | Distribuição sob responsabilidade do consumidor. |
 | Agentes na nuvem | receita do Copilot coding agent em `docs/mcp.md` | Nunca testada num Copilot real; nada para o Claude Code na web. |
 
 ## Precedente: Storybook
@@ -106,9 +106,9 @@ Candidata se a P0 mostrar demanda: `morphix-migrate-deprecated`, que usa `morphi
 - **MCP do Dart e Flutter, Playwright, Maestro:** recomendados nas skills quando presentes, nunca empacotados (regra do agent-platform: não duplicar).
 - **Studio:** a seção Configurações do Impact Center troca o "snippet de configuração do MCP" pelos comandos de instalação do plugin em cada cliente.
 
-### Escrita no futuro (A2 e A4)
+### Respostas assistidas e escrita futura
 
-Quando `morphix_draft_request`, `morphix_request_changes` e `morphix_reply_review` existirem, eles entram num modo `--allow-write` do servidor, fora de todos os perfis padrão, com as travas já definidas no [ai-pr-context.md](ai-pr-context.md): `draft_id`, confirmação humana verificável e hash do texto. O plugin padrão continua só leitura. MCP Apps (mini-comparação Base/Head/Diff no chat) também chega pelo plugin depois do AG2.
+A4 usa `morphix_draft_review_reply` com [confirmação no Studio](../agent-plugin.md#responder-a-um-pedido-com-ajuda-da-ia). Qualquer escrita direta futura pelo MCP exigirá decisão separada e autorização verificável.
 
 ## Fases
 
@@ -122,7 +122,7 @@ Divisão por modelo segue [execution.md](execution.md) (O = Opus decide e revisa
 | **P3 · MCP enxuto** | Perfis, respostas compactas, `next`, anotações, prompts `release_notes` e `pr_todo`, `agents skill` e resource de roteiro | O (contrato), S | `tools/list` do perfil `dev` pelo menos 50% menor que hoje; testes de `packages/morphix_mcp` passam; paridade CLI e MCP |
 | **P4 · Checagem local** | `tokens list` e `tokens check` no CLI, hook opcional | O (contrato), S | Mesmas notas da CI para os cenários S-A do A0.6; hook silencioso sem nota e abaixo de 2 s no playground |
 | **P5 · Skills** | Revisão das 4, `morphix-setup`, `morphix-fix-pr`, `morphix-release-notes` | S, H para docs | Repetir a P0: menos tokens e chamadas, zero API inventada, zero falso sucesso |
-| **P6 · DS, Studio e docs** | Plugin fino de exemplo no playground; Impact Center com comandos de instalação; `docs/mcp.md` e `docs/agent-tools.md` passam a "instalar o plugin", com as receitas manuais num apêndice | S, H | Projeto novo configurado em menos de 5 minutos seguindo só o README |
+| **P6 · Studio e docs** | Impact Center com comandos de instalação e guias do plugin genérico | S, H | Projeto novo configurado em menos de 5 minutos seguindo só o README |
 | **P7 · CI** | Validar manifestos, rodar `morphix-mcp --check` e um smoke test MCP por stdio, conferir lock e marketplace gerados | S | Job verde em `ds-preview.yml` |
 
 Ordem: P0 → P1 → (P2, P3 e P4 em paralelo, arquivos diferentes) → P5 → P6 → P7. A P1 sozinha já tira a maior dor, que é a instalação.
