@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T07:17:46Z",
+  "generatedAt": "2026-12-15T07:19:01Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,6 +14,13 @@
       "branch": "claude/project-thread-kn96a6",
       "shortSha": "e205b3caed55",
       "builtAt": "2026-12-15T07:10:49Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "fix-studio-capture-viewport",
+      "branch": "fix/studio-capture-viewport",
+      "shortSha": "375cd91e1018",
+      "builtAt": "2026-12-15T07:16:25Z",
       "componentCount": 12
     }
   ]
