@@ -162,7 +162,7 @@ Nenhuma ação desta execução gera cobrança: só leituras na Azure, execuçõ
 
 ## 11. Pendências que dependem de autorização
 
-1. **Levar o workflow corrigido à `main` do playground.** Sem isso, todo fechamento de PR gera um run `startup_failure` e a limpeza fica a cargo do timer diário. Exige merge de uma PR no playground. Alternativa: criar uma política do Actions que permita `pull_request_target`, o que mexe em configuração de segurança do GitHub e não é recomendado.
+1. **Levar o workflow corrigido à `main` do playground** (PR [#16](https://github.com/pablostefan/morphix-ds-playground/pull/16), aberta sem merge). Sem isso, todo fechamento de PR gera um run `startup_failure` e a limpeza fica a cargo do timer diário. Exige merge de uma PR no playground. Alternativa: criar uma política do Actions que permita `pull_request_target`, o que mexe em configuração de segurança do GitHub e não é recomendado.
 2. **Atualizar o Morphix fixado na `main` do playground** para incluir `623ce8d` (status informativo) e corrigir as páginas em branco (P4). Exige merge.
 3. **Merge desta PR no Morphix.** Aguarda auditoria.
 4. **Validar merge real** de uma PR descartável (exige merge na `main` do playground).
@@ -187,7 +187,7 @@ Nenhuma ação desta execução gera cobrança: só leituras na Azure, execuçõ
 
 ## 14. Checklist para auditoria
 
-- [ ] `git log origin/main..HEAD` contém só `623ce8d`, `118da8c`, `6e34e34` e a documentação.
+- [ ] `git log origin/main..HEAD` na PR [#49](https://github.com/pablostefan/morphix/pull/49) contém só `623ce8d`, `118da8c`, `6e34e34` e a documentação.
 - [ ] `ci_feedback.dart`: só o fallback de Commit Status mudou; Check Run continua `neutral`; `blocked`/`failed` continuam `failure`.
 - [ ] Teste novo de regressão passa; testes existentes do fallback continuam.
 - [ ] `github-review-cleanup.yml`: `pull_request: closed`, condição de mesmo repositório, `workflow_dispatch` só na branch padrão, `permissions: {}`, sem checkout, sem eco do segredo.
