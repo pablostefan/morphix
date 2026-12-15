@@ -376,6 +376,9 @@ class GitHubApi {
     required String headSha,
     required String baseSha,
   }) async {
+    // Same rule as the review service: a reopening starts a new cycle and
+    // earlier conversations never come back.
+    final cycleStart = await _lastReopenedAt(repo, number);
     final out = <ReviewRequest>[];
     for (var page = 1; ; page++) {
       final json = await _get(
@@ -387,6 +390,10 @@ class GitHubApi {
             '${_map(value['user'])['login']}'.toLowerCase() !=
                 trustedLogin.toLowerCase()) {
           continue;
+        }
+        if (cycleStart != null) {
+          final createdAt = DateTime.tryParse('${value['created_at']}');
+          if (createdAt == null || !createdAt.isAfter(cycleStart)) continue;
         }
         final request = _reviewRequest(
           value,
@@ -400,6 +407,38 @@ class GitHubApi {
       if (json.length < 100) break;
     }
     return out;
+  }
+
+  static const maxEventPages = 30;
+
+  /// Time of the latest reopening, or null if the PR was never reopened.
+  /// Fails closed when the history is too long to read completely.
+  Future<DateTime?> _lastReopenedAt(String repo, int number) async {
+    DateTime? latest;
+    for (var page = 1; ; page++) {
+      if (page > maxEventPages) {
+        throw MorphixMcpException(
+          'Histórico de eventos da PR longo demais para identificar a '
+          'última reabertura.',
+        );
+      }
+      final json = await _get(
+        '/repos/$repo/issues/$number/events?per_page=100&page=$page',
+      );
+      if (json is! List) break;
+      for (final value in json) {
+        if (value is! Map<String, Object?> || value['event'] != 'reopened') {
+          continue;
+        }
+        final at = DateTime.tryParse('${value['created_at']}');
+        if (at == null) {
+          throw MorphixMcpException('Evento de reabertura sem data.');
+        }
+        if (latest == null || at.isAfter(latest)) latest = at;
+      }
+      if (json.length < 100) break;
+    }
+    return latest;
   }
 
   ReviewRequest? _reviewRequest(
