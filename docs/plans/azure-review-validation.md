@@ -13,6 +13,11 @@ Legenda de estado: **Impl.** implementada · **Local** testada localmente · **P
 - Todo o ciclo foi validado de ponta a ponta na PR descartável [#13](https://github.com/pablostefan/morphix-ds-playground/pull/13): pedido com imagem, ponto e região, deduplicação, papéis, MCP, novo commit, fechamento, limpeza, reabertura, limpeza atrasada e timer.
 - A assinatura é Free Trial com limite de gastos ativo e US$ 200 de crédito até 06/01/2027. O orçamento `morphix-free-credits` alerta em 50%, 80% e 90% do crédito.
 
+## Correções após a auditoria (15/12/2026)
+
+- **MCP recuperava pedidos de ciclos anteriores.** Corrigido no commit `aa663fb`. A regra agora é a mesma do serviço: só valem os comentários criados depois da última reabertura. Validado na PR #13.
+- **A PR #1 usava o Studio da `main`.** Agora usa a branch da #46 e o SDK no head dela. Os builds publicados no Pages e na Azure são iguais.
+
 ## 2. Estado anterior e posterior
 
 | Item | Antes | Depois |
@@ -26,7 +31,8 @@ Legenda de estado: **Impl.** implementada · **Local** testada localmente · **P
 | TLS mínimo do Storage | `TLS1_0` | `TLS1_2` |
 | Secrets e variables no playground | `MORPHIX_DEPLOY_KEY` | + `MORPHIX_CLEANUP_SECRET`, `MORPHIX_REVIEW_ORIGIN` |
 | Workflow de limpeza no playground | Inexistente | PR #12 verde, aguardando merge |
-| PR de teste #1 | Atrás da `main`, Morphix `31716f6` | Atualizada com a `main` e Morphix `9b29afb` (head da #46) |
+| PR de teste #1 | Atrás da `main`, Morphix `31716f6`, Studio da `main` | Atualizada com a `main`, SDK em `aa663fb` e `--studio-ref claude/project-thread-8jeqkp` (branch da #46) |
+| MCP após reabertura | Devolvia pedidos de ciclos anteriores | Ignora comentários anteriores à última reabertura, como o serviço |
 | Orçamento | Nenhum | `morphix-free-credits`, R$ 1.174 (crédito de US$ 200), alertas 50/80/90% |
 
 ## 3. Arquivos modificados
@@ -40,13 +46,15 @@ Morphix (PR #46):
 | `tools/review-worker/azure.mjs` | `createHandler` recebe o adaptador |
 | `tools/review-worker/worker.mjs` | `pullState` exportado, `updatedAt`, chave por ciclo, endpoint `POST /api/evidence/cleanup`, logs sem mensagens de erro |
 | `tools/review-worker/worker.test.mjs` | Três testes de limpeza, ciclo e varredura |
+| `packages/morphix_mcp/lib/src/sources.dart` | `reviewEvents` lê o último evento `reopened` e descarta comentários anteriores. Histórico acima de 30 páginas falha fechado |
+| `packages/morphix_mcp/test/sources_test.dart` | Testes de reabertura e de histórico longo |
 | `tools/review-worker/package.json`, `package-lock.json` | `@azure/storage-blob` |
 | `templates/github-review-cleanup.yml` | Novo workflow de limpeza, com `timeout-minutes: 5` |
 | `docs/azure-review.md` | Inventário, variáveis, retenção e estado publicado |
 | `docs/review.md`, `docs/plans/phase-5-handoff.md`, `tools/review-invite/README.md`, `tools/review-worker/README.md` | Referências à retenção na Azure |
 | `docs/plans/azure-review-validation.md` | Este documento |
 
-Playground: `.github/workflows/morphix-review-cleanup.yml` (PR #12), `pubspec.yaml` e `morphix.yaml` (PR #1, commit de atualização). A PR #13 é descartável e está fechada sem merge.
+Playground: `.github/workflows/morphix-review-cleanup.yml` (PR #12); `pubspec.yaml`, `morphix.yaml` e `.github/workflows/morphix.yml` (PR #1, commits `b53be0d` e `7b06446`). A PR #13 é descartável e está fechada sem merge.
 
 ## 4. Decisões técnicas
 
@@ -141,6 +149,8 @@ O bot de revisão existente continua igual: a Function App comenta com o token p
 | CI da PR #46 | `checks`, `flutter-minimum`, `morphix`, Azure Pipelines | Todos verdes ([run](https://github.com/pablostefan/morphix/actions/runs/49439546055)) |
 | CI da PR #12 | `checks`, `morphix`, Azure Pipelines | Verdes ([run](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49439502127)) |
 | CI da PR #1 | `checks`, `morphix`, Azure Pipelines | Verdes ([run](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49439621725)) |
+| Testes do MCP | `very_good dart test` em `packages/morphix_mcp` | 217/217 passaram |
+| CI da PR #1 com Studio da #46 | `checks`, `morphix` | Verdes ([run](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49445480556)) |
 | CI da PR #13 | dois commits | Verdes ([1](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49440490266), [2](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49442161235)) |
 
 ## 11. Evidências no ambiente publicado (15/12/2026, PR #13)
@@ -171,12 +181,14 @@ O bot de revisão existente continua igual: a Function App comenta com o token p
 | Limpeza atrasada com a PR aberta | `{"deleted":0}`, blob do ciclo novo preservado |
 | Timer com a PR aberta | 202, 1 blob preservado |
 | Timer após novo fechamento | 202, 0 blobs |
+| MCP após a correção (PR 13, reaberta duas vezes) | `morphix_review_threads` e `morphix_review_requests` devolvem só `7720576249`, do ciclo atual. Antes, as 4 conversas do ciclo anterior apareciam |
+| Studio do Pages × Azure | Os dois servem `assets/index-CpPHiq1G.js` e `assets/index-lOSkk_KZ.css`. O código de `studio/` é idêntico entre `9b29afb` e `aa663fb` |
 
 Os comentários de validação começam com `[Validação automatizada]` e ficaram na PR #13.
 
 ## 12. Links
 
-- Morphix: [PR #46](https://github.com/pablostefan/morphix/pull/46), commits `eb93cc1` (código), `9b29afb` (documentação) e o commit deste documento.
+- Morphix: [PR #46](https://github.com/pablostefan/morphix/pull/46), commits `eb93cc1` (código), `9b29afb` e `f6093e3` (documentação), `aa663fb` (correção do MCP) e o commit desta atualização.
 - Playground: [PR #12](https://github.com/pablostefan/morphix-ds-playground/pull/12) (workflow), [PR #1](https://github.com/pablostefan/morphix-ds-playground/pull/1) (atualizada), [PR #13](https://github.com/pablostefan/morphix-ds-playground/pull/13) (descartável, fechada).
 - Ambiente: [Studio de revisão](https://morphix-review-pablostefan.azurewebsites.net/index.html).
 
@@ -205,6 +217,7 @@ Estimativa total: menos de US$ 1 por mês. Os preços unitários são de referê
 - Os limites de taxa são por processo. Reinícios e escala zeram os contadores.
 - Sem Application Insights. Falhas do timer aparecem só nas métricas da função e no log de streaming.
 - O site estático `$web` é público e independente desta retenção.
+- `--studio-ref` aceita só tag ou branch (`git clone --branch`). A PR #1 acompanha a branch da #46. Um commit novo na #46 muda o Studio da PR #1 na próxima execução, enquanto o SDK continua no SHA fixado até ser atualizado.
 - Ao fim do Free Trial, em 06/01/2027, tudo para. Continuar exige decisão sobre upgrade, que o Pablo já descartou por ora.
 - `allowSharedKeyAccess` continua habilitado porque o runtime e a implantação usam connection strings.
 
@@ -252,4 +265,6 @@ Estimativa total: menos de US$ 1 por mês. Os preços unitários são de referê
 - [ ] GitHub: secret e variable no playground. Workflow ainda fora da `main` até o merge da #12.
 - [ ] Assinatura: Free Trial, `spendingLimit: On`, orçamento com alertas 50/80/90%.
 - [ ] Nenhum arquivo de `$web` foi apagado e o site continua habilitado.
+- [ ] MCP: `reviewEvents` ignora comentários anteriores ao último `reopened` e falha fechado com histórico longo demais.
+- [ ] PR #1: SDK em `aa663fb` e `--studio-ref` na branch da #46. Pages e Azure com os mesmos assets do Studio.
 - [ ] PR #1 aberta, sem merge. PR #46 sem merge.
