@@ -1271,6 +1271,42 @@ previews:
       expect(calls[1].body['target_url'], 'https://previews.example.com');
       expect(calls[1].body['description'], 'Visual changes blocked');
     });
+
+    test('PAT fallback never leaves an informational status pending', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final states = <String>[];
+      server.listen((req) async {
+        final raw = await utf8.decoder.bind(req).join();
+        if (req.uri.path.endsWith('/check-runs')) {
+          req.response.statusCode = HttpStatus.forbidden;
+        } else {
+          states.add((jsonDecode(raw) as Map)['state'] as String);
+          req.response.statusCode = HttpStatus.created;
+          req.response.write('{}');
+        }
+        await req.response.close();
+      });
+
+      final fb = GitHubFeedback(
+        CiContext(
+          provider: CiProvider.github,
+          event: CiEvent.pullRequest,
+          branch: 'feat/x',
+          sha: 'abc123',
+          baseBranch: 'main',
+          prNumber: '17',
+          repoSlug: 'org/ds',
+          token: 'ghp_tok',
+          apiUrl: 'http://127.0.0.1:${server.port}',
+        ),
+      );
+      await fb.setStatus(
+        const GateVerdict(GateState.pending, 'Informational', 'diff'),
+      );
+
+      expect(states, ['success']);
+    });
   });
 }
 

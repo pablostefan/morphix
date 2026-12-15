@@ -178,10 +178,16 @@ class GitHubFeedback implements PrFeedback {
     );
     if (r.status == 403) {
       // PATs cannot create GitHub Check Runs (403); fall back to Commit Status.
+      // Commit Status has no `neutral`: an informational verdict maps to
+      // `success` (the check run uses `neutral`, which GitHub also treats as
+      // passing). `pending` would never be resolved by a later run and stays
+      // as "waiting" on the PR.
       final state = switch (verdict.state) {
-        GateState.passed || GateState.approved || GateState.skipped => 'success',
+        GateState.passed ||
+        GateState.approved ||
+        GateState.skipped ||
+        GateState.pending => 'success',
         GateState.blocked || GateState.failed => 'failure',
-        GateState.pending => 'pending',
       };
       final fallback = await _send(
         'POST',

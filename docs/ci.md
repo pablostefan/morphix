@@ -196,7 +196,7 @@ O Azure DevOps não avisa quando uma PR fecha. O bloco `schedules` roda o pipeli
 Quando o código fica no GitHub e o pipeline roda no Azure DevOps:
 
 1. Crie uma variável secreta `MORPHIX_TOKEN` no pipeline com um PAT do GitHub (`Pull requests: Read & write` e `Commit statuses: Read & write` em tokens fine-grained, ou escopo `repo` no token clássico).
-2. O Morphix detecta `BUILD_REPOSITORY_PROVIDER=GitHub` automaticamente, comenta na PR do GitHub e posta o status do commit (fazendo fallback automático de Check Run para Commit Status quando o token é um PAT).
+2. O Morphix detecta `BUILD_REPOSITORY_PROVIDER=GitHub` automaticamente, comenta na PR do GitHub e posta o status do commit (fazendo fallback automático de Check Run para Commit Status quando o token é um PAT). No Commit Status, que não tem estado neutro, o resultado informativo (`fail_on_changes: false`) é publicado como `success` com a descrição "(informativo)", em vez de ficar `pending` sem conclusão.
 3. Para publicar a página na Azure, configure `target: bucket` com `provider: azure`, `name: '$web'` e passe `azureSubscription` ao template.
 
 Veja o passo a passo completo (criação da Storage Account `$web`, RBAC, Service Connections e troubleshooting) em [docs/azure-pipelines-github.md](azure-pipelines-github.md).
