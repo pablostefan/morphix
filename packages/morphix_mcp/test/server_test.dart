@@ -338,6 +338,10 @@ void main() {
             'schemaVersion': 1,
             'reports': [first, second],
           }),
+          'pr.json': jsonEncode({
+            'schemaVersion': 1,
+            'reports': [first, second],
+          }),
         },
       );
       server = await connect(http.service());
@@ -361,6 +365,23 @@ void main() {
       });
       expect(textOf(old), contains('RC1'));
       expect(textOf(old), contains('Usos: 1'));
+      final introduced = await call(server, 'morphix_governance', {
+        'pr': '12',
+        'introducedOnly': true,
+        'pullRequestComparison': true,
+      });
+      expect(textOf(introduced), contains('Usos: 2 (+1)'));
+      expect(textOf(introduced), contains('`color` · `Color`'));
+      expect(
+        textOf(introduced),
+        isNot(contains('`equivalent` · `ElevatedButton`')),
+      );
+      expect(
+        http.requests.any(
+          (r) => r.url.path.endsWith('/morphix-governance/pr.json'),
+        ),
+        isTrue,
+      );
       final missing = await call(server, 'morphix_governance', {
         'pr': '12',
         'rc': 'RC3',
@@ -452,6 +473,34 @@ void main() {
       server = await connect(http.service());
       final missing = await call(server, 'morphix_governance', {'pr': '12'});
       expect(textOf(missing), contains('indisponível'));
+      http = FixtureHttp(
+        overrides: {
+          'governance.json': jsonEncode({'schemaVersion': 1, 'reports': []}),
+          'pr.json': jsonEncode({'schemaVersion': 1, 'reports': []}),
+        },
+      );
+      server = await connect(http.service());
+      final prMissing = await call(server, 'morphix_governance', {
+        'pr': '12',
+        'pullRequestComparison': true,
+      });
+      expect(textOf(prMissing), contains('indisponível'));
+      expect(textOf(prMissing), contains('morphix-governance/pr.json'));
+      expect(
+        http.requests.any((r) => r.url.path.endsWith('/governance.json')),
+        isFalse,
+      );
+      http = FixtureHttp(missing: {'pr.json'});
+      server = await connect(http.service());
+      final absent = await call(server, 'morphix_governance', {
+        'pr': '12',
+        'pullRequestComparison': true,
+      });
+      expect(textOf(absent), contains('indisponível'));
+      expect(
+        http.requests.any((r) => r.url.path.endsWith('/governance.json')),
+        isFalse,
+      );
     },
   );
 

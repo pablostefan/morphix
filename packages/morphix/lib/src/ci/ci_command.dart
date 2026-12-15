@@ -21,6 +21,7 @@ import '../a11y/a11y_runner.dart';
 import 'ci_a11y.dart';
 import 'ci_fuzz.dart';
 import 'ci_graph.dart';
+import 'ci_governance_alerts.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_impact_center.dart';
@@ -148,6 +149,7 @@ Future<int> runCiCommand(List<String> args) async {
     stderr.writeln(e);
     return 1;
   }
+  final routes = governanceRoutes(Platform.environment);
   for (final names in config.impactCenter.releaseDestinations.values) {
     for (final name in names) {
       if (RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name)) {
@@ -239,6 +241,7 @@ Future<int> runCiCommand(List<String> args) async {
   }
 
   final runner = CiRunner(
+    routes: routes,
     config: config,
     ctx: ctx,
     workDir: workDir ?? '${config.rootDir}/.morphix/work',
@@ -357,9 +360,12 @@ class CiRunner {
     required this.ctx,
     required this.workDir,
     this.studioRef,
+    this.routes = const {},
   });
 
   final MorphixCiConfig config;
+  final GovernanceRoutes routes;
+  Map<String, Object?>? _history;
   CiContext ctx;
   final String workDir;
   final String? studioRef;
@@ -439,6 +445,8 @@ class CiRunner {
     );
     deleteIfExists(dest.path);
     copyDirectory(web, dest);
+    // Reserve this namespace for validated reports only.
+    deleteIfExists('${dest.path}/morphix-governance');
     if (Platform.environment['MORPHIX_PUBLISH_ANALYTICS'] == 'true') {
       try {
         publishAnalyticsReport(
@@ -451,15 +459,17 @@ class CiRunner {
     }
     if (Platform.environment['MORPHIX_PUBLISH_GOVERNANCE'] == 'true') {
       try {
-        publishPreviewReport(
+        _history = publishPreviewReport(
           sourcePath:
               '${config.commandDir}/build/morphix/governance-history.json',
           dest: dest,
           limit: maxGovernanceBytes,
-          validate: isGovernanceBundle,
+          validate: (value) =>
+              isGovernanceBundle(value) &&
+              ((value as Map)['reports'] as List).last['scope'] == ciScope,
           relativePath: 'morphix-governance/governance.json',
           error: MorphixCiCode.governanceInvalid,
-        );
+        ) as Map<String, Object?>;
       } on MorphixCiError catch (e) {
         logWarn(e.message);
       }
@@ -906,7 +916,31 @@ class CiRunner {
         null,
       );
     }
-    if (publishedCut != null) await _notifyCut(publishedCut!);
+    final cut = publishedCut;
+    if (cut != null) {
+      await _notifyCut(cut);
+      final from = cut.from;
+      final history = _history;
+      if (from != null &&
+          history != null &&
+          config.governanceAlerts.isNotEmpty) {
+        final alerts = GovernanceAlerts.compare(history, from.label,
+            cut.to.label, ciScope, config.governanceAlerts);
+        if (alerts == null) {
+          logWarn(
+              'MX-905: Governance history does not match the published cuts.');
+        } else {
+          final url = target.baseUrl;
+          await alerts.notify(
+              'RC ${from.label} → ${cut.to.label}',
+              url.isEmpty
+                  ? null
+                  : '$url/?view=impact&section=governance&head=${ctx.branchSlug}',
+              routes);
+          if (alerts.note != null) writeJobSummary('> ${alerts.note}');
+        }
+      }
+    }
     await _autoPrune(null);
     _checkSiteSize(null);
     final url = target.baseUrl;
@@ -1335,6 +1369,24 @@ class CiRunner {
       ctx = ctx.copyWith(baseSha: _manifestSha(baseDir));
     }
 
+    GovernanceAlerts? governance;
+    if (Platform.environment['MORPHIX_PUBLISH_GOVERNANCE_PR'] == 'true') {
+      try {
+        final bundle = publishGovernancePr(
+          dest: headDir,
+          sourcePath: '${config.commandDir}/build/morphix/governance-pr.json',
+          base: ctx.baseSha,
+          head: ctx.sha,
+          scope: ciScope,
+        );
+        governance = GovernanceAlerts.compare(
+            bundle, ctx.baseSha, ctx.sha, ciScope, config.governanceAlerts);
+      } on MorphixCiError catch (e) {
+        logWarn(e.message);
+        notes.add('MX-905 · Governança indisponível para esta comparação.');
+      }
+    }
+
     // Which components changed.
     final files = gitChangedFiles(config.rootDir, ctx.baseSha, ctx.sha);
     final changes = detectChangedComponents(
@@ -1595,6 +1647,11 @@ class CiRunner {
         ? null
         : buildA11yNote(a11y.comparison, config.a11y, titles: titles);
     if (a11yNote != null) notes.add(a11yNote);
+    if (governance != null && governance.note != null) {
+      notes.add(governance.note!);
+      await governance.notify('PR #${ctx.prNumber}',
+          links.hasSite ? links.compare(diff: true) : null, routes);
+    }
     final impactDetails = buildImpactDetails(
       impact,
       titles: titles,

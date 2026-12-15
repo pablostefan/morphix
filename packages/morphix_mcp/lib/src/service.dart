@@ -418,6 +418,8 @@ class MorphixService {
     String? module,
     String? team,
     String? rule,
+    bool introducedOnly = false,
+    bool pullRequestComparison = false,
   }) => _guard(() async {
     if ([
       rc,
@@ -453,13 +455,17 @@ class MorphixService {
     }
     final bundle = await store.json(
       s.slug,
-      PublishedFiles.governance,
+      pullRequestComparison
+          ? PublishedFiles.governancePr
+          : PublishedFiles.governance,
       version: s.version,
       maxBytes: maxGovernanceBytes,
     );
-    if (bundle == null || !isGovernanceBundle(bundle)) {
-      return const ToolOutput(
-        '$unavailable. Confira a publicação de morphix-governance/governance.json nesta prévia.',
+    if (bundle == null ||
+        !isGovernanceBundle(bundle) ||
+        (pullRequestComparison && (bundle['reports'] as List).length != 2)) {
+      return ToolOutput(
+        '$unavailable. Confira a publicação de ${pullRequestComparison ? PublishedFiles.governancePr : PublishedFiles.governance} nesta prévia.',
       );
     }
     return ToolOutput(
@@ -470,6 +476,7 @@ class MorphixService {
         module: module,
         team: team,
         rule: rule,
+        introducedOnly: introducedOnly,
       ),
     );
   });

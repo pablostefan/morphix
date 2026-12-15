@@ -1,3 +1,5 @@
+import 'package:morphix_catalog/governance_report.dart';
+
 import 'sanitize.dart';
 
 /// The bundle has already passed the shared governance schema validator.
@@ -8,6 +10,7 @@ String renderGovernance(
   String? module,
   String? team,
   String? rule,
+  bool introducedOnly = false,
 }) {
   final reports = (bundle['reports'] as List).cast<Map<String, Object?>>();
   if (reports.isEmpty) return 'Nenhum relatório de governança publicado.';
@@ -34,6 +37,12 @@ String renderGovernance(
       )
       .toList();
   final findings = (report['findings'] as List).cast<Map<String, Object?>>();
+  final previous = reportIndex == 0 ? null : reports[reportIndex - 1];
+  final displayedFindings = !introducedOnly
+      ? findings
+      : previous == null
+      ? <Map<String, Object?>>[]
+      : introducedGovernanceFindings(previous, report);
   final out = StringBuffer(
     '## Governança da PR #$pr — ${mdCode(report['label'])}\n',
   );
@@ -47,6 +56,16 @@ String renderGovernance(
     out.writeln(
       'Os totais e deltas são do módulo inteiro; a regra filtra somente os achados.',
     );
+  }
+  if (introducedOnly) {
+    out.writeln(
+      'Somente achados introduzidos; totais e deltas permanecem completos.',
+    );
+    if (previous == null) {
+      out.writeln(
+        'Achados introduzidos indisponíveis: relatório anterior ausente.',
+      );
+    }
   }
   if ((report['modules'] as List).any((item) => item['team'] != null) &&
       modules.isNotEmpty) {
@@ -111,7 +130,16 @@ String renderGovernance(
       out.writeln('Depreciados: não analisados');
     }
     var foundFinding = false;
-    for (final finding in findings) {
+    final deprecatedUnavailable =
+        introducedOnly &&
+        previous != null &&
+        (deprecated == null || oldDeprecated == null);
+    if (deprecatedUnavailable && (rule == null || rule == 'deprecated')) {
+      out.writeln(
+        'Achados depreciados introduzidos indisponíveis: análise anterior ou atual ausente.',
+      );
+    }
+    for (final finding in displayedFindings) {
       if (finding['module'] != item['path'] ||
           (rule != null && finding['rule'] != rule)) {
         continue;
@@ -125,7 +153,11 @@ String renderGovernance(
         return '${out}Resultado parcial. Filtre por módulo e regra.';
       }
     }
-    if (!foundFinding) out.writeln('Nenhum achado para este filtro.');
+    if (!foundFinding &&
+        !(introducedOnly && previous == null) &&
+        !(deprecatedUnavailable && rule == 'deprecated')) {
+      out.writeln('Nenhum achado para este filtro.');
+    }
     if (out.length > 16000) {
       return '${out}Resultado parcial. Filtre por módulo e regra.';
     }

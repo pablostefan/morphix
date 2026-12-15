@@ -304,6 +304,8 @@ base class MorphixMcpServer extends MCPServer
           module: r.arguments?['module'] == null ? null : _s(r, 'module'),
           team: r.arguments?['team'] == null ? null : _s(r, 'team'),
           rule: r.arguments?['rule'] == null ? null : _s(r, 'rule'),
+          introducedOnly: r.arguments?['introducedOnly'] == true,
+          pullRequestComparison: r.arguments?['pullRequestComparison'] == true,
         ),
       ),
     );
@@ -427,6 +429,14 @@ base class MorphixMcpServer extends MCPServer
         'team': Schema.string(description: 'Exact team name.'),
         'rule': Schema.string(
           description: 'One of color, spacing, style, equivalent, deprecated.',
+        ),
+        'introducedOnly': Schema.bool(
+          description:
+              'Show only findings introduced since the previous report; totals remain unfiltered.',
+        ),
+        'pullRequestComparison': Schema.bool(
+          description:
+              'Use the published base-to-head PR comparison instead of RC history.',
         ),
       },
       required: ['pr'],

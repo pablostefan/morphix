@@ -468,6 +468,7 @@ class MorphixCiConfig {
     this.previews = const PreviewsConfig(),
     this.graph = const GraphConfig(),
     this.governance = const {},
+    this.governanceAlerts = const [],
     this.ai = const AiConfig(),
     this.figma = const FigmaConfig(),
     this.fuzz = const FuzzConfig(),
@@ -491,6 +492,7 @@ class MorphixCiConfig {
   final PreviewsConfig previews;
   final GraphConfig graph;
   final Map<String, Object?> governance;
+  final List<String> governanceAlerts;
   final AiConfig ai;
   final FigmaConfig figma;
   final FuzzConfig fuzz;
@@ -586,6 +588,7 @@ class MorphixCiConfig {
 
     return MorphixCiConfig(
       rootDir: rootDir,
+      governanceAlerts: _list(map['governance_alerts']),
       governance: {
         ...governance,
         if (deprecated == 'true' || deprecated == 'false')

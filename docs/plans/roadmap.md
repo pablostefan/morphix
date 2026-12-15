@@ -123,6 +123,8 @@ Identificar possíveis componentes equivalentes fora do DS e usos de cores, espa
 
 **7.6 · Consolidação por time.** [Configure o mapa de caminhos para times](../ci.md#governança-e-adoção-do-ds) em `governance.teams`. Studio e MCP consolidam os totais e permitem filtrar os módulos de cada time. A validação local do playground registrou dois usos e dois depreciados no checkout e 18 usos sem depreciados nos dois módulos do DS.
 
+**7.7 · Alertas de governança.** [Configure as regras e os destinos por time](../ci.md#alertas-de-governança-por-pr-e-rc). A PR destaca novos achados e a publicação automática de uma RC compara o corte anterior. O MCP filtra as ocorrências introduzidas. O envio para Teams e Slack começa em simulação. O bloqueio de PRs fica fora desta etapa.
+
 ## Decisões de escopo
 
 - **Engavetados** — validação de performance, comparação de animações e paridade com Figma.

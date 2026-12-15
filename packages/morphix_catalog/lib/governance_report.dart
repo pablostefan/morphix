@@ -67,7 +67,9 @@ bool isGovernanceBundle(Object? value) {
       }
       hasDeprecated ??= m.containsKey('deprecated');
       if (hasDeprecated != m.containsKey('deprecated') ||
-          (hasDeprecated && !_count(m['deprecated']))) return false;
+          (hasDeprecated && !_count(m['deprecated']))) {
+        return false;
+      }
       if (hasDeprecated) deprecated[m['path']] = 0;
       if (previous != null) {
         final old = modules[m['path']];
@@ -75,7 +77,9 @@ bool isGovernanceBundle(Object? value) {
         if (old == null ||
             old['team'] != m['team'] ||
             delta is! Map ||
-            delta.length != 2) return false;
+            delta.length != 2) {
+          return false;
+        }
         for (final key in ['usages', 'candidates']) {
           if (delta[key] is! int || delta[key] != m[key] - old[key]) {
             return false;
@@ -106,7 +110,9 @@ bool isGovernanceBundle(Object? value) {
         if (hasDeprecated != true ||
             f.length != 6 ||
             parts.length > 2 ||
-            !parts.every(_identifier.hasMatch)) return false;
+            !parts.every(_identifier.hasMatch)) {
+          return false;
+        }
         deprecated.update(f['module'], (n) => n + 1);
       } else if (f['rule'] == 'equivalent') {
         if (!_identifier.hasMatch(f['value'])) return false;
@@ -135,4 +141,43 @@ bool isGovernanceBundle(Object? value) {
     previous = report;
   }
   return true;
+}
+
+bool hasGovernanceDeprecations(Map<String, Object?> report) =>
+    (report['modules'] as List).every((m) => m['deprecated'] is int);
+
+/// Compare validated snapshots as multisets. Match exact locations first,
+/// then absorb line shifts before reporting extra occurrences in the head.
+List<Map<String, Object?>> introducedGovernanceFindings(
+  Map<String, Object?> previous,
+  Map<String, Object?> current,
+) {
+  Object identity(Map f) =>
+      (f['module'], f['file'], f['rule'], f['value'], f['replacement']);
+  Object position(Map f) => (identity(f), f['line'], f['column']);
+  final counts = <Object, int>{};
+  final positions = <Object, int>{};
+  for (final f in previous['findings'] as List) {
+    counts.update(identity(f), (n) => n + 1, ifAbsent: () => 1);
+    positions.update(position(f), (n) => n + 1, ifAbsent: () => 1);
+  }
+  bool consume(Map<Object, int> bag, Object key) {
+    final n = bag[key] ?? 0;
+    if (n == 0) return false;
+    bag[key] = n - 1;
+    return true;
+  }
+
+  final comparable =
+      hasGovernanceDeprecations(previous) && hasGovernanceDeprecations(current);
+  final unmatched = <Map<String, Object?>>[];
+  for (final f in (current['findings'] as List).cast<Map<String, Object?>>()) {
+    if (f['rule'] == 'deprecated' && !comparable) continue;
+    if (consume(positions, position(f))) {
+      consume(counts, identity(f));
+    } else {
+      unmatched.add(f);
+    }
+  }
+  return unmatched.where((f) => !consume(counts, identity(f))).toList();
 }

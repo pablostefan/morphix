@@ -254,7 +254,7 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 | `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
-| `morphix_governance` | `pr`, com `rc`, `module`, `team` e `rule` opcionais | Usos, candidatos, depreciados, deltas e achados por módulo e time. | "Quais equivalentes foram encontrados na última RC da PR 12?" |
+| `morphix_governance` | `pr`, com `rc`, `module`, `team`, `rule`, `introducedOnly` e `pullRequestComparison` opcionais | Usos, candidatos, depreciados, deltas e achados por módulo e time. | "Quais equivalentes foram encontrados na última RC da PR 12?" |
 | `morphix_analytics` | `pr`, com `scenario` e `step` opcionais | Resultado por cenário e violações do contrato de eventos na prévia. | "Quais eventos falharam na entrega expressa da PR 12?" |
 | `morphix_test_plan` | `pr` ou `cut`, com `from` opcional para versões | Sugere verificações em ordem de prioridade e explica o risco potencial. | "O que testar na PR 12 e por quê?" |
 | `morphix_regression_context` | `issueId` (obrigatório) | Contexto mínimo de um chamado confirmado no `support.json`, com componente e cenário anonimizado após validar o escopo. Não retorna links nem consulta o rastreador. | "Consulte o contexto seguro do chamado #107" |
@@ -362,6 +362,8 @@ No perfil `review`, `morphix_governance` consulta o [histórico publicado](ci.md
 ```
 
 Sem `rc`, a consulta usa o último corte publicado. Os filtros são exatos; `team` seleciona os módulos atribuídos ao time. As regras `color`, `spacing`, `style`, `equivalent` e `deprecated` filtram somente os achados, que incluem arquivo e linha. Totais e deltas continuam referentes ao módulo inteiro. O resumo por time soma usos, candidatos a equivalentes, depreciados e literais das regras de cor, espaçamento e estilo. Módulos sem time aparecem separadamente. A variação de depreciados compara com a RC anterior quando ambas foram analisadas; relatórios antigos sem essa análise não representam zero. Confirme cada candidato antes de sugerir uma troca.
+
+Use `introducedOnly: true` para listar apenas ocorrências introduzidas em relação ao relatório anterior; os totais e deltas continuam completos. Mudanças de linha não tornam um achado novo. Sem relatório anterior, a comparação fica indisponível; achados depreciados também ficam indisponíveis quando a análise correspondente estiver ausente. Para comparar base e head da PR, informe `pullRequestComparison: true`: o MCP lê `morphix-governance/pr.json`, sem recorrer ao histórico de RC caso esse arquivo esteja ausente.
 
 ## Planos de teste
 
