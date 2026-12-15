@@ -409,6 +409,80 @@ previews:
     });
   });
 
+  test('PR distinguishes image changes, layout and accessibility evidence', () {
+    const ctx = CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.pullRequest,
+      branch: 'banner',
+      sha: 'abc',
+      baseBranch: 'main',
+      baseSha: 'def',
+      prNumber: '23',
+    );
+    const config = MorphixCiConfig(rootDir: '/r');
+    final report = {
+      'summary': {'totalStories': 5}
+    };
+    String comment(ReviewAxes axes) => buildPrComment(
+          ctx: ctx,
+          config: config,
+          head: const [],
+          base: const [],
+          changes: const {},
+          report: report,
+          verdict: evaluateGate(
+            diff: config.diff,
+            summary: DiffSummary.fromReport(report),
+            approved: false,
+            axes: axes,
+          ),
+          axes: axes,
+          links: StudioLinks(siteUrl: '', ctx: ctx, changedIds: const []),
+        );
+    const axes = ReviewAxes(
+      fuzz: ReviewAxis(enabled: true, data: {
+        'comparison': 'available',
+        'findings': 7,
+        'newFindings': 5,
+        'blocking': 5,
+      }),
+      a11y: ReviewAxis(enabled: true, data: {
+        'baseAvailable': false,
+        'findings': 2,
+        'newFindings': 0,
+      }),
+    );
+    final blocked = comment(axes);
+    expect(blocked, contains('Revisão bloqueada · MX-252'));
+    expect(blocked, contains('**Imagens** · 0/5'));
+    expect(blocked, contains('**Limites visuais** · 7 achados (5 novos)'));
+    expect(
+        blocked, contains('**Acessibilidade** · 2 achados (sem comparação)'));
+    final accepted = replaceVerdictLine(
+        blocked,
+        evaluateGate(
+          diff: config.diff,
+          summary: DiffSummary.fromReport(report),
+          approved: true,
+          axes: axes,
+        ));
+    expect(accepted, isNot(contains('Revisão bloqueada')));
+    expect(accepted, contains('7 achados (5 novos)'));
+
+    final partial = comment(const ReviewAxes(
+      fuzz: ReviewAxis(enabled: true, data: {
+        'comparison': 'partial',
+        'findings': 1,
+        'newFindings': 0,
+      }),
+      a11y: ReviewAxis(enabled: true, data: {'failed': true}),
+    ));
+    expect(partial, contains('1 achado (análise parcial)'));
+    expect(partial, contains('**Acessibilidade** · falha na análise'));
+    expect(partial, isNot(contains('Nenhuma regressão visual')));
+    expect(partial, isNot(contains('0 novos')));
+  });
+
   test('PR comment carries the marker and a state the approval reads', () {
     const ctx = CiContext(
       provider: CiProvider.gitlab,
