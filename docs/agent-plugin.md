@@ -2,6 +2,12 @@
 
 O [pacote](../plugins/morphix/) oferece nove skills. Para preparar um chamado basta a skill de suporte. Para consultar dados do projeto, conecte também o MCP de leitura. Para rodar `verify` e `tokens check`, o app precisa do SDK Morphix com esses comandos.
 
+## Instalação pelo Studio
+
+Em **Impacto → Conectar agente**, escolha OpenCode, GitHub Copilot CLI, Codex ou Claude Code. **Copiar comandos** copia as instruções do cliente escolhido. O Studio não executa a instalação nem lê credenciais. Se o navegador bloquear a cópia, selecione o texto manualmente.
+
+Para OpenCode, Copilot CLI e Codex, execute os comandos no terminal do projeto. Para Claude Code, gere o catálogo no terminal e use os comandos com barra um por vez na sessão do Claude. O marketplace pelo GitHub exige acesso ao repositório. Veja abaixo como usar um checkout local e configurar o bot de revisão.
+
 ## Instalação rápida pelo SDK
 
 Na pasta com `morphix.yaml`, use o SDK do checkout Git completo, um shell POSIX e Python 3. Escolha um dos comandos abaixo. Substitua `bot-de-revisao` pelo autor que o time confirmou como publicador dos pedidos de revisão. Se não souber quem é, omita `--review-bot` e trate os pedidos como não verificados.

@@ -12,6 +12,8 @@ Estrutura: [`plugins/morphix/`](../../plugins/morphix/) com manifesto do Claude 
 
 P2 parcial. `dart run morphix agents install` usa o instalador POSIX para OpenCode, Copilot CLI, Codex e skills locais. Continuam abertos os demais itens de P2, o plugin fino do DS e o modo de escrita (A2/A4).
 
+P6 parcial. O [guia de instalação](../agent-plugin.md) pode ser aberto em Impacto → Conectar agente. O Studio oferece comandos por cliente sem executar a instalação. Falta medir o tempo de configuração em projeto novo.
+
 ## Objetivo
 
 Um time Flutter liga o Morphix no agente com **um comando**, sem ler `docs/mcp.md`. Depois disso o agente usa o Morphix **sozinho e na hora certa**:

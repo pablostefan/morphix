@@ -1,5 +1,18 @@
 /** English → Brazilian Portuguese. Missing keys fall back to the English text. */
 export const PT: Record<string, string> = {
+  'Connect agent': 'Conectar agente',
+  'Client': 'Cliente',
+  'Copy commands': 'Copiar comandos',
+  'Commands copied': 'Comandos copiados',
+  'Run dart run morphix catalog build in your project terminal. Enter each command below separately in Claude Code.':
+    'No terminal do projeto, execute dart run morphix catalog build. Depois, insira um comando por vez no Claude Code.',
+  'Run these commands in the folder containing morphix.yaml. Requires the full Morphix SDK, a POSIX shell and Python 3.':
+    'Execute na pasta do morphix.yaml. Você precisa do SDK completo do Morphix, de um shell POSIX e do Python 3.',
+  'These commands connect the MCP server. Install skills separately from the marketplace.':
+    'Os comandos conectam o servidor MCP. Instale as skills separadamente pelo marketplace.',
+  'Once connected, ask the agent to find a button in the catalog.':
+    'Após conectar, peça ao agente para buscar um botão no catálogo.',
+  'Installation guide and troubleshooting': 'Guia de instalação e diagnóstico',
   Analytics: 'Analytics',
   'Event validation': 'Validação de eventos',
   'Loading event report…': 'Carregando relatório de eventos…',

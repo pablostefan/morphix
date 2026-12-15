@@ -1,4 +1,5 @@
 import React, { Suspense, useEffect, useState } from 'react';
+import { AgentSetup } from './AgentSetup';
 import { ImpactAnalytics } from './ImpactAnalytics';
 import { previewFileUrl } from '../../lib/manifestLoader';
 import { Activity, GitCompareArrows, GitPullRequest, LifeBuoy, Network } from 'lucide-react';
@@ -327,6 +328,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
         ))}
         {data?.isDemo && section !== 'analytics' && <span className="impact-mode-pill">{t('Demo data')}</span>}
         {index && <TeamScopeBadge scope={index.teamScope} />}
+        <AgentSetup />
       </nav>
       {section === 'graph' && origin && (
         <div className="impact-graph-context">

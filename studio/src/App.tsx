@@ -583,7 +583,7 @@ export const App: React.FC = () => {
   // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (document.querySelector('.review-invite-dialog[open]')) return;
+      if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
         if (guideOpen) {
           setGuideOpen(false);
