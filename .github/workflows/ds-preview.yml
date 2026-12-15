@@ -55,7 +55,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: pablostefan/morphix-ds-playground
-          ref: 03ad232a0bbe41fdf06b40f15a155d49cd5d813f
+          ref: 249f5e293a30eee13c5b8e67b706f07e7daca331
           path: playground
           persist-credentials: false
       - name: Use this checkout of Morphix in the external playground
@@ -169,7 +169,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: pablostefan/morphix-ds-playground
-          ref: 03ad232a0bbe41fdf06b40f15a155d49cd5d813f
+          ref: 249f5e293a30eee13c5b8e67b706f07e7daca331
           path: playground
           persist-credentials: false
       - name: Use this checkout of Morphix in the external playground
