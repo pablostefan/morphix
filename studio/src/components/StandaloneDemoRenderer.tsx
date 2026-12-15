@@ -77,7 +77,7 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
       : isDark
         ? '#10B981'
         : '#059669';
-    let color = '#FFFFFF';
+    let color = isBase && !isDark ? '#FFFFFF' : 'var(--demo-button-ink)';
     let border = 'none';
 
     if (isSecondary) {
@@ -86,6 +86,7 @@ export const StandaloneDemoRenderer: React.FC<StandaloneDemoRendererProps> = ({
       border = `1px solid ${isDark ? '#334155' : '#CBD5E1'}`;
     } else if (isDanger) {
       bg = isDark ? '#EF4444' : '#DC2626';
+      color = isDark ? 'var(--demo-button-ink)' : '#FFFFFF';
     } else if (isDisabled || isLoading) {
       bg = isDark ? '#1E293B' : '#E2E8F0';
       color = isDark ? '#64748B' : '#94A3B8';
