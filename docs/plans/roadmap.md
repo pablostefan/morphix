@@ -111,9 +111,13 @@ Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplic
 
 Identificar possíveis componentes equivalentes fora do DS e usos de cores, espaçamentos e estilos fora dos tokens. Acompanhar adoção por módulo e evolução entre RCs. Sinalizar candidatos para revisão quando a equivalência for incerta.
 
-**7.1 · CLI e histórico de RCs.** [`ci governance`](../ci.md#governança-e-adoção-do-ds) conta chamadas por módulo e sinaliza equivalentes e literais. O playground compara `v1.0.0-rc.2` e `v1.0.0-rc.3` com a mesma política. As duas tags antecedem o app consumidor, por isso a comparação cobre páginas e widgets. Na execução local os deltas foram zero. A análise separada do checkout atual encontrou dois usos e nenhum candidato.
+**7.1 · CLI e histórico de RCs.** [`ci governance`](../ci.md#governança-e-adoção-do-ds) conta chamadas por módulo e sinaliza equivalentes e literais. O primeiro teste do playground comparou `v1.0.0-rc.2` e `v1.0.0-rc.3` com a mesma política. As duas tags antecedem o app consumidor, por isso a comparação cobre páginas e widgets. Na execução local os deltas foram zero. A análise separada do checkout atual encontrou dois usos e nenhum candidato.
 
 **7.2 · Studio e MCP.** A Central de Impacto e [`morphix_governance`](../mcp.md#governança-da-pr) consultam o mesmo histórico opcional com filtros por RC, módulo e regra. Na [PR de teste #1](https://github.com/pablostefan/morphix-ds-playground/pull/1), o artefato do [CI](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49620813252) coincidiu com o histórico validado localmente. A prévia publicada abriu na RC.3 e permitiu selecionar a RC.2. Studio e MCP mostraram os mesmos 17 usos e nenhum candidato a substituição nas duas RCs.
+
+**7.3 · Checkout consumidor.** No playground, a RC.4 usa `Card`, `ElevatedButton` e quatro literais em `apps/checkout/lib`. Na RC.5, a mesma tela usa `DsCard`, `DsButton` e os espaçamentos do DS. Na análise local do checkout, os usos do DS passaram de zero para dois, os possíveis equivalentes de dois para zero e os literais de quatro para zero. Páginas e widgets do DS servem de controle.
+
+**7.4 · Evolução por módulo.** Em **Impacto → Governança**, a RC selecionada é comparada à anterior. Cada módulo mostra cinco indicadores com contagens e variações. A primeira RC só mostra as contagens. O filtro de regra afeta apenas a lista de achados. Para validar, rode `npm run qa -- governance.e2e.ts` em `studio/`.
 
 ## Decisões de escopo
 
