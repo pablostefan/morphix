@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T14:04:23Z",
+  "generatedAt": "2026-12-15T14:09:03Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -21,13 +21,6 @@
       "branch": "fix/cut-symbol-hash",
       "shortSha": "4219d54f0cc4",
       "builtAt": "2026-12-15T14:00:21Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "fix-rc-landmarks",
-      "branch": "fix/rc-landmarks",
-      "shortSha": "5d1cfeb661de",
-      "builtAt": "2026-12-15T14:00:15Z",
       "componentCount": 12
     }
   ]
