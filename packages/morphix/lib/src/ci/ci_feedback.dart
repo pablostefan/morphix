@@ -103,10 +103,10 @@ class GitHubFeedback implements PrFeedback {
   final CiContext ctx;
 
   Map<String, String> get _h => {
-    'Authorization': 'Bearer ${ctx.token}',
-    'Accept': 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-  };
+        'Authorization': 'Bearer ${ctx.token}',
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      };
 
   String get _repo => '${ctx.apiUrl}/repos/${ctx.repoSlug}';
 
@@ -186,7 +186,8 @@ class GitHubFeedback implements PrFeedback {
         GateState.passed ||
         GateState.approved ||
         GateState.skipped ||
-        GateState.pending => 'success',
+        GateState.pending =>
+          'success',
         GateState.blocked || GateState.failed => 'failure',
       };
       final fallback = await _send(

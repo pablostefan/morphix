@@ -1222,7 +1222,8 @@ previews:
 
   group('GitHubFeedback.setStatus', () {
     test('falls back to Commit Status when check-runs returns 403', () async {
-      final calls = <({String method, String path, Map<String, Object?> body})>[];
+      final calls =
+          <({String method, String path, Map<String, Object?> body})>[];
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(server.close);
       server.listen((req) async {
@@ -1234,7 +1235,8 @@ previews:
         if (req.uri.path.endsWith('/check-runs')) {
           req.response
             ..statusCode = HttpStatus.forbidden
-            ..write('{"message":"Resource not accessible by personal access token"}');
+            ..write(
+                '{"message":"Resource not accessible by personal access token"}');
         } else {
           req.response
             ..statusCode = HttpStatus.created
