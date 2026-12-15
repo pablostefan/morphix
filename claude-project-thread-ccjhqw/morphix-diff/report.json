@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-15T04:30:27.101Z",
+  "generatedAt": "2026-12-15T04:44:47.132Z",
   "baseBranch": "main",
   "baseSlug": "main",
   "baseSha": "e6d74e8731861a82ac76863be31f3537fc023852",
   "headBranch": "claude/project-thread-ccjhqw",
   "headSlug": "claude-project-thread-ccjhqw",
-  "headSha": "1f9e2874f1fb53171319042600b33f90de13984f",
+  "headSha": "18ee8813270477f9d064c958735fbf5be3e358f4",
   "scope": "auto",
   "viewport": {
     "width": 600,
@@ -24,8 +24,8 @@
     "changedComponents": 0,
     "totalStories": 36,
     "changedStories": 0,
-    "maxDiffPercent": 0.02,
-    "maxContentDiffPercent": 1.07
+    "maxDiffPercent": 0.03,
+    "maxContentDiffPercent": 1.59
   },
   "components": {
     "banner": {
@@ -1072,8 +1072,8 @@
     },
     "ds_button": {
       "status": "unchanged",
-      "maxDiffPercent": 0.02,
-      "maxContentDiffPercent": 1.07,
+      "maxDiffPercent": 0.03,
+      "maxContentDiffPercent": 1.59,
       "changedStories": 0,
       "totalStories": 8,
       "stories": {
@@ -1235,10 +1235,10 @@
         },
         "loading": {
           "status": "unchanged",
-          "diffPixels": 734,
+          "diffPixels": 1089,
           "totalPixels": 3648000,
-          "diffPercent": 0.02,
-          "contentDiffPercent": 1.07,
+          "diffPercent": 0.03,
+          "contentDiffPercent": 1.59,
           "contentAreaPixels": 68352,
           "bbox": {
             "x": 933,
@@ -1251,10 +1251,10 @@
           "variants": {
             "light": {
               "status": "unchanged",
-              "diffPixels": 448,
+              "diffPixels": 1089,
               "totalPixels": 3648000,
-              "diffPercent": 0.012,
-              "contentDiffPercent": 0.66,
+              "diffPercent": 0.03,
+              "contentDiffPercent": 1.59,
               "contentAreaPixels": 68352,
               "bbox": {
                 "x": 933,
@@ -1266,9 +1266,9 @@
                 {
                   "x": 1025,
                   "y": 724,
-                  "width": 65,
-                  "height": 36,
-                  "pixels": 448
+                  "width": 72,
+                  "height": 72,
+                  "pixels": 1089
                 }
               ],
               "width": 2400,
@@ -1276,10 +1276,10 @@
             },
             "dark": {
               "status": "unchanged",
-              "diffPixels": 734,
+              "diffPixels": 771,
               "totalPixels": 3648000,
-              "diffPercent": 0.02,
-              "contentDiffPercent": 1.07,
+              "diffPercent": 0.021,
+              "contentDiffPercent": 1.13,
               "contentAreaPixels": 68352,
               "bbox": {
                 "x": 933,
@@ -1289,11 +1289,11 @@
               },
               "regions": [
                 {
-                  "x": 1027,
-                  "y": 724,
-                  "width": 70,
-                  "height": 65,
-                  "pixels": 734
+                  "x": 1025,
+                  "y": 735,
+                  "width": 72,
+                  "height": 61,
+                  "pixels": 771
                 }
               ],
               "width": 2400,
