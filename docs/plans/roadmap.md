@@ -20,8 +20,8 @@ Oferecer o Morphix a equipes que mantêm bibliotecas e aplicações Flutter. A p
 
 - [x] Preparar nove skills, perfis de leitura, comandos locais e instruções por cliente na proposta.
 - [x] IA-1 a IA-3 · CLI e MCP sinalizam evidências incompletas. Implementação local com reteste independente pendente.
-- [ ] IA-4 · Instalação por projeto validada localmente. Conferir CI remoto, credenciais distintas e Windows.
-- [ ] IA-5 · Catálogo validado no OpenCode e Copilot CLI. Validar pedido aberto, Claude Code e Codex. Validar a descoberta de skills no ChatGPT desktop.
+- [ ] IA-4 · Instalação por projeto via `agents install` validada localmente em POSIX. Conferir CI remoto, credenciais distintas e Windows.
+- [ ] IA-5 · Catálogo e pedido aguardando validação conferidos no OpenCode e Copilot CLI. Repetir com pedido aberto, Claude Code e Codex. Validar a descoberta de skills no ChatGPT desktop.
 
 ## Base disponível
 

@@ -41,9 +41,16 @@ esac
         assert result.returncode == code, (script, result)
         return result.stdout
 
-    run("install.sh", "--client", "opencode")
+    review = ("--profile", "dev,review", "--review-bot", "reviewer[bot]")
+    run("install.sh", "--client", "opencode", "--profile", "dev,invalid", code=64)
+    run("install.sh", "--client", "opencode", "--review-bot", "--force", code=64)
+    assert not (project / ".opencode").exists()
+    run("install.sh", "--client", "opencode", *review)
     config = project / "opencode.json"
     server = json.loads(config.read_text())["mcp"]["servers"]["morphix"]
+    expected = {"MORPHIX_PROFILE": "dev,review", "MORPHIX_REVIEW_BOT": "reviewer[bot]",
+                "MORPHIX_MCP_SOURCE": str(project)}
+    assert server["environment"] == expected
     assert server["command"] == ["sh", str(scripts / "morphix-mcp"), "--project", str(project)]
     assert len(list(project.glob(".opencode/skills/*/SKILL.md"))) == 9
     config.unlink()
@@ -60,14 +67,14 @@ esac
     for client, filename in [("copilot", ".copilot/morphix-mcp.json"),
                              ("codex", ".codex/config.toml")]:
         for target in (project, other):
-            run("install.sh", "--client", client, "--project", target)
+            run("install.sh", "--client", client, "--project", target, *review)
             path = target / filename
             data = path.read_text()
             assert "fixture" not in data
             entry = (tomllib.loads(data)["mcp_servers"] if client == "codex" else
                      json.loads(data)["mcpServers"])["morphix"]
             assert entry["args"] == [str(scripts / "morphix-mcp"), "--project", str(target)]
-            assert entry["env"] == {"MORPHIX_MCP_SOURCE": str(project)}
+            assert entry["env"] == expected
             path.write_text("# preserve")
             run("install.sh", "--client", client, "--project", target, "--force")
             assert path.read_text() == "# preserve"

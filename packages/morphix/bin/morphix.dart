@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:morphix/src/a11y/a11y_runner.dart';
 import 'package:morphix/src/agent/agent_command.dart';
+import 'package:morphix/src/agent/agent_install.dart';
 import 'package:morphix/src/agent/agent_report_command.dart';
 import 'package:morphix/src/agent/agent_tokens.dart';
 import 'package:morphix/src/agent/agent_verify.dart';
@@ -16,6 +17,9 @@ import 'package:morphix/src/generator/morphix_hidden_catalog.dart';
 import 'package:morphix/src/generator/morphix_init.dart';
 
 Future<void> main(List<String> args) async {
+  if (args.isNotEmpty && args.first == 'agents') {
+    exit(await runAgentsCommand(args.sublist(1)));
+  }
   if (args.isEmpty || args.contains('--help') || args.contains('-h')) {
     _printUsage();
     exit(0);
@@ -325,6 +329,8 @@ Uso:
       @Preview do Flutter nos widgets_dirs do morphix.yaml (padrao: lib/) e
       gera o app de catalogo em .dart_tool/morphix/catalog, fora do Git.
       Falha se alguma anotacao for invalida.
+
+$agentsUsage
 
   dart run morphix catalog build [--dir <caminho>] [--output <pasta>] [--json]
       Materializa o catalogo legivel por agentes (opt-in, sem build Flutter).
