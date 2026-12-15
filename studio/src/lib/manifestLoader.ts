@@ -9,8 +9,13 @@ import type {
   UrlState,
   VisualDiffComponentReport,
   VisualDiffReport,
+  VisualDiffVariantReport,
 } from '../types/morphix';
 import { resolveBranchBaseUrl } from './iframeBridge';
+
+export function hasSnapshotImages(snapshot?: VisualDiffVariantReport): boolean {
+  return Boolean(snapshot?.diffImage || snapshot?.baseImage || snapshot?.headImage);
+}
 
 export interface ComponentWithDiff {
   component: ManifestComponent;
