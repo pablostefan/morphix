@@ -226,7 +226,7 @@ Estimativa total: menos de US$ 1 por mês. Os preços unitários são de referê
 | Pendência | Responsável |
 | --- | --- |
 | Merge da PR #12 na `main` do playground para ativar o disparo no fechamento e a execução manual | Decisão humana |
-| Validar o disparo automático do workflow em uma PR descartável após o merge da #12 | Próxima execução |
+| Validar o disparo automático do workflow em uma PR descartável após o merge da #12 | Feito em 15/12/2026: falhava por `pull_request_target`; corrigido e validado, ver [phase-5-final-validation.md](phase-5-final-validation.md) |
 | Validar o cenário de merge real em uma PR descartável | Decisão humana (exige merge na `main`) |
 | Decidir sobre o site estático `$web` (seção abaixo) | Decisão humana |
 | Inatividade de 30 dias e regra de 37 dias no ambiente real | Observação ao longo do tempo |
