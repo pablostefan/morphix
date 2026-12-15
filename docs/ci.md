@@ -425,6 +425,8 @@ Em jobs separados, transfira o histórico como artefato. A publicação é opcio
 
 O limite é 5 MiB. Arquivo ausente, inválido ou acima do limite gera aviso `MX-905` e a comparação visual continua. Em **Central de Impacto → Governança**, selecione uma RC para ver as contagens e a diferença em relação à anterior. O filtro de regra restringe os achados e preserva os totais do módulo.
 
+Quando a prévia contém um `morphix-governance/pr.json` válido, **Impacto → Governança** abre a comparação da PR por padrão, mesmo quando há histórico de RCs; ainda é possível selecionar uma RC. A lista começa em **Novos**. Alterne para **Resolvidos** ou **Todos**; **Todos** inclui achados existentes. Os filtros por time, módulo e regra podem ser combinados. Achados resolvidos mostram o arquivo e a posição na Base.
+
 Cada módulo mostra usos do DS, possíveis equivalentes e ocorrências de cores, espaçamentos e estilos de texto literais. A primeira RC mostra apenas as contagens. A partir da segunda, leia da esquerda para a direita, da RC anterior para a selecionada. O número com sinal indica a variação quando há mudança. Mais usos do DS ou menos achados aparecem em verde. Confira também o número de arquivos, pois remover uma tela pode reduzir as contagens sem melhorar a adoção.
 
 ### Alertas de governança por PR e RC

@@ -153,7 +153,9 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   const renderBody = () => {
     if (section === 'governance') {
       const url = previewFileUrl(graphBranch, graphVersion, 'morphix-governance/governance.json', graphUrlOverride);
-      return <ImpactGovernance key={url} branch={graphBranch} url={url} />;
+      const prUrl = previewFileUrl(graphBranch, graphVersion, 'morphix-governance/pr.json', graphUrlOverride);
+      return <ImpactGovernance key={url} branch={graphBranch} url={url} prUrl={prUrl}
+        baseSha={graphReview?.baseSha} headSha={graphReview?.sha || graphManifest?.build?.sha} />;
     }
     if (section === 'analytics') {
       const url = previewFileUrl(graphBranch, graphVersion, 'morphix-analytics/analytics.json', graphUrlOverride);
