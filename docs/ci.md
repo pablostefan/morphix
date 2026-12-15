@@ -1092,6 +1092,7 @@ a11y:
 ```
 
 - A leitura do Head vai publicada em `morphix-a11y/a11y.json`, junto com o preview. A leitura da Base é a que a branch padrão publicou, então **ligue o `a11y` na branch padrão primeiro**. Sem ela, a PR mostra todos os achados do Head e a nota `MX-903`, e nada bloqueia.
+- O campo opcional `readingLocale` do relatório v1 indica o idioma dos termos gerados no roteiro. O CI usa `pt-BR` e a CLI com `morphix a11y --lang en` gera `en-US`. Os rótulos fornecidos pelo aplicativo permanecem originais. Ao ouvir, o Studio usa o idioma do Head. Relatórios antigos ou com valor desconhecido usam o idioma da interface. Gere e publique o relatório novamente para que a voz acompanhe o roteiro independentemente da interface.
 - O comentário ganha o bloco **VoiceOver**: tabela dos achados que a PR **introduz** (ausentes na Base) e o diff do roteiro de leitura ("- Pagar, botão / + botão"). Um achado antigo não aparece nem bloqueia; a identidade do achado é o tipo mais o rótulo e o papel dos elementos, então mover um elemento não o torna novo.
 - `gate: warn` só informa. `gate: block` barra a PR com `MX-902` quando ela introduz achados, e a aprovação normal (label ou `/morphix approve`) a libera.
 - `morphix-review.json` ganha `axes.a11y` (`findings`, `newFindings`, `readingChanges`, `components`, `baseAvailable`, `blocking`) e `components.<id>.a11y`. Os campos são opcionais e o `schemaVersion` continua 1.

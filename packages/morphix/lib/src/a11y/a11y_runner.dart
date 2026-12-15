@@ -108,6 +108,8 @@ class A11yResult {
 
   Map<String, Object?> toJson({String lang = 'pt'}) => {
         'schemaVersion': 1,
+        // This describes generated traits, not the language of widget labels.
+        'readingLocale': lang == 'en' ? 'en-US' : 'pt-BR',
         'stories': [for (final s in stories) s.toJson(lang: lang)],
         'summary': {
           'stories': stories.length,

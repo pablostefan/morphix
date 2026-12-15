@@ -85,7 +85,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
     const prefix = `${position}. `;
     return text.startsWith(prefix) ? text.slice(prefix.length) : text;
   });
-  const speech = useReading(lines, lang === 'pt' ? 'pt-BR' : 'en-US');
+  const speech = useReading(lines, model.readingLocale ?? (lang === 'pt' ? 'pt-BR' : 'en-US'));
   function request(detail?: string) {
     if (speech.index !== null) speech.toggle();
     onRequest?.({ story: model.story, scale: model.scale, detail });
