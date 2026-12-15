@@ -202,6 +202,56 @@ void main() {
   group('buildCutDiff', () {
     const defaultRisk = ImpactRiskConfig(mediumImpacted: 5, highImpacted: 25);
 
+    const file = 'lib/src/tokens/ds_spacing.dart';
+    ImpactCutSnapshot cut(String ref, String radius,
+            {String spacing = '60e0acc75557b763'}) =>
+        ImpactCutSnapshot(
+          id: ref,
+          label: ref,
+          ref: ref,
+          refKind: 'tag',
+          sha: ref,
+          createdAt: '',
+          tokens: [
+            ImpactCutTokenSnapshot(
+                id: 'spacing', name: 'DsSpacing', file: file, hash: spacing),
+            ImpactCutTokenSnapshot(
+                id: 'radius', name: 'DsRadius', file: file, hash: radius),
+          ],
+          edges: const [
+            ImpactCutEdgeSnapshot(
+                from: 'button', to: 'DsSpacing', kind: 'uses'),
+            ImpactCutEdgeSnapshot(from: 'card', to: 'DsRadius', kind: 'uses'),
+          ],
+        );
+
+    test('only changed declarations in a shared token file seed impact', () {
+      final diff = buildCutDiff(
+        from: cut('rc1', '9bcb4e31bff0a5ef'),
+        to: cut('rc2', 'd2628ddd39bfb91c'),
+        changedFiles: const [file],
+        riskConfig: defaultRisk,
+      );
+      expect(diff.tokens.map((t) => t.name), ['DsRadius']);
+      expect(diff.summary.tokensChanged, 1);
+      expect(diff.impacted.map((d) => d.id), ['card']);
+    });
+
+    test('falls back to file changes for absent or malformed token hashes', () {
+      final from = cut('rc1', '', spacing: 'invalid');
+      final to = cut('rc2', '', spacing: 'invalid');
+      for (final touched in [true, false]) {
+        final diff = buildCutDiff(
+          from: from,
+          to: to,
+          riskConfig: defaultRisk,
+          changedFiles: touched ? const [file] : const [],
+        );
+        expect(diff.tokens.map((t) => t.name),
+            touched ? ['DsRadius', 'DsSpacing'] : isEmpty);
+      }
+    });
+
     test(
       'detects added, modified (hash, storyCount, file, PR touch), removed components and token deltas',
       () {

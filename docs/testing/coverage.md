@@ -25,6 +25,7 @@ Quando uma área não puder ser validada localmente, indique o motivo e o aceite
 | Páginas e fluxos | Pendente. Selecionar uma etapa e conferir imagens reais de Antes e Depois, inclusive captura inválida |
 | Convites, aprovação e ajustes | Playwright `approval.e2e.ts` cobre aprovação por versão, convite compartilhado e distinção entre revisado e aprovado com API simulada. Pendentes expiração, papéis, texto, ponto e região |
 | Grafo, PRs e RCs | `GraphView.test.tsx` cobre o estado visual da seleção em PT-BR e inglês e códigos desconhecidos (QA-GRAPH-01). Pendente conferir conexões, filtros e a origem dos dados exportados |
+| Tokens entre RCs | `packages/morphix/test/morphix_cuts_test.dart` cobre hashes de declarações no mesmo arquivo, impacto nos dependentes e fallback por arquivo (QA-RC-01). |
 | Integração com MCP e CI | Pendente. Conferir SHA, disponibilidade do link e consistência entre publicação e relatório |
 
 ## Acessibilidade da demo
