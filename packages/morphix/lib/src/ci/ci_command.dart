@@ -1505,8 +1505,13 @@ class CiRunner {
       approved: labels.contains(config.diff.approvalLabel),
       axes: review.axes,
     );
+    final baseUrl = target.baseUrl;
+    final previewUrl = fb is GitHubFeedback
+        ? await fb.previewUrl(config.previews, baseUrl)
+        : baseUrl;
     final links = StudioLinks(
-      siteUrl: target.baseUrl,
+      siteUrl: previewUrl,
+      pagesUnavailable: baseUrl.isNotEmpty && previewUrl.isEmpty,
       ctx: ctx,
       changedIds: changes.keys.toList()..sort(),
     );
@@ -1550,7 +1555,7 @@ class CiRunner {
         if (a11yDetails != null) a11yDetails,
       ],
     );
-    _writeOutputs(comment, verdict, report, review, explain);
+    _writeOutputs(comment, verdict, report, review, explain, previewUrl);
     writeJobSummary(comment.replaceFirst(prCommentMarker, ''));
 
     if (fb == null) {
@@ -1842,7 +1847,10 @@ class CiRunner {
       replaceVerdictLine(body, verdict),
       resolved: resolved,
     );
-    await fb.setStatus(verdict, targetUrl: state.studioUrl);
+    await fb.setStatus(
+      verdict,
+      targetUrl: state.studioUrl.isEmpty ? ctx.runUrl : state.studioUrl,
+    );
     logStep(verdict.title);
     return 0;
   }
@@ -2020,6 +2028,7 @@ class CiRunner {
     Map<String, Object?>? report,
     MorphixReview review,
     ExplainResult? explain,
+    String previewUrl,
   ) {
     Directory(_outDir).createSync(recursive: true);
     File('$_outDir/comment.md').writeAsStringSync(comment);
@@ -2033,7 +2042,7 @@ class CiRunner {
         'verdict': verdict.state.name,
         'title': verdict.title,
         'summary': verdict.summary,
-        'previewUrl': target.baseUrl,
+        'previewUrl': previewUrl,
         'branch': ctx.branchSlug,
         'sha': ctx.sha,
         'diff': report,

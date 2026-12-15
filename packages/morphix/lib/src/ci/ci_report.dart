@@ -266,11 +266,13 @@ String replaceVerdictLine(String body, GateVerdict verdict) {
 class StudioLinks {
   StudioLinks({
     required this.siteUrl,
+    this.pagesUnavailable = false,
     required this.ctx,
     required this.changedIds,
   });
 
   final String siteUrl;
+  final bool pagesUnavailable;
   final CiContext ctx;
   final List<String> changedIds;
 
@@ -457,6 +459,14 @@ String buildPrComment({
     out
       ..writeln(
           '[**Abrir no Morphix Studio**](${links.compare(component: comparisonId, diff: hasComparison)})')
+      ..writeln();
+  } else if (links.pagesUnavailable) {
+    out
+      ..writeln(
+        'Não foi possível confirmar que o GitHub Pages está ativo. '
+        'Para revisar localmente, sirva a raiz da branch '
+        '`${config.previews.ghPagesBranch}` com um servidor estático.',
+      )
       ..writeln();
   } else if (!links.hasSite) {
     out

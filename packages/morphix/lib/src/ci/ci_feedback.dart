@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_scopes.dart';
 import 'ci_errors.dart';
@@ -109,6 +110,28 @@ class GitHubFeedback implements PrFeedback {
       };
 
   String get _repo => '${ctx.apiUrl}/repos/${ctx.repoSlug}';
+
+  /// A successful branch push does not imply that Pages is enabled.
+  Future<String> previewUrl(PreviewsConfig previews, String baseUrl) async {
+    if (previews.target != PreviewTargetKind.ghPages ||
+        previews.publicUrl.isNotEmpty ||
+        baseUrl.isEmpty) {
+      return baseUrl;
+    }
+    // Repository metadata is readable without an extra Pages permission.
+    try {
+      final response = await _send('GET', _repo, headers: _h)
+          .timeout(const Duration(seconds: 5));
+      final data = response.json;
+      if (response.ok && data is Map && data['has_pages'] is bool) {
+        return data['has_pages'] == true ? baseUrl : '';
+      }
+    } on Exception {
+      // An unavailable metadata endpoint must not change the visual verdict.
+    }
+    logWarn('Could not verify GitHub Pages. Omitting inferred preview links.');
+    return '';
+  }
 
   Future<Map<String, Object?>?> _findComment() async {
     for (var page = 1; page <= 10; page++) {
