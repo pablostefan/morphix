@@ -1,0 +1,31 @@
+# Cobertura de validação
+
+Esta matriz inicial indica onde validar mudanças; não registra execuções nem afirma cobertura medida. Escolha os comandos conforme os arquivos alterados e registre o resultado na revisão.
+
+| Área | Validação disponível | Quando incluir |
+| --- | --- | --- |
+| SDK e CLI Flutter | `cd packages/morphix && flutter analyze && flutter test` | Alterações em `packages/morphix/` |
+| Anotações Dart | `cd packages/morphix_annotations && dart analyze` | Alterações em `packages/morphix_annotations/` |
+| Servidor MCP | `cd packages/morphix_mcp && dart analyze && dart test` | Alterações em `packages/morphix_mcp/` |
+| Studio | `cd studio && npm test && npm run build && npm run qa` | Alterações em `studio/` |
+| Diff visual | `cd tools/visual-diff && npm test` | Alterações em `tools/visual-diff/` |
+| Pipeline e integração | Confira a configuração aplicável e os contratos em [`ci.md`](../ci.md) | Alterações em `.github/`, `action.yml`, templates ou documentação de CI |
+
+Quando uma área não puder ser validada localmente, indique o motivo e o aceite pendente. Para registrar falhas conhecidas e retestes, use [regressions.md](regressions.md).
+
+## Jornadas do Studio
+
+| Jornada | Prova atual ou próxima verificação |
+| --- | --- |
+| Catálogo → revisão | Automática na demo. Teclado no desktop e toque no celular, mantendo o componente na URL |
+| Revisão → Impacto → catálogo | Automática por teclado no desktop e por toque em 390, 840, 841 e 1440 px, preservando o componente |
+| Acessibilidade e largura | Automática no catálogo da demo nas duas larguras. Revisar manualmente foco, leitura e cortes internos |
+| Propriedades e novos componentes | Pendente. Mudar variante e conferir se um item novo evita comparação sem base |
+| Páginas e fluxos | Pendente. Selecionar uma etapa e conferir imagens reais de Antes e Depois, inclusive captura inválida |
+| Convites, aprovação e ajustes | Pendente. Testar expiração, papéis, texto, ponto, região e distinção entre revisado e aprovado |
+| Grafo, PRs e RCs | Pendente. Conferir conexões, filtros e a origem dos dados exportados |
+| Integração com MCP e CI | Pendente. Conferir SHA, disponibilidade do link e consistência entre publicação e relatório |
+
+## Acessibilidade da demo
+
+Em `studio/`, rode `npm run qa` e confira o anexo `axe.json`. A [suíte](../../studio/e2e/studio.e2e.ts) verifica o catálogo, o contraste dos botões na comparação escura e a troca de idioma EN → PT → EN. Para o reteste manual, confira o texto de Continue nos dois temas e ouça o nome do seletor nos dois idiomas. Veja QA-A11Y-01 e QA-A11Y-02 no [registro](regressions.md). A demo HTML não valida o componente Flutter.

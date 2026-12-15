@@ -46,3 +46,8 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `
 - Ferramenta ainda não lançada: sem preocupação com versionamento ou tags; documentação usa `ref: main`.
 - Subagentes do Claude Code para os planos: `.claude/agents/` (architect e reviewer em Opus, implementer em Sonnet, scout em Haiku).
 - Antigravity: regra em `.agents/rules/`, skills em `.agents/skills/` (implementar tarefa, revisar fase, batedor). Este `AGENTS.md` já é carregado sempre.
+
+## QA e correções
+
+- Siga [o fluxo de qualidade](docs/testing/README.md). Para testar ou retestar, use `morphix-qa`. Para corrigir defeitos, use `morphix-fix`. As duas skills estão em `.agents/skills/`.
+- Toda correção deve incluir teste de regressão e registro da causa, prova antes/depois e prevenção em [regressões](docs/testing/regressions.md). Se a automação for inviável, documente o motivo e o roteiro manual. A validação final cabe ao QA independente.
