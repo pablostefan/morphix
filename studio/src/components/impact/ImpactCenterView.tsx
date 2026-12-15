@@ -17,7 +17,7 @@ import type {
   MorphixReview,
 } from '../../types/morphix';
 import '../../styles/impact.css';
-import { ImpactSupport } from './ImpactSupport';
+import { ImpactSupport, type SupportFilters } from './ImpactSupport';
 import { useSupportSource } from './useSupportSource';
 import type { SupportFile } from '../../lib/support';
 import { ImpactCutsView } from './ImpactCutsView';
@@ -48,6 +48,8 @@ export interface ImpactCenterViewProps {
   onOpenComponentFromGraph: (componentId: string, view: 'catalog' | 'compare') => void;
   onNotify: (message: string) => void;
 }
+
+const emptySupportFilters = { query: '', status: '', component: '', cut: '' };
 
 export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   section: requestedSection,
@@ -97,12 +99,13 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   const section =
     requestedSection ?? (index?.cuts.length ? 'cuts' : index?.prs.length ? 'prs' : 'graph');
   const [origin, setOrigin] = useState<ImpactSection | null>(null);
-  const [localSupport, setLocalSupport] = useState<{
+  const [supportSession, setSupportSession] = useState<{
     index: NonNullable<ImpactCenterData['index']>;
-    support: SupportFile;
-  } | null>(null);
-  const imported = localSupport && localSupport.index === index ? localSupport.support : undefined;
-  const support = useSupportSource(section === 'graph' || section === 'analytics' ? undefined : index, !!data?.isDemo, imported);
+    file?: SupportFile;
+    filters: SupportFilters;
+  }>();
+  const session = supportSession?.index === index ? supportSession : undefined;
+  const support = useSupportSource(section === 'graph' || section === 'analytics' ? undefined : index, !!data?.isDemo, session?.file);
   const [fromVersion, setFromVersion] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -213,7 +216,9 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
         <ImpactSupport
           index={index}
           source={support}
-          onImport={(support) => setLocalSupport(support ? { index, support } : null)}
+          filters={session?.filters ?? emptySupportFilters}
+          onFilters={(filters = emptySupportFilters) => setSupportSession({ index, file: session?.file, filters })}
+          onImport={(file) => setSupportSession({ index, file, filters: emptySupportFilters })}
           onGraph={openGraph}
           onPr={(pr) => {
             setQuery('');

@@ -22,6 +22,7 @@ import type {
 
 interface TopBarProps {
   view: StudioView;
+  brandAsHeading?: boolean;
   studioTheme: StudioTheme;
   sidebarOpen: boolean;
   isStandaloneDemo: boolean;
@@ -89,6 +90,7 @@ const BranchPicker: React.FC<{
 
 export const TopBar: React.FC<TopBarProps> = ({
   view,
+  brandAsHeading = true,
   studioTheme,
   sidebarOpen,
   isStandaloneDemo,
@@ -127,6 +129,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? Math.min(100, Math.round((reviewedCount / totalTargetsCount) * 100))
       : 0;
 
+  const BrandTitle = brandAsHeading ? 'h1' : 'span';
   return (
     <header className="topbar">
       <div className="topbar-left">
@@ -143,7 +146,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <div className="brand">
           <BrandLogo size={22} />
-          <h1 className="brand-title">Morphix</h1>
+          <BrandTitle className="brand-title">Morphix</BrandTitle>
         </div>
 
         <span className="topbar-sep" aria-hidden="true" />

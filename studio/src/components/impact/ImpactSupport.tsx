@@ -5,7 +5,11 @@ import type { SupportSource } from './useSupportSource';
 import { findRegressionEvidence, parseSupportFile, summarizeSupport, type SupportFile } from '../../lib/support';
 import type { ImpactIndex } from '../../types/morphix';
 
+export interface SupportFilters { query: string; status: string; component: string; cut: string }
+
 interface Props {
+  filters: SupportFilters;
+  onFilters: (filters?: SupportFilters) => void;
   index: ImpactIndex;
   source: SupportSource;
   onImport: (support?: SupportFile) => void;
@@ -14,14 +18,11 @@ interface Props {
   onCut: (from: string | undefined, to: string) => void;
 }
 
-export function ImpactSupport({ index, source, onImport, onGraph, onPr, onCut }: Props) {
+export function ImpactSupport({ index, source, filters, onFilters, onImport, onGraph, onPr, onCut }: Props) {
   const t = useT();
   const file = useRef<HTMLInputElement>(null);
   const [invalid, setInvalid] = useState(false);
-  const [query, setQuery] = useState('');
-  const [status, setStatus] = useState('');
-  const [component, setComponent] = useState('');
-  const [cut, setCut] = useState('');
+  const { query, status, component, cut } = filters;
 
   const { issues, local } = typeof source === 'object' ? source : { issues: [] };
   const summary = summarizeSupport(issues);
@@ -43,20 +44,12 @@ export function ImpactSupport({ index, source, onImport, onGraph, onPr, onCut }:
       .some((value) => value?.toLowerCase().includes(search)),
   );
 
-  function resetFilters() {
-    setQuery('');
-    setStatus('');
-    setComponent('');
-    setCut('');
-  }
-
   async function importFile(input: HTMLInputElement) {
     const selected = input.files?.[0];
     if (!selected) return;
     input.value = '';
     try {
       const parsed = parseSupportFile(JSON.parse(await selected.text()), index.teamScope);
-      resetFilters();
       setInvalid(false);
       onImport(parsed);
     } catch {
@@ -69,14 +62,13 @@ export function ImpactSupport({ index, source, onImport, onGraph, onPr, onCut }:
       <div className="impact-container">
         <header className="impact-page-head">
           <div className="impact-page-title-wrap">
-            <h2 className="impact-page-title">{t('Support requests')}</h2>
+            <h1 className="impact-page-title">{t('Support requests')}</h1>
             <p className="impact-page-sub">
               {local ? t('Local file · visible only in this session') : t('Only confirmed defects count toward component and release totals.')}
             </p>
           </div>
           <div className="impact-page-actions">
             {local && <button className="text-btn" onClick={() => {
-              resetFilters();
               setInvalid(false);
               onImport();
             }}>{t('Close local file')}</button>}
@@ -94,27 +86,27 @@ export function ImpactSupport({ index, source, onImport, onGraph, onPr, onCut }:
               <label className="impact-search-wrap">
                 <Search size={14} />
                 <input type="search" className="impact-search-input" aria-label={t('Search requests')}
-                  placeholder={t('Search requests')} value={query} onChange={(event) => setQuery(event.target.value)} />
+                  placeholder={t('Search requests')} value={query} onChange={(event) => onFilters({ ...filters, query: event.target.value })} />
               </label>
-              <select className="impact-select" aria-label={t('Status')} value={status} onChange={(event) => setStatus(event.target.value)}>
+              <select className="impact-select" aria-label={t('Status')} value={status} onChange={(event) => onFilters({ ...filters, status: event.target.value })}>
                 <option value="">{t('All statuses')}</option>
                 {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
-              <select className="impact-select" aria-label={t('Defects by component')} value={component} onChange={(event) => setComponent(event.target.value)}>
+              <select className="impact-select" aria-label={t('Defects by component')} value={component} onChange={(event) => onFilters({ ...filters, component: event.target.value })}>
                 <option value="">{t('Defects by component')}</option>
                 {[...new Set(issues.map((item) => item.componentId))].sort((a, b) =>
                   (summary.byComponent.get(b) ?? 0) - (summary.byComponent.get(a) ?? 0)
                 ).map((id) => <option key={id} value={id}>{id} · {summary.byComponent.get(id) ?? 0}</option>)}
               </select>
-              <select className="impact-select" aria-label={t('Fixes by version')} value={cut} onChange={(event) => setCut(event.target.value)}>
+              <select className="impact-select" aria-label={t('Fixes by version')} value={cut} onChange={(event) => onFilters({ ...filters, cut: event.target.value })}>
                 <option value="">{t('Fixes by version')}</option>
                 {[...summary.byCut].map(([id, count]) => <option key={id} value={id}>{cuts.get(id)?.label ?? id} · {count}</option>)}
               </select>
-              {(query || component || cut || status) && <button className="text-btn" onClick={resetFilters}>{t('Clear filters')}</button>}
+              {(query || component || cut || status) && <button className="text-btn" onClick={() => onFilters()}>{t('Clear filters')}</button>}
             </div>
             <section className="impact-card">
               <div className="impact-card-head">
-                <h3 className="impact-card-title">{t('Requests shown · {count}', { count: rows.length })}</h3>
+                <h2 className="impact-card-title">{t('Requests shown · {count}', { count: rows.length })}</h2>
                 <span className="impact-page-sub">{t('Confirmed defects in total · {count}', { count: summary.confirmed })}</span>
               </div>
               <div className="impact-table-wrap">

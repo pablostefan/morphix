@@ -180,3 +180,51 @@ test('Impact views expose one main landmark and no duplicate banners', async ({ 
     await expect(page.getByRole('main')).toHaveCount(1);
   }
 });
+
+test('Support has a primary heading and readable statuses in both themes', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 850 });
+  await page.goto('/?view=impact&section=support');
+  await expect(page.locator('.support-table tbody tr')).toHaveCount(4);
+  await page.addStyleTag({ content: '* { transition: none !important; }' });
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') await page.locator('#toggle-studio-theme-btn').click();
+    await expect(page.locator('html')).toHaveAttribute('data-studio-theme', theme);
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(['color-contrast', 'page-has-heading-one']).analyze();
+    expect.soft(violations.flatMap(v => v.nodes.map(n => [v.id, n.target, n.failureSummary])), theme).toEqual([]);
+  }
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText('Chamados de suporte');
+  await page.locator('#toggle-lang-btn').click();
+  await expect(title).toHaveText('Support requests');
+});
+
+test('Support keeps filters through graph navigation and resets them on file changes', async ({ page }) => {
+  await page.goto('/?view=impact&section=support');
+  const search = page.getByRole('searchbox');
+  const status = page.locator('.impact-toolbar select').first();
+  const rows = page.locator('.support-table tbody tr');
+  await search.fill('#106');
+  await status.selectOption('confirmed');
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole('button', { name: 'ds_badge' }).click();
+  await expect(page).not.toHaveURL(/106/);
+  await page.getByRole('button', { name: /Voltar ao suporte/ }).click();
+  await expect(search).toHaveValue('#106');
+  await expect(status).toHaveValue('confirmed');
+  await expect(rows).toHaveCount(1);
+  await expect(page).not.toHaveURL(/106/);
+  await page.locator('.impact-page-actions input[type=file]').setInputFiles({
+    name: 'support.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ schemaVersion: 1, issues: [
+      { id: 'LOCAL', componentId: 'ds_button', scenario: 'Example', status: 'pending' },
+    ] })),
+  });
+  await expect(search).toHaveValue('');
+  await expect(status).toHaveValue('');
+  await expect(rows).toContainText('LOCAL');
+  await search.fill('LOCAL');
+  await page.getByRole('button', { name: 'Fechar arquivo local' }).click();
+  await expect(search).toHaveValue('');
+  await expect(rows).toHaveCount(4);
+});
