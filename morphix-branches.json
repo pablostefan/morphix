@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T08:19:32Z",
+  "generatedAt": "2026-12-15T08:20:36Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,6 +7,13 @@
       "branch": "main",
       "shortSha": "e006cdbc69bb",
       "builtAt": "2026-12-15T08:15:04Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "codex-studio-agent-setup",
+      "branch": "codex/studio-agent-setup",
+      "shortSha": "ec919b267e7a",
+      "builtAt": "2026-12-15T08:17:34Z",
       "componentCount": 12
     }
   ]
