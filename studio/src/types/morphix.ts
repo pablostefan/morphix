@@ -81,6 +81,7 @@ export interface ManifestBuildInfo {
   shortSha?: string;
   builtAt?: string;
   teamScope?: string;
+  teamSites?: Record<string, string>;
 }
 
 export interface MorphixManifest {

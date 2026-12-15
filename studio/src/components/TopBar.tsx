@@ -27,6 +27,7 @@ interface TopBarProps {
   sidebarOpen: boolean;
   isStandaloneDemo: boolean;
   teamScope?: string;
+  teamSites?: Record<string, string>;
   branches: BranchEntry[];
   baseBranch: string;
   headBranch: string;
@@ -95,6 +96,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   sidebarOpen,
   isStandaloneDemo,
   teamScope,
+  teamSites,
   branches,
   baseBranch,
   headBranch,
@@ -213,7 +215,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
 
         {(view === 'catalog' || view === 'compare') && (
-          <TeamScopeBadge scope={teamScope} />
+          <TeamScopeBadge scope={teamScope} teamSites={teamSites} />
         )}
       </div>
 

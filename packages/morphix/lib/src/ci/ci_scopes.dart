@@ -17,6 +17,47 @@ String readCiScope(Map<String, String> environment) {
   return id;
 }
 
+Map<String, String> _validateSites(Map<String, Object?> sites) {
+  final seen = <String>{};
+  for (final entry in sites.entries) {
+    final address = entry.value;
+    final uri = address is String ? Uri.tryParse(address) : null;
+    if (!_scopePattern.hasMatch(entry.key) ||
+        address is! String ||
+        RegExp(r'[\s\\\x00-\x1f\x7f]').hasMatch(address) ||
+        uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        RegExp(r'^https://[^/]*@', caseSensitive: false).hasMatch(address) ||
+        uri.port > 65535 ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      _invalid(
+        'Expected an HTTPS Studio URL without credentials, query or fragment.',
+      );
+    }
+    if (!seen.add(uri.toString().replaceFirst(RegExp(r'/+$'), ''))) {
+      _invalid('Teams must have distinct Studio URLs.');
+    }
+  }
+  return sites.cast<String, String>();
+}
+
+Map<String, String> readCiTeamSites(Map<String, String> environment) {
+  final raw = environment['MORPHIX_TEAM_SITES'];
+  if (raw == null || raw.isEmpty) return const {};
+  try {
+    final sites = jsonDecode(raw);
+    if (sites is! Map<String, Object?> ||
+        !sites.containsKey(readCiScope(environment))) {
+      _invalid('MORPHIX_TEAM_SITES must include the current team.');
+    }
+    return _validateSites(sites);
+  } on FormatException {
+    _invalid('Invalid JSON in MORPHIX_TEAM_SITES.');
+  }
+}
+
 final ciScope = readCiScope(Platform.environment);
 final scopeSuffix = ciScope.isEmpty ? '' : '-$ciScope';
 
@@ -89,6 +130,7 @@ Future<Map<String, Object>> planCiScopes({
     final changes =
         from == null ? null : await _changedFiles(root, from, to ?? 'HEAD');
     final include = <Map<String, String>>[];
+    final sites = <String, Object?>{};
     final roots = <String>{};
     final destinations = <String>{};
     final bucketPrefixes = <String, List<String>>{};
@@ -97,9 +139,15 @@ Future<Map<String, Object>> planCiScopes({
       final settings = entry.value;
       if (!_scopePattern.hasMatch(id) ||
           settings is! Map<String, Object?> ||
-          settings.keys.any((key) => key != 'config' && key != 'paths')) {
+          settings.keys.any(
+            (key) => !const {'config', 'paths', 'studio_url'}.contains(key),
+          )) {
         _invalid(
-            'Invalid scope "$id". Use a lowercase id, config and optional paths.');
+          'Invalid scope "$id". Use a lowercase id, config and optional paths or studio_url.',
+        );
+      }
+      if (settings.containsKey('studio_url')) {
+        sites[id] = settings['studio_url'];
       }
       final config = _path(settings['config']);
       final dir = p.posix.dirname(config);
@@ -167,6 +215,13 @@ Future<Map<String, Object>> planCiScopes({
         continue;
       }
       include.add({'scope': id, 'config': config, 'package': package});
+    }
+    final directory = _validateSites(sites);
+    if (directory.length > 1) {
+      final encoded = jsonEncode(directory);
+      for (final job in include) {
+        if (directory.containsKey(job['scope'])) job['teamSites'] = encoded;
+      }
     }
     return {'include': include};
   } on IOException catch (e) {

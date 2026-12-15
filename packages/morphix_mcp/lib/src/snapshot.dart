@@ -146,7 +146,7 @@ class PrSnapshot {
   /// Team scope from the published manifest, when it has a valid identifier.
   String? get teamScope {
     final value = _map(manifest?['build'])['teamScope'];
-    return validatedTeamScope(value);
+    return validatedTeamScope(value) ?? project.teamScope;
   }
 
   String get expectedCheckName => reviewCheckNameForScope(teamScope);
@@ -314,7 +314,7 @@ class PrSnapshot {
     // Values come from published files: encode them so they cannot break the
     // URL or the Markdown link around it.
     String q(String v) => Uri.encodeQueryComponent(v);
-    return '${store.baseUrl}/?compare=1&component=${q(id)}'
+    return '${(project.studioUrl ?? store.baseUrl).replaceAll(RegExp(r'/+$'), '')}/?compare=1&component=${q(id)}'
         '${story == null ? '' : '&story=${q(story)}'}'
         '&base=${q(slugify(pr.baseRef))}&head=${q(slug)}'
         '&vbase=${q(baseShort)}&vhead=${q(version)}'
@@ -388,7 +388,15 @@ class PrLoader {
             ),
     ]);
     final manifest = results[1] as Map<String, Object?>?;
-    final teamScope = validatedTeamScope(_map(manifest?['build'])['teamScope']);
+    final publishedScope = _map(manifest?['build'])['teamScope'];
+    if (project.teamScope != null &&
+        publishedScope != null &&
+        publishedScope != project.teamScope) {
+      throw MorphixMcpException(
+        'Manifesto publicado pertence a outro escopo de equipe.',
+      );
+    }
+    final teamScope = validatedTeamScope(publishedScope) ?? project.teamScope;
     final check = await github.reviewCheck(
       project.repo,
       info.headSha,

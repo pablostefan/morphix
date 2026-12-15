@@ -110,6 +110,13 @@ class MorphixService {
         'Índice de versões ausente ou incompatível em `$_cutIndexPath`.',
       );
     }
+    if (project.teamScope != null &&
+        index['teamScope'] != null &&
+        index['teamScope'] != project.teamScope) {
+      throw MorphixMcpException(
+        'Índice publicado pertence a outro escopo de equipe.',
+      );
+    }
     return index;
   }
 

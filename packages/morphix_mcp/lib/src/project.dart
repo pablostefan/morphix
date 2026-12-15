@@ -25,6 +25,8 @@ class MorphixProject {
     this.target = PreviewKind.ghPages,
     this.defaultBranch = 'main',
     this.apiUrl = apiUrlDefault,
+    this.teamScope,
+    this.studioUrl,
   });
 
   /// `owner/name`.
@@ -37,6 +39,8 @@ class MorphixProject {
   final PreviewKind target;
   final String defaultBranch;
   final String apiUrl;
+  final String? teamScope;
+  final String? studioUrl;
 
   static const apiUrlDefault = 'https://api.github.com';
 
@@ -54,6 +58,8 @@ class MorphixProject {
     String? previewsUrlOverride,
     String? gitRemote,
     bool allowMissingRepo = false,
+    String? teamScope,
+    String? studioUrl,
   }) {
     final e = env ?? Platform.environment;
     final file = File('$root/morphix.yaml');
@@ -72,6 +78,8 @@ class MorphixProject {
     if (repo.isEmpty && allowMissingRepo) {
       return MorphixProject(
         repo: '',
+        teamScope: teamScope,
+        studioUrl: studioUrl,
         previewsUrl: '',
         target: PreviewKind.artifact,
         defaultBranch: _str(yaml['default_branch'], 'main'),
@@ -122,6 +130,8 @@ class MorphixProject {
     }
     return MorphixProject(
       repo: repo,
+      teamScope: teamScope,
+      studioUrl: studioUrl,
       previewsUrl: previewsUrl,
       target: target,
       defaultBranch: _str(yaml['default_branch'], 'main'),

@@ -184,7 +184,9 @@ void stampBuild(Directory webDir, BuildStamp stamp) {
   if (!manifestFile.existsSync()) return;
   final manifest =
       jsonDecode(manifestFile.readAsStringSync()) as Map<String, Object?>;
+  final sites = readCiTeamSites(Platform.environment);
   manifest['build'] = {
+    if (sites.isNotEmpty) 'teamSites': sites,
     if (ciScope.isNotEmpty) 'teamScope': ciScope,
     'branch': stamp.branch,
     'branchSlug': stamp.branchSlug,
