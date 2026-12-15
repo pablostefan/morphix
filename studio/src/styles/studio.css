@@ -914,12 +914,6 @@ button {
 }
 
 @media (max-width: 840px) {
-  .topbar {
-    height: auto;
-    flex-wrap: wrap;
-    padding: 8px 12px;
-  }
-
   .sidebar {
     position: absolute;
     top: 0;
@@ -2990,20 +2984,34 @@ a.pr-context:hover {
 
 @media (max-width: 840px) {
   .topbar {
-    height: var(--topbar-height);
-    flex-wrap: nowrap;
-    padding: 0 8px;
-    gap: 8px;
+    height: auto;
+    flex: none;
+    flex-wrap: wrap;
+    padding: 6px 8px;
+    gap: 4px 8px;
+  }
+
+  .topbar-left {
+    display: contents;
+  }
+
+  .view-tabs {
+    order: 1;
+    flex: 0 0 100%;
+  }
+
+  .view-tab {
+    flex: 1;
+    justify-content: center;
+    height: 40px;
   }
 
   .topbar-sep,
-  .view-tabs,
   .brand-title,
   .review-progress {
     display: none;
   }
 
-  .topbar-left,
   .topbar-right {
     flex: none;
   }

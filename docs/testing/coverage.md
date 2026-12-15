@@ -18,7 +18,7 @@ Quando uma área não puder ser validada localmente, indique o motivo e o aceite
 | Jornada | Prova atual ou próxima verificação |
 | --- | --- |
 | Catálogo → revisão | Automática na demo. Teclado no desktop e toque no celular, mantendo o componente na URL |
-| Revisão → Impacto → catálogo | Automática na demo desktop, por navegação entre abas |
+| Revisão → Impacto → catálogo | Automática por teclado no desktop e por toque em 390, 840, 841 e 1440 px, preservando o componente |
 | Acessibilidade e largura | Automática no catálogo da demo nas duas larguras. Revisar manualmente foco, leitura e cortes internos |
 | Propriedades e novos componentes | Pendente. Mudar variante e conferir se um item novo evita comparação sem base |
 | Páginas e fluxos | Pendente. Selecionar uma etapa e conferir imagens reais de Antes e Depois, inclusive captura inválida |

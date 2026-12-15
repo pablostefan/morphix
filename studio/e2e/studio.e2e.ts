@@ -71,3 +71,29 @@ test('dark preview buttons meet AA contrast on both sides', async ({ page }) => 
     .analyze();
   expect([...violations, ...incomplete].map(rule => rule.id)).toEqual([]);
 });
+
+test.describe('touch navigation', () => {
+  test.use({ hasTouch: true });
+
+  test('navigate all Studio views by touch across the compact breakpoint', async ({ page, isMobile }) => {
+    const tabs = page.locator('.view-tabs');
+    for (const width of isMobile ? [390, 840] : [841, 1440]) {
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      for (const [name, url] of [
+        ['Revisar', /compare=1/],
+        ['Impacto', /view=impact/],
+        ['Catálogo', /compare=0/],
+      ] as const) {
+        const target = tabs.getByRole('button', { name, exact: true });
+        await expect(target).toBeInViewport({ ratio: 1 });
+        await target.tap();
+        await expect(page).toHaveURL(url);
+        await expect(tabs).toBeInViewport({ ratio: 1 });
+        expect(await tabs.locator('button').evaluateAll(buttons =>
+          buttons.every(button => button.scrollWidth <= button.clientWidth)
+        )).toBe(true);
+      }
+      await expect(page).toHaveURL(/component=ds_button/);
+    }
+  });
+});
