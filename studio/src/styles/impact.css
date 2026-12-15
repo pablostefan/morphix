@@ -55,6 +55,17 @@
   color: var(--text-secondary);
 }
 
+/* The section name is already visible in the active navigation button. */
+.impact-section-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+}
+
 /* Main scrolling stage */
 .impact-main {
   flex: 1;

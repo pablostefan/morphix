@@ -378,6 +378,9 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
       const type = node.kind === 'widget' ? productType(node, component) : node.kind;
       const Icon = Object.hasOwn(icons, type) ? icons[type as keyof typeof icons] : Component;
       const label = node.kind === 'widget' ? t(type) : node.kind === 'story' ? t('Example') : kindLabel(t, node.kind);
+      const visibleName = truncate(node.name);
+      const depthLabel = focused && reach && reach.depth > 1 ? `${label} · ${t('Indirect')}` : label;
+      const nodeLabel = `${visibleName}, ${depthLabel}`;
       const canCompare = !!component && node.kind === 'widget';
       const activate = () => {
         if (focused && canCompare) onOpenComponent(component.id, 'compare');
@@ -396,39 +399,41 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
         pr ? `pr-${pr}` : '',
       ];
       return (
-        <g
-          key={ln.layer + '-' + node.id}
-          className={classes.filter(Boolean).join(' ')}
-          data-node-id={node.id}
-          role="button"
-          tabIndex={0}
-          aria-pressed={focused && canCompare ? undefined : isSelected}
-          aria-label={focused && canCompare ? t('Compare {name}', { name: node.name }) : `${node.name}, ${label}`}
-          onMouseEnter={() => setHover(node.id)}
-          onMouseLeave={() => setHover(null)}
-          onFocus={() => setHover(node.id)}
-          onBlur={() => setHover(null)}
-          transform={`translate(${ln.x},${ln.y})`}
-          onClick={activate}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              activate();
-            }
-          }}
-        >
+        <g key={ln.layer + '-' + node.id} role="none">
           <title>{focused && canCompare ? t('Compare {name}', { name: node.name }) : node.name + (node.file ? ` (${node.file})` : '')}</title>
-          <rect className="graph-node-surface" width={ln.width} height={ln.height} rx={11} />
-          <rect className="graph-node-box" width={ln.width} height={ln.height} rx={11} />
-          <rect className="graph-node-band" x={12} y={17} width={34} height={34} rx={9} />
-          <Icon x={20} y={25} size={18} aria-hidden="true" />
-          <text className="graph-node-label" x={56} y={24}>
-            {truncate(node.name)}
-          </text>
-          <text className="graph-node-depth" x={56} y={45}>
-            {label}{focused && reach && reach.depth > 1 ? ' · ' + t('Indirect') : ''}
-          </text>
-          {focused && canCompare && <ArrowUpRight x={ln.width - 24} y={10} size={14} aria-hidden="true" />}
+          <g
+            className={classes.filter(Boolean).join(' ')}
+            data-node-id={node.id}
+            role="button"
+            tabIndex={0}
+            aria-pressed={focused && canCompare ? undefined : isSelected}
+            aria-label={focused && canCompare ? t('Compare {name}', { name: nodeLabel }) : nodeLabel}
+            aria-description={visibleName !== node.name ? node.name : undefined}
+            onMouseEnter={() => setHover(node.id)}
+            onMouseLeave={() => setHover(null)}
+            onFocus={() => setHover(node.id)}
+            onBlur={() => setHover(null)}
+            transform={`translate(${ln.x},${ln.y})`}
+            onClick={activate}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                activate();
+              }
+            }}
+          >
+            <rect className="graph-node-surface" width={ln.width} height={ln.height} rx={11} />
+            <rect className="graph-node-box" width={ln.width} height={ln.height} rx={11} />
+            <rect className="graph-node-band" x={12} y={17} width={34} height={34} rx={9} />
+            <Icon x={20} y={25} size={18} aria-hidden="true" />
+            <text className="graph-node-label" x={56} y={24}>
+              {visibleName}
+            </text>{' '}
+            <text className="graph-node-depth" x={56} y={45}>
+              {depthLabel}
+            </text>
+            {focused && canCompare && <ArrowUpRight x={ln.width - 24} y={10} size={14} aria-hidden="true" />}
+          </g>
         </g>
       );
     });

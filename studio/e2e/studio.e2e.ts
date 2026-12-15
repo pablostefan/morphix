@@ -178,6 +178,7 @@ test('Impact views expose one main landmark and no duplicate banners', async ({ 
       .analyze();
     expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map(node => node.target) }))).toEqual([]);
     await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   }
 });
 
@@ -227,4 +228,23 @@ test('Support keeps filters through graph navigation and resets them on file cha
   await page.getByRole('button', { name: 'Fechar arquivo local' }).click();
   await expect(search).toHaveValue('');
   await expect(rows).toHaveCount(4);
+});
+
+test('Impact analytics and graph expose localized headings and graph labels', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 850 });
+  for (const section of ['analytics', 'graph']) {
+    await page.goto('/?view=impact&section=' + section + '&component=ds_button');
+    const heading = page.getByRole('heading', { level: 1 });
+    const nodes = page.locator('g.graph-node');
+    if (section === 'graph') await expect(nodes.first()).toBeVisible();
+    for (const lang of ['pt', 'en']) {
+      const title = section === 'graph' ? (lang === 'pt' ? 'Grafo' : 'Graph') : 'Analytics';
+      await expect(heading).toHaveText([title]);
+      const { violations } = await new AxeBuilder({ page })
+        .withRules(['page-has-heading-one', 'label-content-name-mismatch']).analyze();
+      expect.soft(violations.map(v => [v.id, v.nodes.length])).toEqual([]);
+      if (lang === 'pt') await page.locator('#toggle-lang-btn').click();
+    }
+    await page.locator('#toggle-lang-btn').click();
+  }
 });
