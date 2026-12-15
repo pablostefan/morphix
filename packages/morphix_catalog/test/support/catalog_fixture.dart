@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 /// format contract without depending on the Flutter SDK or executing DS code.
 class CatalogFixture {
   CatalogFixture({String? revision})
-    : root = Directory.systemTemp.createTempSync('morphix_catalog_') {
+      : root = Directory.systemTemp.createTempSync('morphix_catalog_') {
     write('lib/ds.dart', sourceText);
     final files = {'lib/ds.dart': catalogDigest(sourceText)};
     final digest = catalogInputDigest(['lib'], files);

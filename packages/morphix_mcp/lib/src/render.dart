@@ -5,10 +5,15 @@
 /// default `pt-BR`); every user-facing string lives here.
 library;
 
+import 'package:morphix_catalog/layout_diff.dart';
+
+import 'a11y.dart';
 import 'graph.dart';
 import 'sanitize.dart';
 import 'snapshot.dart';
 import 'sources.dart';
+
+part 'answers.dart';
 
 /// Rows listed per table before "N a mais".
 const maxRows = 40;

@@ -20,6 +20,10 @@ morphix_mcp: servidor MCP (stdio) só de leitura e relatório de impacto.
 Uso:
   morphix_mcp [serve] [opções]          inicia o servidor MCP por stdio
   morphix_mcp report --pr <n> [opções]  imprime o relatório de impacto
+  morphix_mcp todo --pr <n>             o que fazer na PR, por prioridade
+  morphix_mcp what-changed --pr <n> [--component <id>]
+                                        o que mudou, em texto
+  morphix_mcp risk --symbol <nome>      risco de mudar um widget ou token
 
 Opções:
   --root <pasta>          pasta do projeto com morphix.yaml (padrão: atual)
@@ -31,6 +35,10 @@ Opções:
   --graph-file <arquivo> graph.json local para usos depreciados (opcional)
   --pr <n|link>           PR do relatório (report)
   --out <arquivo>         grava o relatório no arquivo (report)
+  --component <id>        componente (what-changed)
+  --symbol <nome>         classe, token ou componente (risk)
+  --profile <lista>       tools anunciadas: dev, review, release, support
+                          ou all (padrão: all; também MORPHIX_PROFILE)
 
 Ambiente: GITHUB_TOKEN (ou GH_TOKEN) para a API do GitHub, opcional em
 repositório público; MORPHIX_REPO, MORPHIX_PREVIEWS_URL, GITHUB_API_URL,
@@ -67,6 +75,9 @@ ArgParser _parser() => ArgParser()
   ..addOption('graph-file')
   ..addOption('pr')
   ..addOption('out')
+  ..addOption('component')
+  ..addOption('symbol')
+  ..addOption('profile')
   ..addFlag('help', abbr: 'h', negatable: false);
 
 /// Entry point of `bin/morphix_mcp.dart`. Returns the exit code; in
@@ -89,7 +100,8 @@ Future<int> runCli(
     return 0;
   }
   final command = a.rest.isEmpty ? 'serve' : a.rest.first;
-  if (command != 'serve' && command != 'report') {
+  const commands = {'serve', 'report', 'todo', 'what-changed', 'risk'};
+  if (!commands.contains(command)) {
     stderr.writeln('Comando desconhecido: $command\n\n$_usage');
     return 64;
   }
@@ -122,6 +134,15 @@ Future<int> runCli(
     return 65;
   }
   final e = env ?? Platform.environment;
+  final Set<String>? allowedTools;
+  try {
+    allowedTools = toolsForProfiles([
+      a.option('profile') ?? e['MORPHIX_PROFILE'] ?? '',
+    ]);
+  } on FormatException catch (err) {
+    stderr.writeln(err.message);
+    return 64;
+  }
   final graphFile = _firstNonEmpty([
     a.option('graph-file'),
     e['MORPHIX_GRAPH_FILE'],
@@ -149,6 +170,47 @@ Future<int> runCli(
     ),
     store: PreviewStore(httpClient, baseUrl: project.previewsUrl),
   );
+
+  if (command == 'todo' || command == 'what-changed' || command == 'risk') {
+    final service = MorphixService(
+      loader,
+      reviewBotLogin: e['MORPHIX_REVIEW_BOT'] ?? '',
+    );
+    final pr = a.option('pr');
+    final symbol = a.option('symbol');
+    if (command == 'risk'
+        ? symbol == null || symbol.isEmpty
+        : pr == null || pr.isEmpty) {
+      stderr.writeln(
+        '$command precisa de ${command == 'risk' ? '--symbol <nome>' : '--pr <n>'}.\n\n$_usage',
+      );
+      if (client == null) httpClient.close();
+      return 64;
+    }
+    try {
+      final out = switch (command) {
+        'todo' => await service.prTodo(pr!),
+        'what-changed' => await service.whatChanged(
+          pr!,
+          component: a.option('component'),
+        ),
+        _ => await service.changeRisk(symbol!),
+      };
+      if (a.flag('json')) {
+        stdout.writeln(
+          jsonEncode({
+            'status': out.isError ? 'error' : 'ok',
+            'markdown': out.text,
+          }),
+        );
+      } else {
+        (out.isError ? stderr : stdout).writeln(out.text);
+      }
+      return out.isError ? 1 : 0;
+    } finally {
+      if (client == null) httpClient.close();
+    }
+  }
 
   if (command == 'report') {
     final pr = a.option('pr');
@@ -215,6 +277,7 @@ Future<int> runCli(
       reviewBotLogin: e['MORPHIX_REVIEW_BOT'] ?? '',
     ),
     catalog: catalog,
+    allowedTools: allowedTools,
   );
   await server.done;
   if (client == null) httpClient.close();

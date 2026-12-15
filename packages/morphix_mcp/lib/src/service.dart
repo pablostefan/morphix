@@ -498,6 +498,115 @@ class MorphixService {
     );
   });
 
+  /// `morphix_what_changed`: the change of one component (or of all the
+  /// changed ones) in words: pixels, layout from the semantics tree, code
+  /// causes, tokens and accessibility.
+  Future<ToolOutput> whatChanged(
+    String pr, {
+    String? component,
+  }) => _guard(() async {
+    final s = await loader.load(pr);
+    final query = component?.trim() ?? '';
+    if (query.isEmpty) return ToolOutput(renderWhatChanged(s));
+    final id = s.resolveComponent(query);
+    if (id == null) {
+      final known = s.componentIds.isNotEmpty ? s.componentIds : s.manifestIds;
+      return ToolOutput.error(
+        'Componente ${mdCode(query)} não encontrado na PR #${s.pr.number}.'
+        '${known.isEmpty ? '' : ' Componentes: ${known.take(30).map(mdCode).join(', ')}.'}',
+      );
+    }
+    return ToolOutput(renderWhatChanged(s, id: id));
+  });
+
+  /// `morphix_pr_todo`: what to do in the PR, highest priority first.
+  Future<ToolOutput> prTodo(String pr) => _guard(() async {
+    final s = await loader.load(pr);
+    var threads = const <ReviewThread>[];
+    String? note;
+    final login = reviewBotLogin.trim();
+    if (!_trustedReviewBotLoginPattern.hasMatch(login)) {
+      note =
+          'Pedidos de Produto e Design não consultados: configure '
+          'MORPHIX_REVIEW_BOT com o login do bot de revisão.';
+    } else {
+      try {
+        final events = await loader.github.reviewEvents(
+          project.repo,
+          s.pr.number,
+          trustedLogin: login,
+          headSha: s.pr.headSha,
+          baseSha: s.pr.baseSha,
+        );
+        threads = buildReviewThreads(events);
+      } on Object {
+        note = 'Não foi possível ler os pedidos de Produto e Design agora.';
+      }
+    }
+    return ToolOutput(renderPrTodo(s, threads: threads, threadsNote: note));
+  });
+
+  /// `morphix_change_risk`: how risky it is to change [symbol], from the
+  /// default branch graph, manifest and confirmed support issues.
+  Future<ToolOutput> changeRisk(
+    String symbol, {
+    int maxDepth = 3,
+  }) => _guard(() async {
+    if (!store.available) {
+      throw MorphixMcpException(
+        'Sem URL pública dos previews: defina `previews.public_url` ou '
+        '`MORPHIX_PREVIEWS_URL`.',
+      );
+    }
+    final slug = slugify(project.defaultBranch);
+    final problems = <String, String>{};
+    final json = await readPublished(
+      store,
+      slug,
+      PublishedFiles.graph,
+      problems,
+    );
+    final source = 'branch ${mdCode(project.defaultBranch)}';
+    if (json == null) {
+      return ToolOutput.error(
+        'Grafo não publicado para $source. Ligue `graph.enabled` no '
+        '`morphix.yaml` e rode o job do Morphix na branch padrão.',
+      );
+    }
+    final graph = GraphIndex.fromJson(json);
+    final node = graph.find(symbol);
+    if (node == null) {
+      final hint = graph.suggest(symbol.split('.').first);
+      return ToolOutput.error(
+        'Símbolo ${mdCode(symbol)} não está no grafo ($source).'
+        '${hint.isEmpty ? '' : ' Parecidos: ${hint.map(mdCode).join(', ')}.'}',
+      );
+    }
+    final manifest = await readPublished(
+      store,
+      slug,
+      PublishedFiles.manifest,
+      problems,
+    );
+    final support = await store.rootJson('_morphix/impact/support.json');
+    final issues = <Map<String, Object?>>[
+      if (support != null &&
+          support['schemaVersion'] == 1 &&
+          support['issues'] is List)
+        for (final i in support['issues'] as List)
+          if (i is Map<String, Object?> && i['status'] == 'confirmed') i,
+    ];
+    return ToolOutput(
+      renderChangeRisk(
+        graph.dependents(node, maxDepth: maxDepth.clamp(1, 10)),
+        graph,
+        source: source,
+        manifest: manifest,
+        supportIssues: issues,
+      ),
+    );
+  });
+
   Future<ToolOutput> impactReport(String pr) => _guard(() async {
     final s = await loader.load(pr);
     return ToolOutput(renderImpactReport(s, graph: await _graph(s)));

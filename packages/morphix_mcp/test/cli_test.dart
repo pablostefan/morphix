@@ -26,6 +26,51 @@ void main() {
     if (out != null) ...['--out', out],
   ];
 
+  group('question commands', () {
+    List<String> base(String command, List<String> extra) => [
+      command,
+      ...extra,
+      '--repo',
+      'acme/ds',
+      '--previews-url',
+      'https://acme.github.io/ds',
+      '--root',
+      root.path,
+    ];
+
+    test('todo and what-changed need --pr, risk needs --symbol', () async {
+      for (final c in ['todo', 'what-changed', 'risk']) {
+        expect(
+          await runCli(
+            base(c, []),
+            env: const {},
+            client: FixtureHttp().client,
+          ),
+          64,
+          reason: c,
+        );
+      }
+    });
+
+    test('todo answers with exit 0', () async {
+      final code = await runCli(
+        base('todo', ['--pr', '12']),
+        env: const {},
+        client: FixtureHttp().client,
+      );
+      expect(code, 0);
+    });
+
+    test('an unknown profile is a usage error', () async {
+      final code = await runCli(
+        ['--profile', 'nope', '--root', root.path],
+        env: const {},
+        client: FixtureHttp().client,
+      );
+      expect(code, 64);
+    });
+  });
+
   group('report', () {
     test('writes the impact report to --out and returns 0', () async {
       final out = '${root.path}/report.md';
