@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "sha": "8626c42c4290cd4fdf22170630e68f212122afa6",
+  "baseSha": "a0463d27a10f3e53208dc6c32cbbb2b5e0bc20ce",
+  "axes": {
+    "visual": {
+      "enabled": true,
+      "changedComponents": 2,
+      "changedStories": 2,
+      "totalStories": 36,
+      "maxPercent": 18.37,
+      "captureWarnings": 4
+    },
+    "impact": {
+      "enabled": true,
+      "changed": 0,
+      "dependents": 0,
+      "global": false,
+      "baseAvailable": true,
+      "visuallyConfirmed": 0,
+      "visuallySame": 0,
+      "unverified": 0,
+      "unexpected": 2
+    },
+    "figma": {
+      "enabled": false
+    },
+    "explain": {
+      "enabled": true,
+      "mode": "deterministic",
+      "components": 2
+    },
+    "a11y": {
+      "enabled": true,
+      "findings": 0,
+      "newFindings": 0,
+      "readingChanges": 2,
+      "components": 1,
+      "baseAvailable": true,
+      "blocking": 0
+    }
+  },
+  "components": {
+    "order_history_page": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 18.37
+      },
+      "impact": {
+        "role": "none",
+        "via": [],
+        "path": [],
+        "depth": 0,
+        "visual": "unexpected"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "unexpected_pixels"
+        ]
+      },
+      "figma": null,
+      "a11y": {
+        "findings": 0,
+        "newFindings": 0,
+        "readingChanges": 2,
+        "headline": "Reading changed: Order #MX-1048\nEstimated delivery: 18 December\nEveryday backpack · 1 item · R$ 249,00"
+      }
+    },
+    "signup_flow": {
+      "change": "modified",
+      "visual": {
+        "status": "changed",
+        "maxContentDiffPercent": 15.67
+      },
+      "impact": {
+        "role": "none",
+        "via": [],
+        "path": [],
+        "depth": 0,
+        "visual": "unexpected"
+      },
+      "explain": {
+        "verdict": "review",
+        "confidence": "low",
+        "headline": "No cause found in the code",
+        "reasons": [
+          "unexpected_pixels"
+        ]
+      },
+      "figma": null
+    },
+    "banner": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "card": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "danger_button": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_avatar": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_badge": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_banner": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_button": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 1.7
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_card": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "ds_text_field": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    },
+    "icon_button": {
+      "visual": {
+        "status": "unchanged",
+        "maxContentDiffPercent": 0
+      },
+      "impact": null,
+      "explain": null,
+      "figma": null
+    }
+  }
+}
