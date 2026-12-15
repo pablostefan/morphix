@@ -485,6 +485,8 @@ export interface A11yStoryJson {
 }
 
 export interface A11yReport {
+  /** Locale of generated reading traits. Absent in older reports. */
+  readingLocale?: string;
   schemaVersion: number;
   stories: A11yStoryJson[];
   summary?: { stories: number; findings: number; byKind?: Record<string, number> };

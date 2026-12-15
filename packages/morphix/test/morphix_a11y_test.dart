@@ -249,6 +249,8 @@ void main() {
       expect(result.findingCount, 1);
       expect(result.countsByKind, {A11yKinds.missingLabel: 1});
       final json = result.toJson();
+      expect(json['readingLocale'], 'pt-BR');
+      expect(result.toJson(lang: 'en')['readingLocale'], 'en-US');
       expect((json['summary']! as Map)['findings'], 1);
     });
 

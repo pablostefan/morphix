@@ -19,6 +19,7 @@ export interface A11yFindingRow extends A11yFindingJson {
 }
 
 export interface A11yPanelModel {
+  readingLocale?: string;
   /** Text scales read for the story, ascending. */
   scales: number[];
   scale: number;
@@ -124,6 +125,8 @@ export function a11yPanelModel(
   }));
 
   return {
+    readingLocale: head?.readingLocale === 'pt-BR' || head?.readingLocale === 'en-US'
+      ? head.readingLocale : undefined,
     scales,
     scale: chosenScale,
     story: chosenStory,

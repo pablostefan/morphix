@@ -99,3 +99,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — Em `ca6b0f3`, o Studio recebia o histórico, mas a barra ignorava aprovações e sempre mostrava a confirmação inicial. O teste falhou em desktop e celular após o primeiro envio.
 - **Correção** — A barra mostra “Versão aprovada visualmente” para o par de SHAs da Base e do Head. “Aprovar novamente” avisa que será registrada outra aprovação da PR. O convite continua compartilhável e a aprovação não marca itens como revisados.
 - **Prova e prevenção** — Em `studio/`, rode `npm run qa -- approval.e2e.ts`. Com API simulada, o teste cobre retorno pelo convite, cancelamento sem envio, segunda aprovação intencional, novo Head com evento antigo e PT/EN. Verifica também se a indicação e o botão cabem em 390, 601, 841, 1024, 1280 e 1440 px. Ambos os projetos passaram. No reteste, repetir com o worker local e conferir os comentários gerados.
+
+### QA-VOICE-01 — Trocar o idioma da interface mudava a voz do roteiro
+
+- **Estado** — Corrigida localmente, aguardando reteste independente.
+- **Antes e causa** — Em `b1c0505`, o SDK gerava termos em português ou inglês sem registrar o idioma do roteiro. Com a interface em inglês, o Studio enviava “Continuar, botão” com `en-US`. A reprodução falhou nos dois tamanhos e o teste Dart confirmou o campo ausente.
+- **Correção** — O SDK informa `readingLocale` no relatório v1. O Studio usa o idioma do Head para a síntese, sem traduzir rótulos ou inferir o idioma pelo texto. Dados antigos ou desconhecidos mantêm o idioma da interface.
+- **Prova e prevenção** — `packages/morphix/test/morphix_a11y_test.dart` verifica a serialização PT/EN. `studio/e2e/voice.e2e.ts` intercepta a chamada à síntese em Chromium e verifica o texto e o idioma ao alternar a interface e carregar dados antigos. Para o reteste com áudio real, publicar um relatório novo e ouvir o mesmo roteiro em PT e EN.

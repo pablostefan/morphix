@@ -400,7 +400,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
         {activeTab === 'a11y' && a11yModel && (
           <A11yPanel
-            key={JSON.stringify([component?.id, a11yModel.story, a11yModel.scale, lang])}
+            key={JSON.stringify([component?.id, a11yModel.story, a11yModel.scale, a11yModel.readingLocale, lang])}
             model={a11yModel}
             onRequest={onRequestReading}
             onChangeStory={flow ? undefined : setA11yStory}
