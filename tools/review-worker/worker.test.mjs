@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from './worker.mjs';
+import { createEvidence } from './azure-evidence.mjs';
 
 const repo = 'owner/repo';
 const origin = 'https://review.example';
@@ -45,7 +46,7 @@ function setup(t) {
       assert.deepEqual(variables, { owner: 'owner', name: 'repo', pr: 42 });
       assert.match(query, /last: 1, itemTypes: \[REOPENED_EVENT\]/);
       return Response.json({ data: { repository: { pullRequest: {
-        state: pr.state, id: 'PR_42',
+        state: pr.state, id: 'PR_42', updatedAt: pr.updatedAt ?? new Date().toISOString(),
         headRefName: pr.head.ref, baseRefName: pr.base.ref,
         headRefOid: pr.head.sha, baseRefOid: pr.base.staleSha ?? pr.base.sha,
         baseRef: { target: { oid: pr.base.sha } },
@@ -396,4 +397,91 @@ test('a base branch that advanced past the PR still matches its published previe
   const result = await (await reviewer.review()).json();
   assert.equal(result.baseSha, baseSha);
   assert.equal((await reviewer.review(event)).status, 201);
+});
+
+function azureStorage(t) {
+  const { env, pr, call, invite } = setup(t);
+  const blobs = new Map();
+  const container = {
+    getProperties: async () => ({}),
+    async *listBlobsFlat({ prefix }) {
+      for (const [name, properties] of blobs) if (name.startsWith(prefix)) yield { name, properties };
+    },
+    async *listBlobsByHierarchy(_, { prefix }) {
+      yield { kind: 'prefix', name: prefix + '42/' };
+    },
+    getBlockBlobClient(name) {
+      return {
+        async uploadData(bytes, { conditions }) {
+          assert.equal(conditions.ifNoneMatch, '*');
+          if (blobs.has(name)) throw { statusCode: 412 };
+          blobs.set(name, { bytes, createdOn: new Date(), lastModified: new Date(), etag: 'v1' });
+        },
+        async downloadToBuffer() { return blobs.get(name).bytes; },
+        async deleteIfExists({ conditions }) {
+          assert.equal(conditions.ifMatch, 'v1');
+          return { succeeded: blobs.delete(name) };
+        },
+        async setMetadata() { blobs.get(name).lastModified = new Date(); },
+      };
+    },
+  };
+  const secret = env.MORPHIX_CLEANUP_SECRET = 'z'.repeat(40);
+  env.EVIDENCE = createEvidence(env, container);
+  async function save() {
+    const reviewer = await invite();
+    const result = await reviewer.review({ ...event, capture: 'morphix-diff/card/open-dark.png' });
+    assert.equal((await result.json()).evidence, 'stored');
+  }
+  return { blobs, env, pr, container, save, cleanup: (token = secret, repository = repo) =>
+    call('/api/evidence/cleanup', token, { repo: repository, pr: 42 }) };
+}
+
+test('Azure cleanup requires its own credential and checks GitHub before deleting', async t => {
+  const { env, pr, blobs, save, cleanup } = azureStorage(t);
+  await save();
+  assert.equal((await cleanup(env.MORPHIX_INVITE_SECRET)).status, 401);
+  assert.equal((await cleanup(undefined, 'other/repo')).status, 400);
+  assert.deepEqual(await (await cleanup()).json(), { deleted: 0 });
+  pr.state = 'CLOSED';
+  assert.deepEqual(await (await cleanup()).json(), { deleted: 1 });
+  assert.deepEqual(await (await cleanup()).json(), { deleted: 0 });
+  assert.equal(blobs.size, 0);
+});
+
+test('Azure cleanup isolates reopenings even for identical captures', async t => {
+  const { env, pr, blobs, save, cleanup } = azureStorage(t);
+  await save();
+  const original = [...blobs.keys()][0];
+  pr.reopens = [{ id: 'new', createdAt: new Date().toISOString() }];
+  await save();
+  assert.equal(blobs.size, 2);
+  assert.deepEqual(await (await cleanup()).json(), { deleted: 1 });
+  assert.equal(blobs.has(original), false);
+  pr.state = 'MERGED';
+  await env.EVIDENCE.sweep();
+  assert.equal(blobs.size, 0);
+});
+
+test('Azure sweep requires both inactivity and an old capture, retaining data on GitHub errors', async t => {
+  const { env, pr, blobs, container, save } = azureStorage(t);
+  await save();
+  const [name, blob] = [...blobs][0];
+  await env.EVIDENCE.put(name, png);
+  assert.equal(blobs.get(name), blob);
+  const ago = days => new Date(Date.now() - days * 86400000);
+  blob.lastModified = blob.createdOn = ago(31);
+  await env.EVIDENCE.sweep();
+  assert.ok(blob.lastModified > ago(1));
+  pr.updatedAt = 'invalid';
+  await assert.rejects(env.EVIDENCE.sweep());
+  pr.updatedAt = ago(31).toISOString();
+  blob.createdOn = ago(2);
+  await env.EVIDENCE.sweep();
+  assert.equal(blobs.size, 1);
+  await createEvidence({ ...env, MORPHIX_EVIDENCE_IDLE_DAYS: '1' }, container).sweep();
+  assert.equal(blobs.size, 0);
+  container.getProperties = async () => ({ blobPublicAccess: 'blob' });
+  await assert.rejects(env.EVIDENCE.put(name, png), /private/);
+  assert.throws(() => createEvidence({ ...env, MORPHIX_EVIDENCE_IDLE_DAYS: '0' }, container));
 });

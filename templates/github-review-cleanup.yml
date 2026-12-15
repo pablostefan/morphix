@@ -1,0 +1,55 @@
+name: Morphix Review Cleanup
+
+on:
+  pull_request_target:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  cleanup:
+    timeout-minutes: 5
+    if: github.event_name != 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Request evidence cleanup
+        env:
+          MORPHIX_REVIEW_ORIGIN: ${{ vars.MORPHIX_REVIEW_ORIGIN }}
+          MORPHIX_CLEANUP_SECRET: ${{ secrets.MORPHIX_CLEANUP_SECRET }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pr || github.event.pull_request.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$MORPHIX_REVIEW_ORIGIN" =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]]; then
+            echo "MORPHIX_REVIEW_ORIGIN must be an HTTPS origin without a path." >&2
+            exit 1
+          fi
+          if [[ -z "$MORPHIX_CLEANUP_SECRET" ]]; then
+            echo "MORPHIX_CLEANUP_SECRET is not configured." >&2
+            exit 1
+          fi
+          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]; then
+            echo "PR number must be a positive integer." >&2
+            exit 1
+          fi
+
+          payload="$(jq -n --arg repo "$REPOSITORY" --argjson pr "$PR_NUMBER" '{repo: $repo, pr: $pr}')"
+          status="$(curl --silent --show-error --fail-with-body \
+            --output /dev/null --write-out '%{http_code}' \
+            --request POST \
+            --header "Authorization: Bearer $MORPHIX_CLEANUP_SECRET" \
+            --header 'Content-Type: application/json' \
+            --data "$payload" \
+            "$MORPHIX_REVIEW_ORIGIN/api/evidence/cleanup")"
+          if [[ "$status" != 2?? ]]; then
+            echo "Evidence cleanup returned HTTP $status." >&2
+            exit 1
+          fi

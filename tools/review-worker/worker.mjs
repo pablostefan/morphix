@@ -70,7 +70,7 @@ function slug(branch) {
   return /^[_.]/.test(value) || value === 'assets' ? 'b-' + value : value;
 }
 
-async function revisions(env, pr) {
+export async function pullState(env, pr) {
   // The last reopening identifies this open period even if nobody accessed
   // the link while the PR was closed. Read it and both commits together.
   const [owner, name] = env.REPOSITORY.split('/');
@@ -78,7 +78,7 @@ async function revisions(env, pr) {
     query: `query ReviewState($owner: String!, $name: String!, $pr: Int!) {
       repository(owner: $owner, name: $name) {
         pullRequest(number: $pr) {
-          id state headRefName baseRefName headRefOid baseRefOid
+          id state updatedAt headRefName baseRefName headRefOid baseRefOid
           baseRef { target { oid } }
           headRepository { nameWithOwner }
           baseRepository { nameWithOwner }
@@ -92,10 +92,16 @@ async function revisions(env, pr) {
   });
   const pull = result.data?.repository?.pullRequest;
   assert(!result.errors?.length && pull?.id && pull.state, 502);
-  assert(pull.state === 'OPEN', 410);
+  assert(['OPEN', 'CLOSED', 'MERGED'].includes(pull.state), 502);
   const nodes = pull.timelineItems?.nodes;
   assert(Array.isArray(nodes) && (nodes.length === 0 || (nodes[0]?.id &&
     Number.isFinite(Date.parse(nodes[0].createdAt)))), 502);
+  return { pull, cycle: nodes[0]?.id ?? pull.id, cycleAt: nodes[0]?.createdAt ?? null };
+}
+
+async function revisions(env, pr) {
+  const { pull, cycle, cycleAt } = await pullState(env, pr);
+  assert(pull.state === 'OPEN', 410);
   assert(pull.headRepository?.nameWithOwner === env.REPOSITORY &&
     pull.baseRepository?.nameWithOwner === env.REPOSITORY &&
     sha.test(pull.headRefOid) && sha.test(pull.baseRefOid), 409);
@@ -107,7 +113,7 @@ async function revisions(env, pr) {
   const headSlug = slug(pull.headRefName);
   assert(baseSlug !== headSlug, 409);
   return {
-    cycle: nodes[0]?.id ?? pull.id, cycleAt: nodes[0]?.createdAt ?? null,
+    cycle, cycleAt,
     base: baseSlug, head: headSlug, baseSha: baseOid, headSha: pull.headRefOid,
     baseUrl: env.PREVIEW_ROOT + baseSlug + '/', headUrl: env.PREVIEW_ROOT + headSlug + '/',
   };
@@ -123,12 +129,15 @@ function reviewUrl(origin, invite) {
   return url;
 }
 
-async function issue(request, env, token, key) {
-  const admin = env.MORPHIX_INVITE_SECRET;
+function authorizeSecret(token, admin) {
   assert(admin?.length >= 32, 503);
   const supplied = encoder.encode(token);
   const expected = encoder.encode(admin);
   assert(supplied.length === expected.length && timingSafeEqual(supplied, expected), 401);
+}
+
+async function issue(request, env, token, key) {
+  authorizeSecret(token, env.MORPHIX_INVITE_SECRET);
   const { repo, pr, expiresIn = null, allowComments, allowApproval, role = 'reviewer' } = await readJson(request);
   assert(repo === env.REPOSITORY && Number.isSafeInteger(pr) && pr > 0 &&
     (expiresIn === null || (Number.isInteger(expiresIn) && expiresIn > 0 && expiresIn <= 30 * 86400)) &&
@@ -395,14 +404,13 @@ async function updateSummary(env, path, origin, invite, items, summaryId) {
     else await github(env, path, { body });
     return 'updated';
   } catch (error) {
-    console.warn('review_summary_failed', error instanceof Response ? error.status : String(error));
+    console.warn('review_summary_failed', error instanceof Response ? error.status : error?.statusCode ?? 'storage error');
     return 'failed';
   }
 }
 
 // Evidence storage is pluggable. An adapter is `{ put(key, bytes), get(key) -> ReadableStream | null }`.
-// Add a new backend (another bucket, S3, KV, an HTTP service) by returning it here; nothing else
-// in the review flow depends on where the bytes live. Today only the optional R2 binding exists.
+// Both Azure Blob Storage and the optional R2 binding expose this interface.
 function evidenceStore(env) {
   if (env.EVIDENCE) {
     return {
@@ -437,15 +445,19 @@ async function storeEvidence(env, invite, side, capture, expectedSha) {
     const bytes = Buffer.concat(chunks);
     assert(bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])));
     const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
-    await store.put(evidenceKey(invite, sha256), bytes);
+    await store.put(evidenceKey(env, invite, sha256), bytes);
     return { status: 'stored', evidence: { sha256, bytes: bytes.length } };
   } catch (error) {
-    console.warn('review_evidence_failed', error instanceof Response ? error.status : String(error));
+    console.warn('review_evidence_failed', error instanceof Response ? error.status : error?.statusCode ?? 'storage error');
     return { status: 'failed' };
   }
 }
 
-const evidenceKey = (invite, sha256) => 'evidence/' + invite.repo + '/' + invite.pr + '/' + sha256 + '.png';
+export const evidencePrefix = (repo, pr) => 'evidence/' + repo + '/' + pr + '/';
+export const cycleFolder = cycle => Buffer.from(cycle).toString('base64url') + '/';
+// Preserve the existing R2 layout. Only the Azure cleanup adapter scopes keys by cycle.
+const evidenceKey = (env, invite, sha256) =>
+  evidencePrefix(invite.repo, invite.pr) + (env.EVIDENCE.cleanup ? cycleFolder(invite.cycle) : '') + sha256 + '.png';
 
 // Branch URLs are mutable. Refuse to record a decision on replaced or missing builds.
 async function checkPreview(base, expectedSha) {
@@ -462,6 +474,15 @@ async function api(request, env, url) {
   assert(!request.headers.has('Origin') || request.headers.get('Origin') === url.origin, 403);
   const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1];
   assert(token && token.length <= 8192, 401);
+  if (url.pathname === '/api/evidence/cleanup' && request.method === 'POST') {
+    assert(env.EVIDENCE?.cleanup, 404);
+    const secret = env.MORPHIX_CLEANUP_SECRET;
+    assert(secret !== env.MORPHIX_INVITE_SECRET && secret !== env.MORPHIX_SIGNING_SECRET, 503);
+    authorizeSecret(token, secret);
+    const { repo, pr } = await readJson(request);
+    assert(repo === env.REPOSITORY && Number.isSafeInteger(pr) && pr > 0);
+    return Response.json(await env.EVIDENCE.cleanup(pr));
+  }
   const key = await hmac(env.MORPHIX_SIGNING_SECRET);
   if (url.pathname === '/api/invites' && request.method === 'POST') return issue(request, env, token, key);
   const evidencePath = url.pathname.match(/^\/api\/evidence\/([0-9a-f]{64})$/);
@@ -481,7 +502,7 @@ async function api(request, env, url) {
   if (evidencePath) {
     const store = evidenceStore(env);
     assert(store, 404);
-    const body = await store.get(evidenceKey(invite, evidencePath[1]));
+    const body = await store.get(evidenceKey(env, invite, evidencePath[1]));
     assert(body, 404);
     return new Response(body, { headers: {
       'Content-Type': 'image/png', 'Content-Disposition': 'inline',

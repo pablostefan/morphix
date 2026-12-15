@@ -38,14 +38,14 @@ function studioFiles(dist) {
   };
 }
 
-export function createHandler(settings, dist = fileURLToPath(new URL('./dist/', import.meta.url))) {
+export function createHandler(settings, dist = fileURLToPath(new URL('./dist/', import.meta.url)), evidence) {
   const origin = new URL(settings.REVIEW_ORIGIN);
   if (origin.origin !== settings.REVIEW_ORIGIN ||
       (origin.protocol !== 'https:' && !(origin.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(origin.hostname)))) {
     throw new Error('REVIEW_ORIGIN must be an HTTPS origin without a trailing slash.');
   }
   const env = {
-    ...settings, REQUESTS: requestLimits(), ASSETS: studioFiles(dist), EVIDENCE: undefined,
+    ...settings, REQUESTS: requestLimits(), ASSETS: studioFiles(dist), EVIDENCE: evidence,
     // The Functions host can reserve "/" for its own landing page.
     STUDIO_PATH: '/index.html',
   };

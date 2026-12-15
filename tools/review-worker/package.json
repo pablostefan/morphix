@@ -12,6 +12,7 @@
     "test": "node --test *.test.mjs"
   },
   "dependencies": {
-    "@azure/functions": "^4.17.1"
+    "@azure/functions": "^4.17.1",
+    "@azure/storage-blob": "^12.34.0"
   }
 }
