@@ -53,3 +53,34 @@ describe('governance history', () => {
     expect(parseGovernanceHistory(input)).toBeNull();
   });
 });
+
+describe('teams and deprecations', () => {
+  function extended() {
+    const input = history();
+    const [first, last] = input.reports;
+    Object.assign(first.modules[0], { team: 'Checkout', deprecated: 1 });
+    Object.assign(last.modules[0], { team: 'Checkout', deprecated: 0 });
+    first.findings.push({ module: 'lib', file: 'lib/page.dart', line: 3, column: 1, rule: 'deprecated', value: 'Theme.old' } as never);
+    return input;
+  }
+
+  it('accepts consistent counts and a stable team', () => {
+    const input = extended();
+    expect(parseGovernanceHistory(input)).toEqual(input);
+  });
+
+  it('rejects invalid counts, identifiers, replacement, availability and team changes', () => {
+    const changes = [
+      (v: ReturnType<typeof extended>) => Object.assign(v.reports[0].modules[0], { deprecated: 0 }),
+      (v: ReturnType<typeof extended>) => Object.assign(v.reports[0].findings[0], { value: 'bad()' }),
+      (v: ReturnType<typeof extended>) => Object.assign(v.reports[0].findings[0], { replacement: 'New' }),
+      (v: ReturnType<typeof extended>) => delete (v.reports[1].modules[0] as { deprecated?: number }).deprecated,
+      (v: ReturnType<typeof extended>) => Object.assign(v.reports[1].modules[0], { team: 'Other' }),
+    ];
+    for (const change of changes) {
+      const input = extended();
+      change(input);
+      expect(parseGovernanceHistory(input)).toBeNull();
+    }
+  });
+});

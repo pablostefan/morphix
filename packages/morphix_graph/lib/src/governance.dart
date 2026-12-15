@@ -17,6 +17,8 @@ Map<String, dynamic> scanGovernance({
   required List<String> components,
   required Map<String, String> equivalents,
   required List<String> exclude,
+  Set<String>? resolvedFiles,
+  List<Map<String, Object?>> deprecatedUsages = const [],
 }) {
   final base = p.normalize(p.absolute(root.path));
   final physicalRoot = root.resolveSymbolicLinksSync();
@@ -57,6 +59,10 @@ Map<String, dynamic> scanGovernance({
   bool isExcluded(String file) =>
       excluded.any((entry) => file == entry || p.isWithin(entry, file));
 
+  final byFile = <String, List<Map<String, Object?>>>{};
+  for (final usage in deprecatedUsages) {
+    (byFile[usage['file'] as String] ??= []).add(usage);
+  }
   final modules = <Map<String, dynamic>>[];
   final findings = <Map<String, dynamic>>[];
   for (final module in paths) {
@@ -83,6 +89,7 @@ Map<String, dynamic> scanGovernance({
     if (files.isEmpty) {
       throw FormatException('Module has no Dart files: $module');
     }
+    var deprecated = 0;
     var usages = 0;
     var candidates = 0;
     for (final file in files) {
@@ -105,6 +112,24 @@ Map<String, dynamic> scanGovernance({
         equivalents: equivalents,
         findings: findings,
       );
+      if (resolvedFiles != null) {
+        if (!resolvedFiles.contains(visitor.file)) {
+          throw FormatException(
+            'File outside graph coverage: ${visitor.file}. Check graph.consumers and analysis exclusions.',
+          );
+        }
+        for (final usage in byFile[visitor.file] ?? const []) {
+          findings.add({
+            'module': module,
+            'file': visitor.file,
+            'line': usage['line'],
+            'column': usage['column'],
+            'rule': 'deprecated',
+            'value': usage['symbol'],
+          });
+          deprecated++;
+        }
+      }
       result.unit.accept(visitor);
       usages += visitor.usages;
       candidates += visitor.candidates;
@@ -112,6 +137,7 @@ Map<String, dynamic> scanGovernance({
     modules.add({
       'path': module,
       'files': files.length,
+      if (resolvedFiles != null) 'deprecated': deprecated,
       'usages': usages,
       'candidates': candidates,
     });

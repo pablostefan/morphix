@@ -378,13 +378,22 @@ Na publicação estática, o índice `_morphix/impact/index.json` aponta para o 
 Use `ci governance` como etapa opcional no checkout dos consumidores. O comando usa o analisador isolado do grafo. Cada caminho é um módulo relativo à pasta do `morphix.yaml`. Use diretórios sem sobreposição e com arquivos Dart. As exclusões são caminhos, sem glob.
 
 ```yaml
+graph:
+  consumers: [apps/checkout]
 governance:
   paths: [apps/checkout/lib]
+  teams:
+    apps/checkout/lib: Checkout
+  deprecated: true
   exclude: [apps/checkout/lib/generated]
   components: [DsButton, DsCard]
   equivalents:
     ElevatedButton: DsButton
 ```
+
+Os campos `teams` e `deprecated` são opcionais. Cada chave de `teams` precisa coincidir com um caminho em `paths`. Atribua o mesmo nome a vários módulos para consolidá-los. Quando houver ao menos um time configurado, os demais módulos aparecem em **Sem time**.
+
+Com `deprecated: true`, execute `flutter pub get` no pacote principal e nos consumidores de `graph.consumers` em cada corte. O Analyzer identifica referências a símbolos depreciados do pacote principal, incluindo construtores e membros, independentemente da lista de componentes. Se houver erros de análise, pacotes ignorados ou arquivos selecionados fora da cobertura do grafo, o comando falha. Sem essa opção, a contagem fica indisponível. Ao mudar times ou ativar a análise, regenere os cortes com a mesma configuração antes de compará-los.
 
 Gere o primeiro relatório no checkout da RC 1 e guarde o JSON como artefato. Na RC 2, baixe esse arquivo e execute o segundo comando.
 
@@ -397,7 +406,8 @@ Sem `--out`, o destino é `build/morphix/governance.json`, com sufixo quando há
 
 - `modules` traz arquivos analisados, chamadas do DS (`usages`) e chamadas com equivalente configurado (`candidates`). Com base, `delta` mostra a diferença atual menos anterior para cada contagem.
 - `findings` indica arquivo, linha, coluna e nome, sem trechos de código. A análise sinaliza equivalentes e argumentos literais diretos em `Color`, `EdgeInsets` e `TextStyle`.
-- A análise reconhece nomes pela sintaxe. Símbolos homônimos podem gerar falsos positivos. Revise os candidatos manualmente. As contagens não representam uma porcentagem de adoção.
+- Quando habilitado, `modules[].deprecated` conta as referências da regra `deprecated`. Studio e MCP calculam a variação por caminho entre RCs e permitem filtrar por time. O relatório localiza os usos sem executar migrações.
+- As contagens de adoção e os candidatos a equivalentes usam nomes pela sintaxe. Símbolos homônimos podem gerar falsos positivos. Revise os candidatos manualmente. As contagens não representam uma porcentagem de adoção.
 
 O comando não altera arquivos Dart, não publica o relatório e não faz parte de `ci run`. Achados permitem concluir a execução. Erros de análise retornam falha.
 
@@ -411,7 +421,7 @@ jq -s '{schemaVersion:1,reports:.}' rc1.json rc2.json > build/morphix/governance
 MORPHIX_PUBLISH_GOVERNANCE=true dart run morphix ci run
 ```
 
-Em jobs separados, transfira o histórico como artefato. A publicação é opcional. A prévia disponibiliza `morphix-governance/governance.json` com a mesma visibilidade do site. Revise nomes de módulos, símbolos, caminhos e posições antes de publicar. O relatório da CLI omite o conteúdo dos arquivos.
+Em jobs separados, transfira o histórico como artefato. A publicação é opcional. A prévia disponibiliza `morphix-governance/governance.json` com a mesma visibilidade do site. Revise nomes de times, módulos, símbolos, caminhos e posições antes de publicar. O relatório da CLI omite o conteúdo dos arquivos.
 
 O limite é 5 MiB. Arquivo ausente, inválido ou acima do limite gera aviso `MX-905` e a comparação visual continua. Em **Central de Impacto → Governança**, selecione uma RC para ver as contagens e a diferença em relação à anterior. O filtro de regra restringe os achados e preserva os totais do módulo.
 

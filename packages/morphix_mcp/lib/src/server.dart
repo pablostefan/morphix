@@ -302,6 +302,7 @@ base class MorphixMcpServer extends MCPServer
           _s(r, 'pr'),
           rc: r.arguments?['rc'] == null ? null : _s(r, 'rc'),
           module: r.arguments?['module'] == null ? null : _s(r, 'module'),
+          team: r.arguments?['team'] == null ? null : _s(r, 'team'),
           rule: r.arguments?['rule'] == null ? null : _s(r, 'rule'),
         ),
       ),
@@ -414,7 +415,7 @@ base class MorphixMcpServer extends MCPServer
     name: 'morphix_governance',
     title: 'Governança da PR',
     description:
-        'Read published governance reports for the PR head. Defaults to the latest RC; filters match exact RC label, module path and rule. Module counts and deltas are not filtered by rule.',
+        'Read published governance reports for the PR head. Defaults to the latest RC; filters match exact RC label, module path, team and rule. Module counts and deltas are not filtered by rule.',
     annotations: _readOnly,
     inputSchema: Schema.object(
       properties: {
@@ -423,8 +424,9 @@ base class MorphixMcpServer extends MCPServer
           description: 'Exact report label; defaults to latest.',
         ),
         'module': Schema.string(description: 'Exact module path.'),
+        'team': Schema.string(description: 'Exact team name.'),
         'rule': Schema.string(
-          description: 'One of color, spacing, style, equivalent.',
+          description: 'One of color, spacing, style, equivalent, deprecated.',
         ),
       },
       required: ['pr'],

@@ -1,9 +1,11 @@
-export type GovernanceRule = 'color' | 'spacing' | 'style' | 'equivalent';
+export type GovernanceRule = 'color' | 'spacing' | 'style' | 'equivalent' | 'deprecated';
 export interface GovernanceModule {
   path: string;
   files: number;
   usages: number;
   candidates: number;
+  team?: string;
+  deprecated?: number;
   delta?: { usages: number; candidates: number };
 }
 export interface GovernanceFinding {
@@ -34,7 +36,7 @@ const str = (v: unknown): v is string => typeof v === 'string' && v.trim().lengt
 const int = (v: unknown): v is number => Number.isSafeInteger(v);
 const count = (v: unknown): v is number => int(v) && v >= 0;
 const pos = (v: unknown): v is number => int(v) && v > 0;
-const rules = new Set(['color', 'spacing', 'style', 'equivalent']);
+const rules = new Set(['color', 'spacing', 'style', 'equivalent', 'deprecated']);
 function isReport(v: unknown): v is GovernanceReport {
   if (
     !obj(v) ||
@@ -57,7 +59,9 @@ function isReport(v: unknown): v is GovernanceReport {
       paths.has(m.path) ||
       !count(m.files) ||
       !count(m.usages) ||
-      !count(m.candidates)
+      !count(m.candidates) ||
+      (m.team !== undefined && !str(m.team)) ||
+      (m.deprecated !== undefined && !count(m.deprecated))
     )
       return false;
     if (m.delta !== undefined && (!obj(m.delta) || !int(m.delta.usages) || !int(m.delta.candidates)))
@@ -65,6 +69,8 @@ function isReport(v: unknown): v is GovernanceReport {
     if ((m.delta !== undefined) !== (v.baseLabel !== undefined)) return false;
     paths.add(m.path);
   }
+  const hasDeprecated = v.modules[0].deprecated !== undefined;
+  if (!v.modules.every((m) => (m.deprecated !== undefined) === hasDeprecated)) return false;
   const valid = v.findings.every(
     (f: unknown) =>
       obj(f) &&
@@ -76,14 +82,18 @@ function isReport(v: unknown): v is GovernanceReport {
       str(f.rule) &&
       rules.has(f.rule) &&
       str(f.value) &&
+      (f.rule !== 'deprecated' || (hasDeprecated && /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)?$/.test(f.value))) &&
       (f.rule === 'equivalent' ? str(f.replacement) : f.replacement === undefined),
   );
   if (!valid) return false;
   const counts = new Map<string, number>();
+  const deprecated = new Map<string, number>();
   for (const f of v.findings) {
     if (f.rule === 'equivalent') counts.set(f.module, (counts.get(f.module) ?? 0) + 1);
+    if (f.rule === 'deprecated') deprecated.set(f.module, (deprecated.get(f.module) ?? 0) + 1);
   }
-  return v.modules.every((m) => m.candidates === (counts.get(m.path) ?? 0));
+  return v.modules.every((m) => m.candidates === (counts.get(m.path) ?? 0) &&
+    (!hasDeprecated || m.deprecated === (deprecated.get(m.path) ?? 0)));
 }
 export function parseGovernanceHistory(input: unknown): GovernanceHistory | null {
   if (
@@ -117,6 +127,8 @@ export function parseGovernanceHistory(input: unknown): GovernanceHistory | null
       const old = baseline.get(module.path);
       if (
         !old ||
+        old.team !== module.team ||
+        (old.deprecated === undefined) !== (module.deprecated === undefined) ||
         !module.delta ||
         module.delta.usages !== module.usages - old.usages ||
         module.delta.candidates !== module.candidates - old.candidates

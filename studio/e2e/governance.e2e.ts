@@ -27,10 +27,11 @@ for (const theme of ['dark', 'light']) {
       route.fulfill({ json: { schemaVersion: 1, reports: [first, last] } }));
     await page.goto('/?view=impact&section=governance&head=test');
     const view = page.locator('.governance-view');
-    await expect(view.locator('.governance-metrics')).toHaveCount(2);
+    await expect(view.locator('.governance-module')).toHaveCount(2);
+    await expect(view.getByText('Usos depreciados')).toHaveCount(0);
     expect(await view.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await view.getByLabel('Módulo').selectOption(checkout.path);
-    const metrics = view.locator('dd');
+    const metrics = view.locator('.governance-module dd');
     await expect(metrics).toHaveText(['1 → 2+1', '1 → 0-1', '1 → 0-1', '0 → 1+1', '0 → 0']);
     await expect(view.locator('.gov-positive')).toHaveCount(3);
     await expect(view.locator('.gov-negative')).toHaveText('+1');
@@ -42,3 +43,26 @@ for (const theme of ['dark', 'light']) {
     await expect(view.locator('li')).toHaveCount(1);
   });
 }
+
+test('team summary and deprecated findings filter together', async ({ page }) => {
+  const reports = [
+    { ...first, modules: [{ ...checkout, team: 'Checkout', deprecated: 1 }, { ...stable, deprecated: 0 }],
+      findings: [...first.findings, { ...finding, rule: 'deprecated', value: 'Theme.old' }] },
+    { ...last, modules: [{ ...stable, deprecated: 0, delta: { usages: 0, candidates: 0 } },
+      { ...checkout, team: 'Checkout', deprecated: 0, usages: 2, candidates: 0, delta: { usages: 1, candidates: -1 } }] },
+  ];
+  await page.route('**/governance.json*', route => route.fulfill({ json: { schemaVersion: 1, reports } }));
+  await page.goto('/?view=impact&section=governance&head=test');
+  const view = page.locator('.governance-view');
+  await view.getByLabel('Time').selectOption('team:Checkout');
+  await expect(view.locator('.governance-team dd')).toHaveText(['2', '0', '0', '1']);
+  await expect(view.locator('.governance-module dd').nth(2)).toHaveText('1 → 0-1');
+  await view.getByLabel('Regra').selectOption('deprecated');
+  await expect(view.locator('li')).toHaveCount(0);
+  await view.getByLabel('Versão candidata').selectOption('0');
+  await expect(view.locator('li')).toContainText(['checkout.dart:1:1']);
+  await expect(view.locator('li')).toContainText(['Theme.old']);
+  await view.getByLabel('Time').selectOption('unassigned');
+  await expect(view.locator('.governance-team h3')).toHaveText('Sem time');
+  await expect(view.locator('li')).toHaveCount(0);
+});

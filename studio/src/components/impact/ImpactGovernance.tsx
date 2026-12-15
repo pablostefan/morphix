@@ -12,14 +12,15 @@ const ruleNames: Record<GovernanceRule, string> = {
   spacing: 'Spacing literal',
   style: 'Text style literal',
   equivalent: 'Equivalent component',
+  deprecated: 'Deprecated API',
 };
 function moduleMetrics(report: GovernanceReport) {
   const metrics = new Map(report.modules.map(item => [item.path, {
-    usages: item.usages, equivalent: item.candidates, color: 0, spacing: 0, style: 0,
+    usages: item.usages, equivalent: item.candidates, deprecated: item.deprecated, color: 0, spacing: 0, style: 0,
   }]));
   for (const finding of report.findings) {
     const counts = metrics.get(finding.module);
-    if (counts && finding.rule !== 'equivalent') counts[finding.rule]++;
+    if (counts && finding.rule !== 'equivalent' && finding.rule !== 'deprecated') counts[finding.rule]++;
   }
   return metrics;
 }
@@ -27,6 +28,7 @@ function moduleMetrics(report: GovernanceReport) {
 const indicators = [
   ['usages', 'DS usages'],
   ['equivalent', 'Possible equivalents'],
+  ['deprecated', 'Deprecated usages'],
   ['color', 'Literal colors'],
   ['spacing', 'Literal spacing'],
   ['style', 'Literal text styles'],
@@ -39,6 +41,7 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
   const [selected, setSelected] = useState<number>();
   const [module, setModule] = useState('');
   const [rule, setRule] = useState('');
+  const [team, setTeam] = useState('');
   useEffect(() => {
     let active = true;
     fetchJsonSafe(url).then((data) => {
@@ -66,10 +69,16 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
   const report = history.reports[index];
   const current = moduleMetrics(report);
   const previous = index > 0 ? moduleMetrics(history.reports[index - 1]) : undefined;
-  const modules = report.modules.filter((item) => !module || item.path === module);
+  const teams = [...new Set(report.modules.map((item) => item.team).filter((item): item is string => item !== undefined))].sort();
+  const teamMatches = (item: typeof report.modules[number]) =>
+    !team || (team === 'unassigned' ? item.team === undefined : 'team:' + item.team === team);
+  const modules = report.modules.filter((item) => (!module || item.path === module) && teamMatches(item));
+  const visiblePaths = new Set(modules.map((item) => item.path));
   const findings = report.findings.filter(
-    (item) => (!module || item.module === module) && (!rule || item.rule === rule),
+    (item) => visiblePaths.has(item.module) && (!rule || item.rule === rule),
   );
+  const grouped = new Map<string | undefined, typeof modules>();
+  for (const item of modules) grouped.set(item.team, [...(grouped.get(item.team) ?? []), item]);
   return (
     <section className="analytics-view governance-view">
       <header>
@@ -113,7 +122,31 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
             ))}
           </select>
         </label>
+        <label>
+          {t('Team')}
+          <select className="impact-select" value={team} onChange={(event) => { setTeam(event.target.value); setLimit(100); }}>
+            <option value="">{t('All teams')}</option>
+            {teams.map((name) => <option key={name} value={'team:' + name}>{name}</option>)}
+            {report.modules.some((item) => item.team === undefined) && <option value="unassigned">{t('Unassigned')}</option>}
+          </select>
+        </label>
       </div>
+      <h3>{t('Summary by team')}</h3>
+      {[...grouped].map(([name, items]) => {
+        const counts = items.map((item) => current.get(item.path)!);
+        const sum = (key: 'usages' | 'equivalent' | 'color' | 'spacing' | 'style') => counts.reduce((total, item) => total + item[key], 0);
+        return <article className="governance-team" key={name === undefined ? 'unassigned' : 'team:' + name}>
+          <header><h3>{name ?? t('Unassigned')}</h3></header>
+          <dl className="governance-metrics">
+            {([
+              ['DS usages', sum('usages')],
+              ['Deprecated usages', counts[0]?.deprecated === undefined ? undefined : counts.reduce((total, item) => total + (item.deprecated ?? 0), 0)],
+              ['Possible equivalents', sum('equivalent')],
+              ['Total literals', sum('color') + sum('spacing') + sum('style')],
+            ] as const).map(([label, value]) => value === undefined ? null : <div key={label}><dt>{t(label)}</dt><dd><strong>{value}</strong></dd></div>)}
+          </dl>
+        </article>;
+      })}
       <h3>{t('Adoption by module')}</h3>
       <p>
         {report.baseLabel
@@ -126,7 +159,7 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
         const before = previous?.get(item.path);
         const after = current.get(item.path)!;
         return (
-          <article key={item.path}>
+          <article className="governance-module" key={item.path}>
             <header>
               <h3><code>{item.path}</code></h3>
               <span>{t('Files')}: {item.files}</span>
@@ -134,13 +167,15 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
             <dl className="governance-metrics">
               {indicators.map(([key, label]) => {
                 const value = after[key];
-                const delta = before ? value - before[key] : 0;
+                if (value === undefined) return null;
+                const previousValue = before?.[key];
+                const delta = previousValue !== undefined ? value - previousValue : 0;
                 const improved = key === 'usages' ? delta > 0 : delta < 0;
                 return (
                   <div key={key}>
                     <dt>{t(label)}</dt>
                     <dd>
-                      {before && <span>{before[key]} → </span>}
+                      {previousValue !== undefined && <span>{previousValue} → </span>}
                       <strong>{value}</strong>
                       {delta !== 0 && (
                         <span className={improved ? 'gov-positive' : 'gov-negative'}>
@@ -168,7 +203,7 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
             }}
           >
             <option value="">{t('All rules')}</option>
-            {Object.entries(ruleNames).map(([key, name]) => (
+            {Object.entries(ruleNames).filter(([key]) => key !== 'deprecated' || report.modules[0].deprecated !== undefined).map(([key, name]) => (
               <option key={key} value={key}>
                 {t(name)}
               </option>
