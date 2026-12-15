@@ -17,6 +17,15 @@ Use uma entrada por regressão. Registre evidências sanitizadas, sem tokens, da
 
 Não marque como retestada sem a prova depois e o reteste independente. A matriz de validação está em [coverage.md](coverage.md).
 
+## Comparação visual no Studio em `18c1013`
+
+### QA-DIFF-01 — Dimensões da captura de páginas e fluxos
+
+- **Antes** — Em `18c1013`, o Playwright esperava 390×844 para uma página com captura de 1560×3376 a 4× e encontrou 600×380. A barra de comparação e o inspetor liam o tamanho global do relatório. Para itens adicionados ou removidos, o gerador também calculava dimensões e totais com esse tamanho global.
+- **Correção** — As duas superfícies dividem as dimensões físicas da variante ativa pela escala do relatório. Se faltarem dimensões válidas, usam a história, o tamanho declarado no manifesto ou o padrão do relatório, nessa ordem. Relatórios sem escala usam 1×. O gerador usa o tamanho efetivo da captura de itens adicionados ou removidos.
+- **Prevenção e prova depois** — `studio/e2e/captureViewport.e2e.ts` verificou a barra e o inspetor no Chromium desktop e celular com dados simulados. Página no tema claro e etapa de fluxo no escuro mostraram 390×844. O botão manteve 600×380. `studio/src/lib/captureViewport.test.ts` cobre relatórios incompletos e `tools/visual-diff/test/viewport.test.mjs` cobre os totais físicos. Com CHROME_PATH definido, `capture.test.mjs` confirmou as dimensões de itens adicionados e removidos em ambos os temas.
+- **Estado** — Corrigida localmente, aguardando reteste independente com artefatos reais. Relatórios antigos de itens adicionados ou removidos com dimensões incorretas precisam de uma nova execução para corrigir os metadados.
+
 ## Rodada 01 — Studio em `52f6c86`
 
 Ambiente de reprodução e verificação das correções em 15/12/2026 — Chromium em 1440×900 e 390×844, demo local, `cd studio && npm run qa`. Testes em [studio.e2e.ts](../../studio/e2e/studio.e2e.ts). As duas exceções do axe foram removidas.

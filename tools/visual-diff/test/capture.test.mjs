@@ -16,7 +16,7 @@ test('runner isolates capture issues by side, story and theme', {
     fs.mkdirSync(dir);
     const stories = ['broken', 'blank', 'valid', side].map(id => ({ id }));
     fs.writeFileSync(path.join(dir, 'morphix_manifest.json'),
-      JSON.stringify({ components: [{ id: 'screen', stories }] }));
+      JSON.stringify({ components: [{ id: 'screen', stories, viewport: { width: 390, height: 844 } }] }));
     fs.writeFileSync(path.join(dir, 'index.html'), `<body><script>
       function render({componentId, storyId, theme}) {
         const event = {source: 'morphix-flutter', componentId, storyId, theme};
@@ -46,6 +46,14 @@ test('runner isolates capture issues by side, story and theme', {
     '--settle-ms', '5',
   ], { stdio: 'pipe', timeout: 60000 });
   const report = JSON.parse(fs.readFileSync(path.join(root, 'report.json')));
+  for (const id of ['base', 'head']) {
+    const story = report.components.screen.stories[id];
+    for (const capture of [story, story.variants.light, story.variants.dark]) {
+      assert.equal(capture.width, 390);
+      assert.equal(capture.height, 844);
+      assert.equal(capture.totalPixels, 390 * 844);
+    }
+  }
   const issues = report.captureIssues.map(i => [i.storyId, i.side, i.theme, i.reason].join('/'));
   assert.deepEqual(issues.sort(), [
     'broken/head/light/renderError',

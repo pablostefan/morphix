@@ -16,6 +16,7 @@ import {
   Square,
 } from 'lucide-react';
 import { buildDirectComponentUrl } from '../lib/iframeBridge';
+import { captureViewport } from '../lib/captureViewport';
 import { resolveViewportDimensions } from '../lib/urlState';
 import {
   ALL_STORIES_ID,
@@ -316,6 +317,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
       : undefined;
   const themeVariant = storyDiff?.variants?.[urlState.stageTheme];
   const activeSnapshot = themeVariant ?? storyDiff;
+  const capturedSize = captureViewport(diffReport, themeVariant, storyDiff, component.viewport);
   const activeCaptureIssues = (diffReport?.captureIssues ?? []).filter(
     (issue) =>
       issue.componentId === component.id &&
@@ -668,10 +670,10 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                               {activeSnapshot.diffPixels.toLocaleString('en-US')} px
                             </span>
                           )}
-                          {diffReport?.viewport && (
+                          {capturedSize && (
                             <span className="diff-metric-meta">
-                              {diffReport.viewport.width}×
-                              {diffReport.viewport.height}
+                              {capturedSize.width}×
+                              {capturedSize.height}
                               {activeSnapshotTheme
                                 ? ` · ${activeSnapshotTheme === 'dark' ? t('Dark') : t('Light')}`
                                 : ''}

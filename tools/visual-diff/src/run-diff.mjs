@@ -1,4 +1,4 @@
-import { viewportFor } from './viewport.mjs';
+import { singleSideMetrics, viewportFor } from './viewport.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -601,14 +601,7 @@ async function main() {
 
             variants[activeTheme] = {
               status: 'added',
-              diffPixels: width * height * scale * scale,
-              totalPixels: width * height * scale * scale,
-              diffPercent: 100,
-              contentDiffPercent: 100,
-              contentAreaPixels: width * height * scale * scale,
-              bbox: null,
-              width: width * scale,
-              height: height * scale,
+              ...singleSideMetrics(compViewport, scale),
               headImage: `${relPrefix}/head.png`,
             };
           }
@@ -621,16 +614,7 @@ async function main() {
           globalMaxContentDiff = Math.max(globalMaxContentDiff, 100);
 
           storyReports[sid] = {
-            status: 'added',
-            diffPixels: width * height * scale * scale,
-            totalPixels: width * height * scale * scale,
-            diffPercent: 100,
-            contentDiffPercent: 100,
-            contentAreaPixels: width * height * scale * scale,
-            bbox: null,
-            width: width * scale,
-            height: height * scale,
-            headImage: variants[primaryTheme].headImage,
+            ...variants[primaryTheme],
             variants,
           };
         } else if (inBase && !inHead && basePage) {
@@ -657,14 +641,7 @@ async function main() {
 
             variants[activeTheme] = {
               status: 'removed',
-              diffPixels: width * height * scale * scale,
-              totalPixels: width * height * scale * scale,
-              diffPercent: 100,
-              contentDiffPercent: 100,
-              contentAreaPixels: width * height * scale * scale,
-              bbox: null,
-              width: width * scale,
-              height: height * scale,
+              ...singleSideMetrics(compViewport, scale),
               baseImage: `${relPrefix}/base.png`,
             };
           }
@@ -677,16 +654,7 @@ async function main() {
           globalMaxContentDiff = Math.max(globalMaxContentDiff, 100);
 
           storyReports[sid] = {
-            status: 'removed',
-            diffPixels: width * height * scale * scale,
-            totalPixels: width * height * scale * scale,
-            diffPercent: 100,
-            contentDiffPercent: 100,
-            contentAreaPixels: width * height * scale * scale,
-            bbox: null,
-            width: width * scale,
-            height: height * scale,
-            baseImage: variants[primaryTheme].baseImage,
+            ...variants[primaryTheme],
             variants,
           };
         }
