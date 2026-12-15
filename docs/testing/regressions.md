@@ -99,3 +99,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — Em `ca6b0f3`, o Studio recebia o histórico, mas a barra ignorava aprovações e sempre mostrava a confirmação inicial. O teste falhou em desktop e celular após o primeiro envio.
 - **Correção** — A barra mostra “Versão aprovada visualmente” para o par de SHAs da Base e do Head. “Aprovar novamente” avisa que será registrada outra aprovação da PR. O convite continua compartilhável e a aprovação não marca itens como revisados.
 - **Prova e prevenção** — Em `studio/`, rode `npm run qa -- approval.e2e.ts`. Com API simulada, o teste cobre retorno pelo convite, cancelamento sem envio, segunda aprovação intencional, novo Head com evento antigo e PT/EN. Verifica também se a indicação e o botão cabem em 390, 601, 841, 1024, 1280 e 1440 px. Ambos os projetos passaram. No reteste, repetir com o worker local e conferir os comentários gerados.
+
+### QA-GRAPH-01 — Estado visual sem tradução no grafo
+
+- **Estado** — Corrigida localmente, aguardando reteste independente.
+- **Antes e causa** — Em `b1c0505`, o painel da seleção traduzia a frase e inseria o código do relatório diretamente. O teste falhou nos quatro estados conhecidos, incluindo “Visual: changed”.
+- **Correção** — O grafo usa o mesmo dicionário `VISUAL_LABEL` do painel de impacto. Códigos desconhecidos continuam visíveis e a linha permanece oculta quando não há estado.
+- **Prova e prevenção** — Em `studio/`, rode `npm test -- --run GraphView.test.tsx`. Os 16 testes passaram, incluindo os quatro estados e um código futuro em PT-BR e inglês. Para retestar com a PR #1 do playground, selecione Ds Button em Impacto → Grafo e alterne o idioma. Confira “Visual: Pixels alterados” e “Visual: Pixels changed”.
