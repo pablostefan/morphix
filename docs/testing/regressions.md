@@ -41,3 +41,11 @@ Ambiente de reprodução e verificação das correções em 15/12/2026 — Chrom
 - **Correção** — As três abas existentes ocupam uma segunda linha no cabeçalho compacto, com alvos de 40 px de altura. Acima de 840 px, permanecem na linha original.
 - **Prevenção e prova depois** — O teste `touch navigation` percorreu Catálogo → Revisar → Impacto → Catálogo por toque em 390, 840, 841 e 1440 px. Verificou a visibilidade das abas, a largura dos rótulos e o retorno a `ds_button` sem editar a URL.
 - **Estado** — Corrigida na demo local, aguardando reteste independente no playground.
+
+### QA-PROPS-01 — Propriedades editáveis sobre capturas fixas
+
+- **Antes** — Em `18c1013`, Catálogo → Revisar → Diferença visual manteve o campo Label e a promessa de atualização ao vivo. Ao recarregar, o inspetor dizia que não havia propriedades. O teste falhou ao procurar a orientação para voltar a Lado a lado.
+- **Causa** — O inspetor decidia pelo esquema recebido do Flutter. Ele ficava em memória ao navegar, mas as imagens do CI não carregam o iframe que envia o esquema.
+- **Correção** — O inspetor verifica se a comparação mostra capturas da variação e do tema ativos. Nesse caso, mantém a seleção e substitui os campos e a contagem pela orientação. Os valores editados permanecem na sessão ao alternar modos.
+- **Prevenção e prova depois** — Em `studio/e2e/studio.e2e.ts`, o teste `static captures` usa manifesto, relatório e resposta Flutter simulados. Em Chromium 1440×900 e 390×844, verificou a entrada por navegação e recarga, a restauração de Label ao voltar e a edição em outra variação sem captura.
+- **Estado** — Corrigida localmente, aguardando reteste independente com os artefatos do playground.

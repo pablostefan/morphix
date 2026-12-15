@@ -1069,6 +1069,7 @@ export const App: React.FC = () => {
               onClick={() => setInspectorOpen(false)}
             />
             <Inspector
+              mode={urlState.mode}
               view={urlState.view}
               comparisonAvailable={comparisonAvailable}
               tab={inspectorTab}
