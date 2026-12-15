@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "sha": "ce7dedaae96727e874f56f2be7d2b61140fa0ecc",
+  "baseSha": "06853fb6c473a9de03c64441d4f855de4f1aed52",
+  "mode": "deterministic",
+  "evidence": "graph",
+  "components": {},
+  "tokenCheck": {
+    "tokens": 8,
+    "owners": {
+      "spacing": [
+        "DsSpacing"
+      ],
+      "radius": [
+        "DsRadius"
+      ]
+    },
+    "findings": []
+  }
+}
