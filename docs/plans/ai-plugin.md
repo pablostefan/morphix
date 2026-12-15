@@ -1,158 +1,190 @@
 # Plugin de IA do Morphix (Claude Code, GitHub Copilot e OpenCode)
 
 **Estado:** planejado (15/12/2026). Nada implementado.
-**Depende de:** [agent-platform.md](agent-platform.md) (AG0/AG1 já entregues: catálogo, MCP e skills), [mcp-integration.md](mcp-integration.md) e [ai-pr-context.md](ai-pr-context.md) (M1).
-**Pedido do Pablo:** melhorar como a IA consome o Morphix e juntar essa parte em um plugin para OpenCode, GitHub Copilot e Claude.
+**Depende de:** [agent-platform.md](agent-platform.md) (AG0 e AG1 entregues: catálogo, MCP de catálogo e skills), [ai-pr-context.md](ai-pr-context.md) (M1, A0 a A1) e [mcp-integration.md](mcp-integration.md) (instalação validada no Codex).
+**Cumpre:** o item do [roadmap](roadmap.md) "permitir distribuição do MCP por plugins de terceiros e avaliar um plugin próprio do Morphix".
+**Pedido do Pablo:** melhorar como a IA consome o Morphix e juntar essa parte num plugin para OpenCode, GitHub Copilot e Claude.
 
 ## Objetivo
 
-Um time Flutter deve ligar o Morphix no agente com **um comando de instalação**, sem ler `docs/mcp.md`, e o agente deve usar o Morphix **sozinho e no momento certo**: buscar no catálogo antes de criar um widget, revisar uma PR com evidência, resumir um corte de RC e preparar suporte ou teste de regressão. Com menos contexto gasto e menos chamadas erradas do que hoje.
+Um time Flutter liga o Morphix no agente com **um comando**, sem ler `docs/mcp.md`. Depois disso o agente usa o Morphix **sozinho e na hora certa**:
 
-Não muda: o MCP continua somente leitura, sem IA e sem chave do Morphix; o modelo é do cliente; nada escreve no GitHub sem pedido humano.
+- antes de criar um widget, procura no catálogo do DS;
+- depois de editar, confere tokens, acessibilidade e o que pode ter sido afetado;
+- numa PR, revisa com evidências e, se for o autor, lista o que Produto, Design e o Morphix pediram;
+- numa RC, resume para Engenharia, Produto, Design e QA;
+- no suporte, prepara o chamado e o teste de regressão.
 
-## Diagnóstico: o que a IA usa hoje
+Tudo isso com menos contexto gasto e menos chamadas erradas do que hoje, medido (fase P0).
 
-| Peça | Onde | Problema para o consumo |
+Continua igual: o MCP é somente leitura, não usa IA nem chave do Morphix, o modelo é do cliente e nada escreve no GitHub sem pedido humano. Escrita (A2, A4) vem depois, num modo separado e desligado por padrão.
+
+## Diagnóstico: como a IA consome o Morphix hoje
+
+| Peça | Onde | O que atrapalha |
 | --- | --- | --- |
-| MCP `morphix_mcp` (15 tools, 1 resource, 1 prompt) | `packages/morphix_mcp` | Instalação pesada: Dart standalone ≥ 3.11 por caminho absoluto, `pub global activate` por git, `GITHUB_TOKEN` e um JSON diferente por cliente. `docs/mcp.md` tem seis receitas manuais. Todas as tools são anunciadas sempre, mesmo quando o time só quer o catálogo. |
-| Catálogo para agentes | `dart run morphix catalog build/search/show --json` | Bom contrato, mas o agente precisa saber que existe. O build é manual e o MCP só expõe o catálogo com `--local-catalog` ou `--catalog`. |
-| 4 skills portáteis | `skills/` (`use-design-system`, `review-pr`, `support`, `regression`) | Instalação por cópia manual, sem atualização. Os textos repetem o caminho com MCP e o caminho sem MCP no corpo principal, o que gasta contexto em toda ativação. `morphix init` não instala. |
-| Agentes de manutenção | `.claude/agents/`, `.agents/` | Servem para desenvolver o Morphix. **Não entram** no plugin de consumo. |
-| Plugin do DS | citado em [agent-tools.md](../agent-tools.md#suporte-sem-morphix-no-aplicativo) | A ideia já existe (o plugin do DS distribui `morphix-support`), mas não há formato nem pacote. |
+| MCP `morphix_mcp`: 15 tools, 1 resource (`morphix://pr/<n>/impact-report`), 1 prompt (`review_pr`) | `packages/morphix_mcp` | **Instalar dá trabalho**: Dart avulso ≥ 3.11 por caminho absoluto (porque apps antigos usam Dart 3.5, ver [validação](mcp-integration.md)), `pub global activate` por git, `GITHUB_TOKEN` e uma receita para cada um dos seis clientes em `docs/mcp.md`. **Todas as tools aparecem sempre**, mesmo quando o time só quer o catálogo. A receita do Copilot coding agent já precisou de uma lista manual de 8 tools. |
+| Catálogo para agentes | `dart run morphix catalog build/search/show --json` | Contrato bom, mas o agente precisa saber que existe. O build é manual; o MCP só mostra o catálogo com `--local-catalog`/`--catalog`. Não há `tokens list` (planejado no AG1). |
+| Checagem local | `dart run morphix a11y`; checagem de tokens (`ci_tokens.dart`, A0.6) | A checagem de tokens só roda na CI dentro do `explain`. Um agente que acabou de escrever `padding: 17` não tem como conferir na hora. |
+| Quatro skills | `skills/` (`use-design-system`, `review-pr`, `support`, `regression`) | Instalação por cópia, sem atualização e sem saber qual versão do Morphix o app usa. Cada skill traz o caminho com MCP **e** o caminho sem MCP no corpo principal, o que gasta contexto em toda ativação. `morphix init` não instala. |
+| Revisão por Produto e Design | `morphix_review_requests`, `morphix_review_threads` | Existem no MCP, mas nenhuma skill ajuda o **autor** da PR a usar: hoje as skills olham só pelo lado do revisor. |
+| Agentes de manutenção | `.claude/agents/`, `.agents/` | Servem para desenvolver o Morphix. **Não entram** no plugin. |
+| Plugin do DS | citado em [agent-tools.md](../agent-tools.md#suporte-sem-morphix-no-aplicativo) e no roadmap (3.1) | A ideia existe (o plugin do DS distribui `morphix-support`), mas sem formato nem pacote. |
+| Agentes na nuvem | receita do Copilot coding agent em `docs/mcp.md` | Nunca testada num Copilot real; nada para o Claude Code na web. |
 
-Lacunas que o plugin resolve: instalação, atualização, descoberta (o agente lembrar de usar), configuração por time (repo, URL dos previews, token) e custo de contexto. Lacunas que **não** resolve sozinho: verificação local em loop (AG2: `capture`, `verify`, `flow run`) continua no plano Agent Platform; o plugin só reserva o lugar das futuras skills.
+## Precedente: Storybook
+
+O Storybook resolveu o mesmo problema para React ([AI › connect](https://storybook.js.org/docs/ai/connect)). Três ideias para copiar:
+
+1. **Skills versionadas no projeto, com lock:** `npx storybook automigrate skills` grava as skills em `.claude/skills/` e `.agents/skills/`, um `skills-lock.json` e uma seção no `AGENTS.md`. Plugins de Claude Code e Codex fazem o mesmo, mas por máquina.
+2. **O passo a passo vem do CLI instalado:** a skill é curta e pede o roteiro ao `npx storybook skills <id>`. Assim a instrução sempre bate com a versão do Storybook do projeto.
+3. **Skills e MCP são equivalentes:** quem não tem MCP usa skills e CLI; quem tem, ganha as mesmas capacidades pelo MCP.
 
 ## Formatos de plugin em dezembro de 2026
 
-| Cliente | Formato | Componentes | Instalação | Observação |
-| --- | --- | --- | --- | --- |
-| Claude Code | `.claude-plugin/plugin.json` + layout padrão | skills, agents, commands, hooks, `.mcp.json` (ou `mcpServers` apontando para outro arquivo), `userConfig` (com segredo no cofre), `dependencies`, `bin/` | `/plugin marketplace add pablostefan/morphix` e `/plugin install morphix@morphix` | `claude plugin validate --strict` serve para CI. `${CLAUDE_PLUGIN_ROOT}` e `${CLAUDE_PLUGIN_DATA}` para launcher e cache. |
-| GitHub Copilot CLI | `plugin.json` na raiz (Agent Plugins 1.0); aceita também `.claude-plugin/plugin.json` | portátil: `skills/` e `mcp.json`; específico em `com.github.copilot/`: agents, commands, hooks, rules | `copilot plugin install pablostefan/morphix:plugins/morphix` ou via `marketplace.json` em `.github/plugin/` (também lê `.claude-plugin/`) | VS Code com Copilot: conferir suporte a plugins na versão em uso; fallback é skills no projeto + `.vscode/mcp.json`. |
-| OpenCode | Plugin é pacote npm (JS/TS) em `opencode.json` → `plugin` | Plugin npm **não** entrega skills nem MCP automaticamente (issues abertas, sem posição dos mantenedores). Skills são lidas de `.claude/skills`, `.agents/skills` e `skills.paths`; MCP vem da config `mcp`. | npm ou arquivos no projeto | Precisa de caminho próprio (fase P2). |
-| Codex, Cursor, Kiro | Agent Plugins 1.0 (aceitam `plugin.json` + `skills/` + `mcp.json`) | portátil | cada cliente | Vem de brinde com o mesmo pacote; validar depois, sem prometer. |
+| Cliente | Formato | Componentes | Instalação |
+| --- | --- | --- | --- |
+| Claude Code | `.claude-plugin/plugin.json` + layout padrão | skills, agents, hooks, MCP (`.mcp.json` ou `mcpServers` apontando para outro arquivo), `userConfig` (segredos vão para o cofre), `dependencies` entre plugins | `/plugin marketplace add pablostefan/morphix` e `/plugin install morphix@morphix`. `claude plugin validate --strict` serve no CI. Variáveis `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` (cache que sobrevive a updates) e `${CLAUDE_PROJECT_DIR}`. |
+| GitHub Copilot CLI | `plugin.json` na raiz (Agent Plugins 1.0); também aceita `.claude-plugin/plugin.json` | portátil: `skills/` e `mcp.json`; só Copilot, em `com.github.copilot/`: agents, commands, hooks, rules | `copilot plugin install pablostefan/morphix:plugins/morphix` ou por `marketplace.json` (em `.github/plugin/`; também lê `.claude-plugin/`). VS Code com Copilot: conferir a versão; o fallback é skills no projeto + `.vscode/mcp.json`. |
+| OpenCode | Plugin é pacote npm (JS/TS) listado em `opencode.json` | Um plugin npm **não** entrega skills nem MCP sozinho (pedido aberto, sem posição dos mantenedores). Skills são lidas de `.claude/skills`, `.agents/skills` e `skills.paths`; MCP vem da chave `mcp` da config. | Precisa de instalador (fase P2). |
+| Codex, Cursor, Kiro | Agent Plugins 1.0 | portátil | Brinde do mesmo pacote; validar depois, sem prometer. |
 
-Conclusão: o núcleo portátil é **skills + configuração MCP**. Hooks, agents e commands são extras por cliente. Uma pasta só atende Claude Code e Copilot (e, de brinde, Codex e Cursor); OpenCode precisa de um instalador.
+O núcleo portátil é **skills + configuração MCP**. Hooks, agents e commands são extras de cada cliente.
 
-## Arquitetura proposta
+## Arquitetura
 
-Uma fonte única no repositório. O mesmo `skills/` e o mesmo `mcp.json` servem a todos os clientes; cada manifesto só aponta para eles.
+Uma fonte única. O mesmo `skills/` e o mesmo `mcp.json` servem todos os clientes; os manifestos só apontam para eles.
 
 ```text
 plugins/morphix/
   plugin.json                 # Agent Plugins 1.0 (Copilot, Codex, Cursor)
-  .claude-plugin/plugin.json  # Claude Code: userConfig, mcpServers: "./mcp.json", hooks
+  .claude-plugin/plugin.json  # Claude Code: userConfig, mcpServers "./mcp.json", hooks
   mcp.json                    # servidor "morphix" chamando o launcher
-  bin/morphix-mcp             # launcher POSIX (e morphix-mcp.ps1 no Windows)
-  skills/
-    morphix-use-design-system/   (movida de skills/)
-    morphix-review-pr/
-    morphix-support/
-    morphix-regression/
-    morphix-setup/               (nova)
-    morphix-release-notes/       (nova)
-  agents/morphix-pr-reviewer.md          # Claude, opcional
-  com.github.copilot/agents/...          # Copilot, opcional
-  hooks/hooks.json                       # Claude, desligado por padrão
-.claude-plugin/marketplace.json   # na raiz do repo; o Copilot CLI também lê
-.github/plugin/marketplace.json   # cópia gerada, para o Copilot
+  bin/morphix-mcp             # launcher POSIX; morphix-mcp.ps1 no Windows
+  skills/                     # ver "Skills"
+  hooks/hooks.json            # Claude; com.github.copilot/hooks no Copilot (desligados por padrão)
+  agents/morphix-pr-reviewer.md   # opcional, depois de medir
+.claude-plugin/marketplace.json   # raiz do repositório; o Copilot CLI também lê
 ```
 
-`skills/` na raiz deixa de ser a fonte: vira link (ou some) e os links da documentação passam a apontar para `plugins/morphix/skills/`. Quem copia skills à mão continua podendo copiar a pasta.
+`skills/` na raiz deixa de ser a fonte e os links da documentação passam a apontar para `plugins/morphix/skills/`. Quem copia skills à mão continua copiando a pasta.
 
-### Launcher do MCP (a maior melhoria de instalação)
+### Três jeitos de instalar, um conteúdo
 
-`bin/morphix-mcp` substitui as seis receitas manuais:
+| Jeito | Para quem | Como |
+| --- | --- | --- |
+| Plugin por máquina | Dev que quer o Morphix em todo projeto | Marketplace no próprio repositório (Claude Code, Copilot CLI, Codex) |
+| No projeto, versionado | Time que quer todo mundo igual, e OpenCode | `dart run morphix agents install --client claude,copilot,opencode` grava skills em `.agents/skills/` e/ou `.claude/skills/`, a entrada MCP de cada cliente (`.mcp.json`, `.vscode/mcp.json`, `opencode.jsonc` com `{env:GITHUB_TOKEN}`), um `morphix-skills.lock` e uma seção curta no `AGENTS.md`. Nunca sobrescreve sem mostrar o diff. `morphix init` oferece esse passo. |
+| Agentes na nuvem | Copilot coding agent, Claude Code na web | `agents install --cloud` gera o `copilot-setup-steps.yml` já documentado e um hook `SessionStart` que ativa o `morphix_mcp`. Token por secret do ambiente, nunca em arquivo. |
 
-1. Encontra um Dart ≥ 3.11 nesta ordem: `MORPHIX_TOOL_DART`, Dart do Flutter no `PATH`, `dart` no `PATH`. Conferir na P0 se o Dart que vem com o Flutter estável já atende; se atender, o requisito de "SDK standalone" cai da documentação.
-2. Ativa `morphix_mcp` uma vez num cache próprio (`${CLAUDE_PLUGIN_DATA}` no Claude, `~/.cache/morphix` nos outros), chaveado pelo ref do plugin, e reaproveita nas próximas sessões.
-3. Resolve o token: `GITHUB_TOKEN`, `GH_TOKEN`, valor do `userConfig` (Claude, campo `sensitive`) ou `gh auth token` quando o `gh` estiver logado. Nunca grava o token em arquivo.
-4. Usa a pasta do projeto do cliente (`${CLAUDE_PROJECT_DIR}` ou diretório atual) como `--root` e liga o catálogo local automaticamente quando `.dart_tool/morphix/agent/` existir.
-5. Falha com mensagem curta e acionável ("Dart 3.9 encontrado, precisa 3.11: rode a skill morphix-setup").
+### Launcher do MCP
 
-Evolução opcional (decisão do Pablo, não no MVP): publicar executáveis AOT (`dart compile exe`) por plataforma num release e o launcher baixar com checagem de hash. Remove a dependência de Dart, mas exige release, e o projeto ainda não versiona.
+`bin/morphix-mcp` troca as seis receitas por uma linha de config:
+
+1. **Dart certo, sem mexer no app.** Usa `MORPHIX_TOOL_DART` se existir; senão o `dart` do `PATH` **só se for ≥ 3.11**. Se não houver, baixa o Dart SDK oficial (dart-archive, com conferência do SHA-256) para o cache. Nunca troca o Flutter do app, que pode estar em Dart 3.5.
+2. **Ativa uma vez.** Instala `morphix_mcp` no cache (`${CLAUDE_PLUGIN_DATA}` ou `~/.cache/morphix`), chaveado pelo commit do plugin, e reaproveita.
+3. **Token sem arquivo.** `GITHUB_TOKEN`, `GH_TOKEN`, campo sensível do `userConfig` (Claude) ou `gh auth token`. Sem token, segue em modo público com aviso.
+4. **Projeto e escopo.** Passa `--root` (pasta do projeto do cliente), `--scope` quando o `userConfig` ou o `morphix.workspace.yaml` indicar a equipe, e liga o catálogo local quando `.dart_tool/morphix/agent/` existir.
+5. **Erro curto.** "Dart 3.9 encontrado, preciso de 3.11. Rode a skill morphix-setup."
+6. `--check` imprime o diagnóstico em JSON (usado pela skill de setup e pelo CI).
+
+Opcional, decisão do Pablo: executáveis compilados (`dart compile exe`) por plataforma num release. Tira o Dart do caminho, mas exige publicar release e o projeto ainda não versiona.
 
 ### MCP mais barato e mais fácil de acertar
 
-- **Perfis de ferramentas.** `--profile dev` (catálogo + dependentes), `review` (PR, imagens, explain, analytics), `release` (cortes, plano de testes), `support` (regressão), `all`. O plugin escolhe pelo `userConfig`; padrão `dev,review`. Corta o `tools/list` que o modelo lê em toda sessão.
-- **Medir antes de fundir tools.** P0 mede tokens de `tools/list` e o tamanho das respostas mais comuns. Só então decidir se `morphix_component` e `morphix_explain` viram uma tool com `sections`, como já existe em `morphix_cut_report`.
-- **Respostas compactas por padrão**, com `detail: "full"` sob pedido, paginação igual em todas as listas e um campo `next` sugerindo a próxima consulta útil (por exemplo, `morphix_get_images` com a story já preenchida).
-- **Anotações MCP** (`readOnlyHint`, `title`) em todas as tools, se o `dart_mcp` suportar; ajuda os clientes a não pedir confirmação para leitura.
-- **Catálogo velho ou ausente** vira aviso estruturado com o comando exato para rodar, nunca erro mudo. O MCP continua sem escrever no disco; quem roda `catalog build` é o agente, pela skill.
+- **Perfis de tools:** `dev` (catálogo, dependentes, tokens), `review` (PR, componente, explain, imagens, analytics, pedidos de Produto e Design), `release` (cortes, plano de testes), `support` (regressão) e `all`. O plugin escolhe pelo `userConfig`, padrão `dev,review`. A receita do Copilot coding agent vira `--profile review`.
+- **Medir antes de fundir tools.** P0 mede tokens do `tools/list` e das respostas mais comuns. Só depois decidir se `morphix_component` e `morphix_explain` viram uma tool com `sections`, como `morphix_cut_report` já faz.
+- **Respostas compactas** por padrão, `detail: "full"` sob pedido, paginação igual em todas as listas e um campo `next` com a próxima consulta útil já preenchida.
+- **Anotações MCP** (`readOnlyHint`, `title`) em todas as tools, se o `dart_mcp` suportar, para os clientes não pedirem confirmação de leitura.
+- **Prompts MCP como atalhos.** `review_pr` já existe e aparece como comando nos clientes que mostram prompts. Acrescentar `release_notes` e `pr_todo` como prompts finos sobre as mesmas tools.
+- **Catálogo velho ou ausente** vira aviso com o comando exato. O MCP continua sem escrever no disco.
+- **Roteiro das skills pelo MCP e pelo CLI** (ideia do Storybook): `dart run morphix agents skill <id>` e um resource `morphix://skills/<id>` devolvem o passo a passo da versão instalada.
 
-### Skills revisadas e novas
+### Checagem local logo depois de editar (nova capacidade)
 
-Revisão das quatro existentes, com o mesmo conteúdo de regras:
+A checagem de tokens do A0.6 lê o código como texto, sem `package:analyzer`, então cabe no SDK:
 
-- Corpo curto com o fluxo principal (MCP). O caminho sem MCP, os exemplos longos e as tabelas vão para `references/` dentro da skill (carregados só quando necessários).
-- `description` focada no gatilho ("antes de criar ou alterar um widget em projeto com Morphix…"), para o agente ativar sozinho.
-- Sem nomes de cliente no texto; o que muda por cliente fica no launcher.
+- `dart run morphix tokens list --json` (já previsto no AG1) e `dart run morphix tokens check <arquivos> --json` reutilizando `ci_tokens.dart`. Devolve as mesmas notas da CI ("`padding: 17` não está em `DsSpacing`; mais próximo: `DsSpacing.lg` (18)"). Só notas, nunca bloqueia.
+- A skill `morphix-use-design-system` chama isso no passo de validação, junto com `dart run morphix a11y` quando criou um componente.
+- **Hook opcional** (Claude e Copilot, desligado por padrão): depois de editar um `.dart` em `lib/`, rodar `tokens check` só no arquivo editado e devolver as notas ao agente. Sem rede, timeout curto, silencioso quando não há nota.
+- Isso adianta o item 7 do roadmap (governança e adoção do DS) sem linter pesado.
 
-Novas:
+### Skills
 
-| Skill | Faz | Usa |
+Regras de escrita para todas:
+
+- Corpo curto com o fluxo principal. Caminho sem MCP, exemplos longos e tabelas vão para `references/` dentro da skill.
+- `description` com o gatilho ("antes de criar ou alterar um widget num projeto com Morphix…"), para o agente ativar sozinho.
+- Quando o Morphix estiver no projeto, o detalhe vem de `agents skill <id>`, então a skill não envelhece com o SDK. `morphix-support` continua funcionando sem Morphix no app.
+- Sem nome de cliente no texto.
+
+| Skill | Estado | O que faz |
 | --- | --- | --- |
-| `morphix-setup` | Diagnostica e explica o que falta: Dart, `morphix` no `dev_dependencies`, snapshot do catálogo, token, URL dos previews, `graph.enabled`. Não instala nada sem pedir. | `dart run morphix doctor --json`, launcher `--check` |
-| `morphix-release-notes` | Resumos de um corte de RC para Engenharia, Produto, Design e QA a partir das mesmas evidências (fase 1 do [roadmap](roadmap.md)). | `morphix_list_cuts`, `morphix_cut_report`, `morphix_test_plan` |
-| Reservadas para AG2 | `morphix-validate-ui`, `morphix-test-flow` | Só quando `capture/verify/flow run` existirem |
+| `morphix-use-design-system` | revisar | Buscar antes de criar, confirmar API, usar tokens, validar com `tokens check`, `a11y` e testes. Usa o MCP do Dart/Flutter (analyze, hot reload) quando estiver presente, sem duplicar. |
+| `morphix-review-pr` | revisar | Lado do revisor, como hoje, mais os pedidos de Produto e Design. |
+| `morphix-support` | revisar | Igual, distribuível pelo plugin do DS. |
+| `morphix-regression` | revisar | Igual. |
+| `morphix-setup` | nova | Diagnóstico: Dart, `morphix` em `dev_dependencies`, snapshot do catálogo, token, URL dos previews, grafo, escopo. Usa `doctor --json` e `morphix-mcp --check`. Não instala nada sem pedir. |
+| `morphix-fix-pr` | nova | Lado do **autor**: junta `morphix_pr_summary`, `morphix_explain` (triagem "revisar"), checagem de tokens, `morphix_review_threads` pendentes e `morphix_test_plan` numa lista do que fazer. Corrige localmente e valida com `tokens check` e testes. É o precursor do A4 (`morphix_pr_todo`, `morphix_fix_context`, `morphix_verify`) sem esperar por ele. |
+| `morphix-release-notes` | nova | Resumos de um corte de RC por público (fase 1 do roadmap). Enviar para Teams ou Slack só pelos conectores do cliente, com confirmação. |
+| `morphix-validate-ui`, `morphix-test-flow` | reservadas | Só quando o AG2 (`capture`, `verify`, `flow run`) existir. |
 
-Candidata, se a P0 mostrar demanda: `morphix-migrate-deprecated` (usa `morphix_deprecated_usages` para listar e migrar usos depreciados num consumidor).
+Candidata se a P0 mostrar demanda: `morphix-migrate-deprecated`, que usa `morphix_deprecated_usages` para migrar usos depreciados num app consumidor (a correção fica com o agente; o Morphix não migra sozinho, decisão do roadmap).
 
-### Extras por cliente (opcionais)
+### Composição
 
-- **Hooks (Claude e Copilot), desligados por padrão** via `userConfig`. Único hook do MVP: no início da sessão, se o projeto usa Morphix e o snapshot do catálogo estiver velho ou ausente, mostrar uma linha com o comando. Sem build automático, sem rede.
-- **Subagente `morphix-pr-reviewer`** com só as tools de leitura do Morphix, para revisão de PR isolada do contexto principal. Entra depois que as skills estiverem medidas; não é requisito.
+- **Plugin do DS:** o plugin do Morphix é genérico. O plugin de um DS fica fino: depende do `morphix` (Claude: `dependencies: ["morphix@morphix"]`; Copilot: conferir se há dependências) e só acrescenta o que é do DS, como `previews.public_url`, repositório, convenções e o destino da skill de suporte. Regras, nomes e caminhos de cada organização ficam fora do produto, como o roadmap pede.
+- **MCP do Dart e Flutter, Playwright, Maestro:** recomendados nas skills quando presentes, nunca empacotados (regra do agent-platform: não duplicar).
+- **Studio:** a seção Configurações do Impact Center troca o "snippet de configuração do MCP" pelos comandos de instalação do plugin em cada cliente.
 
-### OpenCode
+### Escrita no futuro (A2 e A4)
 
-Dois caminhos, nesta ordem:
-
-1. **Instalador no projeto (garantido):** `dart run morphix agents install --client opencode|claude|copilot|all`. Copia as skills para `.agents/skills/` (lido por OpenCode, Codex e outros) ou `.claude/skills/`, e escreve a entrada MCP apontando para o launcher em `opencode.jsonc` (`mcp.morphix`, token por `{env:GITHUB_TOKEN}`), `.mcp.json` ou `.vscode/mcp.json`. Nunca sobrescreve arquivo existente sem mostrar o diff. Também resolve o caso "time quer tudo versionado no repo", que vale para qualquer cliente.
-2. **POC de plugin npm `opencode-morphix`:** usar o hook de configuração do plugin para registrar `mcp.morphix` e `skills.paths`. Só adotar se funcionar sem `npm install` local; senão, fica o instalador.
-
-### Composição com o plugin do Design System
-
-O plugin do Morphix é genérico. O plugin de um DS (de uma empresa ou do playground) fica fino: declara dependência do `morphix` (Claude: `dependencies: ["morphix@morphix"]`; Copilot: conferir se há dependências, senão instruir instalação dos dois) e acrescenta só o que é do DS: `previews.public_url`, repositório, convenções e a skill `morphix-support` já configurada para o rastreador do time. Regras, nomes e caminhos de cada organização continuam fora do produto (decisão do roadmap).
+Quando `morphix_draft_request`, `morphix_request_changes` e `morphix_reply_review` existirem, eles entram num modo `--allow-write` do servidor, fora de todos os perfis padrão, com as travas já definidas no [ai-pr-context.md](ai-pr-context.md): `draft_id`, confirmação humana verificável e hash do texto. O plugin padrão continua só leitura. MCP Apps (mini-comparação Base/Head/Diff no chat) também chega pelo plugin depois do AG2.
 
 ## Fases
 
-Divisão por modelo segue [execution.md](execution.md) (O = Opus decide/revisa, S = Sonnet implementa, H = Haiku procura/documenta).
+Divisão por modelo segue [execution.md](execution.md) (O = Opus decide e revisa, S = Sonnet implementa, H = Haiku procura e documenta).
 
 | Fase | Entrega | Modelo | Aceite |
 | --- | --- | --- | --- |
-| **P0 · Medir** | Linha de base com 6 tarefas reais no playground (criar tela com o DS, revisar PR, resumir corte de RC, abrir suporte, teste de regressão, diagnóstico de setup) em Claude Code, Copilot CLI e OpenCode. Mede tokens de `tools/list`, chamadas por tarefa, se usou o componente certo e tempo até a primeira resposta útil. Confere a versão do Dart do Flutter estável. | O desenha, H executa | Tabela de resultados em `docs/plans/ai-plugin.md` |
-| **P1 · Pacote único** | `plugins/morphix/` com os dois manifestos, `mcp.json`, launcher (sh + ps1), skills movidas, `marketplace.json` na raiz. | O (launcher, token), S (resto) | `claude plugin validate --strict` passa; instala e responde `morphix_pr_summary` em Claude Code e Copilot CLI no macOS e Windows |
-| **P2 · OpenCode e instalador** | `morphix agents install` + POC `opencode-morphix` | S, O revisa escrita de arquivos | OpenCode responde uma busca no catálogo e uma revisão de PR com a config gerada |
-| **P3 · MCP enxuto** | Perfis, respostas compactas, `next`, anotações, aviso de catálogo velho | O (contrato), S | `tools/list` do perfil `dev` pelo menos 50% menor que hoje; testes de `packages/morphix_mcp` passam |
-| **P4 · Skills** | Revisão das 4 skills, `morphix-setup`, `morphix-release-notes`, hook opcional | S, H para docs | Repetir as 6 tarefas da P0: menos tokens e chamadas, mesma ou maior taxa de acerto |
-| **P5 · DS e docs** | Exemplo de plugin fino no playground dependendo do `morphix`; `docs/mcp.md` e `docs/agent-tools.md` passam a "instalar o plugin", com as receitas manuais num apêndice | S, H | Instalação do zero em um projeto novo em menos de 5 minutos, seguindo só o README |
-| **P6 · CI** | Job que valida manifestos, roda o launcher em modo `--check` e um smoke test MCP por stdio, e confere que `.github/plugin/marketplace.json` está igual ao gerado | S | Job verde em `ds-preview.yml` |
+| **P0 · Medir** | Conjunto de avaliação versionado em `tools/agent-eval/`, a partir da lista do [agent-platform](agent-platform.md#avaliação-de-ia): criar tela com o DS, revisar PR, corrigir PR como autor, resumir RC, suporte, regressão, setup do zero e um texto de PR malicioso. Rodar em Claude Code, Copilot CLI e OpenCode com o playground. Medir tokens do `tools/list`, chamadas, APIs inventadas, reuso do DS, falso sucesso e tempo. | O desenha, H executa | Tabela de linha de base neste arquivo |
+| **P1 · Pacote e launcher** | `plugins/morphix/` com os dois manifestos, `mcp.json`, launcher (sh e ps1, com download do Dart), skills movidas, marketplace na raiz | O (launcher, token, download), S | `claude plugin validate --strict` passa; instala e responde `morphix_pr_summary` em Claude Code e Copilot CLI no macOS, Linux e Windows; app com Dart 3.5 continua intacto |
+| **P2 · Instalação no projeto** | `morphix agents install` (clientes, lock, `AGENTS.md`, `--cloud`) e oferta no `morphix init`; POC de plugin npm `opencode-morphix` | S, O revisa escrita de arquivos | OpenCode responde busca no catálogo e revisão de PR com a config gerada; Copilot coding agent testado de verdade |
+| **P3 · MCP enxuto** | Perfis, respostas compactas, `next`, anotações, prompts `release_notes` e `pr_todo`, `agents skill` e resource de roteiro | O (contrato), S | `tools/list` do perfil `dev` pelo menos 50% menor que hoje; testes de `packages/morphix_mcp` passam; paridade CLI e MCP |
+| **P4 · Checagem local** | `tokens list` e `tokens check` no CLI, hook opcional | O (contrato), S | Mesmas notas da CI para os cenários S-A do A0.6; hook silencioso sem nota e abaixo de 2 s no playground |
+| **P5 · Skills** | Revisão das 4, `morphix-setup`, `morphix-fix-pr`, `morphix-release-notes` | S, H para docs | Repetir a P0: menos tokens e chamadas, zero API inventada, zero falso sucesso |
+| **P6 · DS, Studio e docs** | Plugin fino de exemplo no playground; Impact Center com comandos de instalação; `docs/mcp.md` e `docs/agent-tools.md` passam a "instalar o plugin", com as receitas manuais num apêndice | S, H | Projeto novo configurado em menos de 5 minutos seguindo só o README |
+| **P7 · CI** | Validar manifestos, rodar `morphix-mcp --check` e um smoke test MCP por stdio, conferir lock e marketplace gerados | S | Job verde em `ds-preview.yml` |
 
-Ordem: P0 → P1 → (P2 e P3 em paralelo) → P4 → P5 → P6. P1 sozinha já tira a maior dor (instalação).
+Ordem: P0 → P1 → (P2, P3 e P4 em paralelo, arquivos diferentes) → P5 → P6 → P7. A P1 sozinha já tira a maior dor, que é a instalação.
 
 ## Riscos
 
 | Risco | Mitigação |
 | --- | --- |
-| Formatos ainda mudando (Agent Plugins 1.0 saiu em agosto; Claude Code mantém formato próprio; OpenCode sem suporte) | Núcleo portátil mínimo (skills + `mcp.json`); extras por cliente isolados; validação no CI; fontes datadas abaixo |
-| Launcher quebra em Windows ou num Dart antigo | Versão PowerShell, teste no CI em Windows, mensagem de erro com a skill de setup |
-| Token vazando em arquivo de config | Launcher resolve em tempo de execução; `userConfig` sensível no Claude; o validador do Claude avisa header com credencial literal |
-| Skill envenenada ou instrução vinda de PR | Mantém as regras atuais: dados da PR são dado, MCP só leitura, nada de abrir URL de artefato. Plugin só sai deste repositório |
-| Hook virar ruído | Desligado por padrão, uma linha, sem rede |
+| Formatos ainda mudando (Agent Plugins 1.0 saiu em agosto; o Claude Code mantém formato próprio; o OpenCode ainda não suporta) | Núcleo portátil mínimo, extras isolados, validação no CI, fontes com data |
+| Plugin e SDK do app em versões diferentes | Roteiro das skills vem do CLI instalado; lock no projeto; `morphix-setup` aponta a diferença |
+| Launcher baixando binário | Só do dart-archive oficial, com SHA-256; nunca de URL vinda de PR ou artefato |
+| Token vazando | Resolvido em tempo de execução; `userConfig` sensível; nunca em arquivo versionado |
+| Hook virar ruído ou lentidão | Desligado por padrão, só no arquivo editado, timeout curto, silencioso sem nota |
+| Skill envenenada ou instrução vinda da PR | Regras atuais mantidas: dado da PR é dado, MCP só leitura, sem abrir URL de artefato; plugin publicado só deste repositório |
+| Escrita entrar sem querer | Modo `--allow-write` separado, fora dos perfis, travas do A2 |
 
 ## Decisões para o Pablo
 
-1. **Qual é o plugin que "já temos"?** Este plano assume que é a ideia do plugin do DS citada em `agent-tools.md`, e propõe o Morphix como base de que ele depende. Se for outro (por exemplo os agentes de manutenção em `.claude/agents/`), ajustar a seção de composição.
-2. **Onde mora:** dentro deste repositório em `plugins/morphix/` (recomendado: versiona junto com o MCP) ou num repositório só para o plugin.
-3. **Nome:** `morphix` (recomendado; vira `morphix:review-pr` no Claude).
-4. **Distribuição do MCP:** launcher com Dart (recomendado no MVP) ou executáveis compilados por release.
-5. **Hooks:** desligados por padrão (recomendado) ou ligados.
+1. **Qual é o plugin que "já temos"?** O plano supõe que é o plugin do DS citado em `agent-tools.md` e propõe o Morphix como base de que ele depende. Se for outro, ajustar "Composição".
+2. **Onde mora:** `plugins/morphix/` neste repositório (recomendado, versiona junto com o MCP e o CLI) ou repositório próprio.
+3. **Nome:** `morphix` (recomendado; as skills viram `morphix:review-pr` no Claude).
+4. **MCP:** launcher com Dart baixado sob demanda (recomendado no MVP) ou executáveis compilados por release.
+5. **Hooks:** desligados por padrão (recomendado).
 
 ## Fontes
 
 Consultadas em 15/12/2026:
 
-- Claude Code, referência do manifesto de plugin: https://code.claude.com/docs/en/plugins-reference
-- GitHub Copilot CLI, referência de plugins: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference
-- Agent Plugins 1.0 (resumo): https://blakecrosley.com/blog/agent-plugins-standard
-- OpenCode, pedido de suporte a Agent Plugins e limitações de skills/MCP em plugin npm: https://github.com/anomalyco/opencode/issues/40993
-- Exemplo de plugin npm para OpenCode com MCP: https://docs.jfrog.com/ai-ml/docs/opencode
+- Claude Code, manifesto de plugin: https://code.claude.com/docs/en/plugins-reference
+- GitHub Copilot CLI, plugins: https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference
+- Agent Plugins 1.0, resumo: https://blakecrosley.com/blog/agent-plugins-standard
+- OpenCode, suporte a Agent Plugins e limites de skills e MCP em plugin npm: https://github.com/anomalyco/opencode/issues/40993
+- Plugin npm com MCP no OpenCode (exemplo): https://docs.jfrog.com/ai-ml/docs/opencode
+- Storybook, skills, plugins e MCP: https://storybook.js.org/docs/ai/connect
