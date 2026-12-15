@@ -1,3 +1,4 @@
+import { compareCutFuzz } from './cutFuzz';
 import type {
   ImpactCutComponentSnapshot,
   ImpactCutDiff,
@@ -301,6 +302,7 @@ export function computeCutDiffClient(
   });
 
   return {
+    fuzz: compareCutFuzz(from?.fuzz, to.fuzz),
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     from: from

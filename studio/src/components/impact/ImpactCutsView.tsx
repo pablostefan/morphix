@@ -313,6 +313,27 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                   </p>
                 )}
                 <ImpactTestPlan report={diff} support={support} />
+                {diff.fuzz && (
+                  <section className="cuts-priority" aria-label={t('Visual limits')}>
+                    <div className="cuts-section-heading"><h2>{t('Visual limits')}</h2></div>
+                    <p className="cuts-note">{t(diff.fuzz.comparison === 'available' ? 'Visual limits comparison available' : diff.fuzz.comparison === 'partial' ? 'Visual limits comparison is partial' : 'Visual limits comparison is unavailable')}</p>
+                    {diff.fuzz.storiesRun !== null && diff.fuzz.casesRun !== null && diff.fuzz.casesRun > 0 && <p>{t('Target coverage: {stories} stories, {cases} cases', { stories: diff.fuzz.storiesRun, cases: diff.fuzz.casesRun })}</p>}
+                    {diff.fuzz.comparison === 'available' && <p>{t('New: {new} · Pre-existing: {existing} · Resolved: {resolved}', {
+                      new: diff.fuzz.findings.filter(f => f.status === 'new').length,
+                      existing: diff.fuzz.findings.filter(f => f.status === 'existing').length,
+                      resolved: diff.fuzz.findings.filter(f => f.status === 'resolved').length,
+                    })}</p>}
+                    {diff.fuzz.findings.length > 0 && <details>
+                      <summary>{t('View findings ({count})', { count: diff.fuzz.findings.length })}</summary>
+                      <ul className="cuts-fuzz-findings">
+                      {diff.fuzz.findings.map((finding, index) => <li key={index}>
+                        <strong>{finding.component} · {finding.story}</strong>{' — '}{t(finding.kind === 'overflow' ? 'Content overflow' : finding.kind === 'layout' ? 'Layout error' : 'Flutter exception')}{' · '}
+                        {t(finding.status === 'new' ? 'New finding' : finding.status === 'existing' ? 'Pre-existing' : finding.status === 'resolved' ? 'Resolved finding' : 'Indeterminate')}
+                      </li>)}
+                      </ul>
+                    </details>}
+                  </section>
+                )}
                 <section className="cuts-priority">
                   <div className="cuts-section-heading">
                     <div>

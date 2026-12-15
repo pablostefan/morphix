@@ -9,6 +9,8 @@ library;
 import 'dart:convert';
 
 import 'ci_config.dart';
+import 'ci_cut_fuzz.dart';
+import 'ci_fuzz.dart';
 import 'ci_impact_center.dart';
 import 'ci_process.dart';
 
@@ -161,6 +163,7 @@ class ImpactCutEdgeSnapshot {
 
 class ImpactCutSnapshot {
   const ImpactCutSnapshot({
+    this.fuzz,
     required this.id,
     required this.label,
     required this.ref,
@@ -180,6 +183,7 @@ class ImpactCutSnapshot {
       );
     }
     return ImpactCutSnapshot(
+      fuzz: CutFuzzSnapshot.read(json['fuzz']),
       id: '${json['id'] ?? ''}',
       label: '${json['label'] ?? ''}',
       ref: '${json['ref'] ?? ''}',
@@ -201,6 +205,7 @@ class ImpactCutSnapshot {
     );
   }
 
+  final CutFuzzSnapshot? fuzz;
   final String id;
   final String label;
   final String ref;
@@ -214,6 +219,7 @@ class ImpactCutSnapshot {
 
   Map<String, Object?> toJson() => {
         'schemaVersion': impactCenterSchemaVersion,
+        if (fuzz != null) 'fuzz': fuzz!.toJson(),
         'id': id,
         'label': label,
         'ref': ref,
@@ -457,6 +463,7 @@ class ImpactCutDiffSummary {
 
 class ImpactCutDiff {
   const ImpactCutDiff({
+    this.fuzz,
     required this.generatedAt,
     this.from,
     required this.to,
@@ -478,6 +485,7 @@ class ImpactCutDiff {
       );
     }
     return ImpactCutDiff(
+      fuzz: CutFuzzDiff.read(json['fuzz']),
       generatedAt: '${json['generatedAt'] ?? ''}',
       from: json['from'] is Map
           ? ImpactCutRefMeta.fromJson(_map(json['from'] as Map))
@@ -509,6 +517,7 @@ class ImpactCutDiff {
     );
   }
 
+  final CutFuzzDiff? fuzz;
   final String generatedAt;
   final ImpactCutRefMeta? from;
   final ImpactCutRefMeta to;
@@ -550,6 +559,7 @@ class ImpactCutDiff {
 
   Map<String, Object?> toJson() => {
         'schemaVersion': impactCenterSchemaVersion,
+        if (fuzz != null) 'fuzz': fuzz!.toJson(),
         'generatedAt': generatedAt,
         'from': from?.toJson(),
         'to': to.toJson(),
@@ -626,6 +636,41 @@ String buildCutMarkdownReport(
       ..writeln('- Páginas impactadas: ${s.pagesImpacted}')
       ..writeln('- Arquivos fora dos componentes: ${diff.historyAvailable ? diff.nonComponentFilesCount : 'indisponível'}')
       ..writeln('- Mudança global: ${s.globalChange ? 'sim' : 'não'}');
+  }
+
+  final fuzz = diff.fuzz;
+  if (fuzz != null) {
+    out
+      ..writeln()
+      ..writeln('## Limites visuais')
+      ..writeln();
+    if (fuzz.casesRun > 0) {
+      out.writeln(
+          '- Alvo: ${fuzz.storiesRun} variações, ${fuzz.casesRun} casos');
+    }
+    const labels = {
+      'new': 'Novos',
+      'existing': 'Preexistentes',
+      'resolved': 'Resolvidos',
+      'unknown': 'Sem classificação'
+    };
+    if (fuzz.comparison == 'available') {
+      for (final status in ['new', 'existing', 'resolved']) {
+        out.writeln(
+            '- ${labels[status]}: ${fuzz.findings.where((f) => f.status == status).length}');
+      }
+    } else {
+      out.writeln(fuzz.comparison == 'partial'
+          ? '- Cobertura parcial. Não é possível classificar mudanças.'
+          : '- Comparação indisponível.');
+    }
+    for (final f in fuzz.findings.take(limit)) {
+      out.writeln(
+          '- ${labels[f.status]} · ${_markdownText(f.component)} / ${_markdownText(f.story)} · ${_markdownText(f.kind)}');
+    }
+    if (fuzz.findings.length > limit) {
+      out.writeln('- Mais ${fuzz.findings.length - limit} achados.');
+    }
   }
 
   if (diff.risk.reasons.isNotEmpty) {
@@ -881,6 +926,7 @@ String? findPreviousMatchingGitTag({
 /// Builds a lightweight cut snapshot (`cuts/<cutSlug>.json`) from
 /// `morphix_manifest.json` and optional `morphix-graph/graph.json`.
 ImpactCutSnapshot buildCutSnapshot({
+  FuzzResult? fuzz,
   required String label,
   required String ref,
   required String refKind,
@@ -970,6 +1016,7 @@ ImpactCutSnapshot buildCutSnapshot({
   tokens.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
   return ImpactCutSnapshot(
+    fuzz: CutFuzzSnapshot.capture(fuzz),
     id: id,
     label: label.isNotEmpty ? label : ref,
     ref: ref,
@@ -1196,6 +1243,7 @@ ImpactCutDiff buildCutDiff({
   );
 
   return ImpactCutDiff(
+    fuzz: CutFuzzDiff.compare(from?.fuzz, to.fuzz),
     generatedAt: timestamp,
     from: from == null
         ? null

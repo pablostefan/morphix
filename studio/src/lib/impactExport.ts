@@ -518,6 +518,16 @@ export function exportCutDiffMarkdown(diff: ImpactCutDiff): string {
     }
   }
 
+  if (diff.fuzz) {
+    lines.push('', '## Visual limits', '', `- **Comparison:** ${diff.fuzz.comparison}`);
+    if (diff.fuzz.storiesRun !== null && diff.fuzz.casesRun !== null && diff.fuzz.casesRun > 0)
+      lines.push(`- **Target coverage:** ${diff.fuzz.storiesRun} stories · ${diff.fuzz.casesRun} cases`);
+    if (diff.fuzz.findings.length) {
+      lines.push('', '| Status | Component | Story | Kind |', '| --- | --- | --- | --- |');
+      for (const finding of diff.fuzz.findings)
+        lines.push(`| ${escapeMarkdownCell(finding.status)} | ${escapeMarkdownCell(finding.component)} | ${escapeMarkdownCell(finding.story)} | ${escapeMarkdownCell(finding.kind)} |`);
+    }
+  }
   return `${lines.join('\n')}\n`;
 }
 
@@ -588,6 +598,10 @@ export function exportCutDiffCsv(diff: ImpactCutDiff): string {
     ...componentRows,
     ...tokenRows,
     ...impactedRows,
+    ...(diff.fuzz ? [
+      ['visual_limits_coverage', diff.fuzz.comparison, '', diff.fuzz.casesRun ? `${diff.fuzz.storiesRun} stories · ${diff.fuzz.casesRun} cases` : '', '', '', '', '', ''],
+      ...diff.fuzz.findings.map(finding => ['visual_limits', finding.status, finding.component, finding.story, finding.kind, '', '', '', '']),
+    ] : []),
   ]);
 }
 

@@ -894,6 +894,19 @@ void main() {
             'schemaVersion': 1,
             'from': {'id': baseId, 'sha': baseSha},
             'to': {'id': targetId, 'sha': targetSha},
+            'fuzz': {
+              'comparison': 'available',
+              'storiesRun': 1,
+              'casesRun': 2,
+              'findings': [
+                {
+                  'component': 'button',
+                  'story': 'long',
+                  'kind': 'overflow',
+                  'status': 'new',
+                },
+              ],
+            },
             'changedComponents': [
               {
                 'id': 'button',
@@ -930,6 +943,14 @@ void main() {
       final plan = await call(server, 'morphix_test_plan', {'cut': targetId});
       expect(plan.isError, isNot(true));
       expect(textOf(plan), contains('Fonte publicada: corte $targetId'));
+      expect(textOf(plan), contains('Novo · `button`'));
+      final report = await call(server, 'morphix_cut_report', {'to': targetId});
+      expect(textOf(report), contains('Novo · `button`'));
+      final selected = await call(server, 'morphix_cut_report', {
+        'to': targetId,
+        'sections': ['fuzz'],
+      });
+      expect(textOf(selected), contains('Novo · `button`'));
       expect(textOf(plan), isNot(contains('Must not be used')));
       expect(textOf(plan), contains('escopo divergente'));
     },

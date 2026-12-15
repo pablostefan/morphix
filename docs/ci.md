@@ -377,6 +377,8 @@ env:
 
 Na publicação estática, o índice `_morphix/impact/index.json` aponta para o JSON e o Markdown em `_morphix/impact/cuts/diffs/`. O primeiro corte estabelece a referência. Cada corte seguinte compara com o anterior publicado. Histórico Git indisponível não comprova ausência de PRs. A seção `a11y`, quando presente, descreve o alvo e separa cenários com falha de execução. Consulte [as ferramentas MCP](mcp.md) para usar o relatório com uma LLM.
 
+Com `fuzz.enabled: true`, o push e `ci cut` usam o catálogo inteiro para gerar a evidência dos limites visuais entre RCs. Um snapshot compacto opcional, schema 1, habilita a comparação sem guardar mensagens nem exemplos dos achados. A Central de Impacto apresenta itens novos, existentes e resolvidos; o Studio permite exportar o resultado em Markdown, JSON e CSV, e o MCP lê o diff publicado. A comparação só está disponível para RCs completas com configurações compatíveis: a primeira RC, relatórios legados ou configuração diferente não formam uma base válida. Truncamento ou casos ignorados deixam o resultado parcial. A falta de variação não prova resolução. Se os casos executados ou aceitos pelo construtor mudarem em uma mesma variação, a comparação fica parcial. O snapshot guarda apenas a assinatura desses casos. Esta comparação entre RCs não altera o gate nem o risco da revisão por PR; para o comportamento do eixo, consulte [Fuzz de knobs](plans/knob-fuzz.md#comparação-visual-entre-rcs).
+
 ## Governança e adoção do DS
 
 Use `ci governance` como etapa opcional no checkout dos consumidores. O comando usa o analisador isolado do grafo. Cada caminho é um módulo relativo à pasta do `morphix.yaml`. Use diretórios sem sobreposição e com arquivos Dart. As exclusões são caminhos, sem glob.
