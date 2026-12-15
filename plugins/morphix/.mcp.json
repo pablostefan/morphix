@@ -7,6 +7,7 @@
         "MORPHIX_ROOT": "${CLAUDE_PROJECT_DIR}",
         "MORPHIX_DATA": "${CLAUDE_PLUGIN_DATA}",
         "MORPHIX_PROFILE": "${user_config.profile}",
+        "MORPHIX_REVIEW_BOT": "${user_config.review_bot}",
         "MORPHIX_GITHUB_TOKEN": "${user_config.github_token}"
       }
     }

@@ -21,6 +21,7 @@ import {
   type ThreadAction,
   type ThreadFilter,
 } from '../lib/reviewThreads';
+import { readReviewDraft, draftPrefix } from '../lib/reviewDraft';
 import { CaptureMark } from './ReviewCaptureMark';
 
 interface Props {
@@ -74,6 +75,7 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
   const [component, setComponent] = useState(initialComponent ?? '');
   const [a11yOnly, setA11yOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(linked?.id ?? null);
+  const [draft, setDraft] = useState<Awaited<ReturnType<typeof readReviewDraft>>>();
   const [text, setText] = useState('');
   const [name, setName] = useState(() => window.sessionStorage.getItem(NAME_KEY) ?? '');
   const [busy, setBusy] = useState(false);
@@ -87,13 +89,24 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
   const submit = async (kind: ThreadMessageKind) => {
     if (!selected || busy) return;
     const body = text.trim();
+    if (body.startsWith(draftPrefix) || (draft && draft.kind !== kind)) {
+      setError(t('Invalid or outdated draft. Ask for a new one.'));
+      return;
+    }
     if ((kind === 'reply' || kind === 'reopen') && !body) return;
     setBusy(true);
     setError('');
     const author = name.trim();
     try {
+      if (draft) {
+        const valid = await readReviewDraft(draft.raw, invite, selected).catch(() => null);
+        if (!valid || valid.text !== body) {
+          setError(t('Invalid or outdated draft. Ask for a new one.'));
+          return;
+        }
+      }
       const result = await postReviewInvite(token, {
-        kind, target: selected.id, text: body, component: selected.component, story: selected.story,
+        kind, target: selected.id, lastId: selected.messages.at(-1)?.id ?? selected.id, text: body, component: selected.component, story: selected.story,
         side: selected.side, headSha: invite.headSha, baseSha: invite.baseSha,
         ...(author ? { name: author } : {}),
       });
@@ -112,6 +125,7 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
           }],
         }),
       } : current);
+      setDraft(undefined);
       setText('');
       if (kind !== 'reply') setStatus(nextStatus(selected.status, kind));
       onNotify(kind === 'reply' ? 'Reply sent.' : 'Request updated.');
@@ -143,7 +157,7 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
       fix: <Wrench size={14} />, resolve: <Check size={14} />, reopen: <RotateCcw size={14} />,
     };
     return <section className="rt-detail" aria-label={t('Request')}>
-      <button type="button" className="rt-back" onClick={() => { setSelectedId(null); setError(''); setText(''); }}>
+      <button type="button" className="rt-back" disabled={busy} onClick={() => { setDraft(undefined); setSelectedId(null); setError(''); setText(''); }}>
         <ChevronLeft size={14} />{t('All requests')}
       </button>
       <h3>{titles[selected.component] ?? selected.component} · {storyLabel(selected.story)}</h3>
@@ -184,18 +198,31 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
       {invite.allowComments && <>
         <label className="review-invite-label" htmlFor="rt-reply">{t('Reply')}</label>
         <textarea id="rt-reply" rows={3} maxLength={2000} value={text}
-          placeholder={t('Write a reply…')}
-          onChange={event => { setText(event.target.value); setError(''); }} />
+          disabled={busy} placeholder={role === 'developer' ? t('Write a reply or paste a Morphix draft…') : t('Write a reply…')}
+          onPaste={event => {
+            const raw = event.clipboardData.getData('text/plain').trim();
+            if (!raw.startsWith(draftPrefix)) return;
+            event.preventDefault();
+            setBusy(true);
+            void readReviewDraft(raw, invite, selected).then(parsed => {
+              setDraft(parsed);
+              setText(parsed.text);
+              setError('');
+            }).catch(() => setError(t('Invalid or outdated draft. Ask for a new one.')))
+              .finally(() => setBusy(false));
+          }}
+          onChange={event => { setDraft(undefined); setText(event.target.value); setError(''); }} />
+        {draft && <p role="status">{t('Review the draft before sending. Editing turns it into a manual reply.')}</p>}
         <input className="rt-name" type="text" maxLength={60} value={name} aria-label={t('Your name (optional)')}
           placeholder={t('Your name (optional)')} onChange={event => setName(event.target.value)} />
         {error && <p className="review-invite-error" role="alert">{error}</p>}
         <div className="rt-actions">
-          <button type="button" className="action-btn" disabled={busy || !text.trim()} onClick={() => void submit('reply')}>
+          <button type="button" className="action-btn" disabled={busy || draft?.kind === 'fix' || !text.trim()} onClick={() => void submit('reply')}>
             <Send size={14} />{t('Send reply')}
           </button>
           {actions.map(action => <button key={action} type="button"
             className={`action-btn ${action === 'resolve' ? 'rt-resolve' : ''}`}
-            disabled={busy || (action === 'reopen' && !text.trim())}
+            disabled={busy || draft?.kind === 'reply' || (action === 'reopen' && !text.trim())}
             title={action === 'reopen' ? t('Write why before reopening.') : undefined}
             onClick={() => void submit(action)}>
             {actionIcon[action]}{actionLabel[action]}

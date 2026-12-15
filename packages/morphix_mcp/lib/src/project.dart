@@ -83,7 +83,7 @@ class MorphixProject {
     if (!RegExp(r'^[\w.-]+/[\w.-]+$').hasMatch(repo)) {
       throw MorphixMcpException(
         'Repositório do GitHub não encontrado. Rode na pasta do projeto '
-        '(com o remote origin no GitHub) ou passe --repo dono/nome.',
+        '(com o remote origin no GitHub), configure MORPHIX_REPO=dono/nome ou passe --repo dono/nome.',
       );
     }
 

@@ -13,6 +13,13 @@ for path in [repo / ".agents/plugins/marketplace.json",
              repo / ".claude-plugin/marketplace.json", *plugin.rglob("*.json")]:
     json.loads(path.read_text())
 
+config = json.loads((plugin / ".claude-plugin/plugin.json").read_text())["userConfig"]
+bindings = json.loads((plugin / ".mcp.json").read_text())["mcpServers"]["morphix"]["env"]
+assert config["profile"]["type"] == "string" and "options" not in config["profile"]
+assert not config["review_bot"].get("default") and not config["review_bot"].get("required")
+for key in ("profile", "review_bot"):
+    assert bindings["MORPHIX_" + key.upper()] == "${user_config." + key + "}"
+
 with tempfile.TemporaryDirectory() as tmp:
     project = Path(tmp).resolve() / 'demo "app"'
     project.mkdir()
@@ -58,6 +65,24 @@ esac
     existing.write_text("// keep")
     run("install.sh", "--client", "opencode")
     assert existing.read_text() == "// keep" and not config.exists()
+
+    # Managed, unmodified skills update; edited and symlinked skills stay intact.
+    skill = project / ".opencode/skills/morphix"
+    reference = project / ".opencode/.morphix-baseline/morphix"
+    (skill / "SKILL.md").write_text("old managed version")
+    (reference / "SKILL.md").write_text("old managed version")
+    run("install.sh", "--client", "opencode")
+    assert (skill / "SKILL.md").read_text() == (plugin / "skills/morphix/SKILL.md").read_text()
+    (skill / "SKILL.md").write_text("local edit")
+    run("install.sh", "--client", "opencode")
+    assert (skill / "SKILL.md").read_text() == "local edit"
+    external = project / "external"
+    external.mkdir()
+    (external / "keep").write_text("safe")
+    (skill / "linked").symlink_to(external, target_is_directory=True)
+    run("install.sh", "--client", "opencode", "--force")
+    assert (external / "keep").read_text() == "safe"
+    assert (skill / "linked").is_symlink()
 
     run("morphix-mcp", "--check", code=65)
     (project / "morphix.yaml").touch()

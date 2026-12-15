@@ -28,7 +28,7 @@ Uso:
 Opções:
   --root <pasta>          pasta do projeto com morphix.yaml (padrão: atual)
   --local-catalog        servidor de catálogo somente local (sem GitHub)
-  --catalog              adiciona tools de catálogo ao MCP de PR
+  --catalog              inclui catálogo e funciona localmente sem repositório
   --json                 relatório JSON estruturado (report)
   --repo <dono/nome>      repositório no GitHub (padrão: remote origin)
   --previews-url <url>    URL pública dos previews (padrão: morphix.yaml)
@@ -113,23 +113,13 @@ Future<int> runCli(
     );
     return 64;
   }
-  if (a.flag('local-catalog')) {
-    try {
-      final server = MorphixCatalogServer(
-        stdioChannel(input: stdin, output: stdout),
-        CatalogService(root),
-      );
-      await server.done;
-      return 0;
-    } on MorphixMcpException catch (err) {
-      stderr.writeln(err.message);
-      return 65;
-    }
-  }
   if (a.flag('catalog') && command != 'serve') return 64;
   final CatalogService? catalog;
   try {
-    catalog = a.flag('catalog') ? CatalogService(root) : null;
+    catalog = a.flag('catalog') || a.flag('local-catalog')
+        ? CatalogService(root)
+        : null;
+    if (a.flag('local-catalog')) return await _serveCatalog(catalog!);
   } on MorphixMcpException catch (err) {
     stderr.writeln(err.message);
     return 65;
@@ -148,6 +138,9 @@ Future<int> runCli(
     a.option('graph-file'),
     e['MORPHIX_GRAPH_FILE'],
   ]);
+  final canServeCatalog =
+      catalog != null &&
+      (allowedTools == null || allowedTools.containsAll(catalogToolNames));
   final MorphixProject project;
   try {
     project = MorphixProject.load(
@@ -155,11 +148,19 @@ Future<int> runCli(
       env: e,
       repoOverride: a.option('repo'),
       previewsUrlOverride: a.option('previews-url'),
-      allowMissingRepo: graphFile != null && command == 'serve',
+      allowMissingRepo:
+          command == 'serve' && (graphFile != null || canServeCatalog),
     );
   } on MorphixMcpException catch (err) {
     stderr.writeln(err.message);
     return 65;
+  }
+  if (project.repo.isEmpty && graphFile == null && catalog != null) {
+    stderr.writeln(
+      'morphix_mcp: somente catálogo local. Para consultar PRs, '
+      'configure MORPHIX_REPO=dono/nome ou o origin do GitHub.',
+    );
+    return _serveCatalog(catalog);
   }
   final httpClient = client ?? http.Client();
   final loader = PrLoader(
@@ -282,5 +283,14 @@ Future<int> runCli(
   );
   await server.done;
   if (client == null) httpClient.close();
+  return 0;
+}
+
+Future<int> _serveCatalog(CatalogService catalog) async {
+  final server = MorphixCatalogServer(
+    stdioChannel(input: stdin, output: stdout),
+    catalog,
+  );
+  await server.done;
   return 0;
 }

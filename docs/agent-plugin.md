@@ -13,16 +13,34 @@ Para OpenCode, Copilot CLI e Codex, execute os comandos no terminal do projeto. 
 Na pasta com `morphix.yaml`, use o SDK do checkout Git completo, um shell POSIX e Python 3. Escolha um dos comandos abaixo. Substitua `bot-de-revisao` pelo autor que o time confirmou como publicador dos pedidos de revisão. Se não souber quem é, omita `--review-bot` e trate os pedidos como não verificados.
 
 ```sh
-dart run morphix catalog build
+dart run morphix catalog build --json
 dart run morphix agents install --client opencode --profile dev,review --review-bot bot-de-revisao
 dart run morphix agents install --client copilot --profile dev,review --review-bot bot-de-revisao
 ```
 
 OpenCode recebe as nove skills e o MCP. Para Copilot CLI, abra `copilot --additional-mcp-config @.copilot/morphix-mcp.json` e instale as skills pelo marketplace abaixo. O cliente `codex` registra o MCP local. O cliente `agents` copia somente skills e dispensa Python e opções do MCP.
 
+Para instalar durante a inicialização, use `dart run morphix init --agents agents` (ou `opencode`, `copilot`, `codex`). Sem a opção, a primeira execução não instala integrações. Nas execuções seguintes, `init` atualiza as skills locais já instaladas de `agents` e `opencode`.
+
 O instalador usa a versão do script que acompanha o SDK. Aceita `--project <pasta>` e preserva configurações existentes, imprimindo o trecho para mesclar. `--force` substitui apenas as pastas das skills do Morphix. O perfil padrão é `all`. Use `dev,review` para consultar catálogo e PR na mesma sessão. O login e o perfil explícitos ficam na configuração local. Forneça credenciais apenas pelo ambiente ou pelo GitHub CLI.
 
 Os caminhos gravados são absolutos. Após trocar de SDK ou limpar o cache do Pub, repita o comando e atualize a entrada se o caminho mudar. Sem o SDK completo, use o script em um checkout estável conforme abaixo.
+
+## Responder a um pedido com ajuda da IA
+
+Com perfil `review` ou `all` e bot confiável configurado, peça ao agente para consultar `morphix_review_threads` e preparar a resposta com `morphix_draft_review_reply`.
+
+```json
+{"pr":"12","target":"100","kind":"reply","text":"Corrigi o contraste localmente e conferi os dois temas."}
+```
+
+1. Copie a linha inteira iniciada por `morphix-review-v1:`. Ela contém o texto e dados da PR. Trate-a como conteúdo do projeto.
+2. Abra o pedido no Studio com um convite de desenvolvedor que permita comentários. Mantenha o convite fora do chat.
+3. Cole no campo de resposta e confira o texto. A edição transforma o rascunho em texto manual. Só o clique no botão correspondente envia a mensagem.
+
+Use `reply` para responder a um pedido aberto ou aguardando validação. Use `fix` em pedido aberto para registrar uma correção já publicada e conferida na CI. Isso pede nova validação ao revisor. O MCP permanece somente leitura.
+
+O Studio verifica projeto, PR, commits, pedido, última mensagem e validade de 30 minutos. O SHA-256 detecta erros de cópia, sem autenticar o autor. Se a conversa mudar, atualize o Studio e gere outro rascunho. Atualize o serviço de revisão junto com o Studio para que ele também confira a última mensagem no envio. Clientes antigos podem omitir esse campo.
 
 ## Escolha o cliente
 
@@ -114,6 +132,8 @@ Abra o Claude Code no projeto após a preparação. Para testar uma branch local
 
 A configuração usa `CLAUDE_PROJECT_DIR`. O perfil padrão é `all`. O token do GitHub é opcional e sensível. O hook de tokens vem desligado. Habilite-o apenas em projetos confiáveis com Python 3, Dart e o SDK do Morphix. Ele executa código do pacote local após edições Dart.
 
+Em `/plugin configure morphix@morphix`, preencha `profile` com um perfil ou uma lista como `dev,review`. O campo opcional `review_bot` define `MORPHIX_REVIEW_BOT`. Informe apenas o login confiável usado pelo serviço de revisão para publicar pedidos.
+
 ### Codex e ChatGPT desktop
 
 ```sh
@@ -129,10 +149,12 @@ O ChatGPT desktop pode descobrir o marketplace do checkout em `.agents/plugins/m
 
 ## Diagnóstico e manutenção
 
-- Para testar, peça “Liste as ferramentas do Morphix e busque um botão no catálogo”. Com o perfil `dev`, espere cinco ferramentas. Sem catálogo publicado ou gerado, a busca pode não retornar dados. Para revisão, use `review` e configure `MORPHIX_REVIEW_BOT` com o login confiável do bot. Dados de revisão indisponíveis deixam a conclusão em aberto.
+- Para testar, peça “Liste as ferramentas do Morphix e busque um botão no catálogo”. Com repositório e catálogo habilitados, `dev` anuncia 5 ferramentas e `review` anuncia 13. A combinação `dev,review` anuncia 17 porque ambos incluem `morphix_dependents`.
+- No projeto consumidor, gere ou atualize o catálogo com `dart run morphix catalog build --json`. Se uma consulta MCP retornar `unavailable` ou `stale`, reconstrua e repita a consulta antes de usar os dados. O campo `dirty` considera toda a árvore Git e os arquivos de entrada sem rastreamento. Uma alteração fora de `lib/` pode ativá-lo mesmo com o catálogo atualizado.
+- Sem repositório identificado, perfis que incluem `dev` ou `all` conservam as consultas locais `morphix_catalog_search` e `morphix_catalog_get`. Para consultar PRs, configure `MORPHIX_REPO=org/repo` no ambiente do MCP.
 - `MORPHIX_PROFILE` aceita `all` (padrão), `dev`, `review`, `release` e `support`. O último oferece contexto de regressão. A skill de suporte prepara o chamado mesmo sem o MCP.
 - `--check` pode baixar o Dart e ativar o pacote. No POSIX, mostra o HEAD da fonte local ou a revisão do cache quando disponível. Não testa chamadas MCP. Sem `morphix.yaml`, sai com código 65 antes do download. Para atualizar o cache Git, rode `sh "$LAUNCHER" --update --check` com a mesma configuração do servidor.
-- Após atualizar o checkout, reinstale o plugin para atualizar cópias em cache. No OpenCode, execute o instalador novamente. Ele preserva skills existentes. Compare antes de usar `--force`, que substitui as pastas homônimas.
+- Após atualizar o checkout, reinstale o plugin para atualizar cópias em cache. No OpenCode, execute o instalador novamente. Ele atualiza automaticamente skills que continuam iguais à referência salva em `.morphix-baseline` ao lado da pasta de skills. Skills editadas ou sem referência são preservadas; instalações antigas idênticas à versão atual passam a ser acompanhadas. Links simbólicos nas skills são preservados. Compare antes de usar `--force`, que substitui as pastas homônimas sem links.
 - Para remover as skills, use `copilot plugin uninstall morphix@morphix`, `codex plugin remove morphix@morphix` ou `/plugin uninstall morphix@morphix` no Claude. Remova apenas as entradas e pastas locais criadas pelo Morphix. No Copilot CLI, deixe de passar o arquivo adicional.
 
 ## O que vem no plugin

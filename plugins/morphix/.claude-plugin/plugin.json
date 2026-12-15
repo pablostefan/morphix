@@ -13,9 +13,14 @@
     "profile": {
       "type": "string",
       "title": "Ferramentas do MCP",
-      "description": "Quais ferramentas o MCP anuncia: all, dev (usar o DS), review (revisar PR), release (cortes) ou support (chamados).",
-      "options": ["all", "dev", "review", "release", "support"],
+      "description": "Use all ou combine perfis separados por vírgula, como dev,review. Perfis disponíveis são dev, review, release e support.",
       "default": "all"
+    },
+    "review_bot": {
+      "type": "string",
+      "title": "Autor confiável dos pedidos de revisão (opcional)",
+      "description": "Login do GitHub usado pelo serviço de revisão para publicar pedidos. Deixe vazio se desconhecer o autor.",
+      "default": ""
     },
     "github_token": {
       "type": "string",

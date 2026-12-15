@@ -21,7 +21,7 @@ int runAgentCatalogCommand(List<String> args) {
     final action = args.first;
     final allowed = {
       '--dir',
-      if (action == 'build') '--output',
+      if (action == 'build') ...{'--output', '--graph-file'},
       if (action != 'build') '--catalog',
       if (action == 'search') ...{'--kind', '--limit', '--cursor'},
     };
@@ -60,10 +60,16 @@ int runAgentCatalogCommand(List<String> args) {
     }
     final root = findMorphixRepoRoot(requestedDir);
     if (action == 'build') {
+      if (flags.containsKey('--graph-file') && flags.containsKey('--output')) {
+        throw const _UsageError(
+          '--graph-file is local only and cannot be combined with --output.',
+        );
+      }
       final output = flags['--output'] ?? agentCatalogRelativePath;
       response = buildAgentCatalog(
         rootDir: root,
         output: output,
+        graphFile: flags['--graph-file'],
         localMetadata: flags['--output'] == null,
       );
     } else {
