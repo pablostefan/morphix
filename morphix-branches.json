@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T05:50:50Z",
+  "generatedAt": "2026-12-15T05:53:17Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,13 +14,6 @@
       "branch": "claude/project-thread-kn96a6",
       "shortSha": "cdd3246dcf2f",
       "builtAt": "2026-12-15T05:15:39Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-visual-capture-diagnostics",
-      "branch": "codex/visual-capture-diagnostics",
-      "shortSha": "6ee8cd068187",
-      "builtAt": "2026-12-15T05:47:44Z",
       "componentCount": 12
     }
   ]
