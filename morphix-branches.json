@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T07:24:25Z",
+  "generatedAt": "2026-12-15T07:27:22Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "a599e35e88e6",
       "builtAt": "2026-12-15T07:23:55Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "fix-studio-capture-viewport",
-      "branch": "fix/studio-capture-viewport",
-      "shortSha": "375cd91e1018",
-      "builtAt": "2026-12-15T07:16:25Z",
       "componentCount": 12
     }
   ]
