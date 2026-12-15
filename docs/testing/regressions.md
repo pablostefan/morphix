@@ -150,3 +150,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes** — Abrir o grafo desmontava a tabela e descartava seus filtros. Na demo, buscar #106 e selecionar Defeito confirmado voltava de um para quatro resultados.
 - **Depois** — A Central de Impacto mantém busca, status, componente e versão em memória para o índice ativo. Outro índice não herda o estado. Abrir ou fechar arquivo local limpa os filtros. Com os dados do playground, DEMO-103 → ds_badge → Voltar ao suporte preservou o único resultado e o status sem expor a busca na URL, em desktop e celular.
 - **Prevenção** — `Support keeps` em `studio/e2e/studio.e2e.ts` cobre ida e volta, URL, abertura e fechamento de arquivo. Execute as três regressões com `cd studio && npm run qa -- --grep 'Support '`.
+
+### QA-GOV-01 · Componente sugerido dentro da própria implementação
+
+- **Estado** — Retestada pelo QA sobre `d9a17bc` com as mudanças locais. Studio em 390 e 1440 px e MCP confirmaram zero equivalentes nas duas RCs.
+- **Antes** — Nas RCs 2 e 3 do playground, a análise por nome sugeria substituir `Card` por `DsCard` no próprio `DsCard.build`. Aplicar essa sugestão poderia gerar recursão.
+- **Depois** — O analisador descarta a sugestão quando o destino tem o nome da classe envolvente ou é o componente de um `State<T>` diretamente estendido por ela. Cada RC passou de dez para nove achados. Regenere históricos antigos para refletir a correção. A regra não infere vínculos entre classes auxiliares e o componente.
+- **Prevenção** — `packages/morphix_graph/test/governance_test.dart` cobre a classe e o seu `State`, preservando sugestões em outros consumidores no mesmo arquivo.

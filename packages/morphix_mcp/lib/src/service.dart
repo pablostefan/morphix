@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:morphix_catalog/analytics_report.dart';
+import 'package:morphix_catalog/governance_report.dart';
 
 import 'analytics.dart';
+import 'governance.dart';
 import 'graph.dart';
 import 'project.dart';
 import 'render.dart';
@@ -407,6 +409,53 @@ class MorphixService {
     }
     return ToolOutput(
       renderAnalytics(report, s.pr.number, scenario: scenario, step: step),
+    );
+  });
+
+  Future<ToolOutput> governance(
+    String pr, {
+    String? rc,
+    String? module,
+    String? rule,
+  }) => _guard(() async {
+    if ([
+      rc,
+      module,
+      rule,
+    ].any((v) => v != null && (v.isEmpty || v.trim() != v))) {
+      return ToolOutput.error(
+        'Filtros de governança devem ser valores não vazios, sem espaços nas extremidades.',
+      );
+    }
+    if (rule != null &&
+        !const {'color', 'spacing', 'style', 'equivalent'}.contains(rule)) {
+      return ToolOutput.error(
+        'Regra inválida: use color, spacing, style ou equivalent.',
+      );
+    }
+    final s = await loader.load(pr);
+    const unavailable = 'Relatório de governança indisponível';
+    if (s.pr.isFork || !store.available) {
+      return const ToolOutput('$unavailable para esta PR.');
+    }
+    if (s.gaps.contains(Gap.stale)) {
+      return const ToolOutput(
+        '$unavailable para o commit atual. A prévia está desatualizada.',
+      );
+    }
+    final bundle = await store.json(
+      s.slug,
+      PublishedFiles.governance,
+      version: s.version,
+      maxBytes: maxGovernanceBytes,
+    );
+    if (bundle == null || !isGovernanceBundle(bundle)) {
+      return const ToolOutput(
+        '$unavailable. Confira a publicação de morphix-governance/governance.json nesta prévia.',
+      );
+    }
+    return ToolOutput(
+      renderGovernance(bundle, s.pr.number, rc: rc, module: module, rule: rule),
     );
   });
 

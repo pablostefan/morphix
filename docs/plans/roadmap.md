@@ -111,7 +111,9 @@ Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplic
 
 Identificar possíveis componentes equivalentes fora do DS e usos de cores, espaçamentos e estilos fora dos tokens. Acompanhar adoção por módulo e evolução entre RCs. Sinalizar candidatos para revisão quando a equivalência for incerta.
 
-**7.1 · CLI implementada localmente.** [`ci governance`](../ci.md#governança-e-adoção-do-ds) conta chamadas por módulo, sinaliza equivalentes configurados e literais e compara relatórios entre RCs. A simulação local usou uma cópia do checkout externo. Falta validar com dois cortes reais no CI.
+**7.1 · CLI e histórico de RCs.** [`ci governance`](../ci.md#governança-e-adoção-do-ds) conta chamadas por módulo e sinaliza equivalentes e literais. O playground compara `v1.0.0-rc.2` e `v1.0.0-rc.3` com a mesma política. As duas tags antecedem o app consumidor, por isso a comparação cobre páginas e widgets. Na execução local os deltas foram zero. A análise separada do checkout atual encontrou dois usos e nenhum candidato.
+
+**7.2 · Studio e MCP.** A Central de Impacto e [`morphix_governance`](../mcp.md#governança-da-pr) consultam o mesmo histórico opcional com filtros por RC, módulo e regra. Falta confirmar a publicação do artefato no CI e a leitura da prévia publicada.
 
 ## Decisões de escopo
 

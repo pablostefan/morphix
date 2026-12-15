@@ -263,6 +263,12 @@ enum MorphixCiCode {
     'The test analytics report is missing or invalid; it was not published.',
     'Generate build/morphix/analytics.json with the Morphix analytics test '
         'helpers and keep it within the supported schema and 1 MiB limit.',
+  ),
+  governanceInvalid(
+    'MX-905',
+    'Governance history is missing or invalid and was not published.',
+    'Provide build/morphix/governance-history.json with consecutive reports '
+        'from the same policy and scope, up to 5 MiB.',
   );
 
   const MorphixCiCode(this.code, this.title, this.fix);

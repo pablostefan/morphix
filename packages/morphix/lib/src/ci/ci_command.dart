@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:morphix_catalog/governance_report.dart';
+
 import 'ai/anthropic.dart';
 import 'ai/narrate.dart';
 import 'ai/on_demand.dart';
@@ -22,6 +24,7 @@ import 'ci_graph.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_impact_center.dart';
+import 'ci_preview_report.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
 import 'ci_release_notifications.dart';
@@ -433,6 +436,21 @@ class CiRunner {
         publishAnalyticsReport(
           sourcePath: '${config.commandDir}/build/morphix/analytics.json',
           dest: dest,
+        );
+      } on MorphixCiError catch (e) {
+        logWarn(e.message);
+      }
+    }
+    if (Platform.environment['MORPHIX_PUBLISH_GOVERNANCE'] == 'true') {
+      try {
+        publishPreviewReport(
+          sourcePath:
+              '${config.commandDir}/build/morphix/governance-history.json',
+          dest: dest,
+          limit: maxGovernanceBytes,
+          validate: isGovernanceBundle,
+          relativePath: 'morphix-governance/governance.json',
+          error: MorphixCiCode.governanceInvalid,
         );
       } on MorphixCiError catch (e) {
         logWarn(e.message);

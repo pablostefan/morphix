@@ -706,3 +706,8 @@
   user-select: text;
 }
 .agent-setup a { color: var(--text-primary); text-underline-offset: 3px; }
+
+.governance-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.governance-filters label { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+.governance-filters select { max-width: 100%; }
+.governance-view > h3 { margin: 20px 0 12px; }

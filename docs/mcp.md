@@ -223,6 +223,7 @@ jobs:
         "morphix_impact_report",
         "morphix_test_plan",
         "morphix_analytics",
+        "morphix_governance",
         "morphix_dependents",
         "morphix_get_images"
       ],
@@ -253,6 +254,7 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 | `morphix_impact_report` | `pr` (obrigatório) | Relatório de impacto em Markdown: símbolos alterados, dependentes com caminho, mudanças globais e o que alimenta cada uma, o que mudou em pixel e o que não mudou, seção "Triagem" (veredito e sinais por componente) e seção "Checagem de tokens" (valores fixos fora do design system). | "Gere o relatório de impacto da PR 12" |
 | `morphix_dependents` | `symbol` (obrigatório), `pr` (opcional), `max_depth` (opcional, 1 a 10, padrão 3) | Quem depende de um símbolo ou componente, pelo `graph.json`. Com `pr`, usa o Head da PR; sem `pr`, usa a branch padrão. | "O que quebra se eu mudar o DsSpacing.lg?" |
 | `morphix_get_images` | `pr`, `component`, `story` (obrigatórios), `theme` (opcional), `include_bytes` (opcional, padrão `false`) | URLs das imagens Base, Head e Diff da story. Com `include_bytes: true`, também os PNGs, se o cliente aceitar imagem. | "Mostre o antes e depois do Primary" |
+| `morphix_governance` | `pr`, com `rc`, `module` e `rule` opcionais | Usos, candidatos, deltas e achados por módulo. | "Quais equivalentes foram encontrados na última RC da PR 12?" |
 | `morphix_analytics` | `pr`, com `scenario` e `step` opcionais | Resultado por cenário e violações do contrato de eventos na prévia. | "Quais eventos falharam na entrega expressa da PR 12?" |
 | `morphix_test_plan` | `pr` ou `cut`, com `from` opcional para versões | Sugere verificações em ordem de prioridade e explica o risco potencial. | "O que testar na PR 12 e por quê?" |
 | `morphix_regression_context` | `issueId` (obrigatório) | Contexto mínimo de um chamado confirmado no `support.json`, com componente e cenário anonimizado após validar o escopo. Não retorna links nem consulta o rastreador. | "Consulte o contexto seguro do chamado #107" |
@@ -350,6 +352,16 @@ do contrato ficam sem etapa e aparecem na consulta sem esse filtro.
 Se a prévia estiver desatualizada, o relatório estiver ausente ou inválido ou
 a PR vier de um fork, a ferramenta informa indisponibilidade. Ela não executa
 testes, não acessa plataformas de analytics e não retorna valores dos eventos.
+
+## Governança da PR
+
+No perfil `review`, `morphix_governance` consulta o [histórico publicado](ci.md#histórico-de-governança-no-studio-e-no-mcp) da prévia. Exemplo de argumentos para consultar equivalentes em um módulo específico.
+
+```json
+{"pr":"12","rc":"v1.0.0-rc.3","module":"lib/src/widgets","rule":"equivalent"}
+```
+
+Sem `rc`, a consulta usa o último corte publicado. Os filtros são exatos. As regras `color`, `spacing`, `style` e `equivalent` filtram somente os achados. Totais e deltas continuam referentes ao módulo inteiro. Confirme cada candidato antes de sugerir uma troca.
 
 ## Planos de teste
 

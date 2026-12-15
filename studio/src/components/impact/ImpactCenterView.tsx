@@ -1,8 +1,9 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { AgentSetup } from './AgentSetup';
 import { ImpactAnalytics } from './ImpactAnalytics';
+import { ImpactGovernance } from './ImpactGovernance';
 import { previewFileUrl } from '../../lib/manifestLoader';
-import { Activity, GitCompareArrows, GitPullRequest, LifeBuoy, Network } from 'lucide-react';
+import { Activity, ChartNoAxesColumn, GitCompareArrows, GitPullRequest, LifeBuoy, Network } from 'lucide-react';
 import { useT } from '../../lib/i18n';
 import {
   DEMO_IMPACT_GRAPH,
@@ -105,7 +106,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
     filters: SupportFilters;
   }>();
   const session = supportSession?.index === index ? supportSession : undefined;
-  const support = useSupportSource(section === 'graph' || section === 'analytics' ? undefined : index, !!data?.isDemo, session?.file);
+  const support = useSupportSource(section === 'graph' || section === 'analytics' || section === 'governance' ? undefined : index, !!data?.isDemo, session?.file);
   const [fromVersion, setFromVersion] = useState(false);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -140,6 +141,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
     { id: 'prs', label: t('Changes'), icon: <GitPullRequest size={15} /> },
     { id: 'graph', label: t('Graph'), icon: <Network size={15} /> },
     { id: 'analytics', label: t('Analytics'), icon: <Activity size={15} /> },
+    { id: 'governance', label: t('Governance'), icon: <ChartNoAxesColumn size={15} /> },
     ...(index ? [{ id: 'support' as const, label: t('Support'), icon: <LifeBuoy size={15} /> }] : []),
   ] as const;
   const openGraph = (componentId?: string, symbol?: string) => {
@@ -149,6 +151,10 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   };
 
   const renderBody = () => {
+    if (section === 'governance') {
+      const url = previewFileUrl(graphBranch, graphVersion, 'morphix-governance/governance.json', graphUrlOverride);
+      return <ImpactGovernance key={url} branch={graphBranch} url={url} />;
+    }
     if (section === 'analytics') {
       const url = previewFileUrl(graphBranch, graphVersion, 'morphix-analytics/analytics.json', graphUrlOverride);
       return <ImpactAnalytics key={url} branch={graphBranch} url={url} />;
@@ -331,7 +337,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
             {item.label}
           </button>
         ))}
-        {data?.isDemo && section !== 'analytics' && <span className="impact-mode-pill">{t('Demo data')}</span>}
+        {data?.isDemo && section !== 'analytics' && section !== 'governance' && <span className="impact-mode-pill">{t('Demo data')}</span>}
         {index && <TeamScopeBadge scope={index.teamScope} />}
         <AgentSetup />
       </nav>

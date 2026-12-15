@@ -151,7 +151,18 @@ class _GovernanceVisitor extends RecursiveAstVisitor<void> {
       _finding(rule, name, offset);
     }
     final replacement = equivalents[name];
-    if (replacement != null) {
+    // A component often wraps its equivalent; suggesting itself causes recursion.
+    final enclosingClass = arguments.thisOrAncestorOfType<ClassDeclaration>();
+    final superclass = enclosingClass?.extendsClause?.superclass;
+    final stateArguments = superclass?.typeArguments?.arguments;
+    final isOwnState =
+        superclass?.name.lexeme == 'State' &&
+        stateArguments?.length == 1 &&
+        stateArguments!.first is NamedType &&
+        (stateArguments.first as NamedType).name.lexeme == replacement;
+    if (replacement != null &&
+        enclosingClass?.namePart.typeName.lexeme != replacement &&
+        !isOwnState) {
       candidates++;
       _finding('equivalent', name, offset, replacement);
     }

@@ -401,6 +401,20 @@ Sem `--out`, o destino é `build/morphix/governance.json`, com sufixo quando há
 
 O comando não altera arquivos Dart, não publica o relatório e não faz parte de `ci run`. Achados permitem concluir a execução. Erros de análise retornam falha.
 
+### Histórico de governança no Studio e no MCP
+
+Gere um relatório por corte com a mesma política e o mesmo escopo. Comece sem base e, para cada corte seguinte, passe o JSON anterior em `--base`. Use rótulos únicos. Monte o histórico do mais antigo para o mais recente no diretório onde o CI executa `ci run`.
+
+```bash
+mkdir -p build/morphix
+jq -s '{schemaVersion:1,reports:.}' rc1.json rc2.json > build/morphix/governance-history.json
+MORPHIX_PUBLISH_GOVERNANCE=true dart run morphix ci run
+```
+
+Em jobs separados, transfira o histórico como artefato. A publicação é opcional. A prévia disponibiliza `morphix-governance/governance.json` com a mesma visibilidade do site. Revise nomes de módulos, símbolos, caminhos e posições antes de publicar. O relatório da CLI omite o conteúdo dos arquivos.
+
+O limite é 5 MiB. Arquivo ausente, inválido ou acima do limite gera aviso `MX-905` e a comparação visual continua. Em **Central de Impacto → Governança**, selecione uma RC para ver as contagens e a diferença em relação à anterior. O filtro de regra restringe os achados e preserva os totais do módulo.
+
 ## Eixos opcionais
 
 Os eixos de grafo de impacto, IA, Figma e fuzz de knobs vêm desligados por padrão:

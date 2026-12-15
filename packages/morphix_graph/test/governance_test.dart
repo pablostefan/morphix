@@ -72,6 +72,70 @@ void main() {
     expect(findings.every((f) => !f['value'].toString().contains('(')), isTrue);
   });
 
+  test('does not recommend a component inside its own implementation', () {
+    write('app/card.dart', '''
+class DsCard {
+  void build() {
+    Card();
+    const Card.outlined();
+    const EdgeInsets.all(8);
+    DsCard();
+  }
+}
+class AnotherCard {
+  void build() {
+    Card();
+    const Card.outlined();
+  }
+}
+void outside() { Card(); }
+''');
+    final report = scanGovernance(
+      root: root,
+      paths: ['app'],
+      components: ['DsCard'],
+      equivalents: {'Card': 'DsCard'},
+      exclude: [],
+    );
+    expect(report['modules'], [
+      {'path': 'app', 'files': 1, 'usages': 1, 'candidates': 3},
+    ]);
+    final findings = (report['findings'] as List).cast<Map<String, dynamic>>();
+    expect(findings.map((f) => (f['rule'], f['line'])), [
+      ('spacing', 5),
+      ('equivalent', 11),
+      ('equivalent', 12),
+      ('equivalent', 15),
+    ]);
+  });
+
+  test('does not recommend a component inside its State', () {
+    write('app/card.dart', '''
+class DsCard extends StatefulWidget {}
+class _DsCardState extends State<DsCard> {
+  Widget build(context) => Card();
+}
+class OtherState extends State<OtherWidget> {
+  Widget build(context) => Card();
+}
+class Consumer {
+  Widget build(context) => Card();
+}
+''');
+    final report = scanGovernance(
+      root: root,
+      paths: ['app'],
+      components: ['DsCard'],
+      equivalents: {'Card': 'DsCard'},
+      exclude: [],
+    );
+    final findings = (report['findings'] as List).cast<Map<String, dynamic>>();
+    expect(findings.map((f) => (f['rule'], f['line'])), [
+      ('equivalent', 6),
+      ('equivalent', 9),
+    ]);
+  });
+
   test('excludes files and directories and scans separate modules', () {
     write('app/a.dart', 'void main() { DsButton(); }');
     write('app/skip.dart', 'void main() { DsButton(); }');
