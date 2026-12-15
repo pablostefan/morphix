@@ -675,3 +675,34 @@
 .analytics-view ul { margin: 0; padding: 0; }
 .analytics-view li { padding: 12px 16px; border-top: 1px solid var(--border-subtle); }
 .analytics-view li code { flex: 0 1 36ch; color: var(--text-primary); }
+
+.impact-nav .agent-trigger { margin-left: auto; }
+.impact-nav .impact-mode-pill ~ .agent-trigger { margin-left: 0; }
+.agent-setup {
+  margin: auto;
+  box-sizing: border-box;
+  width: min(540px, 94vw);
+  max-height: 90dvh;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  font: 13px/1.5 var(--font-sans);
+}
+.agent-setup::backdrop { background: color-mix(in srgb, var(--bg-app) 70%, transparent); }
+.agent-setup :is(header, label, div) { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.agent-setup header { justify-content: space-between; margin-bottom: 16px; }
+.agent-setup h2 { margin: 0; font-size: 16px; }
+.agent-setup p, .agent-setup [role="status"] { color: var(--text-secondary); }
+.agent-setup pre {
+  background: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  user-select: text;
+}
+.agent-setup a { color: var(--text-primary); text-underline-offset: 3px; }
