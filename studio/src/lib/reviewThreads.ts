@@ -9,8 +9,9 @@ export interface ThreadQuery {
   a11yOnly?: boolean;
 }
 
-export function threadCounts(threads: ReviewThread[], component?: string) {
-  const scoped = component ? threads.filter(thread => thread.component === component) : threads;
+export function threadCounts(threads: ReviewThread[], component?: string, a11yOnly = false) {
+  const scoped = threads.filter(thread =>
+    (!component || thread.component === component) && (!a11yOnly || thread.topic === 'a11y'));
   return {
     open: scoped.filter(thread => thread.status === 'open').length,
     awaiting: scoped.filter(thread => thread.status === 'awaiting').length,

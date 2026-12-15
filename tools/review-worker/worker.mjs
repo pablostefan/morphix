@@ -141,7 +141,7 @@ async function issue(request, env, token, key) {
   const invite = { repo, pr, cycle, base, head, baseUrl, headUrl, root: env.PREVIEW_ROOT, id, expiresAt, allowComments, allowApproval, ...(role === 'reviewer' ? {} : { role }) };
   const payload = Buffer.from(JSON.stringify(invite)).toString('base64url');
   const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(payload));
-  const url = reviewUrl(new URL(request.url).origin, invite);
+  const url = reviewUrl(new URL(env.STUDIO_PATH ?? '/', request.url), invite);
   url.hash = 'review=' + payload + '.' + Buffer.from(sig).toString('base64url');
   return Response.json({ id, expiresAt, role, url: url.href }, { status: 201 });
 }
@@ -233,7 +233,6 @@ function commentBody(origin, invite, event, pull = '') {
   url.searchParams.set('story', event.story);
   if (event.theme) url.searchParams.set('theme', event.theme);
   if (event.region) url.searchParams.set('mode', 'diff');
-  if (event.target) url.searchParams.set('request', event.target);
   const lines = [
     titles[event.kind],
     'Revisão por convite, sem identidade verificada. Não altera a aprovação técnica.',
@@ -378,10 +377,9 @@ function summaryBody(origin, invite, threads, pull) {
     url.searchParams.set('component', thread.component);
     url.searchParams.set('story', thread.story);
     if (thread.theme) url.searchParams.set('theme', thread.theme);
-    url.searchParams.set('request', thread.id);
     const text = thread.text.replace(/\s+/g, ' ').replace(/`/g, "'").slice(0, 80);
-    return '- ' + label[thread.status] + ' · [' + thread.component.replace(/[\[\]`]/g, '') + '](' + url.href + ') · `' + text + '`' +
-      ' · [comentário](' + pull + '#issuecomment-' + thread.id + ')';
+    return '- ' + label[thread.status] + ' · [' + thread.component.replace(/[\[\]`]/g, '') + '](' + pull + '#issuecomment-' + thread.id + ') · `' + text + '`' +
+      ' · [Abrir comparação](' + url.href + ')';
   });
   if (rows.length) lines.push(rows.join('\n') + (unresolved.length > 20 ? '\n- e mais ' + (unresolved.length - 20) : ''));
   lines.push(summaryMarker);
@@ -521,11 +519,11 @@ async function api(request, env, url) {
       if (stored.evidence) event.evidence = stored.evidence;
     }
     const pull = 'https://github.com/' + env.REPOSITORY + '/pull/' + pr;
-    const comment = await github(env, path, { body: commentBody(url.origin + '/', invite, event, pull) });
+    const comment = await github(env, path, { body: commentBody(url.origin + (env.STUDIO_PATH ?? '/'), invite, event, pull) });
     let summary = 'skipped';
     if (event.kind !== 'approve') {
       const items = [...history_.items, { id: String(comment.id), createdAt: comment.created_at ?? new Date().toISOString(), event }];
-      summary = await updateSummary(env, path, url.origin + '/', invite, items, history_.summaryId);
+      summary = await updateSummary(env, path, url.origin + (env.STUDIO_PATH ?? '/'), invite, items, history_.summaryId);
     }
     return Response.json({ id: String(comment.id), evidence: stored.status, summary }, { status: 201 });
   }

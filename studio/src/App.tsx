@@ -215,23 +215,57 @@ export const App: React.FC = () => {
   }, [urlState, studioData]);
 
   const [reviewDialog, setReviewDialog] = useState<ReviewDialog>(null);
-  const [invite, setInvite] = useState<ReviewInvite | null>(null);
+  const [invite, updateInvite] = useState<ReviewInvite | null>(null);
+  const inviteRevision = useRef(0);
+  // A pending read must not overwrite an action just confirmed by the service.
+  const setInvite = useCallback<React.Dispatch<React.SetStateAction<ReviewInvite | null>>>((action) => {
+    inviteRevision.current++;
+    updateInvite(action);
+  }, []);
+  const refreshInvite = useRef<(() => void) | null>(null);
   const [loadError, setLoadError] = useState('');
   useEffect(() => {
     if (!reviewInviteToken) return;
     let active = true;
-    fetchReviewInvite(reviewInviteToken).then((result) => {
-      if (!active) return;
-      setInvite(result);
-      setLoadError('');
-    }).catch((error: unknown) => {
-      if (!active) return;
-      setLoadError(error instanceof ReviewInviteHttpError
-        ? reviewInviteErrorMessage(error.status)
-        : 'Could not connect to the review service.');
-    });
-    return () => { active = false; };
+    let nextRead = 0;
+    let timer: number | undefined;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      // Coalesce focus and dialog events within the ten reads/minute budget.
+      const delay = Math.max(0, nextRead - Date.now());
+      timer = window.setTimeout(async () => {
+        nextRead = Date.now() + 6500;
+        const revision = ++inviteRevision.current;
+        try {
+          const result = await fetchReviewInvite(reviewInviteToken);
+          if (!active || revision !== inviteRevision.current) return;
+          updateInvite(result);
+          setLoadError('');
+        } catch (error) {
+          if (!active || revision !== inviteRevision.current) return;
+          if (error instanceof ReviewInviteHttpError && [401, 403, 410].includes(error.status)) {
+            updateInvite(null);
+          }
+          setLoadError(error instanceof ReviewInviteHttpError
+            ? reviewInviteErrorMessage(error.status)
+            : 'Could not connect to the review service.');
+        }
+      }, delay);
+    };
+    refreshInvite.current = refresh;
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      refreshInvite.current = null;
+      window.removeEventListener('focus', refresh);
+    };
   }, [reviewInviteToken]);
+
+  useEffect(() => {
+    if (reviewDialog === 'requests' || reviewDialog === 'componentRequests') refreshInvite.current?.();
+  }, [reviewDialog]);
 
   const contextError = useMemo(() => invite
     ? validateReviewInvite(invite, urlState, studioData?.baseManifest ?? null, studioData?.headManifest ?? null)
@@ -533,7 +567,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (linkedOpened.current || !linkedRequest || !invite?.threads?.some(thread => thread.id === linkedRequest)) return;
     linkedOpened.current = true;
-    setReviewDialog('requests');
+    setReviewDialog('linkedRequest');
   }, [linkedRequest, invite]);
   const viewBeforeGraphRef = useRef<StudioView>('catalog');
   useEffect(() => {
@@ -877,7 +911,7 @@ export const App: React.FC = () => {
               onSelectComponent={handleSelectComponent}
               onShowRequests={(id) => {
                 if (id !== selectedComponent?.id) handleSelectComponent(id);
-                setReviewDialog('requests');
+                setReviewDialog('componentRequests');
               }}
               onToggleReviewed={toggleReviewed}
             />
@@ -1008,7 +1042,7 @@ export const App: React.FC = () => {
                     captureMatchesReport={captureMatchesReport}
                     onNotify={showToast}
                   />}
-                  onShowRequests={() => setReviewDialog('requests')}
+                  onShowRequests={() => setReviewDialog('componentRequests')}
                   requested={requested.has(selectedComponent?.id ?? '')}
                   pending={pending.has(selectedComponent?.id ?? '')}
                   entry={selectedEntry}
@@ -1044,7 +1078,7 @@ export const App: React.FC = () => {
               baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
               review={studioData?.review ?? null}
-              onRequestReading={isCompare && invite?.allowComments && !contextError && headOnlyReason !== 'removed-step'
+              onRequestReading={isCompare && invite?.allowComments && invite.role !== 'developer' && !contextError && headOnlyReason !== 'removed-step'
                 ? setReviewDialog : undefined}
               a11yHead={(headOnlyReason === 'removed-step' ? studioData?.a11yBase : studioData?.a11yHead) ?? null}
               a11yBase={comparisonAvailable ? studioData?.a11yBase ?? null : null}

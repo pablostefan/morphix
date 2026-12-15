@@ -1,6 +1,6 @@
 # Convites privados para revisão
 
-Esta ferramenta Node.js solicita ao Worker do Morphix um link privado para revisão. Usa apenas módulos nativos do Node.js 20 ou superior.
+Esta ferramenta Node.js solicita ao serviço do Morphix um link privado para revisão. Usa apenas módulos nativos do Node.js 20 ou superior.
 
 Adicione esta configuração ao `morphix.yaml`:
 
@@ -8,18 +8,18 @@ Adicione esta configuração ao `morphix.yaml`:
 review:
   enabled: true
   provider: github
-  endpoint: https://seu-worker.example.workers.dev
+  endpoint: https://morphix-review.azurewebsites.net
   allow_comments: true
   allow_approval: false
 ```
 
-O endpoint deve ser a origem HTTPS do Worker, sem caminho, query ou fragmento. `token_expiration` é opcional: se omitido, o link vale enquanto a PR permanecer aberta. Fechar ou integrar encerra o convite, mesmo que a PR seja reaberta. Se definido, `token_expiration` aceita de `1d` a `30d`. Nesse modo padrão, o Worker pode responder com `expiresAt: null`. Não coloque credenciais no arquivo de configuração. O secret `MORPHIX_INVITE_SECRET` autentica o `POST <endpoint>/api/invites`. O Worker valida a credencial, resolve os SHAs Base e Head e os slugs da PR, e responde `201` com `{ "url", "id", "expiresAt" }`. É preciso permitir comentários, aprovação ou ambos.
+O endpoint deve ser a origem HTTPS do serviço, sem caminho, query ou fragmento. `token_expiration` é opcional: se omitido, o link vale enquanto a PR permanecer aberta. Fechar ou integrar encerra o convite, mesmo que a PR seja reaberta. Se definido, `token_expiration` aceita de `1d` a `30d`. Nesse modo padrão, o serviço pode responder com `expiresAt: null`. Não coloque credenciais no arquivo de configuração. O secret `MORPHIX_INVITE_SECRET` autentica o `POST <endpoint>/api/invites`. O serviço valida a credencial, resolve os SHAs Base e Head e os slugs da PR, e responde `201` com `{ "url", "id", "expiresAt" }`. É preciso permitir comentários, aprovação ou ambos.
 
 ## GitHub Actions
 
 Copie [`../../templates/github-review-invite.yml`](../../templates/github-review-invite.yml) para `.github/workflows/`. Configure os secrets `MORPHIX_INVITE_SECRET` e `MORPHIX_INVITE_DELIVERY_WEBHOOK`. O segundo deve apontar por HTTPS para um receptor privado que só permita acesso às pessoas autorizadas; ele recebe um `POST` JSON com `pr`, `repo`, `url`, `id` e `expiresAt`.
 
-Execute **Morphix Review Invite** na branch padrão do repositório e informe o número da PR. O workflow é manual, faz checkout da configuração confiável da branch padrão e baixa o script do repositório `pablostefan/morphix` em `main`. Não faz checkout nem executa código da PR. O link é entregue somente ao webhook privado; não aparece em logs, artefatos ou comentários de PR. Redirecionamentos HTTP são rejeitados tanto na chamada ao Worker quanto na entrega.
+Execute **Morphix Review Invite** na branch padrão do repositório e informe o número da PR. O workflow é manual, faz checkout da configuração confiável da branch padrão e baixa o script do repositório `pablostefan/morphix` em `main`. Não faz checkout nem executa código da PR. O link é entregue somente ao webhook privado; não aparece em logs, artefatos ou comentários de PR. Redirecionamentos HTTP são rejeitados tanto na chamada ao serviço quanto na entrega.
 
 ## Uso local
 

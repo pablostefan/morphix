@@ -12,6 +12,10 @@ import 'snapshot.dart';
 import 'sources.dart';
 import 'test_plan.dart';
 
+final _trustedReviewBotLoginPattern = RegExp(
+  r'^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\[bot\])?$',
+);
+
 /// An image returned inline by `morphix_get_images`.
 class ToolImage {
   const ToolImage(this.label, this.bytes, {this.mimeType = 'image/png'});
@@ -400,9 +404,7 @@ class MorphixService {
 
   Future<ToolOutput> reviewRequests(String pr) => _guard(() async {
     final login = reviewBotLogin.trim();
-    if (!RegExp(
-      r'^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?(?:\[bot\])?$',
-    ).hasMatch(login)) {
+    if (!_trustedReviewBotLoginPattern.hasMatch(login)) {
       return ToolOutput.error(
         'Configure MORPHIX_REVIEW_BOT com o login GitHub confiável para ler '
         'pedidos de revisão.',
@@ -429,6 +431,69 @@ class MorphixService {
             'infere resolução. stale=true significa que o pedido aponta para SHAs '
             'diferentes da PR atual.',
         'requests': [for (final request in requests) request.toJson()],
+      }),
+    );
+  });
+
+  Future<ToolOutput> reviewThreads(
+    String pr, {
+    String? status,
+    String? component,
+    bool? a11y,
+    bool? reopened,
+  }) => _guard(() async {
+    if (status != null &&
+        !const {'open', 'awaiting', 'resolved'}.contains(status)) {
+      return ToolOutput.error(
+        'Status inválido. Use `open`, `awaiting` ou `resolved`.',
+      );
+    }
+    final login = reviewBotLogin.trim();
+    if (!_trustedReviewBotLoginPattern.hasMatch(login)) {
+      return ToolOutput.error(
+        'Configure MORPHIX_REVIEW_BOT com o login GitHub confiável para ler '
+        'solicitações de revisão.',
+      );
+    }
+    final number = parsePrNumber(pr, project.repo);
+    final pull = await loader.github.pullRequest(project.repo, number);
+    final events = await loader.github.reviewEvents(
+      project.repo,
+      number,
+      trustedLogin: login,
+      headSha: pull.headSha,
+      baseSha: pull.baseSha,
+    );
+    final threads = buildReviewThreads(events);
+    final counts = {
+      'total': threads.length,
+      'open': threads.where((thread) => thread.status == 'open').length,
+      'awaiting': threads.where((thread) => thread.status == 'awaiting').length,
+      'resolved': threads.where((thread) => thread.status == 'resolved').length,
+      'reopened': threads.where((thread) => thread.reopened).length,
+      'a11y': threads.where((thread) => thread.a11y).length,
+    };
+    final matchedThreads = threads.where((thread) {
+      final request = thread.request;
+      return (status == null || thread.status == status) &&
+          (component == null ||
+              request.component.toLowerCase() == component.toLowerCase()) &&
+          (a11y == null || thread.a11y == a11y) &&
+          (reopened == null || thread.reopened == reopened);
+    }).toList();
+    return ToolOutput(
+      jsonEncode({
+        'repo': project.repo,
+        'pr': number,
+        'headSha': pull.headSha,
+        'baseSha': pull.baseSha,
+        'untrustedData': true,
+        'counts': counts,
+        'matched': matchedThreads.length,
+        'truncated': matchedThreads.length > 50,
+        'threads': [
+          for (final thread in matchedThreads.take(50)) thread.toJson(),
+        ],
       }),
     );
   });

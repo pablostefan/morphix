@@ -106,6 +106,7 @@ void main() {
     expect(tools.map((t) => t.name), [
       'morphix_pr_summary',
       'morphix_review_requests',
+      'morphix_review_threads',
       'morphix_component',
       'morphix_explain',
       'morphix_impact_report',
@@ -625,6 +626,153 @@ void main() {
     });
     expect(response.isError, isNot(true));
     expect(jsonDecode(textOf(response)), containsPair('requests', isEmpty));
+    client.close();
+  });
+
+  test('review threads group lifecycle, authors and filters', () async {
+    const head = 'abcdef1234567890abcdef1234567890abcdef12';
+    const base = '1111111111111111111111111111111111111111';
+    final comments = <Map<String, Object?>>[];
+    final methods = <String>[];
+    void addComment(
+      int id,
+      String kind,
+      String text, {
+      String? target,
+      String component = 'ds_button',
+      String? role,
+      String? name,
+      String? by,
+      String? topic,
+    }) {
+      final payload = <String, Object?>{
+        'repo': fixtureRepo,
+        'pr': 12,
+        'headSha': head,
+        'baseSha': base,
+        'kind': kind,
+        'text': text,
+        'component': component,
+        'story': 'loading',
+        'side': 'head',
+        'target': ?target,
+        'role': ?role,
+        'name': ?name,
+        'by': ?by,
+        'topic': ?topic,
+      };
+      final marker = base64Encode(utf8.encode(jsonEncode(payload)));
+      comments.add({
+        'id': id,
+        'user': {'login': 'morphix-worker'},
+        'created_at': '2026-12-14T10:00:0${id % 10}Z',
+        'body': 'Review note\n<!-- morphix-review-v1:$marker -->',
+      });
+    }
+
+    addComment(
+      9001,
+      'request',
+      'Improve loading feedback.',
+      role: 'reviewer',
+      name: 'Ana',
+      by: 'a1b2c3d4',
+      topic: 'a11y',
+    );
+    addComment(9002, 'reply', 'We will update the animation.', target: '9001');
+    addComment(
+      9003,
+      'fix',
+      'Fix available.',
+      target: '9001',
+      role: 'developer',
+    );
+    addComment(9004, 'reopen', 'Still needs contrast.', target: '9001');
+    addComment(9005, 'request', 'Adjust spacing.', role: 'reviewer');
+    addComment(9006, 'resolve', 'Looks good.', target: '9005');
+    addComment(9007, 'reply', 'Unknown target.', target: '9999');
+
+    final client = MockClient((request) async {
+      methods.add(request.method);
+      if (request.url.path.endsWith('/pulls/12')) {
+        return http_pkg.Response(
+          jsonEncode({
+            'number': 12,
+            'title': 'Review',
+            'body': '',
+            'html_url': 'https://github.com/acme/ds/pull/12',
+            'state': 'open',
+            'head': {
+              'ref': 'feature',
+              'sha': head,
+              'repo': {'full_name': fixtureRepo},
+            },
+            'base': {'ref': 'main', 'sha': base},
+          }),
+          200,
+        );
+      }
+      if (request.url.path.endsWith('/issues/12/comments')) {
+        return http_pkg.Response(jsonEncode(comments), 200);
+      }
+      return http_pkg.Response('not found', 404);
+    });
+    final connected = await connect(
+      serviceOver(client, reviewBotLogin: 'morphix-worker'),
+    );
+
+    final response = await call(connected, 'morphix_review_threads', {
+      'pr': '12',
+    });
+    expect(response.isError, isNot(true));
+    final result = jsonDecode(textOf(response)) as Map<String, Object?>;
+    expect(result['untrustedData'], isTrue);
+    expect(result['counts'], {
+      'total': 2,
+      'open': 1,
+      'awaiting': 0,
+      'resolved': 1,
+      'reopened': 1,
+      'a11y': 1,
+    });
+    final threads = result['threads'] as List;
+    final reopened = threads.first as Map<String, Object?>;
+    expect(reopened['status'], 'open');
+    expect(reopened['reopened'], isTrue);
+    expect(reopened['author'], {
+      'role': 'reviewer',
+      'name': 'Ana',
+      'by': 'a1b2c3d4',
+    });
+    expect((reopened['messages'] as List), hasLength(3));
+    expect((reopened['messages'] as List).first['kind'], 'reply');
+    expect(result['matched'], 2);
+    expect(result['truncated'], isFalse);
+
+    final filtered = await call(connected, 'morphix_review_threads', {
+      'pr': '12',
+      'status': 'open',
+      'component': 'DS_BUTTON',
+      'a11y': true,
+      'reopened': true,
+    });
+    final filteredResult = jsonDecode(textOf(filtered)) as Map<String, Object?>;
+    expect(filteredResult['matched'], 1);
+    expect(filteredResult['counts'], result['counts']);
+    expect((filteredResult['threads'] as List).single['id'], 9001);
+
+    for (var i = 0; i < 51; i++) {
+      addComment(9100 + i, 'request', 'Request $i.', component: 'ds_card');
+    }
+    final capped = await call(connected, 'morphix_review_threads', {
+      'pr': '12',
+      'component': 'ds_card',
+    });
+    final cappedResult = jsonDecode(textOf(capped)) as Map<String, Object?>;
+    expect(cappedResult['matched'], 51);
+    expect(cappedResult['truncated'], isTrue);
+    expect(cappedResult['threads'], hasLength(50));
+    expect(methods, everyElement('GET'));
     client.close();
   });
 

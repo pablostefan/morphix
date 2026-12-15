@@ -1,0 +1,17 @@
+{
+  "name": "morphix-review-azure",
+  "private": true,
+  "main": "functions.mjs",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:studio": "npm --prefix ../../studio run build -- --outDir ../tools/review-worker/dist --emptyOutDir",
+    "start": "func start",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1"
+  }
+}

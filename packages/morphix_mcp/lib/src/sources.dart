@@ -128,6 +128,7 @@ class ReviewRequest {
     this.kind = 'request',
     this.target,
     this.role,
+    this.by,
     this.name,
     this.topic,
     this.evidence,
@@ -154,6 +155,9 @@ class ReviewRequest {
   /// `reviewer` or `developer`, from the invitation. Never verified identity.
   final String? role;
 
+  /// Short hash of the invitation that authored the event. Untrusted.
+  final String? by;
+
   /// Name typed by the person. Untrusted and unverified.
   final String? name;
 
@@ -178,6 +182,7 @@ class ReviewRequest {
     if (kind != 'request') 'kind': kind,
     if (target != null) 'target': target,
     if (role != null) 'role': role,
+    if (by != null) 'by': by,
     if (name != null) 'name': name,
     if (topic != null) 'topic': topic,
     if (evidence != null) 'evidence': evidence,
@@ -225,12 +230,16 @@ class ReviewThread {
     'side': request.side,
     if (request.theme != null) 'theme': request.theme,
     if (request.region != null) 'region': request.region,
+    if (request.topic != null) 'topic': request.topic,
     'text': request.text,
     'headSha': request.headSha,
     'baseSha': request.baseSha,
     'stale': request.stale,
-    if (request.role != null) 'role': request.role,
-    if (request.name != null) 'name': request.name,
+    'author': {
+      if (request.role != null) 'role': request.role,
+      if (request.name != null) 'name': request.name,
+      if (request.by != null) 'by': request.by,
+    },
     if (request.evidence != null) 'evidence': request.evidence,
     if (request.createdAt != null) 'createdAt': request.createdAt,
     if (updatedAt != null) 'updatedAt': updatedAt,
@@ -242,8 +251,11 @@ class ReviewThread {
           'text': m.text,
           'headSha': m.headSha,
           'baseSha': m.baseSha,
-          if (m.role != null) 'role': m.role,
-          if (m.name != null) 'name': m.name,
+          'author': {
+            if (m.role != null) 'role': m.role,
+            if (m.name != null) 'name': m.name,
+            if (m.by != null) 'by': m.by,
+          },
           if (m.createdAt != null) 'createdAt': m.createdAt,
         },
     ],
@@ -451,6 +463,11 @@ class GitHubApi {
           (decoded['kind'] == 'request' && decoded['target'] != null) ||
           (decoded['role'] != null &&
               !const {'reviewer', 'developer'}.contains(decoded['role'])) ||
+          (decoded['by'] != null &&
+              (decoded['by'] is! String ||
+                  !RegExp(
+                    r'^[a-fA-F0-9]{8}$',
+                  ).hasMatch(decoded['by'] as String))) ||
           (decoded['name'] != null &&
               (decoded['name'] is! String ||
                   (decoded['name'] as String).trim().isEmpty ||
@@ -550,6 +567,7 @@ class GitHubApi {
         kind: decoded['kind'] as String,
         target: decoded['target'] as String?,
         role: decoded['role'] as String?,
+        by: decoded['by'] as String?,
         name: decoded['name'] as String?,
         topic: decoded['topic'] as String?,
         evidence: evidence,

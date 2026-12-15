@@ -1,0 +1,6 @@
+.*
+*.test.mjs
+*.md
+local.settings*.json
+wrangler.jsonc
+node_modules/

@@ -312,6 +312,9 @@ test('conversation: reply, fix, resolve and reopen follow the lifecycle with rol
   const developer = await invite({ role: 'developer' });
   const created = await (await reviewer.review(event)).json();
   const id = created.id;
+  assert.ok(summaries[0].body.includes('#issuecomment-' + id + ')'));
+  assert.match(summaries[0].body, /\[Abrir comparação\]\(https:/);
+  assert.doesNotMatch(summaries[0].body, /[?&]request=|#review=/);
   const status = async () => (await (await reviewer.review()).json()).threads[0].status;
   assert.equal(await status(), 'open');
   // Roles: developers cannot resolve, reviewers cannot mark the fix.

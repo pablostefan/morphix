@@ -2,6 +2,10 @@
 
 PR: [#46](https://github.com/pablostefan/morphix/pull/46) (rascunho, sem merge). Branch `claude/project-thread-8jeqkp`. Escrito para uma auditoria independente: separa o que foi validado do que só foi implementado.
 
+## Atualização após a auditoria
+
+O registro abaixo descreve a entrega original da #46. A revisão em `codex/azure-review` adiciona o [adaptador Azure Functions](../../tools/review-worker/README.md#azure-functions), conecta `morphix_review_threads` ao servidor MCP e mantém a consulta anterior. O resumo público aponta para o comentário original e oferece um link separado para a comparação. A conversa privada exige convite. No Studio, a lista contextual abre no componente, os filtros respeitam o escopo e os dados são atualizados ao abrir a lista ou recuperar o foco. Apenas revisores com permissão solicitam ajustes de acessibilidade. O Azure não arquiva imagens antigas.
+
 ## 1. Resumo executivo
 
 **Objetivo.** Permitir que Produto, Design e Desenvolvimento acompanhem uma solicitação de ajuste da criação até a validação da correção, sem conta no GitHub.

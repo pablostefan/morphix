@@ -16,7 +16,7 @@ import {
 } from '../lib/reviewInvite';
 import type { ManifestComponent, UrlState } from '../types/morphix';
 
-export type ReviewDialog = ReadingRequest | 'visual' | 'requests' | null;
+export type ReviewDialog = ReadingRequest | 'visual' | 'requests' | 'componentRequests' | 'linkedRequest' | null;
 
 interface ReviewInviteControlProps {
   dialog: ReviewDialog;
@@ -60,7 +60,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
   const t = useT();
   const dialogRef = React.useRef<HTMLDialogElement>(null);
   const reading = typeof dialog === 'object' ? dialog : null;
-  const history = dialog === 'requests';
+  const history = dialog === 'requests' || dialog === 'componentRequests' || dialog === 'linkedRequest';
   const context = reading ? [
     t('Accessibility'), 'VoiceOver', reading.story, formatScale(reading.scale), reading.detail,
   ].filter(Boolean).join(' · ') : '';
@@ -125,6 +125,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
 
   const send = async (kind: 'request' | 'approve') => {
     if (!token || !invite || !component || contextError || submitting) return;
+    if (invite.role === 'developer') return;
     if (kind === 'approve' && !window.confirm(t('Confirm visual approval of the entire pull request? This records a visual review only; it is not a technical approval and does not merge the pull request.'))) return;
     const payload: ReviewInvitePayload = {
       kind,
@@ -187,7 +188,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
       <MessageSquarePlus size={14} />
       {action}
     </button>}
-    {(invite?.threads?.length ?? 0) > 0 && (
+    {invite?.threads && (
       <button type="button" className="action-btn" aria-haspopup="dialog" onClick={() => setDialog('requests')}>
         <MessagesSquare size={14} />
         {t('Requests')}{openCount > 0 && <> · {openCount}</>}
@@ -208,7 +209,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
         <header className="review-invite-header">
           <div>
             <h2 id="review-invite-title">{history ? t('Requests') : `${action} · ${component?.title ?? ''}`}</h2>
-            {invite && <p>{invite.repo} · #{invite.pr} · {invite.headSha.slice(0, 7)}</p>}
+            {invite && <p>{invite.repo} · #{invite.pr}</p>}
           </div>
           <button type="button" className="icon-btn ghost" aria-label={t('Close')} onClick={() => setDialog(null)}><X size={15} /></button>
         </header>
@@ -219,7 +220,8 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
           token={token}
           invite={invite}
           setInvite={setInvite}
-          linkedId={linkedRequest}
+          linkedId={dialog === 'linkedRequest' ? linkedRequest : null}
+          initialComponent={dialog === 'componentRequests' ? component?.id : undefined}
           titles={titles}
           currentCapture={thread => threadCapture(thread, 'head')}
           sameVersionCapture={thread => threadCapture(thread, thread.side)}

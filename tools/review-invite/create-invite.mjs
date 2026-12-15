@@ -45,7 +45,7 @@ export function parseReviewConfig(source) {
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error('review.endpoint must be an HTTPS URL without credentials, query, or fragment');
   }
-  if (endpoint.pathname !== '/') throw new Error('review.endpoint must be a Worker origin without a path');
+  if (endpoint.pathname !== '/') throw new Error('review.endpoint must be a service origin without a path');
   let expiresIn = null;
   if (values.token_expiration !== undefined) {
     if (typeof values.token_expiration !== 'string') {

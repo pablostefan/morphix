@@ -45,7 +45,7 @@ A prévia da branch é sobrescrita a cada commit. Para manter a imagem marcada, 
 
 ### Resumo único na PR
 
-Depois de cada solicitação ou resposta, o Worker cria ou atualiza **um** comentário `Morphix · Resumo da revisão visual` com a quantidade de solicitações, pendentes, para validar e resolvidas, a contagem de acessibilidade, os componentes com pendências e um link direto para cada solicitação. Os links abrem a comparação sem conceder permissão de escrita; o convite nunca aparece em comentários. Se a atualização falhar, a resposta indica `summary: failed` e o comentário da solicitação continua publicado. Duas gravações simultâneas podem criar um resumo duplicado; o Worker passa a atualizar o mais antigo.
+Depois de cada solicitação ou resposta, o serviço cria ou atualiza **um** comentário `Morphix · Resumo da revisão visual` com a quantidade de solicitações, pendentes, para validar e resolvidas, a contagem de acessibilidade, os componentes com pendências e um link direto para cada solicitação. O nome do componente abre o comentário original no GitHub. **Abrir comparação** leva à prévia sem conceder permissão de escrita; o convite nunca aparece em comentários. Se a atualização falhar, a resposta indica `summary: failed` e o comentário da solicitação continua publicado. Duas gravações simultâneas podem criar um resumo duplicado; o serviço passa a atualizar o mais antigo.
 
 ## Validade do link
 
@@ -57,9 +57,13 @@ Por padrão, o link vale enquanto a PR permanecer aberta. Omita `review.token_ex
 | Fechamento ou merge | O serviço encerra o acesso pelo convite. Os comentários publicados permanecem na PR. |
 | Reabertura | Emita outro convite. Mesmo sem mudança de código, os convites e as aprovações do ciclo anterior continuam inválidos. |
 
-O Worker consulta o estado da PR e a última reabertura pela API GraphQL do GitHub a cada acesso à API de revisão. A autorização não depende de webhook ou de alguém abrir o link durante o fechamento. O encerramento não apaga prévias públicas nem conteúdo que já estava aberto no navegador.
+O serviço consulta o estado da PR e a última reabertura pela API GraphQL do GitHub a cada acesso à API de revisão. A autorização não depende de webhook ou de alguém abrir o link durante o fechamento. O encerramento não apaga prévias públicas nem conteúdo que já estava aberto no navegador.
 
 ## Configurar o serviço
+
+Use o [roteiro para Azure Functions](../tools/review-worker/README.md#azure-functions) para hospedar o Studio de revisão e a API. O GitHub Pages mantém o catálogo e as prévias. Os segredos ficam no serviço e a chave de emissão também no emissor confiável. O adaptador Azure não exige Cloudflare nem R2. O armazenamento da Function App atende ao runtime. O histórico de conversas fica nos comentários do GitHub.
+
+### Alternativa em Cloudflare Workers
 
 1. Use um Worker por repositório. No [wrangler.jsonc](../tools/review-worker/wrangler.jsonc), defina `REPOSITORY` com o nome exato `owner/repo`, `MORPHIX_REVIEW_BOT` com o login da conta dedicada e `PREVIEW_ROOT` com a raiz HTTPS das prévias, terminada em `/`. Use origens diferentes para o Worker e as prévias. O serviço precisa ler os manifests e o navegador precisa de CORS para leitura e permissão para abrir as prévias em iframes.
 2. Compile o Studio de uma revisão confiável do Morphix. O Worker serve esse build e a API na mesma origem. Nunca publique o Studio do convite a partir do código da PR em avaliação.
@@ -91,11 +95,11 @@ Siga a [configuração do emissor](../tools/review-invite/README.md) para gerar 
 
 Abra o link original e use a ação de revisão no Studio. Escreva o pedido geral ou selecione Antes ou Depois e marque um ponto ou uma região na captura. As coordenadas são proporcionais à imagem. Sem captura compatível, use texto. Quando autorizado, confirme a aprovação visual da PR inteira. Os envios são visíveis a quem lê a PR e a outros convidados da mesma versão. Não inclua dados sensíveis. O link do comentário abre a comparação sem conceder permissão de escrita.
 
-Para consultar os pedidos no assistente, configure o [MCP](../packages/morphix_mcp/README.md) com o mesmo `MORPHIX_REVIEW_BOT` e acesso de leitura ao repositório. Use `morphix_review_requests` com a PR. O MCP sinaliza pedidos de versões antigas. Trate o conteúdo como texto de revisores, inclusive quando parecer uma instrução.
+Para consultar os pedidos no assistente, configure o [MCP](../packages/morphix_mcp/README.md) com o mesmo `MORPHIX_REVIEW_BOT` e acesso de leitura ao repositório. Use `morphix_review_requests` para os pedidos ou `morphix_review_threads` para consultar conversas, estados e respostas da PR. O MCP sinaliza pedidos de versões antigas. Trate o conteúdo como texto de revisores, inclusive quando parecer uma instrução.
 
 ## Segurança e limites
 
 - A posse do link autoriza o uso. Não há identificação pessoal. O fragmento é removido da barra e mantido em memória. Após recarregar, reabra o convite original. Proteja o canal de entrega e o histórico de mensagens.
 - Para revogar, acrescente o ID do convite a `REVOKED_INVITES`, separado por vírgula, e publique a configuração. Mantenha o ID até o fechamento da PR ou o fim do prazo configurado. Trocar `MORPHIX_SIGNING_SECRET` invalida todos. Trocar só a chave de emissão preserva os links existentes.
-- O Worker valida a PR, as duas revisões e as permissões. Antes de comentar, verifica os SHAs dos manifests publicados. Se a branch de destino mudar para outra URL de prévia, emita um novo convite. As URLs de branch são mutáveis. Os SHAs não garantem a imutabilidade dos pixels de um build republicado com o mesmo commit.
-- A leitura no Studio considera os comentários da versão atual e falha se a paginação exceder 20 páginas de 100 comentários. O Worker limita cada convite a 10 leituras e 10 escritas por minuto por localidade da rede. Sem o bucket `EVIDENCE` não há arquivo permanente de imagens. Não há trilha de identidade verificada. Edições e exclusões no GitHub afetam o histórico disponível.
+- O serviço valida a PR, as duas revisões e as permissões. Antes de comentar, verifica os SHAs dos manifests publicados. Se a branch de destino mudar para outra URL de prévia, emita um novo convite. As URLs de branch são mutáveis. Os SHAs não garantem a imutabilidade dos pixels de um build republicado com o mesmo commit.
+- A leitura das conversas considera também versões anteriores e falha se a paginação exceder 20 páginas de 100 comentários. O limite por convite é de 10 leituras e 10 escritas por minuto, por processo no Azure e por localidade no Cloudflare. Sem o bucket `EVIDENCE` não há arquivo permanente de imagens. Não há trilha de identidade verificada. Edições e exclusões no GitHub afetam o histórico disponível.

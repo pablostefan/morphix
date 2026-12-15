@@ -29,6 +29,8 @@ interface Props {
   setInvite: React.Dispatch<React.SetStateAction<ReviewInvite | null>>;
   /** Request opened from a comment or summary link. */
   linkedId: string | null;
+  /** Component to show first when opening the request list. */
+  initialComponent?: string;
   /** Component names shown in the menu, by id. */
   titles: Record<string, string>;
   /** Current capture of the After side, when it matches the invitation. */
@@ -62,14 +64,14 @@ function useEvidence(token: string, thread: ReviewThread | undefined, enabled: b
 }
 
 export const ReviewThreadsPanel: React.FC<Props> = ({
-  token, invite, setInvite, linkedId, titles, currentCapture, sameVersionCapture, onNotify,
+  token, invite, setInvite, linkedId, initialComponent, titles, currentCapture, sameVersionCapture, onNotify,
 }) => {
   const t = useT();
   const threads = useMemo(() => invite.threads ?? [], [invite.threads]);
   const role = invite.role ?? 'reviewer';
   const linked = threads.find(thread => thread.id === linkedId);
-  const [status, setStatus] = useState<ThreadFilter>(linked?.status ?? defaultFilter(threads));
-  const [component, setComponent] = useState('');
+  const [status, setStatus] = useState<ThreadFilter>(linked?.status ?? defaultFilter(threads, initialComponent));
+  const [component, setComponent] = useState(initialComponent ?? '');
   const [a11yOnly, setA11yOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(linked?.id ?? null);
   const [text, setText] = useState('');
@@ -77,7 +79,7 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const counts = threadCounts(threads, component || undefined);
+  const counts = threadCounts(threads, component || undefined, a11yOnly);
   const visible = filterThreads(threads, { status, component: component || undefined, a11yOnly });
   const selected = threads.find(thread => thread.id === selectedId);
   const original = useEvidence(token, selected, Boolean(selected?.stale));
@@ -155,11 +157,11 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
             <img src={originalSrc} alt={t('Original capture')} />
             {selected.region && <CaptureMark region={selected.region} />}
           </div>
-          <figcaption>{selected.stale ? t('Original · {sha}', { sha: shortSha(selected.side === 'head' ? selected.headSha : selected.baseSha) }) : t('Current version')}</figcaption>
+          <figcaption>{selected.stale ? t('Original capture') : t('Current version')}</figcaption>
         </figure>}
         {selected.stale && stage && <figure>
           <div className="review-capture"><img src={stage} alt={t('Current capture')} /></div>
-          <figcaption>{t('Now · {sha}', { sha: shortSha(invite.headSha) })}</figcaption>
+          <figcaption>{t('Current capture')}</figcaption>
         </figure>}
       </div>}
       {selected.stale && !originalSrc && <p className="rt-note">{t('The original image is not available. The request keeps the marked position and the version.')}</p>}
@@ -171,7 +173,7 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
           <header>
             <strong>{authorLabel(message.author) === 'name' ? message.author.name
               : message.author.role === 'developer' ? t('Development') : t('Reviewer')}</strong>
-            <span>{when(message.createdAt)} · {t('version {sha}', { sha: shortSha(message.headSha) })}</span>
+            <span title={t('version {sha}', { sha: shortSha(message.headSha) })}>{when(message.createdAt)}</span>
           </header>
           {message.kind === 'fix' && <p className="rt-event">{t('Marked the fix as available to validate.')}</p>}
           {message.kind === 'resolve' && <p className="rt-event">{t('Marked as resolved.')}</p>}
@@ -212,7 +214,12 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
     </div>
     <div className="rt-filters">
       <select className="rt-select" aria-label={t('Component, page or flow')} value={component}
-        onChange={event => setComponent(event.target.value)}>
+        onChange={event => {
+          const nextComponent = event.target.value;
+          setComponent(nextComponent);
+          setStatus(defaultFilter(threads, nextComponent || undefined));
+          setA11yOnly(false);
+        }}>
         <option value="">{t('All components')}</option>
         {components.map(id => <option key={id} value={id}>{titles[id] ?? id}</option>)}
       </select>

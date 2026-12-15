@@ -196,6 +196,26 @@ describe('review threads', () => {
     expect(defaultFilter([thread({ status: 'awaiting' })])).toBe('awaiting');
   });
 
+  it('chooses the pending status for a component and scopes its counts', () => {
+    const list = [
+      thread({ id: 'button-open', component: 'button', status: 'open' }),
+      thread({ id: 'card-awaiting', component: 'card', status: 'awaiting' }),
+      thread({ id: 'card-resolved', component: 'card', status: 'resolved' }),
+    ];
+    expect(defaultFilter(list, 'button')).toBe('open');
+    expect(defaultFilter(list, 'card')).toBe('awaiting');
+    expect(threadCounts(list, 'card')).toMatchObject({ open: 0, awaiting: 1, resolved: 1 });
+  });
+
+  it('scopes status counts to accessibility requests when that filter is active', () => {
+    const list = [
+      thread({ id: 'card-visual', component: 'card', status: 'open' }),
+      thread({ id: 'card-a11y', component: 'card', status: 'resolved', topic: 'a11y' }),
+    ];
+    expect(threadCounts(list, 'card')).toMatchObject({ open: 1, resolved: 1, a11y: 1 });
+    expect(threadCounts(list, 'card', true)).toMatchObject({ open: 0, resolved: 1, a11y: 1 });
+  });
+
   it('limits actions by role and status', () => {
     expect(threadActions(thread({}), 'developer')).toEqual(['fix']);
     expect(threadActions(thread({ status: 'awaiting' }), 'developer')).toEqual([]);
