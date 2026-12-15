@@ -983,6 +983,9 @@ ImpactCutSnapshot buildCutSnapshot({
   );
 }
 
+// The graph extractor stores the first 16 hex digits of each declaration's SHA-256.
+final _tokenHash = RegExp(r'^[0-9a-fA-F]{16}$');
+
 /// Computes a consolidated diff between [from] (previous RC, or null for the
 /// very first cut) and [to] (current RC), combining snapshot deltas, Git PRs,
 /// and transitive blast radius.
@@ -1062,7 +1065,10 @@ ImpactCutDiff buildCutDiff({
       if (prev == null) {
         changedTokMap[t.name] = 'added';
       } else if (prev.hash != t.hash ||
-          (t.file.isNotEmpty && changedFileSet.contains(_normPath(t.file)))) {
+          // A shared file is only evidence when the equal hashes are unreliable.
+          (!_tokenHash.hasMatch(t.hash) &&
+              t.file.isNotEmpty &&
+              changedFileSet.contains(_normPath(t.file)))) {
         changedTokMap[t.name] = 'modified';
       }
     }

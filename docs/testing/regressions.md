@@ -113,3 +113,11 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — Em `b1c0505`, o SDK gerava termos em português ou inglês sem registrar o idioma do roteiro. Com a interface em inglês, o Studio enviava “Continuar, botão” com `en-US`. A reprodução falhou nos dois tamanhos e o teste Dart confirmou o campo ausente.
 - **Correção** — O SDK informa `readingLocale` no relatório v1. O Studio usa o idioma do Head para a síntese, sem traduzir rótulos ou inferir o idioma pelo texto. Dados antigos ou desconhecidos mantêm o idioma da interface.
 - **Prova e prevenção** — `packages/morphix/test/morphix_a11y_test.dart` verifica a serialização PT/EN. `studio/e2e/voice.e2e.ts` intercepta a chamada à síntese em Chromium e verifica o texto e o idioma ao alternar a interface e carregar dados antigos. Para o reteste com áudio real, publicar um relatório novo e ouvir o mesmo roteiro em PT e EN.
+
+### QA-RC-01 — Tokens no mesmo arquivo apareciam como modificados juntos
+
+- **Estado** — Corrigida localmente, aguardando reteste independente.
+- **Antes e causa** — Em `d02c0ff`, `buildCutDiff` marcava todos os tokens de um arquivo alterado. Nos snapshots do playground de RC 1 e RC 2, só o hash de `DsRadius` mudou. O relatório também incluía `DsSpacing`, cujo hash permaneceu `60e0acc75557b763`.
+- **Correção** — Hashes iguais no formato do extrator (16 dígitos hexadecimais) prevalecem sobre a mudança de arquivo. Hashes diferentes continuam indicando alteração. Quando ambos são iguais e vazios ou inválidos, o CI consulta os arquivos do Git.
+- **Prova e prevenção** — Em `packages/morphix`, execute `flutter test test/morphix_cuts_test.dart`. O teste com dois tokens no mesmo arquivo falhou antes e passou depois, incluindo a contagem e os dependentes. Há cobertura para arquivos tocados e intocados com hashes ausentes ou inválidos. Ao recalcular localmente com os snapshots publicados, RC 1 → 2 e RC 1 → 3 retornaram apenas `DsRadius` com o arquivo de tokens entre os alterados.
+- **Reteste** — Gere um novo diff local. O MCP lê o JSON estático, o Studio o prioriza e as exportações usam o resultado selecionado. Os artefatos já publicados conservam o resultado antigo até nova geração.
