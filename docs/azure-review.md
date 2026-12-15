@@ -79,7 +79,7 @@ A remoção não apaga comentários, coordenadas, hashes nem histórico no GitHu
 | `MORPHIX_EVIDENCE_IDLE_DAYS` | Inteiro entre 1 e 365. Padrão de 30 dias. Valor inválido desativa só o armazenamento e o timer, registra `review_evidence_disabled` e mantém o Studio e os comentários funcionando. |
 | `MORPHIX_CLEANUP_SECRET` | Segredo exclusivo de pelo menos 32 caracteres para o POST de limpeza. Configure o mesmo valor em Actions Secrets no consumidor. |
 
-3. Instale o [workflow de limpeza](../templates/github-review-cleanup.yml) na branch padrão do consumidor em `.github/workflows/`. Em Actions Variables, configure `MORPHIX_REVIEW_ORIGIN` igual a `REVIEW_ORIGIN`. O workflow usa o evento de fechamento sem executar código da PR. Há também [execução manual](../tools/review-invite/README.md) para repetir uma tentativa.
+3. Instale o [workflow de limpeza](../templates/github-review-cleanup.yml) na branch padrão do consumidor em `.github/workflows/`. Em Actions Variables, configure `MORPHIX_REVIEW_ORIGIN` igual a `REVIEW_ORIGIN`. O workflow usa o evento `pull_request` de fechamento e não faz checkout nem executa código da PR. Ele não usa `pull_request_target`, que o GitHub bloqueia por padrão em repositórios públicos (`startup_failure`). PRs vindas de forks não recebem secrets: o job é ignorado e o timer diário limpa as evidências delas. Há também [execução manual](../tools/review-invite/README.md) para repetir uma tentativa.
 4. Opcionalmente, em **Storage → Gerenciamento do ciclo de vida**, adicione a regra abaixo ao conjunto existente. Ajuste o prefixo e o prazo se mudar o repositório ou a retenção. Preserve outras regras da conta.
 
 ```json
