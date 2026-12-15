@@ -742,6 +742,7 @@ export const App: React.FC = () => {
     >
       <TopBar
         view={urlState.view}
+        brandAsHeading={!(urlState.view === 'impact' && urlState.impactSection === 'support')}
         studioTheme={studioTheme}
         sidebarOpen={sidebarOpen}
         isStandaloneDemo={studioData?.isStandaloneDemo ?? false}

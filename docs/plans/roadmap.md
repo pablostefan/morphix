@@ -16,12 +16,12 @@ Oferecer o Morphix a equipes que mantêm bibliotecas e aplicações Flutter. A p
 
 ## Frente transversal · Plugin para agentes
 
-[PR #51](https://github.com/pablostefan/morphix/pull/51) em revisão. Prioridade para OpenCode e GitHub Copilot. [Plano](ai-plugin.md) · [Auditoria e critérios de aceite](ai-plugin-audit.md) · [Guia de instalação](../agent-plugin.md).
+PRs [#51](https://github.com/pablostefan/morphix/pull/51) e [#57](https://github.com/pablostefan/morphix/pull/57) integradas. [Plano](ai-plugin.md) · [Auditoria](ai-plugin-audit.md) · [Instalação e respostas assistidas](../agent-plugin.md). Cada consumidor mantém seu plugin de DS.
 
 - [x] Preparar nove skills, perfis de leitura, comandos locais e instruções por cliente na proposta.
 - [x] IA-1 a IA-3 · CLI e MCP sinalizam evidências incompletas. Implementação local com reteste independente pendente.
-- [ ] IA-4 · Instalação por projeto via `agents install` validada localmente em POSIX. Conferir CI remoto, credenciais distintas e Windows.
-- [ ] IA-5 · Catálogo e pedido aguardando validação conferidos no OpenCode e Copilot CLI. Repetir com pedido aberto, Claude Code e Codex. Validar a descoberta de skills no ChatGPT desktop.
+- [ ] IA-4 · Instalação e atualização via SDK e isolamento de projetos, catálogos e credenciais fictícias validados em POSIX. Pendentes Windows e CI remoto desta rodada.
+- [ ] IA-5 · OpenCode e Copilot CLI exercitados com pedido aberto simulado. [Claude Code e Codex CLI](../testing/agent-clients.md) instalados em isolamento. Codex CLI consultou a PR real e gerou um rascunho. Faltam sessão MCP no Claude Code, descoberta no ChatGPT desktop e envio humano em pedido real.
 
 ## Base disponível
 

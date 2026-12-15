@@ -118,6 +118,7 @@ export interface ReviewInvitePayload {
   kind: 'request' | 'approve' | ThreadMessageKind;
   /** Comment id of the request a reply, fix, resolve or reopen refers to. */
   target?: string;
+  lastId?: string;
   topic?: 'a11y';
   /** Capture path in the preview of the chosen side, kept as original evidence. */
   capture?: string;

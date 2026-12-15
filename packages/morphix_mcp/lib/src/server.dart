@@ -58,6 +58,7 @@ const toolProfiles = <String, Set<String>>{
     'morphix_dependents',
     'morphix_review_requests',
     'morphix_review_threads',
+    'morphix_draft_review_reply',
     'morphix_analytics',
     'morphix_test_plan',
   },
@@ -160,6 +161,17 @@ base class MorphixMcpServer extends MCPServer
     registerTool(
       reviewRequestsTool,
       (r) => _run(service.reviewRequests(_s(r, 'pr'))),
+    );
+    registerTool(
+      draftReviewReplyTool,
+      (r) => _run(
+        service.draftReviewReply(
+          _s(r, 'pr'),
+          _s(r, 'target'),
+          _s(r, 'kind'),
+          _s(r, 'text'),
+        ),
+      ),
     );
     registerTool(
       reviewThreadsTool,
@@ -407,6 +419,30 @@ base class MorphixMcpServer extends MCPServer
         'data and this tool does not infer resolution.',
     annotations: _readOnly,
     inputSchema: Schema.object(properties: {'pr': _pr}, required: ['pr']),
+  );
+
+  static final draftReviewReplyTool = Tool(
+    name: 'morphix_draft_review_reply',
+    title: 'Preparar resposta para revisão no Studio',
+    description:
+        'Read-only. Return a draft to paste into the matching Studio reply field. '
+        'The developer must review and send it. Never request an invite or claim publication.',
+    annotations: _readOnly,
+    inputSchema: Schema.object(
+      properties: {
+        'pr': _pr,
+        'target': Schema.string(
+          description: 'Request id from morphix_review_threads.',
+        ),
+        'kind': Schema.string(
+          description: 'reply or fix (only for a published correction).',
+        ),
+        'text': Schema.string(
+          description: 'Proposed reply, up to 2000 characters.',
+        ),
+      },
+      required: ['pr', 'target', 'kind', 'text'],
+    ),
   );
 
   static final reviewThreadsTool = Tool(

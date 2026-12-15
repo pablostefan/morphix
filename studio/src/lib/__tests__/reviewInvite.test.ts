@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readReviewDraft, draftPrefix } from '../reviewDraft';
 import type { MorphixManifest, UrlState } from '../../types/morphix';
 import {
   captureReviewInviteToken,
@@ -179,6 +180,29 @@ describe('review threads', () => {
     id: '1', status: 'open', component: 'button', story: 'default', side: 'head', text: 'x',
     headSha: 'old', baseSha: 'b', stale: false, author: { role: 'reviewer' },
     createdAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:00:00Z', messages: [], ...over,
+  });
+
+  it('accepts only intact developer drafts for the current request and version', async () => {
+    const developer = { ...invite, role: 'developer' as const, allowComments: true };
+    const encode = async (extra = {}) => {
+      const payload = JSON.stringify({
+        repo: invite.repo, pr: invite.pr, headSha: invite.headSha, baseSha: invite.baseSha,
+        target: '1', lastId: '1', kind: 'fix', text: 'Correção disponível.', expiresAt: Date.now() + 60_000, ...extra,
+      });
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+      return draftPrefix + Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('') + ':' + payload;
+    };
+    const raw = await encode();
+    expect(await readReviewDraft(raw, developer, thread({}))).toMatchObject({ kind: 'fix', text: 'Correção disponível.' });
+    await expect(readReviewDraft(raw.replace('Correção', 'Outra'), developer, thread({}))).rejects.toThrow();
+    await expect(readReviewDraft(raw, { ...developer, role: 'reviewer' }, thread({}))).rejects.toThrow();
+    await expect(readReviewDraft(raw, developer, thread({ status: 'awaiting' }))).rejects.toThrow();
+    expect(await readReviewDraft(await encode({ kind: 'reply' }), developer, thread({ status: 'awaiting' })))
+      .toMatchObject({ kind: 'reply' });
+    for (const extra of [{ repo: 'other/repo' }, { pr: 43 }, { headSha: 'old' }, { baseSha: 'old' },
+      { target: '2' }, { lastId: '2' }, { expiresAt: 1 }, { kind: 'resolve' }, { text: '' }]) {
+      await expect(readReviewDraft(await encode(extra), developer, thread({}))).rejects.toThrow();
+    }
   });
 
   it('filters by status, component and accessibility, newest activity first', () => {

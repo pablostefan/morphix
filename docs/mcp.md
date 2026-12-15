@@ -328,7 +328,7 @@ Consultadas em 08/12/2026:
 
 ## Catálogo local para agentes
 
-Gere o snapshot com `dart run morphix catalog build --json`. Inicie o servidor com `--local-catalog --root <projeto>` para expor as duas consultas offline ou use `--catalog` para adicioná-las às ferramentas de PR. Veja [catálogo](agent-catalog.md) e [uso pelos agentes](agent-tools.md).
+Gere o snapshot com `dart run morphix catalog build --json`. Inicie o servidor com `--local-catalog --root <projeto>` para expor as duas consultas offline ou use `--catalog` para adicioná-las às ferramentas de PR. Sem repositório identificado, `--catalog` mantém apenas as duas consultas locais se o perfil incluir `dev` ou `all`. Para habilitar PRs, configure `MORPHIX_REPO=dono/nome`. Veja [catálogo](agent-catalog.md) e [uso pelos agentes](agent-tools.md).
 
 ## Analytics da PR
 

@@ -130,3 +130,23 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Correção** — Hashes iguais no formato do extrator (16 dígitos hexadecimais) prevalecem sobre a mudança de arquivo. Hashes diferentes continuam indicando alteração. Quando ambos são iguais e vazios ou inválidos, o CI consulta os arquivos do Git.
 - **Prova e prevenção** — Em `packages/morphix`, execute `flutter test test/morphix_cuts_test.dart`. O teste com dois tokens no mesmo arquivo falhou antes e passou depois, incluindo a contagem e os dependentes. Há cobertura para arquivos tocados e intocados com hashes ausentes ou inválidos. Ao recalcular localmente com os snapshots publicados, RC 1 → 2 e RC 1 → 3 retornaram apenas `DsRadius` com o arquivo de tokens entre os alterados.
 - **Reteste** — Gere um novo diff local. O MCP lê o JSON estático, o Studio o prioriza e as exportações usam o resultado selecionado. Os artefatos já publicados conservam o resultado antigo até nova geração.
+
+### QA-SUPPORT-A11Y-01 — Contraste dos estados de suporte
+
+- **Estado** — Corrigida localmente sobre `aac3e54`, aguardando reteste independente.
+- **Antes** — Com quatro chamados, axe mediu 4,34:1 em Defeito confirmado no escuro e 4,42:1 em Em triagem e 4,27:1 em Regressão coberta no claro. A cor de destaque sobre o fundo tonal não atingia 4,5:1.
+- **Correção** — As três variantes compartilhadas de `ic-pill` aproximam o texto da cor primária de leitura do tema, mantendo o fundo e os tokens globais. Também ajustamos os indicadores de demo e modo apontados pelo axe na demo clara.
+- **Depois e prevenção** — `studio/e2e/studio.e2e.ts`, teste `Support has`, verifica contraste na página toda nos dois temas. Com os JSONs do playground e Chromium em 390×850 e 1440×850, axe completo sem violações nas quatro combinações. Em Versões, os nove indicadores semânticos da RC 2 também passaram na verificação de contraste nas quatro combinações.
+
+### QA-SUPPORT-A11Y-02 — Título principal ausente no celular
+
+- **Estado** — Corrigida localmente sobre `aac3e54`, aguardando reteste independente.
+- **Antes** — A barra ocultava a marca no celular, o único h1. O título de Suporte era h2. Axe acusava `page-has-heading-one`.
+- **Depois e prevenção** — Em Suporte a marca passa a texto simples, o título da tela é h1 e o da lista é h2. `Support has` em `studio/e2e/studio.e2e.ts` verifica um único título principal em português e inglês nas duas larguras e a regra axe em ambos os temas.
+
+### QA-SUPPORT-UX-01 — Filtros perdidos ao voltar do grafo
+
+- **Estado** — Corrigida localmente sobre `aac3e54`, aguardando reteste independente.
+- **Antes** — Abrir o grafo desmontava a tabela e descartava seus filtros. Na demo, buscar #106 e selecionar Defeito confirmado voltava de um para quatro resultados.
+- **Depois** — A Central de Impacto mantém busca, status, componente e versão em memória para o índice ativo. Outro índice não herda o estado. Abrir ou fechar arquivo local limpa os filtros. Com os dados do playground, DEMO-103 → ds_badge → Voltar ao suporte preservou o único resultado e o status sem expor a busca na URL, em desktop e celular.
+- **Prevenção** — `Support keeps` em `studio/e2e/studio.e2e.ts` cobre ida e volta, URL, abertura e fechamento de arquivo. Execute as três regressões com `cd studio && npm run qa -- --grep 'Support '`.

@@ -32,7 +32,7 @@ Future<void> main(List<String> args) async {
     case 'generate':
       _handleGenerate(rest);
     case 'init':
-      _handleInit(rest);
+      await _handleInit(rest);
     case 'doctor':
       _handleDoctor(rest);
     case 'serve':
@@ -190,13 +190,14 @@ Future<void> _handleA11y(List<String> args) async {
   }
 }
 
-void _handleInit(List<String> args) {
+Future<void> _handleInit(List<String> args) async {
   var dirPath = Directory.current.path;
   String? packageDir;
   var defaultBranch = 'main';
   var workflowRef = 'main';
   MorphixInitCi? ci;
   var withExample = false;
+  String? agentsClient;
   var force = false;
 
   for (var i = 0; i < args.length; i++) {
@@ -205,6 +206,12 @@ void _handleInit(List<String> args) {
       force = true;
     } else if (arg == '--with-example') {
       withExample = true;
+    } else if (arg == '--agents' && i + 1 < args.length) {
+      agentsClient = args[++i];
+      if (!['agents', 'opencode', 'copilot', 'codex'].contains(agentsClient)) {
+        stderr.writeln('--agents aceita agents, opencode, copilot ou codex.');
+        exit(64);
+      }
     } else if (arg == '--dir' && i + 1 < args.length) {
       dirPath = args[++i];
     } else if (arg == '--package-dir' && i + 1 < args.length) {
@@ -246,6 +253,33 @@ void _handleInit(List<String> args) {
     'widgets_dirs detectado(s): ${result.detectedWidgetsDirs.join(', ')}',
   );
   stdout.writeln('CI: ${result.ci.name}');
+  if (agentsClient != null) {
+    final code = await runAgentsCommand([
+      'install',
+      '--client',
+      agentsClient,
+      '--project',
+      dirPath,
+    ]);
+    if (code != 0) exit(code);
+  }
+  for (final client in ['agents', 'opencode']) {
+    if (client == agentsClient) continue;
+    final folder = client == 'agents' ? '.agents' : '.opencode';
+    final marker = '$dirPath/$folder/.morphix-baseline';
+    if (FileSystemEntity.typeSync(marker, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      final code = await runAgentsCommand([
+        'install',
+        '--client',
+        client,
+        '--project',
+        dirPath,
+        '--skills-only',
+      ]);
+      if (code != 0) exit(code);
+    }
+  }
   stdout.writeln('');
   stdout.writeln('Proximos passos:');
   final steps = [
@@ -332,7 +366,7 @@ Uso:
 
 $agentsUsage
 
-  dart run morphix catalog build [--dir <caminho>] [--output <pasta>] [--json]
+  dart run morphix catalog build [--dir <caminho>] [--output <pasta> | --graph-file <arquivo>] [--json]
       Materializa o catalogo legivel por agentes (opt-in, sem build Flutter).
       Padrao: .dart_tool/morphix/agent. --output morphix-agent para exportar.
   dart run morphix catalog search <consulta> [--kind <component|preview>]
@@ -368,6 +402,7 @@ $agentsUsage
         --default-branch <nome>   Branch base das PRs (padrao: main)
         --ref <tag|branch>        Versao do Morphix usada na CI (padrao: main)
         --ci <github|azure|gitlab|none>  CI do time (padrao: detectada pelo repo)
+        --agents <cliente>        Instala integracao opcional (agents, opencode, copilot, codex)
         --with-example            Cria lib/main.dart e um widget SampleButton com @Morphix
         --force                   Sobrescreve arquivos existentes
 

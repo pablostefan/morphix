@@ -359,7 +359,7 @@ Detalhes fixados na implementação do M1:
 - Provedor `compatible`; "o que revisar"; comparação com a descrição da PR; aba Explain no Studio; conjunto de avaliação versionado em `packages/morphix/test/fixtures/explain_eval/`.
 - **Aceite:** um revisor gera, edita e publica um comentário de revisão na linha certa; sem confirmação nada é publicado; a avaliação roda em teste com respostas gravadas.
 
-### A4. MCP para o autor da PR: ajudar a corrigir (futuro, depois do A2)
+### A4. MCP para o autor da PR (entrega parcial)
 
 Direção pedida pelo Pablo: o MCP deixa de servir só ao revisor e passa a ajudar quem escreveu a PR a resolver o que o Morphix apontou. O princípio continua o mesmo: **o Morphix não escreve código**. Ele entrega ao agente de código do desenvolvedor (Claude Code, Cursor, Antigravity) o contexto exato e um jeito de verificar o resultado; quem edita o arquivo é o agente, na máquina do dev, com a revisão dele.
 
@@ -370,7 +370,7 @@ Direção pedida pelo Pablo: o MCP deixa de servir só ao revisor e passa a ajud
 | `morphix_verify(component, story?)` | Roda o catálogo local (`dart run morphix serve` em modo headless) e compara com o Base ou o Figma, devolvendo o novo %. Fecha o ciclo "corrigi → conferi" sem esperar o CI |
 | `morphix_find_usages(symbol)` | Onde um componente ou token é usado (grafo + consumidores), antes de mudar uma API |
 | `morphix_catalog_search(query)` | Componentes e tokens existentes do DS, para o agente reutilizar em vez de criar outro (MCP do catálogo) |
-| `morphix_reply_review(thread_id, text)` | Responde ao comentário do revisor depois da correção, com confirmação do dev |
+| `morphix_draft_review_reply(pr, target, kind, text)` | Prepara resposta ou registro de correção. O desenvolvedor revisa e envia no Studio. |
 
 **Aceite:** no playground, uma PR com padding errado sinalizada pelo Morphix é corrigida por um agente usando só `morphix_fix_context` e `morphix_verify`, e o diff volta a 0% antes do push.
 

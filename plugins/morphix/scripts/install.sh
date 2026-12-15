@@ -10,6 +10,7 @@ PROJECT=$PWD
 PROFILE=""
 BOT=""
 FORCE=0
+SKILLS_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --client|--project|--profile|--review-bot)
@@ -24,6 +25,7 @@ while [ $# -gt 0 ]; do
       esac
       shift 2 ;;
     --force) FORCE=1; shift ;;
+    --skills-only) SKILLS_ONLY=1; shift ;;
     *) echo "Argumento desconhecido: $1" >&2; exit 64 ;;
   esac
 done
@@ -52,7 +54,7 @@ if [ -n "$BOT" ]; then
     ''|-*|*-|*[!a-zA-Z0-9-]*) echo "Login do bot invalido." >&2; exit 64 ;;
   esac
 fi
-if [ "$CLIENT" != agents ]; then
+if [ "$CLIENT" != agents ] && [ "$SKILLS_ONLY" -eq 0 ]; then
   command -v python3 >/dev/null 2>&1 || { echo "Python 3 necessario." >&2; exit 69; }
 fi
 
@@ -62,19 +64,40 @@ if [ -n "$DEST" ]; then
     exit 65
   fi
   mkdir -p "$DEST"
+  BASELINE="$(dirname "$DEST")/.morphix-baseline"
+  if [ -L "$BASELINE" ] || { [ -e "$BASELINE" ] && [ ! -d "$BASELINE" ]; }; then
+    echo "Referencia de skills invalida: $BASELINE" >&2; exit 65
+  fi
+  mkdir -p "$BASELINE"
   for skill in "$PLUGIN"/skills/*/; do
     name=$(basename "$skill")
-    if { [ -e "$DEST/$name" ] || [ -L "$DEST/$name" ]; } && [ "$FORCE" -eq 0 ]; then
-      echo "Mantido (ja existe): $DEST/$name"
+    target="$DEST/$name"
+    reference="$BASELINE/$name"
+    # Never traverse a link, even when --force was requested.
+    if [ -L "$target" ] || [ -L "$reference" ] ||
+       { [ -d "$target" ] && [ -n "$(find "$target" -type l -print -quit)" ]; } ||
+       { [ -d "$reference" ] && [ -n "$(find "$reference" -type l -print -quit)" ]; }; then
+      echo "Mantido (link simbolico): $target" >&2
       continue
     fi
-    rm -rf "$DEST/$name"
-    cp -R "$skill" "$DEST/$name"
-    echo "Skill: $DEST/$name"
+    if [ -e "$target" ] && [ "$FORCE" -eq 0 ]; then
+      if [ -d "$reference" ] && diff -qr "$target" "$reference" >/dev/null 2>&1; then
+        : # An unmodified managed skill can be updated.
+      elif [ ! -e "$reference" ] && diff -qr "$target" "$skill" >/dev/null 2>&1; then
+        : # Adopt an identical installation from an older installer.
+      else
+        echo "Mantido (editado ou nao reconhecido): $target"
+        continue
+      fi
+    fi
+    rm -rf "$target" "$reference"
+    cp -R "$skill" "$target"
+    cp -R "$skill" "$reference"
+    echo "Skill: $target"
   done
 fi
 
-[ "$CLIENT" != agents ] || exit 0
+[ "$CLIENT" != agents ] && [ "$SKILLS_ONLY" -eq 0 ] || exit 0
 python3 - "$CLIENT" "$PROJECT" "$PLUGIN/scripts/morphix-mcp" "$PROFILE" "$BOT" <<'PYTHON'
 import json
 import os

@@ -517,6 +517,9 @@ async function api(request, env, url) {
       const target = history_.items.length
         ? buildThreads(history_.items, invite).find(thread => thread.id === submission.target) : undefined;
       assert(target, 404);
+      if (submission.lastId !== undefined) {
+        assert(submission.lastId === (target.messages.at(-1)?.id ?? target.id), 409);
+      }
       // Context always comes from the original request, never from the client.
       Object.assign(submission, { component: target.component, story: target.story, side: target.side });
       const allowed = { reply: true, fix: role === 'developer', resolve: role === 'reviewer', reopen: role === 'reviewer' };

@@ -38,5 +38,7 @@ description: Instalar, configurar ou consertar o Morphix em um app ou Design Sys
 ## MCP para o agente
 
 - Siga `docs/agent-plugin.md` do Morphix. Claude Code traz o MCP. OpenCode usa o instalador. Copilot e Codex precisam de registro separado. Confirme a pasta do projeto antes de alterar registros de usuário. O launcher com `--check` pode baixar dependências. Confirme a conexão listando as ferramentas no cliente.
+- Com repositório e catálogo, `dev,review` anuncia 17 ferramentas. `review_bot` é opcional e alimenta `MORPHIX_REVIEW_BOT`; use apenas o login confiável. Sem `origin` GitHub, `dev` e `all` com catálogo permitem busca e consulta locais, mas ferramentas de PR precisam de `MORPHIX_REPO=org/repo` no ambiente do MCP.
+- No pacote que contém `morphix.yaml`, crie ou atualize o catálogo com `dart run morphix catalog build --json`. Se o MCP retornar `unavailable` ou `stale`, reconstrua e repita a consulta uma vez. Se o problema persistir, informe a limitação. `dirty` é o estado da árvore Git inteira, incluindo arquivos não rastreados, e não invalida o catálogo por si só.
 - Sem plugin: veja `docs/mcp.md` do Morphix. O servidor precisa de um Dart >= 3.11 próprio, fora do Flutter do app.
 - Token do GitHub: só leitura de PRs e checks. Nunca grave o token em arquivo versionado.

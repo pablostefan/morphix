@@ -8,7 +8,7 @@
 
 IA-1 a IA-3 implementadas, com reteste independente pendente. Em 15/12, passaram 53 testes focados do SDK, 241 do MCP, as duas análises estáticas e o teste de instalação POSIX. Consulte as [regressões](../testing/regressions.md). As causas descritas mais abaixo se referem ao commit original.
 
-- **IA-4** — O instalador vincula a configuração local ao projeto. O teste de dois diretórios recusa a configuração copiada e preserva arquivos existentes. O diagnóstico POSIX mostra o HEAD local ou o commit resolvido no lock do Pub quando disponível. O teste de cache usa um lock simulado. Falta validar dois ambientes com credenciais distintas, Windows e a execução remota do CI.
+- **IA-4** — `init --agents` e reinstalação preservam edições locais. `python3 tools/check-agent-isolation.py` exercita dois projetos, catálogos e credenciais fictícias diferentes com o launcher e o MCP reais e GitHub local simulado. Execute após `dart pub get` em `packages/morphix_mcp`. Windows e CI remoto pendentes.
 - **IA-5** — Em uma cópia isolada do playground, o catálogo tinha 14 itens. OpenCode e Copilot CLI executaram `morphix_catalog_search(query: button)` e `morphix_catalog_get(id: ds_button)` com perfil `dev`. A busca confirmou o catálogo atualizado. A ficha retornou dados parciais de API. Um endpoint local simulou as decisões do modelo para exercitar os clientes e o MCP reais sem inferência paga. Isso não mede a escolha autônoma da skill.
 - **Edição local** — Após trocar o espaçamento do botão para 21 e 17, `tokens check --base HEAD` encontrou os dois valores e `verify ds_button --no-base` retornou `problems`. Uma anotação de depreciação em um membro ocultava a escala inteira antes da correção.
 - **Revisão real** — `morphix_mcp todo --pr 1 --json` no playground retornou a PR em `8b648f01ba8d`. Sem bot configurado, sinalizou pedidos não verificados. Falta exercitar um pedido aberto com bot confiável nos clientes.
@@ -77,6 +77,12 @@ Na cópia isolada da [PR #1](https://github.com/pablostefan/morphix-ds-playgroun
 2. `morphix_catalog_search` buscou `banner` e `morphix_catalog_get` retornou `ds_banner` com `actionLabel`. A prévia clara não fornecia `onAction` e o botão aparecia desabilitado.
 3. Um teste Flutter local mediu a cor efetiva do texto sobre `errorContainer`. Usar `onErrorContainer` no estado desabilitado elevou o contraste de 1,95–2,27 para 7,24 nas duas marcas em modo claro e escuro. O resultado não comprova que o botão deveria estar habilitado.
 4. Após consultar `tokens list` e substituir os espaçamentos de teste por `DsSpacing.lg` e `DsSpacing.md`, `verify banner --no-base` e `verify ds_button --no-base` retornaram `ok`. A medição de contraste foi independente do `verify`. Sem base não há comparação de layout. Nenhuma alteração foi publicada no playground.
+
+## Rodada local após a #57
+
+O playground apontou localmente para `2ee0537` e passou nos 11 testes Flutter. O pedido real permanecia aguardando validação. Em cópia isolada, Copilot CLI 1.0.106 e OpenCode 1.19.6 consultaram um pedido aberto simulado, buscaram o banner e geraram um rascunho `reply`. GitHub e decisões do modelo foram simulados localmente. O teste de isolamento também conferiu o checksum de um rascunho `fix`. A medição local de contraste repetiu 7,24 nos quatro cenários.
+
+[Claude Code e Codex CLI](../testing/agent-clients.md) reconheceram a instalação. O Codex CLI também consultou a PR real e gerou um rascunho de resposta com checksum válido em sessão temporária. Faltam uma sessão MCP no Claude Code e uma correção completa com pedido real aberto e confirmação humana no Studio. Nenhum comentário foi enviado.
 
 ## Como repetir a validação local
 

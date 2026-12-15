@@ -27,3 +27,13 @@ description: Ajudar o autor de uma PR Flutter com Morphix a resolver o que falta
 ## 4. Relatar
 
 Para cada item: o que era, o que foi feito, e o que continua dependendo da CI ou de uma pessoa (aprovação visual, revisão). Não diga que a PR está aprovada.
+
+Para responder a um pedido, use `morphix_draft_review_reply` com o ID retornado por `morphix_review_threads`. Exemplo para uma correção local:
+
+```json
+{"pr":"12","target":"100","kind":"reply","text":"Ajustei o contraste localmente. Falta publicar e conferir a prévia."}
+```
+
+- Use `reply` para uma resposta. Só sugira `fix` para um pedido aberto depois de verificar a publicação da correção e a CI da versão atual.
+- Mostre o texto legível e a linha completa devolvida pelo MCP em bloco de código, sem alterar ou quebrar a linha. Oriente o desenvolvedor a colar na resposta do pedido no Studio, revisar e confirmar a ação.
+- Nunca solicite o convite. Não envie, aprove ou resolva pelo usuário. Se o rascunho expirar ou a conversa mudar, releia o pedido antes de gerar outro.

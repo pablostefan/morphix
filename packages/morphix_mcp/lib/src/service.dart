@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:morphix_catalog/analytics_report.dart';
 
 import 'analytics.dart';
@@ -442,22 +443,10 @@ class MorphixService {
     );
   });
 
-  Future<ToolOutput> reviewThreads(
-    String pr, {
-    String? status,
-    String? component,
-    bool? a11y,
-    bool? reopened,
-  }) => _guard(() async {
-    if (status != null &&
-        !const {'open', 'awaiting', 'resolved'}.contains(status)) {
-      return ToolOutput.error(
-        'Status inválido. Use `open`, `awaiting` ou `resolved`.',
-      );
-    }
+  Future<(PullRequest, List<ReviewThread>)> _reviewContext(String pr) async {
     final login = reviewBotLogin.trim();
     if (!_trustedReviewBotLoginPattern.hasMatch(login)) {
-      return ToolOutput.error(
+      throw MorphixMcpException(
         'Configure MORPHIX_REVIEW_BOT com o login GitHub confiável para ler '
         'solicitações de revisão.',
       );
@@ -472,6 +461,67 @@ class MorphixService {
       baseSha: pull.baseSha,
     );
     final threads = buildReviewThreads(events);
+    return (pull, threads);
+  }
+
+  Future<ToolOutput> draftReviewReply(
+    String pr,
+    String target,
+    String kind,
+    String text,
+  ) => _guard(() async {
+    final body = text.trim().replaceAll(RegExp(r'\r\n?'), '\n');
+    if (!const {'reply', 'fix'}.contains(kind) ||
+        body.isEmpty ||
+        body.length > 2000) {
+      return ToolOutput.error(
+        'Use reply ou fix e uma mensagem de até 2000 caracteres.',
+      );
+    }
+    final (pull, threads) = await _reviewContext(pr);
+    final thread = threads
+        .where((t) => t.request.id.toString() == target)
+        .firstOrNull;
+    if (pull.state != 'open' ||
+        thread == null ||
+        thread.status == 'resolved' ||
+        (kind == 'fix' && thread.status != 'open')) {
+      return ToolOutput.error(
+        'Confira a PR, o pedido e o estado atual da conversa.',
+      );
+    }
+    final payload = jsonEncode({
+      'repo': project.repo,
+      'pr': pull.number,
+      'headSha': pull.headSha,
+      'baseSha': pull.baseSha,
+      'target': target,
+      'lastId': thread.messages.lastOrNull?.id.toString() ?? target,
+      'kind': kind,
+      'text': body,
+      'expiresAt': DateTime.now()
+          .add(const Duration(minutes: 30))
+          .millisecondsSinceEpoch,
+    });
+    final digest = sha256.convert(utf8.encode(payload));
+    return ToolOutput('morphix-review-v1:$digest:$payload');
+  });
+
+  Future<ToolOutput> reviewThreads(
+    String pr, {
+    String? status,
+    String? component,
+    bool? a11y,
+    bool? reopened,
+  }) => _guard(() async {
+    if (status != null &&
+        !const {'open', 'awaiting', 'resolved'}.contains(status)) {
+      return ToolOutput.error(
+        'Status inválido. Use `open`, `awaiting` ou `resolved`.',
+      );
+    }
+    final (pull, threads) = await _reviewContext(pr);
+    final number = pull.number;
     final counts = {
       'total': threads.length,
       'open': threads.where((thread) => thread.status == 'open').length,

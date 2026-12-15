@@ -117,6 +117,7 @@ void main() {
       'morphix_change_risk',
       'morphix_pr_summary',
       'morphix_review_requests',
+      'morphix_draft_review_reply',
       'morphix_review_threads',
       'morphix_component',
       'morphix_explain',
@@ -821,6 +822,31 @@ void main() {
     expect(result['matched'], 2);
     expect(result['truncated'], isFalse);
 
+    for (final kind in ['reply', 'fix']) {
+      final draft = await call(connected, 'morphix_draft_review_reply', {
+        'pr': '12',
+        'target': '9001',
+        'kind': kind,
+        'text': '  Corrigido.  ',
+      });
+      expect(draft.isError, isNot(true));
+      final raw = textOf(draft);
+      expect(raw, startsWith('morphix-review-v1:'));
+      final payload = jsonDecode(raw.substring(raw.indexOf('{')));
+      expect(payload['lastId'], '9004');
+      expect(payload['headSha'], head);
+      expect(payload['text'], 'Corrigido.');
+      expect(payload['kind'], kind);
+    }
+    for (final target in ['9005', '9999']) {
+      final invalid = await call(connected, 'morphix_draft_review_reply', {
+        'pr': '12',
+        'target': target,
+        'kind': 'fix',
+        'text': 'Pronto',
+      });
+      expect(invalid.isError, isTrue);
+    }
     final filtered = await call(connected, 'morphix_review_threads', {
       'pr': '12',
       'status': 'open',

@@ -324,7 +324,9 @@ test('conversation: reply, fix, resolve and reopen follow the lifecycle with rol
   assert.equal((await post(reviewer, { kind: 'resolve', target: '999', text: '' })).status, 404);
   assert.equal((await post(developer, { kind: 'reply', target: id, text: 'Vou ajustar', name: ' Ana  Dev ' })).status, 201);
   assert.equal(await status(), 'open');
-  assert.equal((await post(developer, { kind: 'fix', target: id, text: 'Pronto' })).status, 201);
+  assert.equal((await post(developer, { kind: 'reply', target: id, lastId: id, text: 'Duplicate' })).status, 409);
+  const lastId = (await (await developer.review()).json()).threads[0].messages.at(-1).id;
+  assert.equal((await post(developer, { kind: 'fix', target: id, lastId, text: 'Pronto' })).status, 201);
   assert.equal(await status(), 'awaiting');
   assert.equal((await post(developer, { kind: 'fix', target: id, text: '' })).status, 422);
   assert.equal((await post(reviewer, { kind: 'reopen', target: id, text: 'Ainda cortado' })).status, 201);
