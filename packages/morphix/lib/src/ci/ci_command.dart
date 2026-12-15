@@ -850,32 +850,9 @@ class CiRunner {
         logWarn('${MorphixCiCode.a11yFailed.code}: $e');
       }
     }
-    if (config.fuzz.enabled) {
-      try {
-        logStep('Knob fuzz (all components)');
-        final run = await runKnobFuzz(
-          catalogPath: hiddenCatalogPath(config.rootDir),
-          fuzz: config.fuzz,
-          diff: config.diff,
-          components: null,
-          rootDir: config.rootDir,
-        );
-        final result = FuzzResult(
-          stories: run.stories,
-          done: run.done,
-          truncated: run.truncated,
-          storiesRun: run.storiesRun,
-          casesRun: run.casesRun,
-          elapsedMs: run.elapsedMs,
-          settings: fuzzSettings(config.fuzz, config.diff),
-        );
-        writeFuzzReport(head.path, result, fullCoverage: true, sha: ctx.sha);
-      } on Object catch (e) {
-        logWarn('${MorphixCiCode.fuzzFailed.code}: $e');
-      }
-    }
+    final releaseFuzz = await _releaseFuzz(head);
     final inventory = _buildInventoryForPush(head);
-    final cutSnapshot = _buildCutSnapshotForPush(head);
+    final cutSnapshot = _buildCutSnapshotForPush(head, releaseFuzz);
     ImpactCutDiff? publishedCut;
     void stageNotification(ImpactCutDiff diff) => publishedCut = diff;
     final configSummary =
@@ -1072,6 +1049,7 @@ class CiRunner {
       );
       final snapshot = buildCutSnapshot(
         label: resolvedLabel,
+        fuzz: await _releaseFuzz(),
         ref: resolvedTo,
         refKind: refKind,
         sha: resolvedSha,
@@ -2245,7 +2223,39 @@ class CiRunner {
     }
   }
 
-  ImpactCutSnapshot? _buildCutSnapshotForPush(Directory headDir) {
+  Future<FuzzResult?> _releaseFuzz([Directory? head]) async {
+    if (config.fuzz.enabled) {
+      try {
+        logStep('Knob fuzz (all components)');
+        final run = await runKnobFuzz(
+          catalogPath: hiddenCatalogPath(config.rootDir),
+          fuzz: config.fuzz,
+          diff: config.diff,
+          components: null,
+          rootDir: config.rootDir,
+        );
+        final result = FuzzResult(
+          stories: run.stories,
+          done: run.done,
+          truncated: run.truncated,
+          storiesRun: run.storiesRun,
+          casesRun: run.casesRun,
+          elapsedMs: run.elapsedMs,
+          settings: fuzzSettings(config.fuzz, config.diff),
+        );
+        if (head != null) {
+          writeFuzzReport(head.path, result, fullCoverage: true, sha: ctx.sha);
+        }
+        return result;
+      } on Object catch (e) {
+        logWarn('${MorphixCiCode.fuzzFailed.code}: $e');
+      }
+    }
+    return null;
+  }
+
+  ImpactCutSnapshot? _buildCutSnapshotForPush(
+      Directory headDir, FuzzResult? fuzz) {
     if (!config.impactCenter.enabled || !config.impactCenter.cuts.enabled) {
       return null;
     }
@@ -2264,6 +2274,7 @@ class CiRunner {
         '${headDir.path}/$graphDirName/$graphFileName',
       );
       return buildCutSnapshot(
+        fuzz: fuzz,
         label: ctx.branch,
         ref: ctx.branch,
         refKind: ctx.refType == 'tag' ? 'tag' : 'branch',

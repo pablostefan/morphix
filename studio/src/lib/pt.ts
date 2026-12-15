@@ -1,5 +1,12 @@
 /** English → Brazilian Portuguese. Missing keys fall back to the English text. */
 export const PT: Record<string, string> = {
+  'Visual limits comparison available': 'Comparação de limites visuais disponível',
+  'Visual limits comparison is partial': 'Comparação de limites visuais parcial',
+  'Visual limits comparison is unavailable': 'Comparação de limites visuais indisponível',
+  'Target coverage: {stories} stories, {cases} cases': 'Cobertura da RC alvo: {stories} variações, {cases} casos',
+  'New: {new} · Pre-existing: {existing} · Resolved: {resolved}': 'Novos: {new} · Preexistentes: {existing} · Resolvidos: {resolved}',
+  'View findings ({count})': 'Ver achados ({count})',
+  'Indeterminate': 'Indeterminado',
   'Visual limits: {count}': 'Limites visuais: {count}',
   'Default case': 'Caso padrão',
   'Visual limits': 'Limites visuais',

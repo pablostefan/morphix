@@ -738,6 +738,21 @@ export interface ImpactCutEdgeSnapshot {
   kind: string;
 }
 
+export interface ImpactCutFuzzSnapshot {
+  complete: boolean;
+  settingsKey: string;
+  storiesRun: number;
+  casesRun: number;
+  stories: Array<{ component: string; story: string; cases: number; coverageKey?: string; findings: Array<{ key: string; kind: string }> }>;
+}
+
+export interface ImpactCutFuzzDiff {
+  comparison: 'available' | 'partial' | 'unavailable';
+  storiesRun: number | null;
+  casesRun: number | null;
+  findings: Array<{ component: string; story: string; kind: string; status: 'new' | 'existing' | 'resolved' | 'unknown' }>;
+}
+
 export interface ImpactCutSnapshot {
   schemaVersion: number;
   id: string;
@@ -750,6 +765,7 @@ export interface ImpactCutSnapshot {
   components: ImpactCutComponentSnapshot[];
   tokens: ImpactCutTokenSnapshot[];
   edges: ImpactCutEdgeSnapshot[];
+  fuzz?: ImpactCutFuzzSnapshot;
 }
 
 export interface ImpactCutRefMeta {
@@ -807,6 +823,7 @@ export interface ImpactCutDiffDependent {
 }
 
 export interface ImpactCutDiff {
+  fuzz?: ImpactCutFuzzDiff;
   historyAvailable?: boolean;
   schemaVersion: number;
   generatedAt: string;

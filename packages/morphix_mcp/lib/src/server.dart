@@ -658,7 +658,7 @@ base class MorphixMcpServer extends MCPServer
     description:
         'Lê o relatório JSON estático de uma versão. `to` aceita id ou rótulo; '
         '`from` opcional aceita id ou rótulo e, sem ele, usa previousCutId. '
-        'Sem sections, retorna resumo e risco; com sections, retorna somente '
+        'Sem sections, retorna resumo, risco e limites visuais quando publicados; com sections, retorna somente '
         'as chaves pedidas no JSON real. Não calcula pares ausentes.',
     annotations: _readOnly,
     inputSchema: Schema.object(
@@ -670,7 +670,7 @@ base class MorphixMcpServer extends MCPServer
         'sections': Schema.list(
           items: Schema.string(
             description:
-                'Chaves: from, to, historyAvailable, risk, summary, prs, components, tokens, impacted, globals, a11y, nonComponentFilesCount.',
+                'Chaves: from, to, historyAvailable, risk, summary, prs, components, tokens, impacted, globals, a11y, fuzz, nonComponentFilesCount.',
           ),
         ),
       },

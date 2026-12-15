@@ -58,6 +58,12 @@ fuzz:
 - Comentário: bloco `<details>` "Knob fuzz" depois do Figma (`CommentBlock.fuzz`), dentro do orçamento, mais uma nota de uma linha.
 - Códigos: `MX-251` o fuzz falhou ou não terminou (nota), `MX-252` achados com `gate: block`, `MX-253` limite de stories, casos ou tempo atingido (nota, resultado parcial).
 
+### Comparação visual entre RCs
+
+A implementação local compara relatórios de fuzz entre cortes completos e compatíveis na Central de Impacto. Com `fuzz.enabled: true`, o push e `ci cut` usam o catálogo inteiro, para produzir cobertura adequada ao histórico de releases; o escopo `changed` continua aplicado à revisão de PR.
+
+Um snapshot compacto opcional, schema 1, guarda os dados necessários à comparação sem mensagens nem exemplos dos achados. O Studio exibe os resultados novos, existentes e resolvidos e permite exportar Markdown, JSON e CSV. A primeira RC, um relatório legado ou configurações diferentes tornam a comparação indisponível. Relatórios truncados ou com casos ignorados têm cobertura parcial. Um achado sem variação não é considerado resolvido. Se os casos executados ou aceitos pelo construtor mudarem em uma mesma variação, a comparação fica parcial. O snapshot guarda apenas a assinatura desses casos. Essa comparação histórica não muda o gate nem o risco da revisão. O MCP lê o diff publicado.
+
 ## Tarefas do K1
 
 | # | Tarefa | Modelo | Arquivos | Estado |
@@ -85,7 +91,7 @@ fuzz:
 - K2 remoto no playground. A [Base 15e21a12](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49647026081) publicou 36 variações e 314 casos sem truncamento. Na [PR descartável #23](https://github.com/pablostefan/morphix-ds-playground/pull/23), o [primeiro teste](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49647614797) retirou a restrição de largura de mensagens com mais de 80 caracteres. A CI detectou 5 novos erros no `ds_banner` e bloqueou a PR com MX-252. O [teste corrigido](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49657180043) (`ba904a8`) cobriu as mesmas 5 variações e 51 casos, encontrou zero erros e liberou o gate sem etiqueta. No playground, `MORPHIX_SCOPE=azure` separa o status informativo do Azure. O GitHub continua responsável pelo bloqueio. A [PR #76](https://github.com/pablostefan/morphix/pull/76) melhorou a comunicação dos resultados no comentário. O cenário local abaixo remove a restrição para todos os textos, por isso produz 7 erros.
 - O Tester confirmou os relatórios e o bloqueio. O Codex conferiu o Studio publicado em 390 e 1440 px. A inspeção visual independente ficou pendente.
 
-### Etapa MCP validada localmente
+### MCP de PRs integrado na [PR #77](https://github.com/pablostefan/morphix/pull/77)
 
 O MCP usa o relatório publicado para resumo, tarefas e reprodução dos achados no detalhe por componente, sem executar Flutter. Quando a Base não existe ou não permite comparação, informa indisponibilidade em vez de assumir zero. Com os arquivos publicados das duas execuções, o MCP local reproduziu a mudança de 5 para 0 novos achados. A consulta via stdio à PR #23 confirmou o resultado corrigido em `morphix_pr_summary`, `morphix_component` e `morphix_pr_todo`.
 

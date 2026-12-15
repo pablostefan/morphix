@@ -548,12 +548,14 @@ void main() {
       final problems = <Map<String, Object?>>[];
       var invalid = 0;
       var cases = 0;
+      final executed = <Map<String, Object?>>[];
       var skippedCases = 0;
       List<MorphixKnobDescriptor>? discovered;
 
       Future<void> run(_Case c) async {
         cases++;
         casesRun++;
+        final beforeInvalid = invalid;
         final seen = <String>{};
         void add(FlutterErrorDetails d) {
           final p = _problem(d, c);
@@ -606,6 +608,7 @@ void main() {
           add(FlutterErrorDetails(exception: e, stack: st));
         } finally {
           FlutterError.onError = original;
+          executed.add({...c.toJson(), 'invalid': invalid != beforeInvalid});
         }
       }
 
@@ -630,6 +633,7 @@ void main() {
         'component': component.id,
         'story': story.id,
         'cases': cases,
+        'executed': executed,
         'skippedCases': skippedCases,
         'invalid': invalid,
         'problems': problems,

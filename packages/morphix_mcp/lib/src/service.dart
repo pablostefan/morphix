@@ -6,6 +6,7 @@ import 'package:morphix_catalog/analytics_report.dart';
 import 'package:morphix_catalog/governance_report.dart';
 
 import 'analytics.dart';
+import 'cut_fuzz.dart';
 import 'governance.dart';
 import 'graph.dart';
 import 'project.dart';
@@ -89,6 +90,7 @@ class MorphixService {
     'risk',
     'summary',
     'a11y',
+    'fuzz',
     'prs',
     'components',
     'tokens',
@@ -237,6 +239,10 @@ class MorphixService {
       );
     }
     for (final section in selected) {
+      if (section == 'fuzz' && diff.containsKey('fuzz')) {
+        out.writeln('\n${renderCutFuzz(diff)}');
+        continue;
+      }
       if (!diff.containsKey(section)) {
         out.writeln('\n## $section\n\nSeção ausente no JSON publicado.');
         continue;
@@ -246,6 +252,9 @@ class MorphixService {
         ..writeln(
           fencedBlock(jsonEncode(diff[section]), lang: 'json', max: 8000),
         );
+    }
+    if (sections.isEmpty && diff.containsKey('fuzz')) {
+      out.writeln('\n${renderCutFuzz(diff)}');
     }
     return ToolOutput(out.toString());
   });
@@ -807,6 +816,7 @@ class MorphixService {
             _supportMatchesTeamScope(index['teamScope'], support['teamScope'])
         ? support
         : null;
+    final fuzz = cut == null ? null : renderCutFuzz(data);
     final recommendations = buildTestPlan(data, support: validSupport);
     final supportNote = support == null
         ? '\n\nHistórico de suporte não publicado; recomendações sem esse sinal.'
@@ -815,7 +825,8 @@ class MorphixService {
         : '';
     return ToolOutput(
       'Fonte publicada: ${mdInline(source)}.\n\n'
-      '${renderTestPlan(recommendations)}$supportNote',
+      '${renderTestPlan(recommendations)}$supportNote'
+      '${fuzz == null ? '' : '\n\n$fuzz'}',
     );
   });
 

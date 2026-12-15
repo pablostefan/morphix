@@ -572,3 +572,8 @@
     padding: 6px 0;
   }
 }
+
+.cuts-fuzz-findings {
+  padding-inline-start: 1.25rem;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 import '../generator/morphix_hidden_catalog.dart';
 import 'ci_config.dart';
 import 'ci_errors.dart';
@@ -84,6 +86,7 @@ class FuzzStory {
     required this.component,
     required this.story,
     required this.cases,
+    this.coverageKey,
     this.skippedCases = 0,
     this.invalid = 0,
     this.findings = const [],
@@ -92,6 +95,9 @@ class FuzzStory {
   final String component;
   final String story;
   final int cases;
+
+  /// Digest of the executed inputs and constructor acceptance, for RCs only.
+  final String? coverageKey;
 
   /// Cases left out by `fuzz.max_cases`.
   final int skippedCases;
@@ -150,8 +156,15 @@ class FuzzResult {
           'case': p['case'],
         });
       }
+      final executed = raw['executed'];
       stories.add(
         FuzzStory(
+          coverageKey: executed is List && executed.length == raw['cases']
+              ? sha256
+                  .convert(utf8.encode(
+                      jsonEncode(executed.map(jsonEncode).toList()..sort())))
+                  .toString()
+              : null,
           component: '${raw['component']}',
           story: '${raw['story']}',
           cases: _int(raw['cases']),
@@ -257,7 +270,7 @@ Map<String, Object?> fuzzSettings(FuzzConfig fuzz, DiffConfig diff) => {
       'kinds': [...fuzz.kinds]..sort(),
     };
 
-String _findingKey(String kind, String message, String location) =>
+String fuzzFindingKey(String kind, String message, String location) =>
     '$kind|${message.replaceAll(RegExp(r'\d+(\.\d+)?'), 'N')}|${location.replaceFirst(RegExp(r':\d+(?::\d+)?$'), '')}';
 
 /// Compares only against a complete, full-catalog report with identical inputs.
@@ -335,7 +348,7 @@ FuzzResult compareFuzz(
             break;
           }
           keys.add(
-              '${component.key}|${story.key}|${_findingKey(f['kind'] as String, f['message'] as String, f['location'] as String? ?? '')}');
+              '${component.key}|${story.key}|${fuzzFindingKey(f['kind'] as String, f['message'] as String, f['location'] as String? ?? '')}');
         }
       }
     }
@@ -352,6 +365,7 @@ FuzzResult compareFuzz(
         component: story.component,
         story: story.story,
         cases: story.cases,
+        coverageKey: story.coverageKey,
         skippedCases: story.skippedCases,
         invalid: story.invalid,
         findings: [
@@ -365,7 +379,7 @@ FuzzResult compareFuzz(
               status: comparison != 'available'
                   ? 'unknown'
                   : (keys.contains(
-                          '${story.component}|${story.story}|${_findingKey(f.kind, f.message, f.location)}')
+                          '${story.component}|${story.story}|${fuzzFindingKey(f.kind, f.message, f.location)}')
                       ? 'existing'
                       : 'new'),
             )

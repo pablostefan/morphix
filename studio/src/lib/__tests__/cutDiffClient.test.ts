@@ -5,6 +5,7 @@ import type {
   ImpactCutTokenSnapshot,
 } from '../../types/morphix';
 import { computeCutDiffClient } from '../cutDiffClient';
+import { exportCutDiffCsv, exportCutDiffMarkdown } from '../impactExport';
 
 function makeComponent(
   overrides: Partial<ImpactCutComponentSnapshot> & { id: string },
@@ -52,6 +53,15 @@ function makeSnapshot(
 }
 
 describe('computeCutDiffClient', () => {
+  it('compares and exports visual limits for arbitrary releases', () => {
+    const fuzz = { complete: true, settingsKey: 'same', storiesRun: 1, casesRun: 1,
+      stories: [{ component: 'button', story: 'default', coverageKey: 'same', cases: 1, findings: [{ key: 'one', kind: 'overflow' }] }] };
+    const diff = computeCutDiffClient(makeSnapshot({ fuzz: { ...fuzz, stories: [{ ...fuzz.stories[0], findings: [] }] } }), makeSnapshot({ fuzz }));
+    expect(diff.fuzz?.findings[0].status).toBe('new');
+    expect(exportCutDiffMarkdown(diff)).toContain('| new | button | default | overflow |');
+    expect(exportCutDiffCsv(diff)).toContain('visual_limits,new,button,default,overflow');
+  });
+
   it('detects added, modified (symbolHashes or storyCount), and removed components', () => {
     const from = makeSnapshot({
       id: 'rc-1',

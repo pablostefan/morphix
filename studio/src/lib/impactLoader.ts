@@ -1,3 +1,4 @@
+import { normalizeCutFuzzDiff } from './cutFuzz';
 import { parseRegressionSnapshot, parseSupport, type RegressionEvidence, type SupportIssue } from './support';
 import type {
   MorphixGraph,
@@ -899,6 +900,7 @@ export async function fetchImpactCutDiff(
           authorsCount: null,
         };
       }
+      precomputed.fuzz = normalizeCutFuzzDiff(precomputed.fuzz);
       return { diff: precomputed, computedClientSide: false };
     }
   }
