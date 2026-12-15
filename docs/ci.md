@@ -951,7 +951,9 @@ Achados com o mesmo tipo e mensagem (números ignorados) na mesma story viram um
 **Gate:**
 
 - `gate: warn` (padrão): o comentário ganha a nota "Knob fuzz" e o bloco `<details>` "Knob fuzz". O status da PR não muda.
-- `gate: block`: cada achado bloqueia a PR com `MX-252` até a aprovação. A aprovação é única: a mesma label `diff.approval_label` (ou `/morphix approve`) aceita os achados do fuzz.
+- `gate: block`: somente achados classificados como novos em uma comparação completa bloqueiam a PR com `MX-252` até a aprovação. Achados preexistentes não bloqueiam. Se a comparação estiver parcial ou indisponível, a condição é sinalizada e não bloqueia. A aprovação é única: a mesma label `diff.approval_label` (ou `/morphix approve`) aceita os achados do fuzz.
+
+**K2 (implementado localmente; aceite no playground pendente):** no push, publicar `fuzz.json` com cobertura `all` e o SHA do commit quando `fuzz.enabled: true`. Na PR, comparar com o relatório da Base somente se o SHA da Base coincidir e as configurações de fuzz forem idênticas (`width`, `narrowWidth`, `textScale`, `longTextLength`, `maxCases`, versão e `kinds`). O relatório da Base também precisa ser válido, completo e ter cobertura total; relatório ausente, legado ou incompatível não é tratado como Base vazia. A comparação informa se está `available`, `partial` ou `unavailable`. Com `gate: block`, apenas achados **novos** em uma comparação completa bloqueiam; achados **preexistentes** e **sem comparação** não bloqueiam. Truncamento, execução incompleta ou casos ignorados tornam a comparação parcial e não bloqueiam. No Studio, componentes com achados recebem um selo lateral e a revisão por componente mostra a aba **Limites visuais**, com os estados **novo**, **preexistente** e **sem comparação** e sinalização de cobertura parcial ou casos ignorados.
 
 **Custo e limites:**
 
@@ -1034,7 +1036,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-206 | Stories que falham um `assert` do construtor | Ficam fora do preview e do diff. Corrija os valores em `@Morphix(args: ...)` ou use `skipStories` |
 | MX-207 | Falha de captura na prévia da PR | Verifique a variação e o tema indicados, corrija a renderização e rode a comparação novamente |
 | MX-251 | O fuzz de knobs falhou ou não terminou | Veja o log da etapa do fuzz; o diff visual rodou normalmente. Para repetir, `flutter test test/morphix_knob_fuzz_test.dart` em `.dart_tool/morphix/catalog` |
-| MX-252 | O fuzz de knobs achou problemas de layout com `fuzz.gate: block` | Corrija o overflow ou erro citado, ou aprove com a label `diff.approval_label`; com `fuzz.gate: warn` o achado só é reportado |
+| MX-252 | O fuzz achou problemas de layout novos em uma comparação completa com `fuzz.gate: block` | Corrija o overflow ou erro citado, ou aprove com a label `diff.approval_label`; com `fuzz.gate: warn` o achado só é reportado |
 | MX-253 | O fuzz de knobs atingiu o limite; o resultado é parcial | Aumente `fuzz.max_stories`, `fuzz.max_cases` ou `fuzz.timeout_seconds`, ou mantenha `fuzz.scope: changed` |
 | MX-301 | A publicação falhou | Credenciais e permissões do destino |
 | MX-302 | Push no gh-pages recusado | `contents: write`, ou outro `previews.target` |
@@ -1154,7 +1156,7 @@ Com `fuzz.enabled: true`, o preview do Head também publica `morphix-fuzz/fuzz.j
 - A poda a cada execução (`previews.prune_on_run`) é só do GitHub. O histórico da branch `gh-pages` continua crescendo a cada deploy; o limite de 1 GB do Pages é sobre o site publicado, não sobre o histórico.
 - O grafo de impacto não enxerga chamada dinâmica, reflexão nem código gerado fora de `lib/`. Apps consumidores (quem usa o DS, como o checkout de um app) ficam para uma fase futura.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.
-- O fuzz de knobs roda só no tema claro padrão. Ele conta todos os achados dos componentes alterados, não só os novos em relação à Base; contar só os novos fica para a fase K2.
+- O fuzz de knobs roda só no tema claro padrão. K2 já compara com a Base compatível; a comparação e o gate apenas para achados novos dependem de relatório válido, completo e com cobertura total. A validação no playground segue pendente.
 - A explicação do código é determinística e cobre só o que está no diff. Mudanças de fonte, asset ou pacote externo aparecem como "no cause found". Sem grafo, a evidência é parcial.
 - O leitor de literais lê o diff linha a linha, então três casos dão resultado impreciso: string `'''` de várias linhas (o corpo vira falsos literais numéricos), hunk que começa dentro de um `/* */` aberto antes dele (o texto do comentário é lido como código) e valor reescrito em várias linhas (`line` aponta a linha da chamada inteira, não a do argumento alterado).
 - A IA (A1) só reescreve o texto determinístico, sem imagens (`ai.images` ainda não é usado). O `/morphix explain` é só GitHub; no Azure e no GitLab a IA roda só com `mode: auto`.

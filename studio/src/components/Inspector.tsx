@@ -1,8 +1,10 @@
+import type { FuzzReport } from '../lib/fuzzReport';
+import { FuzzPanel } from './FuzzPanel';
 import { captureViewport } from '../lib/captureViewport';
 import { isFlow } from '../lib/flowSteps';
 import { useI18n } from '../lib/i18n';
 import React from 'react';
-import { AudioLines, GitCompare, Network, PenTool, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, GitCompare, Network, PenTool, ScanLine, SlidersHorizontal } from 'lucide-react';
 import { isSafeFigmaUrl } from '../lib/figma';
 import { hasSnapshotImages, type ComponentWithDiff } from '../lib/manifestLoader';
 import {
@@ -26,7 +28,7 @@ import { KnobsPanel } from './KnobsPanel';
 import { impactPanelModel } from '../lib/impactView';
 import { a11yFindingCount, a11yPanelModel } from '../lib/a11yView';
 
-export type InspectorTab = 'props' | 'changes' | 'impact' | 'a11y' | 'figma';
+export type InspectorTab = 'props' | 'changes' | 'impact' | 'a11y' | 'fuzz' | 'figma';
 
 interface InspectorProps {
   onRequestReading?: (request: ReadingRequest) => void;
@@ -42,6 +44,7 @@ interface InspectorProps {
   baseKnobIds?: string[] | null;
   knobValues: KnobValues;
   review: MorphixReview | null;
+  fuzz?: FuzzReport | null;
   a11yHead?: A11yReport | null;
   a11yBase?: A11yReport | null;
   titles: Record<string, string>;
@@ -79,7 +82,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 const tabIcons = {
-  props: SlidersHorizontal, changes: GitCompare, impact: Network, a11y: AudioLines, figma: PenTool,
+  props: SlidersHorizontal, changes: GitCompare, impact: Network, a11y: AudioLines, fuzz: ScanLine, figma: PenTool,
 };
 
 export const Inspector: React.FC<InspectorProps> = ({
@@ -96,6 +99,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   knobValues,
   review,
   onRequestReading,
+  fuzz = null,
   a11yHead = null,
   a11yBase = null,
   titles,
@@ -125,6 +129,12 @@ export const Inspector: React.FC<InspectorProps> = ({
     : null;
   const a11yModel = flow && reading?.story !== storyId ? null : reading;
   const a11yCount = component ? a11yFindingCount(a11yHead, component.id) : 0;
+  const fuzzStories = component && fuzz?.components[component.id]?.stories;
+  const fuzzSummary = component && review?.components?.[component.id]?.fuzz;
+  const fuzzFailed = review?.axes?.fuzz?.failed;
+  const fuzzCount = fuzzStories
+    ? Object.values(fuzzStories).reduce((total, story) => total + story.findings.length, 0)
+    : fuzzSummary?.findings ?? 0;
   const tabs: Array<{ id: InspectorTab; label: string }> = [
     { id: 'props', label: t('Props') },
     ...(view === 'compare' && comparisonAvailable
@@ -132,6 +142,8 @@ export const Inspector: React.FC<InspectorProps> = ({
       : []),
     ...(impactModel ? [{ id: 'impact' as const, label: t('Impact') }] : []),
     ...(a11yModel ? [{ id: 'a11y' as const, label: t('VoiceOver') }] : []),
+    ...(view === 'compare' && (fuzzStories || fuzzSummary || fuzzFailed)
+      ? [{ id: 'fuzz' as const, label: t('Visual limits') }] : []),
     { id: 'figma', label: t('Figma') },
   ];
   const activeTab = tabs.some((x) => x.id === tab) ? tab : 'props';
@@ -169,7 +181,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           {tabs.map(({ id, label }, index) => {
             const Icon = tabIcons[id];
             const active = activeTab === id;
-            const count = id === 'props' && !showingSnapshots ? knobs.length : id === 'a11y' ? a11yCount : 0;
+            const count = id === 'props' && !showingSnapshots ? knobs.length : id === 'a11y' ? a11yCount : id === 'fuzz' ? fuzzCount : 0;
             const title =
               id === 'a11y' && count > 0
                 ? t('{label} ({count} semantic changes)', { label, count })
@@ -201,7 +213,7 @@ export const Inspector: React.FC<InspectorProps> = ({
               >
                 <Icon size={16} aria-hidden="true" />
                 {active && <span>{label}</span>}
-                {id === 'a11y' && count > 0 && <span className="tab-alert" aria-hidden="true" />}
+                {(id === 'a11y' || id === 'fuzz') && count > 0 && <span className="tab-alert" aria-hidden="true" />}
               </button>
             );
           })}
@@ -396,6 +408,10 @@ export const Inspector: React.FC<InspectorProps> = ({
 
         {activeTab === 'impact' && impactModel && (
           <ImpactPanel model={impactModel} onSelectComponent={onSelectComponent} />
+        )}
+
+        {activeTab === 'fuzz' && component && (
+          <FuzzPanel report={fuzz} id={component.id} stories={component.stories} failed={fuzzFailed} />
         )}
 
         {activeTab === 'a11y' && a11yModel && (

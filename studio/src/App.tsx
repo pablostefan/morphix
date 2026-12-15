@@ -1085,6 +1085,7 @@ export const App: React.FC = () => {
               review={studioData?.review ?? null}
               onRequestReading={isCompare && invite?.allowComments && invite.role !== 'developer' && !contextError && headOnlyReason !== 'removed-step'
                 ? setReviewDialog : undefined}
+              fuzz={studioData?.fuzz ?? null}
               a11yHead={(headOnlyReason === 'removed-step' ? studioData?.a11yBase : studioData?.a11yHead) ?? null}
               a11yBase={comparisonAvailable ? studioData?.a11yBase ?? null : null}
               titles={componentTitles}

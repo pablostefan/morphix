@@ -438,6 +438,114 @@ fuzz:
     });
   });
 
+  group('base comparison', () {
+    late Directory temp;
+    final settings = fuzzSettings(const FuzzConfig(), const DiffConfig());
+    final base = FuzzResult(
+        storiesRun: 1,
+        casesRun: 4,
+        stories: [
+          _story('button', 'default', [
+            _finding(FuzzKinds.overflow, 'overflowed by 12 pixels',
+                location: 'lib/button.dart:12'),
+          ])
+        ],
+        settings: fuzzSettings(const FuzzConfig(), const DiffConfig()));
+    final head = FuzzResult(stories: [
+      _story('button', 'default', [
+        _finding(FuzzKinds.overflow, 'overflowed by 20 pixels',
+            location: 'lib/button.dart:40'),
+        _finding(FuzzKinds.layout, 'unbounded height'),
+      ])
+    ]);
+    setUp(() {
+      temp = Directory.systemTemp.createTempSync('fuzz-base');
+    });
+    tearDown(() {
+      temp.deleteSync(recursive: true);
+    });
+    test('publishes full base and counts only new findings', () {
+      final file =
+          writeFuzzReport(temp.path, base, fullCoverage: true, sha: 'abc');
+      final result = compareFuzz(head, settings, file, baseSha: 'abc');
+      expect(result.comparison, 'available');
+      expect(result.stories.single.findings.map((f) => f.status),
+          ['existing', 'new']);
+      final axis =
+          fuzzReviewAxis(result, const FuzzConfig(gate: FuzzGates.block));
+      expect(axis.count(FuzzAxisKeys.findings), 2);
+      expect(axis.count('newFindings'), 1);
+      expect(axis.data['comparison'], 'available');
+      expect(fuzzReviewComponents(result)['button']!['findings'], 2);
+      expect(buildFuzzNote(result, const FuzzConfig()),
+          contains('1 novo(s), 1 preexistente(s)'));
+      expect(axis.count(FuzzAxisKeys.blocking), 1);
+    });
+    test('missing, legacy, stale and incompatible base are unknown', () {
+      final file =
+          writeFuzzReport(temp.path, base, fullCoverage: true, sha: 'abc');
+      final legacy = File('${temp.path}/legacy.json')
+        ..writeAsStringSync(jsonEncode(base.toJson()));
+      for (final result in [
+        compareFuzz(head, settings, null, baseSha: 'abc'),
+        compareFuzz(head, settings, legacy, baseSha: 'abc'),
+        compareFuzz(head, settings, file, baseSha: 'stale'),
+        compareFuzz(head, {...settings, 'width': 1}, file, baseSha: 'abc'),
+      ]) {
+        expect(result.comparison, 'unavailable');
+        expect(
+            result.stories.single.findings.every((f) => f.status == 'unknown'),
+            isTrue);
+        expect(
+            fuzzReviewAxis(result, const FuzzConfig(gate: FuzzGates.block))
+                .count(FuzzAxisKeys.blocking),
+            0);
+        expect(buildFuzzNote(result, const FuzzConfig()),
+            contains('indisponível'));
+      }
+    });
+    test('inconsistent and negative counts are unavailable', () {
+      final file =
+          writeFuzzReport(temp.path, base, fullCoverage: true, sha: 'abc');
+      final report =
+          jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+      for (final change in [
+        {'storiesRun': 2},
+        {'casesRun': -1},
+        {'components': <String, dynamic>{}},
+      ]) {
+        file.writeAsStringSync(jsonEncode({...report, ...change}));
+        final result = compareFuzz(head, settings, file, baseSha: 'abc');
+        expect(result.comparison, 'unavailable');
+        expect(
+            fuzzReviewAxis(result, const FuzzConfig(gate: FuzzGates.block))
+                .count(FuzzAxisKeys.blocking),
+            0);
+      }
+    });
+    test('partial base never labels findings new', () {
+      final file = writeFuzzReport(
+          temp.path,
+          FuzzResult(
+              stories: base.stories,
+              storiesRun: 1,
+              casesRun: 4,
+              settings: settings,
+              truncated: true),
+          fullCoverage: true,
+          sha: 'abc');
+      final result = compareFuzz(head, settings, file, baseSha: 'abc');
+      expect(result.comparison, 'partial');
+      expect(result.stories.single.findings.every((f) => f.status == 'unknown'),
+          isTrue);
+      expect(
+          fuzzReviewAxis(result, const FuzzConfig(gate: FuzzGates.block))
+              .count(FuzzAxisKeys.blocking),
+          0);
+      expect(buildFuzzNote(result, const FuzzConfig()), contains('parcial'));
+    });
+  });
+
   group('review axis', () {
     final result = FuzzResult(
       storiesRun: 2,
@@ -636,6 +744,23 @@ fuzz:
       expect(verdict.state, GateState.blocked);
       expect(verdict.title, startsWith('MX-252'));
       expect(verdict.ok, isFalse);
+    });
+
+    test('new findings do not inherit the total affected component count', () {
+      final verdict = evaluateGate(
+        diff: diff,
+        summary: null,
+        approved: false,
+        axes: const ReviewAxes(
+          fuzz: ReviewAxis(enabled: true, data: {
+            'comparison': 'available',
+            FuzzAxisKeys.blocking: 1,
+            FuzzAxisKeys.components: 3,
+          }),
+        ),
+      );
+      expect(verdict.summary, contains('1 novo'));
+      expect(verdict.summary, isNot(contains('3 componente')));
     });
 
     test('the approval accepts them', () {

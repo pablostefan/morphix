@@ -35,6 +35,10 @@ PRs [#51](https://github.com/pablostefan/morphix/pull/51) e [#57](https://github
 
 As fases abaixo são propostas de trabalho. Ao concluir uma entrega, registre aqui o que foi validado e vincule a PR ou evidência correspondente.
 
+### Fuzz de limites visuais
+
+K1 e K2 estão implementados localmente; o aceite no playground segue pendente. K2 publica `fuzz.json` no push quando habilitado e compara PRs apenas com uma Base válida, completa, de cobertura total e com SHA e configurações compatíveis. Com `gate: block`, só achados novos em uma comparação completa bloqueiam; resultados parciais (por truncamento, execução incompleta ou casos ignorados) e comparações indisponíveis são sinalizados e não bloqueiam. O Studio mostra um selo lateral para componentes com achados e a aba **Limites visuais** na revisão por componente, com estados **novo**, **preexistente** ou **sem comparação**. Consulte o [plano](knob-fuzz.md).
+
 ### 1. Relatórios de releases e MCP · prioridade máxima
 
 Aproveitar os cortes automáticos do CI. Ao abrir a RC 3, apresentar por padrão as mudanças desde a RC 2. Permitir outras bases e preservar a consulta de qualquer PR, mesmo sem vínculo com uma RC.

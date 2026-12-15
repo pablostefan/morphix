@@ -2612,6 +2612,31 @@ a.pr-context:hover {
   color: var(--text-primary);
 }
 
+/* Keep the six inspector actions on one row at the default panel width. */
+.inspector-tab-list:has(> :nth-child(6)) {
+  gap: 1px;
+}
+
+.inspector-tab-list:has(> :nth-child(6)) .inspector-tab {
+  flex-basis: 26px;
+  padding: 0 4px;
+}
+
+.inspector-tab-list:has(> :nth-child(6)) .inspector-tab.active {
+  flex-basis: auto;
+}
+
+.fuzz-panel {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.fuzz-panel article {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .tab-alert {
   position: absolute;
   top: 5px;

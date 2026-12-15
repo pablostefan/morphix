@@ -2,7 +2,7 @@
 
 > Nota: referências ao antigo DS interno neste plano descrevem o contexto da época. O exemplo atual fica no [playground externo](https://github.com/pablostefan/morphix-ds-playground).
 
-**Estado:** K1 implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; testes de unidade (K1.S1), `docs/ci.md` (K1.S2) e tipos do Studio (K1.S3) feitos; revisão da fase feita. Falta a validação em PR (aceite no `morphix_design_system` e no playground). K2 planejado.
+**Estado:** K1 implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; testes de unidade (K1.S1), `docs/ci.md` (K1.S2) e tipos do Studio (K1.S3) feitos; revisão da fase feita. K2 está implementado localmente; a validação no playground segue pendente.
 **Origem:** ideia 3 de IA/qualidade do Pablo. Sem doc de discussão.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Não depende de grafo nem de IA.
 
@@ -13,7 +13,7 @@ Achar, na PR, componentes que quebram com valores-limite dos knobs: texto longo 
 ## Escopo
 
 - **K1 (este):** bloco `fuzz:` no `morphix.yaml`; teste gerado no catálogo escondido; execução no `_review()` depois de saber os componentes alterados; `morphix-fuzz/fuzz.json` publicado com o preview; eixo `fuzz` no `morphix-review.json`; nota e `<details>` no comentário; gate opcional; `doctor`.
-- **K2 (depois):** contar só achados **novos** em relação à Base (rodar também no push da `main` e publicar o `fuzz.json`), selo no Studio, aba com os casos.
+- **K2 (implementado localmente):** no push, publicar `fuzz.json` para todos os componentes quando `fuzz.enabled: true`; na PR, comparar com o relatório da Base somente se o SHA da Base e as configurações coincidirem. A Base também precisa ser válida, completa e cobrir todos os componentes. Com `gate: block`, só achados **novos** em uma comparação completa bloqueiam; achados **preexistentes** ou **sem comparação** não bloqueiam. Base ausente ou incompatível, truncamento, execução incompleta e casos ignorados deixam a comparação indisponível ou parcial, sem assumir Base vazia. No Studio, um selo lateral indica achados e a revisão por componente inclui a aba **Limites visuais**, com estados **novo**, **preexistente** ou **sem comparação** e aviso quando a cobertura é parcial ou há casos ignorados. O aceite desta fase no playground segue pendente.
 - **Fora:** rodar no Base local, imagens dos casos, sugestão de correção.
 
 ## Como funciona
@@ -30,8 +30,8 @@ Achar, na PR, componentes que quebram com valores-limite dos knobs: texto longo 
 | # | Decisão | Motivo |
 | --- | --- | --- |
 | 1 | Desligado por padrão; só roda com `fuzz.enabled: true` | Regra da F0 para eixos novos |
-| 2 | `fuzz.gate: warn` por padrão: nota e bloco no comentário, **status inalterado**. `block` bloqueia com `MX-252` quando há achado; a aprovação única aceita | Pedido do Pablo: nunca bloqueia salvo config |
-| 3 | `fuzz.scope: changed` por padrão (componentes alterados da PR); `all` testa todos | Custo e ruído de DS legado até o K2 |
+| 2 | `fuzz.gate: warn` por padrão: nota e bloco no comentário, **status inalterado**. Com `block`, somente achados novos em comparação completa bloqueiam com `MX-252`; a aprovação única aceita | Pedido do Pablo: nunca bloqueia salvo config; achados já existentes na Base não bloqueiam |
+| 3 | `fuzz.scope: changed` por padrão (componentes alterados da PR); `all` testa todos. No push, K2 publica a cobertura total | Controla o custo das PRs e permite uma Base completa para comparação |
 | 4 | Códigos na sub-faixa `MX-25x` | `MX-1xx` a `MX-9xx` já têm dono (`MX-9xx` é do plano de a11y); `MX-25x` fica no grupo de build/diff, onde também está o `MX-206` (checagem de `assert`), e o teste de códigos exige três dígitos |
 | 5 | Os valores vêm dos knobs descobertos em tempo de execução, não de `stories[].args` | Os descritores já trazem tipo, `min`/`max` e opções; `args` só tem escalares das stories fixas, que não têm knobs |
 | 6 | Falha do próprio fuzz vira nota `MX-251` e nunca derruba o diff | Contrato 3 da F0 |
@@ -54,7 +54,7 @@ fuzz:
 
 - `morphix-review.json`: `axes.fuzz` = `{enabled, components, findings, overflow, layout, exception, storiesRun, casesRun, truncated, blocking}` e `components.<id>.fuzz` = `{findings, kinds, headline}`. **Só aparecem com `fuzz.enabled: true`** (sem fuzz, o arquivo fica idêntico ao de hoje). Se o fuzz falhou: `axes.fuzz = {enabled: true, failed: true}` e nota `MX-251`. Sem componente alterado para testar (`scope: changed`), o eixo vem com contadores zerados.
 - `morphix-fuzz/fuzz.json` (publicado): `schemaVersion: 1`, `truncated`, `storiesRun`, `casesRun`, `components.<id>.stories.<story>.{cases, invalid, findings[{kind, message, cases, example{width, textScale, knobs}}]}`.
-- Gate: `axes.fuzz.blocking` (achados com `gate: block`) dá `blocked` com `MX-252`; aprovação dá `approved`. O re-gate usa os números do estado do comentário.
+- Gate: em K2, `axes.fuzz.blocking` conta apenas achados novos quando `gate: block` e a comparação está completa; isso dá `blocked` com `MX-252`. Achados preexistentes não bloqueiam. Comparação parcial ou indisponível é sinalizada e não bloqueia. Aprovação dá `approved`; o re-gate usa os números do estado do comentário.
 - Comentário: bloco `<details>` "Knob fuzz" depois do Figma (`CommentBlock.fuzz`), dentro do orçamento, mais uma nota de uma linha.
 - Códigos: `MX-251` o fuzz falhou ou não terminou (nota), `MX-252` achados com `gate: block`, `MX-253` limite de stories, casos ou tempo atingido (nota, resultado parcial).
 
@@ -82,13 +82,14 @@ fuzz:
 - `cd packages/morphix && flutter test`: testes existentes sem mudança; novos testes de config, parser, eixo, gate, comentário e `doctor` (briefing K1.S1).
 - No `morphix_design_system`, `dart run morphix generate` e depois `flutter test test/morphix_knob_fuzz_test.dart` no catálogo escondido gravam `build/morphix_fuzz_result.json` válido (validação manual no CI).
 - PR de teste no playground com um `Row` sem `Expanded` num texto: o comentário mostra o achado `overflow` com o caso (largura, escala, knob); com `gate: block`, o status fica bloqueado até o label.
+- K2: implementação local concluída. Validar no playground publicação no push, comparação da PR com Base compatível, ausência de bloqueio para achados preexistentes, sinalização quando não houver Base confiável ou a cobertura for parcial, selo lateral e os três status por componente na aba Limites visuais.
 
 ## Riscos
 
 | Risco | Mitigação |
 | --- | --- |
 | Tempo de CI (um `flutter test` a mais, compilação em debug) | Só com `enabled`; `scope: changed`; `max_stories`, `max_cases`, `timeout_seconds`; resultado parcial com `MX-253` |
-| Falso positivo de DS legado (overflow já existente) | `warn` por padrão; K2 conta só achados novos contra a Base |
+| Falso positivo de DS legado (overflow já existente) | `warn` por padrão; K2 bloqueia apenas achados novos com comparação completa contra uma Base compatível |
 | Widget depende de algo que o teste não dá (rede, `ThemeExtension` de outro tema, plugin) | Só o tema claro padrão é aplicado; erros viram `exception` e o time pode desligar o tipo em `kinds` |
 | Conflito com o ramo do `MX-206` (também mexe no pubspec escondido e em `test/`) | Arquivos de teste distintos; o merge só junta o `dev_dependencies` |
 | Story com efeito colateral (timer, animação infinita) trava o `pump` | Um `pump` por caso, sem `pumpAndSettle`; prazo interno e `timeout_seconds` |
