@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T06:59:03Z",
+  "generatedAt": "2026-12-15T07:10:46Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,6 +14,13 @@
       "branch": "claude/project-thread-kn96a6",
       "shortSha": "ef93619c6c51",
       "builtAt": "2026-12-15T06:09:42Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "fix-studio-static-props",
+      "branch": "fix/studio-static-props",
+      "shortSha": "2bec8161a750",
+      "builtAt": "2026-12-15T07:07:54Z",
       "componentCount": 12
     }
   ]
