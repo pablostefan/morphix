@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T08:17:26Z",
+  "generatedAt": "2026-12-15T08:18:48Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "e006cdbc69bb",
       "builtAt": "2026-12-15T08:15:04Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "fix-studio-graph-visual-label",
-      "branch": "fix/studio-graph-visual-label",
-      "shortSha": "5408cc40420e",
-      "builtAt": "2026-12-15T08:14:32Z",
       "componentCount": 12
     }
   ]
