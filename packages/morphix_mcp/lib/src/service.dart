@@ -416,11 +416,13 @@ class MorphixService {
     String pr, {
     String? rc,
     String? module,
+    String? team,
     String? rule,
   }) => _guard(() async {
     if ([
       rc,
       module,
+      team,
       rule,
     ].any((v) => v != null && (v.isEmpty || v.trim() != v))) {
       return ToolOutput.error(
@@ -428,9 +430,15 @@ class MorphixService {
       );
     }
     if (rule != null &&
-        !const {'color', 'spacing', 'style', 'equivalent'}.contains(rule)) {
+        !const {
+          'color',
+          'spacing',
+          'style',
+          'equivalent',
+          'deprecated',
+        }.contains(rule)) {
       return ToolOutput.error(
-        'Regra inválida: use color, spacing, style ou equivalent.',
+        'Regra inválida: use color, spacing, style, equivalent ou deprecated.',
       );
     }
     final s = await loader.load(pr);
@@ -455,7 +463,14 @@ class MorphixService {
       );
     }
     return ToolOutput(
-      renderGovernance(bundle, s.pr.number, rc: rc, module: module, rule: rule),
+      renderGovernance(
+        bundle,
+        s.pr.number,
+        rc: rc,
+        module: module,
+        team: team,
+        rule: rule,
+      ),
     );
   });
 

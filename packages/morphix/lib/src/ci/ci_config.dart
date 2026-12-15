@@ -515,6 +515,10 @@ class MorphixCiConfig {
 
   static MorphixCiConfig fromYaml(String yaml, {required String rootDir}) {
     final map = parseYamlSubset(yaml);
+    final governance = _map(map['governance']);
+    // YAML scalars arrive as strings. Leave unknown values for strict
+    // validation by the optional governance command.
+    final deprecated = _str(governance['deprecated']).toLowerCase();
     final diff = _map(map['diff']);
     final previews = _map(map['previews']);
 
@@ -582,7 +586,11 @@ class MorphixCiConfig {
 
     return MorphixCiConfig(
       rootDir: rootDir,
-      governance: _map(map['governance']),
+      governance: {
+        ...governance,
+        if (deprecated == 'true' || deprecated == 'false')
+          'deprecated': deprecated == 'true',
+      },
       packageDir: _trimSlashes(_str(map['package_dir'])),
       title: _str(map['title'], 'Design System Catalog'),
       defaultBranch: _str(map['default_branch'], 'main'),

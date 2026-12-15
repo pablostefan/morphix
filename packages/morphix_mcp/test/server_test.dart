@@ -375,6 +375,61 @@ void main() {
     },
   );
 
+  test('governance accepts team and deprecated through MCP', () async {
+    http = FixtureHttp(
+      overrides: {
+        'governance.json': jsonEncode({
+          'schemaVersion': 1,
+          'reports': [
+            {
+              'schemaVersion': 1,
+              'scope': 'team',
+              'label': 'RC1',
+              'policyHash': 'a' * 64,
+              'modules': [
+                {
+                  'path': 'lib/a',
+                  'team': 'checkout',
+                  'files': 1,
+                  'usages': 0,
+                  'candidates': 0,
+                  'deprecated': 1,
+                },
+                {
+                  'path': 'lib/b',
+                  'files': 1,
+                  'usages': 0,
+                  'candidates': 0,
+                  'deprecated': 0,
+                },
+              ],
+              'findings': [
+                {
+                  'module': 'lib/a',
+                  'file': 'lib/a/main.dart',
+                  'line': 3,
+                  'column': 5,
+                  'rule': 'deprecated',
+                  'value': 'Old.widget',
+                },
+              ],
+            },
+          ],
+        }),
+      },
+    );
+    server = await connect(http.service());
+    final result = await call(server, 'morphix_governance', {
+      'pr': '12',
+      'team': 'checkout',
+      'rule': 'deprecated',
+    });
+    expect(result.isError, isNot(true));
+    expect(textOf(result), contains('`Old.widget`'));
+    expect(textOf(result), contains('Depreciados: 1'));
+    expect(textOf(result), isNot(contains('### `lib/b`')));
+  });
+
   test(
     'governance treats malformed and missing reports as unavailable',
     () async {

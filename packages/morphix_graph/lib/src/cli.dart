@@ -65,6 +65,8 @@ ArgParser _governanceParser() => ArgParser()
     mandatory: true,
     help: 'JSON from morphix.yaml governance.',
   )
+  ..addOption('package-root')
+  ..addMultiOption('consumer', splitCommas: false)
   ..addOption('scope', defaultsTo: '')
   ..addOption('label', defaultsTo: 'HEAD')
   ..addOption('base')
@@ -158,9 +160,24 @@ Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
             'Use different baseline and output files.',
           );
         }
+        final policy = jsonDecode(a.option('policy')!);
+        final root = Directory(a.option('root')!);
+        final consumers = a.multiOption('consumer').toSet().toList()..sort();
+        final files = <String>{};
+        Graph? graph;
+        if (policy is Map && policy['deprecated'] == true) {
+          graph = await buildGraph(
+            rootDir: a.option('package-root') ?? root.path,
+            workspaceRoot: root.path,
+            consumers: consumers,
+            onResolvedFile: files.add,
+          );
+        }
         final report = governanceReport(
-          root: Directory(a.option('root')!),
-          policy: jsonDecode(a.option('policy')!),
+          root: root,
+          policy: policy,
+          graph: graph,
+          resolvedFiles: files,
           scope: a.option('scope')!,
           label: a.option('label')!,
           base: path == null

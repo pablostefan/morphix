@@ -119,6 +119,10 @@ Identificar possíveis componentes equivalentes fora do DS e usos de cores, espa
 
 **7.4 · Evolução por módulo.** Em **Impacto → Governança**, a RC selecionada é comparada à anterior. Cada módulo mostra cinco indicadores com contagens e variações. A primeira RC só mostra as contagens. O filtro de regra afeta apenas a lista de achados. Para validar, rode `npm run qa -- governance.e2e.ts` em `studio/`.
 
+**7.5 · Usos depreciados.** Com `governance.deprecated: true`, o Analyzer localiza referências depreciadas do DS por arquivo, linha e coluna. Studio e MCP comparam a contagem por módulo entre RCs. Relatórios anteriores continuam legíveis sem assumir zero. No checkout do playground, a análise local identificou `DsSpacing.medium` e `DsButton.legacy`.
+
+**7.6 · Consolidação por time.** [Configure o mapa de caminhos para times](../ci.md#governança-e-adoção-do-ds) em `governance.teams`. Studio e MCP consolidam os totais e permitem filtrar os módulos de cada time. A validação local do playground registrou dois usos e dois depreciados no checkout e 18 usos sem depreciados nos dois módulos do DS.
+
 ## Decisões de escopo
 
 - **Engavetados** — validação de performance, comparação de animações e paridade com Figma.

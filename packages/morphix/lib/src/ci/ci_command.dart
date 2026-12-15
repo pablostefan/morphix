@@ -175,6 +175,14 @@ Future<int> runCiCommand(List<String> args) async {
             'governance',
             '--root',
             config.rootDir,
+            if (config.governance['deprecated'] == true) ...[
+              '--package-root',
+              config.commandDir,
+              for (final consumer in config.graph.consumers) ...[
+                '--consumer',
+                consumer,
+              ],
+            ],
             '--policy',
             jsonEncode(config.governance),
             '--scope=$ciScope',

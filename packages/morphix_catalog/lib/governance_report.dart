@@ -25,6 +25,7 @@ bool isGovernanceBundle(Object? value) {
     return false;
   }
   final labels = <String>{};
+  bool? hasDeprecated;
   Map? previous;
   var modules = <String, Map>{};
   for (final report in value['reports'] as List) {
@@ -47,21 +48,34 @@ bool isGovernanceBundle(Object? value) {
       return false;
     }
     final current = <String, Map>{};
+    final deprecated = <String, int>{};
     final counts = <String, int>{};
     for (final m in report['modules'] as List) {
       if (m is! Map ||
           !_path(m['path']) ||
           current.containsKey(m['path']) ||
-          m.length != (previous == null ? 4 : 5) ||
+          m.length !=
+              (previous == null ? 4 : 5) +
+                  (m.containsKey('team') ? 1 : 0) +
+                  (m.containsKey('deprecated') ? 1 : 0) ||
+          (m.containsKey('team') &&
+              (!_text(m['team']) || m['team'].trim() != m['team'])) ||
           !_count(m['files']) ||
           !_count(m['usages']) ||
           !_count(m['candidates'])) {
         return false;
       }
+      hasDeprecated ??= m.containsKey('deprecated');
+      if (hasDeprecated != m.containsKey('deprecated') ||
+          (hasDeprecated && !_count(m['deprecated']))) return false;
+      if (hasDeprecated) deprecated[m['path']] = 0;
       if (previous != null) {
         final old = modules[m['path']];
         final delta = m['delta'];
-        if (old == null || delta is! Map || delta.length != 2) return false;
+        if (old == null ||
+            old['team'] != m['team'] ||
+            delta is! Map ||
+            delta.length != 2) return false;
         for (final key in ['usages', 'candidates']) {
           if (delta[key] is! int || delta[key] != m[key] - old[key]) {
             return false;
@@ -84,11 +98,18 @@ bool isGovernanceBundle(Object? value) {
           f['line'] == 0 ||
           !_count(f['column']) ||
           f['column'] == 0 ||
-          f['value'] is! String ||
-          !_identifier.hasMatch(f['value'])) {
+          f['value'] is! String) {
         return false;
       }
-      if (f['rule'] == 'equivalent') {
+      if (f['rule'] == 'deprecated') {
+        final parts = (f['value'] as String).split('.');
+        if (hasDeprecated != true ||
+            f.length != 6 ||
+            parts.length > 2 ||
+            !parts.every(_identifier.hasMatch)) return false;
+        deprecated.update(f['module'], (n) => n + 1);
+      } else if (f['rule'] == 'equivalent') {
+        if (!_identifier.hasMatch(f['value'])) return false;
         if (f.length != 7 ||
             f['replacement'] is! String ||
             !_identifier.hasMatch(f['replacement'])) {
@@ -105,7 +126,9 @@ bool isGovernanceBundle(Object? value) {
         return false;
       }
     }
-    if (current.keys.any((k) => current[k]!['candidates'] != counts[k])) {
+    if (current.keys.any((k) =>
+        current[k]!['candidates'] != counts[k] ||
+        current[k]!['deprecated'] != deprecated[k])) {
       return false;
     }
     modules = current;

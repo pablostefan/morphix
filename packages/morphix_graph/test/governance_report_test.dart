@@ -31,6 +31,39 @@ void main() {
     base: base,
   );
 
+  test('team assignments must match paths and remain stable', () {
+    final base = report(
+      config: {
+        ...policy,
+        'teams': {'checkout': 'Shop'},
+      },
+    );
+    for (final teams in [
+      {'unknown': 'Shop'},
+      {'checkout': ''},
+      {'checkout': ' Shop'},
+    ]) {
+      expect(
+        () => report(config: {...policy, 'teams': teams}),
+        throwsFormatException,
+      );
+    }
+    expect(
+      () => report(
+        base: base,
+        config: {
+          ...policy,
+          'teams': {'checkout': 'Other'},
+        },
+      ),
+      throwsFormatException,
+    );
+    expect(
+      report()['policyHash'],
+      report(config: {...policy, 'deprecated': false})['policyHash'],
+    );
+  });
+
   test('compares adoption with the same policy regardless of list order', () {
     final base = report();
     expect(base['modules'].single.containsKey('delta'), isFalse);
