@@ -182,3 +182,20 @@ test('requires HTTPS private delivery and rejects webhook redirects', async () =
       : new Response(null, { status: 302 }),
   }), /Private invite delivery failed/);
 });
+
+test('developer role is forwarded and never carries approval', async () => {
+  let sent;
+  const config = { endpoint: 'https://review.example', expiresIn: null, allowComments: false, allowApproval: true };
+  await createInvite({
+    config, pr: 7, repo: 'owner/repo', secret: 's'.repeat(40), role: 'developer',
+    output: '/tmp/morphix-dev-invite-' + process.pid + '.txt',
+    fetchImpl: async (_url, options) => {
+      sent = JSON.parse(options.body);
+      return Response.json({ id: crypto.randomUUID(), expiresAt: null,
+        url: 'https://review.example/?x=1#review=aaa.bbb' }, { status: 201 });
+    },
+  });
+  assert.equal(sent.role, 'developer');
+  assert.equal(sent.allowComments, true);
+  assert.equal(sent.allowApproval, false);
+});

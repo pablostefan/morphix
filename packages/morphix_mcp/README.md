@@ -40,7 +40,7 @@ pacotes ignorados, erros ou metadados de completude ausentes.
 
 ## Pedidos de revisão
 
-`morphix_review_requests` lê comentários de revisão da PR pela API REST do
+`morphix_review_threads` devolve os mesmos pedidos agrupados com respostas, status e filtros (somente leitura). `morphix_review_requests` lê comentários de revisão da PR pela API REST do
 GitHub, com paginação. Configure `MORPHIX_REVIEW_BOT` com o login GitHub do
 worker confiável. A ferramenta só aceita comentários desse login cujo body
 termine com `<!-- morphix-review-v1:BASE64 -->` e cujo JSON corresponda ao

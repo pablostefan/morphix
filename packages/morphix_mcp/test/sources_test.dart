@@ -64,6 +64,9 @@ void main() {
       final wrongPr = {...valid, 'pr': 13};
       final requests = <http.BaseRequest>[];
       final client = MockClient((request) async {
+        if (request.url.path.endsWith('/events')) {
+          return http.Response('[]', 200);
+        }
         requests.add(request);
         final page = int.parse(request.url.queryParameters['page']!);
         return http.Response(
@@ -109,6 +112,137 @@ void main() {
       });
     });
 
+    test('drops conversations from before the latest reopening', () async {
+      Map<String, Object?> at(int id, String createdAt) => {
+        ...comment(
+          id,
+          'morphix-worker',
+          body({
+            'repo': 'acme/ds',
+            'pr': 12,
+            'headSha': head,
+            'baseSha': base,
+            'kind': 'request',
+            'text': 'Pedido $id',
+            'component': 'ds_button',
+            'story': 'primary',
+            'side': 'head',
+          }),
+        ),
+        'created_at': createdAt,
+      };
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/events')) {
+          return http.Response(
+            jsonEncode([
+              {'event': 'closed', 'created_at': '2026-12-01T10:00:00Z'},
+              {'event': 'reopened', 'created_at': '2026-12-01T11:00:00Z'},
+              {'event': 'closed', 'created_at': '2026-12-02T10:00:00Z'},
+              {'event': 'reopened', 'created_at': '2026-12-02T11:00:00Z'},
+            ]),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode([
+            at(1, '2026-12-01T09:00:00Z'),
+            at(2, '2026-12-01T12:00:00Z'),
+            at(3, '2026-12-02T11:00:00Z'),
+            at(4, '2026-12-02T11:00:01Z'),
+            comment(
+              5,
+              'morphix-worker',
+              body({
+                'repo': 'acme/ds',
+                'pr': 12,
+                'headSha': head,
+                'baseSha': base,
+                'kind': 'request',
+                'text': 'Sem data',
+                'component': 'ds_button',
+                'story': 'primary',
+                'side': 'head',
+              }),
+            ),
+          ]),
+          200,
+        );
+      });
+
+      final result = await api(client).reviewEvents(
+        'acme/ds',
+        12,
+        trustedLogin: 'morphix-worker',
+        headSha: head,
+        baseSha: base,
+      );
+
+      expect(result.map((r) => r.id), [4]);
+    });
+
+    Future<void> expectInvalidHistory(int code, String body) async {
+      final paths = <String>[];
+      final client = MockClient((request) async {
+        paths.add(request.url.path);
+        return http.Response(body, code);
+      });
+
+      expect(
+        await messageOf(
+          () => api(client).reviewEvents(
+            'acme/ds',
+            12,
+            trustedLogin: 'morphix-worker',
+            headSha: head,
+            baseSha: base,
+          ),
+        ),
+        contains('Histórico de eventos'),
+      );
+      expect(paths, hasLength(1));
+      expect(paths.single, endsWith('/issues/12/events'));
+    }
+
+    test('rejects an HTTP error from the event history', () async {
+      await expectInvalidHistory(404, 'not found');
+    });
+
+    test('rejects an object instead of an event list', () async {
+      await expectInvalidHistory(200, '{"event":"closed"}');
+    });
+
+    test('rejects an event item without the event field', () async {
+      await expectInvalidHistory(
+        200,
+        '[{"created_at":"2026-12-01T10:00:00Z"}]',
+      );
+    });
+
+    test('fails closed when the reopening history is too long', () async {
+      final page = [
+        for (var i = 0; i < 100; i++)
+          {'event': 'labeled', 'created_at': '2026-12-01T10:00:00Z'},
+      ];
+      final client = MockClient(
+        (request) async => http.Response(
+          request.url.path.endsWith('/events') ? jsonEncode(page) : '[]',
+          200,
+        ),
+      );
+      expect(
+        await messageOf(
+          () => api(client).reviewEvents(
+            'acme/ds',
+            12,
+            trustedLogin: 'morphix-worker',
+            headSha: head,
+            baseSha: base,
+          ),
+        ),
+        contains('reabertura'),
+      );
+    });
+
     test('ignores malformed marker and out-of-bounds region', () async {
       final invalidRegion = {
         'repo': 'acme/ds',
@@ -123,16 +257,19 @@ void main() {
         'region': {'x': 0.9, 'y': 0.2, 'width': 0.3, 'height': 0.4},
       };
       final invalidTheme = {...invalidRegion, 'theme': 'sunset'};
-      final client = MockClient(
-        (_) async => http.Response(
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/events')) {
+          return http.Response('[]', 200);
+        }
+        return http.Response(
           jsonEncode([
             comment(1, 'morphix-worker', body(invalidRegion)),
             comment(2, 'morphix-worker', '${body(invalidRegion)} trailing'),
             comment(3, 'morphix-worker', body(invalidTheme)),
           ]),
           200,
-        ),
-      );
+        );
+      });
       expect(
         await api(client).reviewRequests(
           'acme/ds',
@@ -158,8 +295,11 @@ void main() {
         'side': 'base',
         'region': region,
       };
-      final client = MockClient(
-        (_) async => http.Response(
+      final client = MockClient((request) async {
+        if (request.url.path.endsWith('/events')) {
+          return http.Response('[]', 200);
+        }
+        return http.Response(
           jsonEncode([
             comment(
               1,
@@ -178,8 +318,8 @@ void main() {
             ),
           ]),
           200,
-        ),
-      );
+        );
+      });
 
       final result = await api(client).reviewRequests(
         'acme/ds',

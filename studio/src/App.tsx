@@ -33,7 +33,7 @@ import {
   writeUrlState,
 } from './lib/urlState';
 import { resolveBranchBaseUrl } from './lib/iframeBridge';
-import { fetchReviewInvite, getReviewInviteToken, reviewProgress, ReviewInviteHttpError, reviewInviteErrorMessage, validateReviewInvite, type ReviewInvite } from './lib/reviewInvite';
+import { fetchReviewInvite, getLinkedReviewRequest, getReviewInviteToken, reviewProgress, ReviewInviteHttpError, reviewInviteErrorMessage, validateReviewInvite, type ReviewInvite, type ReviewThread } from './lib/reviewInvite';
 import {
   ALL_STORIES_ID,
   type BrandPresetOption,
@@ -215,23 +215,57 @@ export const App: React.FC = () => {
   }, [urlState, studioData]);
 
   const [reviewDialog, setReviewDialog] = useState<ReviewDialog>(null);
-  const [invite, setInvite] = useState<ReviewInvite | null>(null);
+  const [invite, updateInvite] = useState<ReviewInvite | null>(null);
+  const inviteRevision = useRef(0);
+  // A pending read must not overwrite an action just confirmed by the service.
+  const setInvite = useCallback<React.Dispatch<React.SetStateAction<ReviewInvite | null>>>((action) => {
+    inviteRevision.current++;
+    updateInvite(action);
+  }, []);
+  const refreshInvite = useRef<(() => void) | null>(null);
   const [loadError, setLoadError] = useState('');
   useEffect(() => {
     if (!reviewInviteToken) return;
     let active = true;
-    fetchReviewInvite(reviewInviteToken).then((result) => {
-      if (!active) return;
-      setInvite(result);
-      setLoadError('');
-    }).catch((error: unknown) => {
-      if (!active) return;
-      setLoadError(error instanceof ReviewInviteHttpError
-        ? reviewInviteErrorMessage(error.status)
-        : 'Could not connect to the review service.');
-    });
-    return () => { active = false; };
+    let nextRead = 0;
+    let timer: number | undefined;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      // Coalesce focus and dialog events within the ten reads/minute budget.
+      const delay = Math.max(0, nextRead - Date.now());
+      timer = window.setTimeout(async () => {
+        nextRead = Date.now() + 6500;
+        const revision = ++inviteRevision.current;
+        try {
+          const result = await fetchReviewInvite(reviewInviteToken);
+          if (!active || revision !== inviteRevision.current) return;
+          updateInvite(result);
+          setLoadError('');
+        } catch (error) {
+          if (!active || revision !== inviteRevision.current) return;
+          if (error instanceof ReviewInviteHttpError && [401, 403, 410].includes(error.status)) {
+            updateInvite(null);
+          }
+          setLoadError(error instanceof ReviewInviteHttpError
+            ? reviewInviteErrorMessage(error.status)
+            : 'Could not connect to the review service.');
+        }
+      }, delay);
+    };
+    refreshInvite.current = refresh;
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      refreshInvite.current = null;
+      window.removeEventListener('focus', refresh);
+    };
   }, [reviewInviteToken]);
+
+  useEffect(() => {
+    if (reviewDialog === 'requests' || reviewDialog === 'componentRequests') refreshInvite.current?.();
+  }, [reviewDialog]);
 
   const contextError = useMemo(() => invite
     ? validateReviewInvite(invite, urlState, studioData?.baseManifest ?? null, studioData?.headManifest ?? null)
@@ -494,18 +528,19 @@ export const App: React.FC = () => {
   }, []);
 
   const selectedComponentId = selectedComponent?.id;
-  const reviewStories = selectedComponentId
-    ? studioData?.diffReport?.components[selectedComponentId]?.stories
-    : undefined;
   const captureMatchesReport = Boolean(
     studioData?.diffReport?.headSha && studioData?.diffReport?.baseSha &&
     studioData.diffReport.headSha === studioData.headManifest?.build?.sha &&
     studioData.diffReport.baseSha === studioData.baseManifest?.build?.sha,
   );
-  const reviewCaptureUrl = (story: string, theme: UrlState['stageTheme'], side: 'head' | 'base') => {
-    const report = reviewStories?.[story];
+  const reviewCapturePath = (
+    componentId: string | undefined, story: string, theme: UrlState['stageTheme'], side: 'head' | 'base',
+  ) => {
+    const report = componentId ? studioData?.diffReport?.components[componentId]?.stories?.[story] : undefined;
     const variant = report?.variants?.[theme] ?? report;
-    const path = side === 'head' ? variant?.headImage : variant?.baseImage;
+    return (side === 'head' ? variant?.headImage : variant?.baseImage) || undefined;
+  };
+  const reviewCaptureHref = (path: string | undefined) => {
     if (!path) return undefined;
     const headBase = resolveBranchBaseUrl(
       urlState.headBranch,
@@ -518,6 +553,22 @@ export const App: React.FC = () => {
     }
     return url.toString();
   };
+  const reviewCaptureUrl = (story: string, theme: UrlState['stageTheme'], side: 'head' | 'base') =>
+    reviewCaptureHref(reviewCapturePath(selectedComponentId, story, theme, side));
+  const threadTitles = useMemo(() => Object.fromEntries(
+    diffItems.map(item => [item.component.id, item.component.title]),
+  ), [diffItems]);
+  const threadCaptureUrl = (thread: ReviewThread, side: 'head' | 'base') => captureMatchesReport
+    ? reviewCaptureHref(reviewCapturePath(thread.component, thread.story, thread.theme ?? urlState.stageTheme, side))
+    : undefined;
+  // A deep link from a comment or summary opens that request once the invitation loads.
+  const [linkedRequest] = useState(() => getLinkedReviewRequest());
+  const linkedOpened = useRef(false);
+  useEffect(() => {
+    if (linkedOpened.current || !linkedRequest || !invite?.threads?.some(thread => thread.id === linkedRequest)) return;
+    linkedOpened.current = true;
+    setReviewDialog('linkedRequest');
+  }, [linkedRequest, invite]);
   const viewBeforeGraphRef = useRef<StudioView>('catalog');
   useEffect(() => {
     if (urlState.view !== 'graph' && urlState.view !== 'impact') {
@@ -860,7 +911,7 @@ export const App: React.FC = () => {
               onSelectComponent={handleSelectComponent}
               onShowRequests={(id) => {
                 if (id !== selectedComponent?.id) handleSelectComponent(id);
-                setReviewDialog('requests');
+                setReviewDialog('componentRequests');
               }}
               onToggleReviewed={toggleReviewed}
             />
@@ -984,10 +1035,14 @@ export const App: React.FC = () => {
                     component={selectedComponent}
                     storyId={selectedStoryId}
                     captureUrl={reviewCaptureUrl}
+                    capturePath={(story, theme, side) => reviewCapturePath(selectedComponentId, story, theme, side)}
+                    threadCapture={threadCaptureUrl}
+                    titles={threadTitles}
+                    linkedRequest={linkedRequest}
                     captureMatchesReport={captureMatchesReport}
                     onNotify={showToast}
                   />}
-                  onShowRequests={() => setReviewDialog('requests')}
+                  onShowRequests={() => setReviewDialog('componentRequests')}
                   requested={requested.has(selectedComponent?.id ?? '')}
                   pending={pending.has(selectedComponent?.id ?? '')}
                   entry={selectedEntry}
@@ -1023,7 +1078,7 @@ export const App: React.FC = () => {
               baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
               review={studioData?.review ?? null}
-              onRequestReading={isCompare && invite?.allowComments && !contextError && headOnlyReason !== 'removed-step'
+              onRequestReading={isCompare && invite?.allowComments && invite.role !== 'developer' && !contextError && headOnlyReason !== 'removed-step'
                 ? setReviewDialog : undefined}
               a11yHead={(headOnlyReason === 'removed-step' ? studioData?.a11yBase : studioData?.a11yHead) ?? null}
               a11yBase={comparisonAvailable ? studioData?.a11yBase ?? null : null}

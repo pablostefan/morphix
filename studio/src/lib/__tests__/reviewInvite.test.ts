@@ -8,7 +8,9 @@ import {
   validateReviewPayload,
   type ReviewInvite,
   type ReviewInvitePayload,
+  type ReviewThread,
 } from '../reviewInvite';
+import { defaultFilter, filterThreads, threadActions, threadCounts } from '../reviewThreads';
 
 const state: UrlState = {
   view: 'compare',
@@ -169,5 +171,72 @@ describe('review progress', () => {
     });
     expect(result.pending).toEqual(new Set(['c']));
     expect(result).toMatchObject({ reviewedCount: 2, pendingCount: 1, unreviewedCount: 1 });
+  });
+});
+
+describe('review threads', () => {
+  const thread = (over: Partial<ReviewThread>): ReviewThread => ({
+    id: '1', status: 'open', component: 'button', story: 'default', side: 'head', text: 'x',
+    headSha: 'old', baseSha: 'b', stale: false, author: { role: 'reviewer' },
+    createdAt: '2026-12-14T10:00:00Z', updatedAt: '2026-12-14T10:00:00Z', messages: [], ...over,
+  });
+
+  it('filters by status, component and accessibility, newest activity first', () => {
+    const list = [
+      thread({ id: '1' }),
+      thread({ id: '2', updatedAt: '2026-12-14T11:00:00Z' }),
+      thread({ id: '3', topic: 'a11y' }),
+      thread({ id: '4', status: 'awaiting' }),
+      thread({ id: '5', component: 'card' }),
+    ];
+    expect(filterThreads(list, { status: 'open' }).map(t => t.id)).toEqual(['2', '1', '3', '5']);
+    expect(filterThreads(list, { status: 'open', a11yOnly: true }).map(t => t.id)).toEqual(['3']);
+    expect(filterThreads(list, { status: 'open', component: 'card' }).map(t => t.id)).toEqual(['5']);
+    expect(threadCounts(list)).toMatchObject({ open: 4, awaiting: 1, resolved: 0, a11y: 1 });
+    expect(defaultFilter([thread({ status: 'awaiting' })])).toBe('awaiting');
+  });
+
+  it('chooses the pending status for a component and scopes its counts', () => {
+    const list = [
+      thread({ id: 'button-open', component: 'button', status: 'open' }),
+      thread({ id: 'card-awaiting', component: 'card', status: 'awaiting' }),
+      thread({ id: 'card-resolved', component: 'card', status: 'resolved' }),
+    ];
+    expect(defaultFilter(list, 'button')).toBe('open');
+    expect(defaultFilter(list, 'card')).toBe('awaiting');
+    expect(threadCounts(list, 'card')).toMatchObject({ open: 0, awaiting: 1, resolved: 1 });
+  });
+
+  it('scopes status counts to accessibility requests when that filter is active', () => {
+    const list = [
+      thread({ id: 'card-visual', component: 'card', status: 'open' }),
+      thread({ id: 'card-a11y', component: 'card', status: 'resolved', topic: 'a11y' }),
+    ];
+    expect(threadCounts(list, 'card')).toMatchObject({ open: 1, resolved: 1, a11y: 1 });
+    expect(threadCounts(list, 'card', true)).toMatchObject({ open: 0, resolved: 1, a11y: 1 });
+  });
+
+  it('limits actions by role and status', () => {
+    expect(threadActions(thread({}), 'developer')).toEqual(['fix']);
+    expect(threadActions(thread({ status: 'awaiting' }), 'developer')).toEqual([]);
+    expect(threadActions(thread({}), 'reviewer')).toEqual(['resolve']);
+    expect(threadActions(thread({ status: 'awaiting' }), 'reviewer')).toEqual(['resolve', 'reopen']);
+    expect(threadActions(thread({ status: 'resolved' }), 'reviewer')).toEqual(['reopen']);
+  });
+
+  it('keeps a component awaiting re-review only while an old request is unresolved', () => {
+    const base = { ...invite, events: [] };
+    const open = reviewProgress(['button'], new Set(), { ...base, threads: [thread({ stale: true })] });
+    expect(open.pending.has('button')).toBe(true);
+    const resolved = reviewProgress(['button'], new Set(), { ...base, threads: [thread({ stale: true, status: 'resolved' })] });
+    expect(resolved.pending.has('button')).toBe(false);
+  });
+
+  it('allows empty text for fix and resolve only', () => {
+    const payload = { text: '', component: 'button', story: 'default', side: 'head', headSha: 'h', baseSha: 'b', target: '1' } as const;
+    expect(validateReviewPayload({ ...payload, kind: 'resolve' })).toBeNull();
+    expect(validateReviewPayload({ ...payload, kind: 'fix' })).toBeNull();
+    expect(validateReviewPayload({ ...payload, kind: 'reply' })).not.toBeNull();
+    expect(validateReviewPayload({ ...payload, kind: 'reply', text: 'ok', name: ' ' })).not.toBeNull();
   });
 });

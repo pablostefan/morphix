@@ -39,6 +39,10 @@ class FixtureHttp {
     String? file;
     final p = u.path;
     if (u.host == 'api.github.com') {
+      if (p.endsWith('/issues/12/events') ||
+          p.endsWith('/issues/12/comments')) {
+        return http.Response('[]', 200);
+      }
       if (p.endsWith('/pulls/12')) file = 'pull.json';
       if (p.endsWith('/pulls/12/files')) file = 'files.json';
       if (p.endsWith('/check-runs')) file = 'check_runs.json';

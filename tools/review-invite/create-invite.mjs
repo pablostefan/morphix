@@ -45,7 +45,7 @@ export function parseReviewConfig(source) {
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error('review.endpoint must be an HTTPS URL without credentials, query, or fragment');
   }
-  if (endpoint.pathname !== '/') throw new Error('review.endpoint must be a Worker origin without a path');
+  if (endpoint.pathname !== '/') throw new Error('review.endpoint must be a service origin without a path');
   let expiresIn = null;
   if (values.token_expiration !== undefined) {
     if (typeof values.token_expiration !== 'string') {
@@ -72,8 +72,11 @@ export function parseReviewConfig(source) {
   };
 }
 
-export async function createInvite({ config, pr, repo, secret, deliveryWebhook, output, fetchImpl = fetch }) {
+export async function createInvite({ config, pr, repo, secret, deliveryWebhook, output, role = 'reviewer', fetchImpl = fetch }) {
   const request = validateRequest({ config, pr, repo, secret });
+  if (!['reviewer', 'developer'].includes(role)) throw new Error('Role must be reviewer or developer');
+  // Developers mark fixes as ready; they cannot approve or resolve.
+  const developer = role === 'developer';
   const deliveryUrl = deliveryWebhook ? validateDeliveryWebhook(deliveryWebhook) : null;
   if (Boolean(output) === Boolean(deliveryUrl)) {
     throw new Error('Choose exactly one private delivery method: --output or MORPHIX_INVITE_DELIVERY_WEBHOOK');
@@ -93,8 +96,9 @@ export async function createInvite({ config, pr, repo, secret, deliveryWebhook, 
         pr: request.pr,
         repo: request.repo,
         expiresIn: request.config.expiresIn,
-        allowComments: request.config.allowComments,
-        allowApproval: request.config.allowApproval,
+        allowComments: developer ? true : request.config.allowComments,
+        allowApproval: developer ? false : request.config.allowApproval,
+        ...(developer ? { role } : {}),
       }),
       signal: AbortSignal.timeout(15_000),
     });
@@ -219,12 +223,13 @@ function parseScalar(raw) {
 }
 
 function parseArgs(args) {
-  const parsed = { configPath: 'morphix.yaml', pr: Number(process.env.PR_NUMBER), output: null };
+  const parsed = { configPath: 'morphix.yaml', pr: Number(process.env.PR_NUMBER), output: null, role: process.env.INVITE_ROLE || 'reviewer' };
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     if (arg === '--config') parsed.configPath = args[++index];
     else if (arg === '--pr') parsed.pr = Number(args[++index]);
     else if (arg === '--output') parsed.output = args[++index];
+    else if (arg === '--role') parsed.role = args[++index];
     else throw new Error(`Unknown argument: ${arg}`);
   }
   if (!Number.isSafeInteger(parsed.pr) || parsed.pr < 1) throw new Error('Pass --pr with a positive PR number');
@@ -247,6 +252,7 @@ async function main() {
     secret: process.env.MORPHIX_INVITE_SECRET,
     deliveryWebhook: process.env.MORPHIX_INVITE_DELIVERY_WEBHOOK,
     output: args.output ? resolve(args.output) : null,
+    role: args.role,
   });
   const validity = metadata.expiresAt
     ? `expires ${metadata.expiresAt} or when the PR closes`
