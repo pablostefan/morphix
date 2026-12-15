@@ -502,8 +502,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "d02c0ff5001e24ec6af7b07b37e869028338811e",
-    "shortSha": "d02c0ff5001e",
-    "builtAt": "2026-12-15T08:26:04Z"
+    "sha": "ad44a2f51c4a53e25e7f9ff917538e6bd35ca793",
+    "shortSha": "ad44a2f51c4a",
+    "builtAt": "2026-12-15T14:10:07Z"
   }
 }
