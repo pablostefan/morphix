@@ -12,19 +12,22 @@ O Morphix fornece contexto determinístico ao agente que trabalha no seu projeto
 | Planejar testes de uma PR ou RC | [`morphix_test_plan`](mcp.md#planos-de-teste) e painel do Impact Center | Sugestões de verificação com base nos dados disponíveis. Sem execução automática. |
 | Preparar teste para regressão conhecida | [`morphix_regression_context`](mcp.md#contexto-para-teste-de-regressão-por-chamado) e skill `morphix-regression` | Contexto mínimo de chamado confirmado e orientação para teste diferencial; requer revisão humana e não roda no serviço Morphix. |
 | Registrar suporte | Skill `morphix-support` e gerador de rascunho opcional | Busca e criação dependem dos conectores do cliente e de autorização. |
+| Conferir a própria mudança antes da PR | `dart run morphix tokens check` e `dart run morphix verify` (skill `morphix-verify`) | Tokens, acessibilidade nova e layout em texto contra a base, só das stories do catálogo; não substitui o gate da PR nem testa fluxos. |
 | Verificar o código local | `flutter analyze`, `flutter test`, `morphix generate/serve` | Preview manual e testes do projeto; não equivale a um gate visual nem a um fluxo completo. |
-| Capturar/validar telas e executar/checkar fluxos | Experimento local S0 no [app de demonstração](../examples/morphix_demo_app/) | POC específica do demo, não runner genérico. `capture`, `verify`, `inspect` e `flow run` são propostas AG2/S1/S2. |
+| Capturar/validar telas e executar/checkar fluxos | Experimento local S0 no [app de demonstração](../examples/morphix_demo_app/) | POC específica do demo, não runner genérico. `capture`, `inspect` e `flow run` são propostas AG2/S1/S2. |
 
 O catálogo local tem [contrato próprio](agent-catalog.md). Veja [MCP](mcp.md) para preparar o servidor local isolado (opcional), configurar um cliente e conhecer as tools efetivamente disponíveis. A revisão remota de PR em M1 não autoriza ferramentas locais de execução e o grafo da branch padrão não representa alterações no worktree.
 
 ## Skills portáteis (opt-in)
 
+Consulte o [guia por cliente](agent-plugin.md) para instalar as skills e conectar o MCP. A skill `morphix` escolhe o comando ou a ferramenta pela intenção. Para preparar um chamado, basta a skill de suporte.
+
 As skills de consumo são distribuídas como diretórios no formato [Agent Skills](https://agentskills.io/specification), independentes das skills de manutenção do código do próprio Morphix:
 
-- [morphix-use-design-system](../skills/morphix-use-design-system/SKILL.md): buscar antes de criar, confirmar a API em fontes reais e validar a implementação local.
-- [morphix-review-pr](../skills/morphix-review-pr/SKILL.md): investigar medidas visuais, gate e impacto; preparar uma revisão com evidências e lacunas explícitas.
-- [morphix-support](../skills/morphix-support/SKILL.md) coleta o relato, verifica duplicatas e pede confirmação antes de abrir uma issue ou PBI.
-- [morphix-regression](../skills/morphix-regression/SKILL.md) usa um chamado confirmado para propor e revisar um único teste Flutter que diferencia Base e Head.
+- [morphix-use-design-system](../plugins/morphix/skills/morphix-use-design-system/SKILL.md): buscar antes de criar, confirmar a API em fontes reais e validar a implementação local.
+- [morphix-review-pr](../plugins/morphix/skills/morphix-review-pr/SKILL.md): investigar medidas visuais, gate e impacto; preparar uma revisão com evidências e lacunas explícitas.
+- [morphix-support](../plugins/morphix/skills/morphix-support/SKILL.md) coleta o relato, verifica duplicatas e pede confirmação antes de abrir uma issue ou PBI.
+- [morphix-regression](../plugins/morphix/skills/morphix-regression/SKILL.md) usa um chamado confirmado para propor e revisar um único teste Flutter que diferencia Base e Head.
 
 Para instalar, escolher explicitamente as skills desejadas, revisar o conteúdo de uma cópia confiável do Morphix e copiar os diretórios completos para o diretório de skills **do projeto consumidor** que o cliente reconhece. Por exemplo, para um projeto com suporte a `.agents/skills/`:
 

@@ -9,10 +9,19 @@ O Morphix reúne evidências para responder o que mudou, quem pode ter sido afet
 Oferecer o Morphix a equipes que mantêm bibliotecas e aplicações Flutter. A primeira hipótese comercial é que equipes pagariam para descobrir o impacto de uma alteração e coordenar sua validação entre Engenharia, Produto e Design.
 
 - Manter regras, nomes de times, caminhos, credenciais e integrações de cada organização fora do produto distribuído. Usar somente exemplos fictícios na documentação, nas demonstrações e nos testes.
-- Permitir distribuição do MCP por plugins de terceiros. Avaliar um plugin próprio do Morphix para simplificar a instalação independente.
+- Permitir distribuição do MCP por plugins de terceiros e manter um plugin próprio com skills portáteis.
 - Validar desde a primeira fase com equipes externas, usando projetos de demonstração. Medir tempo até a primeira revisão, capacidade de identificar consumidores e disposição para pagar por colaboração e histórico.
 - Antes de um piloto pago, revisar licenças e direitos de distribuição, definir acesso e retenção dos relatórios e validar que dados privados ficam restritos às pessoas autorizadas. Separar resultados por pasta não garante controle de acesso.
 - Decidir preço, unidade de cobrança e hospedagem após os pilotos. Uma hipótese é licenciar por equipe, incluindo revisores ocasionais sem custo por assento.
+
+## Frente transversal · Plugin para agentes
+
+[PR #51](https://github.com/pablostefan/morphix/pull/51) em revisão. Prioridade para OpenCode e GitHub Copilot. [Plano](ai-plugin.md) · [Auditoria e critérios de aceite](ai-plugin-audit.md) · [Guia de instalação](../agent-plugin.md).
+
+- [x] Preparar nove skills, perfis de leitura, comandos locais e instruções por cliente na proposta.
+- [x] IA-1 a IA-3 · CLI e MCP sinalizam evidências incompletas. Implementação local com reteste independente pendente.
+- [ ] IA-4 · Instalação por projeto validada localmente. Conferir CI remoto, credenciais distintas e Windows.
+- [ ] IA-5 · Catálogo validado no OpenCode e Copilot CLI. Validar pedido aberto, Claude Code e Codex. Validar a descoberta de skills no ChatGPT desktop.
 
 ## Base disponível
 
@@ -76,7 +85,7 @@ O [monorepo de demonstração](https://github.com/pablostefan/morphix-ds-playgro
 ### 4. Regressões e planos de teste · prioridade alta
 
 - **4.1.1 · Rastreabilidade.** A [aba Suporte](../support.md#testes-de-regressão) liga cada defeito confirmado à PR, à versão entregue e à prova de regressão. Identifica entregas sem teste comprovado.
-- **4.1.2 · Geração assistida.** A [skill de regressão](../../skills/morphix-regression/SKILL.md) usa o contexto de um chamado confirmado via `morphix_regression_context` para propor um teste com dados fictícios e revisão humana.
+- **4.1.2 · Geração assistida.** A [skill de regressão](../../plugins/morphix/skills/morphix-regression/SKILL.md) usa o contexto de um chamado confirmado via `morphix_regression_context` para propor um teste com dados fictícios e revisão humana.
 - **4.1.3 · Verificação automática.** O [verificador](../../tools/regression/verify.dart) e o [modelo de CI](../../templates/github/regressions.yml) registram a falha de expectativa na base e o sucesso no commit corrigido. A [integração local](../../tools/regression/integration_test.dart) também cobre a rejeição de erro de compilação. A publicação automática pelo workflow foi validada no playground (PR descartável #9, evidência DEMO-102): veja [phase-4-handoff.md](phase-4-handoff.md).
 - **4.2 · Planos de teste.** O detalhe da PR e a comparação de versões no Studio, junto com [`morphix_test_plan`](../mcp.md#planos-de-teste), priorizam verificações pelo grafo, mudanças e chamados confirmados. Os dois usam a mesma [amostra de validação](../../studio/test/fixtures/impact-test-plan.json). Uma recomendação descreve risco potencial e não comprova execução.
 

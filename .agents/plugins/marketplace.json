@@ -1,0 +1,12 @@
+{
+  "name": "morphix",
+  "interface": { "displayName": "Morphix" },
+  "plugins": [
+    {
+      "name": "morphix",
+      "source": { "source": "local", "path": "./plugins/morphix" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

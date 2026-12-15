@@ -345,6 +345,45 @@ final _staticConst = RegExp(
 );
 final _staticConstType = RegExp(r'^\s*static\s+const\s+([\w.<>?]+)\s+\w+\s*=');
 
+/// Offset of the declaration following member annotations.
+int _memberOffset(String text) {
+  var i = 0;
+  void whitespace() {
+    while (i < text.length && RegExp(r'\s').hasMatch(text[i])) {
+      i++;
+    }
+  }
+
+  whitespace();
+  while (i < text.length && text[i] == '@') {
+    final name = RegExp(r'@[\w.]+').matchAsPrefix(text, i);
+    if (name == null) break;
+    i = name.end;
+    whitespace();
+    if (i < text.length && text[i] == '(') {
+      var depth = 0;
+      do {
+        final c = text[i++];
+        if (c == "'" || c == '"') {
+          final triple = text.startsWith(c * 2, i);
+          final close = triple ? c * 3 : c;
+          if (triple) i += 2;
+          while (i < text.length && !text.startsWith(close, i)) {
+            i += text[i] == r'\' ? 2 : 1;
+          }
+          i = math.min(text.length, i + close.length);
+        } else if (c == '(') {
+          depth++;
+        } else if (c == ')') {
+          depth--;
+        }
+      } while (i < text.length && depth > 0);
+    }
+    whitespace();
+  }
+  return i;
+}
+
 void _readDeclarations(
   String path,
   String text,
@@ -365,10 +404,21 @@ void _readDeclarations(
       if (!isToken) continue;
       for (final m in members) {
         if (m.block) continue;
-        final sc = _staticConst.firstMatch(m.text);
+        final offset = _memberOffset(m.text);
+        final declaration = m.text.substring(offset);
+        final sc = _staticConst.firstMatch(declaration);
         if (sc == null) continue;
-        final type = _staticConstType.firstMatch(m.text)?.group(1);
-        _declarators(path, text, m, sc.group(1)!, name, type, overrides, out);
+        final type = _staticConstType.firstMatch(declaration)?.group(1);
+        _declarators(
+          path,
+          text,
+          _Stmt(m.start + offset, declaration),
+          sc.group(1)!,
+          name,
+          type,
+          overrides,
+          out,
+        );
       }
       continue;
     }
@@ -402,7 +452,7 @@ bool _looksLikeTokenClass(String name, List<_Stmt> members) {
     '^\\s*(?:const\\s+)?(?:factory\\s+)?$name(?:\\.\\w+)?\\s*\\(',
   );
   for (final m in members) {
-    final t = m.text.trimLeft();
+    final t = m.text.substring(_memberOffset(m.text));
     if (t.isEmpty) continue;
     if (ctor.hasMatch(t)) continue;
     if (!t.startsWith('static ')) return false;

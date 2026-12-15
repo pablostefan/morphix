@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dart_mcp/client.dart';
@@ -65,9 +66,16 @@ MorphixService serviceOver(
 
 /// Starts [service] behind the MCP server and a fake client; both are shut
 /// down when the test ends.
-Future<ServerConnection> connect(MorphixService service) async {
+Future<ServerConnection> connect(
+  MorphixService service, {
+  Set<String>? allowedTools,
+}) async {
   final channel = StreamChannelController<String>();
-  final mcp = MorphixMcpServer(channel.local, service: service);
+  final mcp = MorphixMcpServer(
+    channel.local,
+    service: service,
+    allowedTools: allowedTools,
+  );
   final client = MCPClient(Implementation(name: 'fake', version: '0'));
   final server = client.connectServer(channel.foreign);
   final init = await server.initialize(
@@ -104,6 +112,9 @@ void main() {
   test('lists the read-only tools', () async {
     final tools = (await server.listTools()).tools;
     expect(tools.map((t) => t.name), [
+      'morphix_pr_todo',
+      'morphix_what_changed',
+      'morphix_change_risk',
       'morphix_pr_summary',
       'morphix_review_requests',
       'morphix_review_threads',
@@ -122,6 +133,64 @@ void main() {
     for (final t in tools) {
       expect(t.toolAnnotations?.readOnlyHint, isTrue, reason: t.name);
       expect(t.toolAnnotations?.destructiveHint, isFalse, reason: t.name);
+    }
+  });
+
+  test('a profile announces only its tools', () async {
+    final release = await connect(
+      FixtureHttp().service(),
+      allowedTools: toolsForProfiles(['release']),
+    );
+    final names = (await release.listTools()).tools.map((t) => t.name);
+    expect(names.toSet(), {
+      'morphix_list_cuts',
+      'morphix_cut_report',
+      'morphix_test_plan',
+    });
+  });
+
+  test('pr_todo answers through the protocol', () async {
+    final result = await call(server, 'morphix_pr_todo', {'pr': '12'});
+    expect(result.isError, isNot(isTrue));
+    expect(textOf(result), contains('# O que fazer · PR #12'));
+  });
+
+  test('CLI and MCP return the same answers with missing sources', () async {
+    final fixture = FixtureHttp(
+      missing: {'morphix_manifest.json', 'support.json'},
+    );
+    final connection = await connect(fixture.service());
+    final root = Directory.systemTemp.createTempSync('morphix_parity_');
+    addTearDown(() => root.deleteSync(recursive: true));
+    for (final entry in [
+      ('todo', 'morphix_pr_todo', '--pr', '12', 'pr'),
+      ('risk', 'morphix_change_risk', '--symbol', 'DsButton', 'symbol'),
+    ]) {
+      final bytes = <int>[];
+      final controller = StreamController<List<int>>();
+      final done = controller.stream.listen(bytes.addAll).asFuture<void>();
+      final sink = IOSink(controller.sink);
+      final code = await runCli(
+        [
+          entry.$1,
+          entry.$3,
+          entry.$4,
+          '--repo',
+          fixtureRepo,
+          '--previews-url',
+          fixturePreviews,
+          '--root',
+          root.path,
+        ],
+        env: const {},
+        client: fixture.client,
+        output: sink,
+      );
+      await sink.close();
+      await done;
+      final mcp = await call(connection, entry.$2, {entry.$5: entry.$4});
+      expect(code, 0);
+      expect(utf8.decode(bytes).trim(), textOf(mcp).trim());
     }
   });
 

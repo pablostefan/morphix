@@ -49,3 +49,37 @@ Ambiente de reprodução e verificação das correções em 15/12/2026 — Chrom
 - **Correção** — O inspetor verifica se a comparação mostra capturas da variação e do tema ativos. Nesse caso, mantém a seleção e substitui os campos e a contagem pela orientação. Os valores editados permanecem na sessão ao alternar modos.
 - **Prevenção e prova depois** — Em `studio/e2e/studio.e2e.ts`, o teste `static captures` usa manifesto, relatório e resposta Flutter simulados. Em Chromium 1440×900 e 390×844, verificou a entrada por navegação e recarga, a restauração de Label ao voltar e a edição em outra variação sem captura.
 - **Estado** — Corrigida localmente, aguardando reteste independente com os artefatos do playground.
+
+## Plugin de IA · PR #51 em `ef93619`
+
+Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente para todas as entradas. [Ambiente e evidências](../plans/ai-plugin-audit.md).
+
+### IA-1 — Comparação sem cobertura
+
+- **Antes e causa** — A iteração só pelo Head omitia remoções e podia retornar `ok` sem base. A deduplicação ocultava uma segunda ocorrência idêntica de acessibilidade.
+- **Correção e prova** — A união dos inventários sinaliza remoções. Base indisponível resulta em `incomplete`. A contagem por achado preserva duplicatas.
+- **Prevenção** — `morphix_agent_verify_test.dart` cobre falha da base, remoções, duplicatas e execução local.
+
+### IA-2 — Arquivos alterados ignorados
+
+- **Antes e causa** — Os mesmos testes passavam 11/14 em diretório temporário padrão e 14/14 com caminho físico. A raiz Git e o caminho do arquivo usavam representações distintas.
+- **Correção e prova** — Caminhos físicos comparáveis recuperam alterações por alias. Erros de coleta aparecem como `incomplete`.
+- **Prevenção** — `morphix_agent_tokens_test.dart` cobre links, caminhos especiais, arquivo externo e falha do Git.
+
+### IA-2b — Anotação ocultava a escala de espaçamento
+
+- **Antes e causa** — Um membro com `@Deprecated` fazia o scanner descartar a classe. Espaçamentos 21 e 17 passavam como `ok`.
+- **Correção e prova** — Com metadados separados dos campos, a escala é encontrada e os dois achados aparecem no botão do playground.
+- **Prevenção** — `morphix_ci_tokens_test.dart` cobre descoberta automática, classe explícita, linhas e alias.
+
+### IA-3 — Conclusão sem consulta às fontes
+
+- **Antes e causa** — Pedidos indisponíveis pareciam uma lista vazia e risco baixo podia ocultar fontes ausentes.
+- **Correção e prova** — A PR #1 sem bot retorna pedidos não verificados. O risco informa confiança, fontes e referências.
+- **Prevenção** — `answers_test.dart` e `server_test.dart` distinguem ausência de dados, falha e resultado vazio no CLI e MCP.
+
+### IA-4 — Servidor ligado ao projeto anterior
+
+- **Antes e causa** — Ao abrir B com raiz global de A, o launcher selecionava A.
+- **Correção e prova** — A configuração gerada compara o projeto esperado com a pasta ativa. A configuração de A copiada para B termina com código 65.
+- **Prevenção** — `tools/check-agent-plugin.py` exercita duas pastas, instalação repetida, cache, hook e preservação das configurações.

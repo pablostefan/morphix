@@ -86,6 +86,45 @@ void main() {
       expect(byRef['DsMotion.fast']!.valueText, '150ms');
     });
 
+    test('annotated members retain the spacing scale and source lines', () {
+      const source = """abstract final class DsSpacing {
+  static const double xs = 4;
+  static const double md = 16;
+  @Deprecated('Use DsSpacing.md instead.')
+  static const double medium = md;
+  static const double lg = 24;
+}
+""";
+      for (final names in [
+        null,
+        {'DsSpacing'},
+      ]) {
+        final table = parseTokenSources({
+          'lib/spacing.dart': source,
+        }, names: names);
+        final byRef = {for (final t in table.tokens) t.ref: t};
+        expect(
+          byRef.keys,
+          containsAll([
+            'DsSpacing.xs',
+            'DsSpacing.md',
+            'DsSpacing.medium',
+            'DsSpacing.lg',
+          ]),
+        );
+        expect(byRef['DsSpacing.medium']!.value, 16);
+        expect(byRef['DsSpacing.medium']!.line, 5);
+        expect(byRef['DsSpacing.lg']!.line, 6);
+        final findings = checkTokens([
+          _lit(
+            'EdgeInsets.symmetric(horizontal: 21, vertical: 17)',
+            name: 'padding',
+          ),
+        ], table);
+        expect(findings, hasLength(2));
+      }
+    });
+
     test('resolves aliases inside the class', () {
       final xl = _table().tokens.firstWhere((t) => t.ref == 'DsSpacing.xl');
       expect(xl.category, TokenCategories.spacing);

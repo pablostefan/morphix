@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:morphix/src/a11y/a11y_runner.dart';
 import 'package:morphix/src/agent/agent_command.dart';
 import 'package:morphix/src/agent/agent_report_command.dart';
+import 'package:morphix/src/agent/agent_tokens.dart';
+import 'package:morphix/src/agent/agent_verify.dart';
 import 'package:morphix/src/ci/ci_command.dart';
 import 'package:morphix/src/ci/ci_config.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
@@ -39,6 +41,10 @@ Future<void> main(List<String> args) async {
       exit(runAgentCatalogCommand(rest));
     case 'report':
       exit(await runAgentReportCommand(rest));
+    case 'tokens':
+      exit(runAgentTokensCommand(rest));
+    case 'verify':
+      exit(await runAgentVerifyCommand(rest));
     default:
       stderr.writeln('Comando desconhecido: "$command".');
       _printUsage();
@@ -136,17 +142,17 @@ Future<void> _handleA11y(List<String> args) async {
   final failOnFindings = args.contains('--fail-on-findings');
   final dirPath =
       _parseDir('a11y', args.where((a) => a != '--fail-on-findings').toList(), {
-        '--lang': (v) => lang = v == 'en' ? 'en' : 'pt',
-        '--component': components.add,
-        '--text-scale': (v) {
-          final n = double.tryParse(v);
-          if (n == null || n < 0.5 || n > 3) {
-            stderr.writeln('--text-scale deve ser um numero entre 0.5 e 3.');
-            exit(64);
-          }
-          scales.add(n);
-        },
-      });
+    '--lang': (v) => lang = v == 'en' ? 'en' : 'pt',
+    '--component': components.add,
+    '--text-scale': (v) {
+      final n = double.tryParse(v);
+      if (n == null || n < 0.5 || n > 3) {
+        stderr.writeln('--text-scale deve ser um numero entre 0.5 e 3.');
+        exit(64);
+      }
+      scales.add(n);
+    },
+  });
 
   final config = _configFor(dirPath);
   final catalog = _materialize(config);
@@ -331,6 +337,22 @@ Uso:
   dart run morphix report --pr <numero> [--dir <caminho>] [--json]
       Le evidencias da PR pelo executavel morphix-mcp instalado separadamente.
       Grava impact-report.md quando ha relatorio disponivel.
+
+  dart run morphix tokens list [--category <nome>] [--dir <caminho>] [--json]
+      Lista os tokens do design system (cor, espacamento, raio, duracao...).
+  dart run morphix tokens check [arquivos ou pastas...] [--base <ref>] [--all]
+                                [--json] [--fail-on-findings]
+      Confere as linhas alteradas (working tree contra a base) contra os
+      tokens: valor fora da escala, cor que nao e do DS, token copiado como
+      numero. Sem rede e sem build: feito para o agente conferir o que editou.
+
+  dart run morphix verify [componente...] [--base <ref>] [--no-base]
+                          [--json] [--dir <caminho>]
+      Confere a mudanca antes da PR: tokens, achados de acessibilidade novos
+      e o que mudou no layout de cada story (tamanho, posicao, quebra de
+      linha), descrito em texto comparando o working tree com a base.
+      Sem componentes, usa os que tiveram arquivos alterados. Precisa do
+      Flutter (roda um teste de widget; nao abre navegador).
 
   dart run morphix init [opcoes]
       Cria morphix.yaml e o pipeline da CI do time na raiz do repositorio.

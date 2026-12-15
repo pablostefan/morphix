@@ -2,6 +2,10 @@
 ///
 /// This parser intentionally mirrors the stable fields of the CI's
 /// `morphix-a11y/a11y.json` schema without depending on the Flutter SDK.
+library;
+
+import 'package:morphix_catalog/layout_diff.dart';
+
 class A11yReport {
   A11yReport(this.stories);
 
@@ -33,6 +37,7 @@ class A11yStory {
     required this.reading,
     required this.nodes,
     required this.findings,
+    this.layout = const [],
     this.error,
   });
 
@@ -55,6 +60,9 @@ class A11yStory {
         for (final raw in _objectList(json['findings']))
           A11yFinding.fromJson(raw),
       ],
+      layout: [
+        for (final raw in _objectList(json['nodes'])) LayoutNode.fromJson(raw),
+      ],
       error: json['error'] is String ? json['error'] as String : null,
     );
   }
@@ -65,6 +73,9 @@ class A11yStory {
   final List<String> reading;
   final List<A11yNode> nodes;
   final List<A11yFinding> findings;
+
+  /// The same nodes with value and rectangle, for [diffLayout].
+  final List<LayoutNode> layout;
   final String? error;
 
   String get key => '$component/$story@$textScale';

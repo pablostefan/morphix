@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "morphix",
+  "version": "0.1.0",
+  "description": "Use, verifique e revise o Design System Flutter com o Morphix: skills por intenção, servidor MCP só leitura e checagem local de tokens e layout.",
+  "author": { "name": "Pablo Stefan", "url": "https://github.com/pablostefan" },
+  "homepage": "https://github.com/pablostefan/morphix/blob/main/docs/agent-plugin.md",
+  "repository": "https://github.com/pablostefan/morphix",
+  "license": "MIT",
+  "keywords": ["flutter", "design-system", "visual-review", "accessibility", "mcp"]
+}
