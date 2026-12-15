@@ -351,7 +351,14 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
           </span>
         </div>
       )}
-      <div className="impact-main">{renderBody()}</div>
+      <div className="impact-main">
+        {section === 'support' && index ? null : (
+          <h1 className="impact-section-heading">
+            {navItems.find(item => item.id === section)?.label ?? t('Impact')}
+          </h1>
+        )}
+        {renderBody()}
+      </div>
     </main>
   );
 };

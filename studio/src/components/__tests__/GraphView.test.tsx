@@ -67,6 +67,17 @@ describe('GraphPanel', () => {
     expect(classesOf(html, id('DsCard'))).not.toContain('dimmed');
   });
 
+  it('keeps the selected node’s visible label and describes the full truncated name', () => {
+    const graph = dsGraph();
+    const name = 'LongComponentNameVariant';
+    Object.assign(graph.nodes.find(node => node.name === 'DsSpacing')!, { name, file: 'lib/tokens.dart' });
+    const html = render({ graph, focusSymbol: name });
+    expect(classesOf(html, id('DsSpacing'))).toContain('selected');
+    expect(html).toContain('aria-label="LongComponentName…, Token"');
+    expect(html).toContain('aria-description="LongComponentNameVariant"');
+    expect(html).toContain('<title>LongComponentNameVariant (lib/tokens.dart)</title>');
+  });
+
   it('summarizes catalog screens and flows without counting their State twice', () => {
     const entry = (id: string, category: string, kind?: string) => ({
       id, kind, category, title: id, description: '', tags: [], sourcePaths: [], previewFiles: [], stories: [],
@@ -78,7 +89,7 @@ describe('GraphPanel', () => {
     expect(html).toContain('<strong>1</strong>Fluxo<');
     expect(html).toContain('<strong>1</strong>Tela<');
     expect(html).toContain('<strong>0</strong>Componentes');
-    expect(html).toContain('aria-label="Comparar DsCard"');
+    expect(html).toContain('aria-label="Comparar DsCard, Tela"');
     expect(html).toContain(PT['Full graph']);
     expect(html).toContain(PT['Potential impact']);
   });

@@ -210,7 +210,7 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
             <header className="cuts-report-head">
               <div className="cuts-report-title">
                 <span className="cuts-eyebrow">{t('Release report')}</span>
-                <h1>{resolvedTo.label}</h1>
+                <h2>{resolvedTo.label}</h2>
                 <p>
                   {resolvedTo.ref !== resolvedTo.label && (
                     <>
