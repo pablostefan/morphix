@@ -298,7 +298,7 @@ class TodoItem {
 /// server can read them; [threadsNote] says why not otherwise.
 String renderPrTodo(
   PrSnapshot s, {
-  List<ReviewThread> threads = const [],
+  List<ReviewThread>? threads,
   String? threadsNote,
 }) {
   final pr = '${s.pr.number}';
@@ -426,7 +426,7 @@ String renderPrTodo(
     );
   }
 
-  for (final t in threads) {
+  for (final t in threads ?? const <ReviewThread>[]) {
     if (t.status == 'resolved') continue;
     final r = t.request;
     final where = [
@@ -456,8 +456,7 @@ String renderPrTodo(
   if (items.isEmpty) {
     out.writeln(
       s.hasVisual || s.explain != null
-          ? 'Nada pendente segundo o Morphix: sem regressão visual, sem '
-                'achados novos de acessibilidade ou tokens e sem pedidos abertos.'
+          ? 'Nenhum item identificado nas fontes disponíveis.'
           : 'Sem dados publicados do Morphix para esta PR.',
     );
   } else {
@@ -479,12 +478,24 @@ String renderPrTodo(
       out.writeln('\n${items.length - maxRows} item(ns) a mais.');
     }
   }
-  if (threadsNote != null) {
-    out
-      ..writeln()
-      ..writeln('> $threadsNote');
-  }
   out
+    ..writeln()
+    ..writeln(
+      threads == null
+          ? '> Pedidos não verificados: ${threadsNote ?? 'conversas não consultadas.'}'
+          : '> Pedidos de revisão consultados para a Base ${mdCode(s.pr.baseSha)} e Head ${mdCode(s.pr.headSha)}: ${threads.isEmpty ? 'nenhum pedido aberto.' : 'veja os itens acima.'}',
+    );
+  out
+    ..writeln()
+    ..writeln('Fontes publicadas para Head ${mdCode(s.pr.headSha)}:')
+    ..writeln('- Gate: ${s.check == null ? 'indisponível' : 'consultado'}.')
+    ..writeln('- Visual: ${s.hasVisual ? 'consultado' : 'indisponível'}.')
+    ..writeln(
+      '- Tokens e explicação: ${s.explain == null ? 'indisponíveis' : 'consultados'}.',
+    )
+    ..writeln(
+      '- Acessibilidade Head: ${s.a11y == null ? 'indisponível' : 'consultada'}; Base ${mdCode(s.pr.baseSha)}: ${s.baseA11y == null ? 'indisponível' : 'consultada'}.',
+    )
     ..writeln()
     ..writeln(
       'Para decidir o que testar, chame '
@@ -501,7 +512,9 @@ String renderChangeRisk(
   GraphIndex graph, {
   required String source,
   Map<String, Object?>? manifest,
-  List<Map<String, Object?>> supportIssues = const [],
+  List<Map<String, Object?>>? supportIssues,
+  String? manifestProblem,
+  String? supportProblem,
 }) {
   final t = r.target;
   final components = r.components;
@@ -523,7 +536,7 @@ String renderChangeRisk(
     }
   }
   final issues = [
-    for (final i in supportIssues)
+    for (final i in supportIssues ?? const <Map<String, Object?>>[])
       if (components.contains('${i['componentId']}')) i,
   ];
   final globalReach = [
@@ -546,11 +559,20 @@ String renderChangeRisk(
       : 'baixo';
 
   final out = StringBuffer()
-    ..writeln('# Risco de mudar ${mdCode(t.name)}: **$level**')
+    ..writeln('# Risco de mudar ${mdCode(t.name)}: **$level** (estimado)')
     ..writeln()
     ..writeln(
       '- Grafo: $source${graph.sha.isEmpty ? '' : ' (${mdCode(graph.sha)})'}, '
       'até profundidade ${r.maxDepth}.',
+    )
+    ..writeln(
+      '- Confiança: **limitada**. O grafo da branch padrão pode diferir da alteração local; a busca é limitada à profundidade informada.',
+    )
+    ..writeln(
+      '- Manifesto ($source): ${manifest == null ? (manifestProblem ?? 'não publicado ou indisponível') : 'consultado'}.',
+    )
+    ..writeln(
+      '- Suporte (_morphix/impact/support.json, dados publicados sem referência de commit): ${supportIssues == null ? (supportProblem ?? 'não publicado ou indisponível') : 'consultado (${supportIssues.length} chamado(s) confirmado(s))'}.',
     )
     ..writeln(
       '- Alcance: ${r.dependents.length} dependente(s), '

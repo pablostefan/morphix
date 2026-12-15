@@ -17,7 +17,7 @@
 #   MORPHIX_MCP_SOURCE    local checkout of packages/morphix_mcp (dev mode)
 #   MORPHIX_DATA          cache folder (default: plugin data folder)
 #
-# Usage: morphix-mcp [--check] [--update] [extra morphix_mcp arguments]
+# Usage: morphix-mcp [--project <dir>] [--check] [--update] [extra morphix_mcp arguments]
 set -eu
 
 DART_VERSION="3.14.3"
@@ -30,16 +30,39 @@ DATA="${MORPHIX_DATA:-${PLUGIN_DATA:-${CLAUDE_PLUGIN_DATA:-${COPILOT_PLUGIN_DATA
 if [ -z "$DATA" ]; then
   DATA="${XDG_DATA_HOME:-$HOME/.local/share}/morphix"
 fi
-mkdir -p "$DATA"
 
 CHECK=0
 UPDATE=0
+# Project installations must match the current workspace, even when copied.
+expected=""
+if [ "${1:-}" = --project ]; then
+  [ -n "${2:-}" ] || exit 64
+  expected=$(CDPATH= cd -P "$2" && pwd -P) || exit 65
+  MORPHIX_ROOT=$PWD
+  shift 2
+fi
 for arg in "$@"; do
+  shift
   case "$arg" in
     --check) CHECK=1 ;;
     --update) UPDATE=1 ;;
+    *) set -- "$@" "$arg" ;;
   esac
 done
+
+ROOT=$(CDPATH= cd -P "${MORPHIX_ROOT:-${CLAUDE_PROJECT_DIR:-$PWD}}" && pwd -P) || exit 65
+while [ "$ROOT" != "/" ] && [ ! -f "$ROOT/morphix.yaml" ]; do
+  ROOT=$(dirname "$ROOT")
+done
+if [ ! -f "$ROOT/morphix.yaml" ]; then
+  log "morphix.yaml ausente no projeto e nas pastas acima; apenas as skills estao disponiveis."
+  exit 65
+fi
+if [ -n "$expected" ] && [ "$ROOT" != "$expected" ]; then
+  log "projeto ativo ($ROOT) difere do configurado ($expected)."
+  exit 65
+fi
+mkdir -p "$DATA"
 
 # --- Dart ------------------------------------------------------------------
 
@@ -84,20 +107,31 @@ download_dart() {
     linux-arm64) sum=d461797668f5445d28ef31f2d500ad851498ddef75a180cb3deca5e7a2df6e9a ;;
   esac
   url="https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-$os-$arch-release.zip"
-  tmp="$DATA/dart-download.zip"
+  stage=$(mktemp -d "$DATA/dart-install.XXXXXXXX") || return 1
+  tmp="$stage/dart-download.zip"
   log "baixando o Dart SDK $DART_VERSION ($os-$arch) para $DATA/dart-sdk..."
-  curl -fsSL "$url" -o "$tmp"
+  if ! curl -fsSL "$url" -o "$tmp"; then
+    rm -rf "$stage"
+    return 1
+  fi
   got=$(sha256_of "$tmp")
   if [ "$got" != "$sum" ]; then
-    rm -f "$tmp"
+    rm -rf "$stage"
     log "SHA-256 do Dart SDK nao confere (esperado $sum, veio $got); abortado."
     return 1
   fi
-  rm -rf "$DATA/dart-sdk" "$DATA/dart-unzip"
-  mkdir -p "$DATA/dart-unzip"
-  unzip -q "$tmp" -d "$DATA/dart-unzip"
-  mv "$DATA/dart-unzip/dart-sdk" "$DATA/dart-sdk"
-  rm -rf "$DATA/dart-unzip" "$tmp"
+  if ! unzip -q "$tmp" -d "$stage" || ! dart_ok "$stage/dart-sdk/bin/dart"; then
+    rm -rf "$stage"
+    log "falha ao extrair ou validar o Dart SDK."
+    return 1
+  fi
+  if ! dart_ok "$DATA/dart-sdk/bin/dart"; then
+    rm -rf "$DATA/dart-sdk" && mv "$stage/dart-sdk" "$DATA/dart-sdk" || {
+      rm -rf "$stage"
+      return 1
+    }
+  fi
+  rm -rf "$stage"
 }
 
 find_dart() {
@@ -139,15 +173,6 @@ fi
 
 # --- Project and token -------------------------------------------------------
 
-ROOT="${MORPHIX_ROOT:-${CLAUDE_PROJECT_DIR:-$PWD}}"
-dir="$ROOT"
-while [ "$dir" != "/" ] && [ ! -f "$dir/morphix.yaml" ]; do
-  dir=$(dirname "$dir")
-done
-if [ -f "$dir/morphix.yaml" ]; then
-  ROOT="$dir"
-fi
-
 TOKEN="${MORPHIX_GITHUB_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}"
 if [ -z "$TOKEN" ] && command -v gh >/dev/null 2>&1; then
   TOKEN=$(gh auth token 2>/dev/null || true)
@@ -156,20 +181,23 @@ fi
 if [ "$CHECK" -eq 1 ]; then
   printf 'Dart: %s (%s)\n' "$DART" "$("$DART" --version 2>&1 | head -n 1)"
   printf 'Projeto: %s\n' "$ROOT"
-  if [ -f "$ROOT/morphix.yaml" ]; then
-    printf 'morphix.yaml: encontrado\n'
-  else
-    printf 'morphix.yaml: NAO encontrado (rode "dart run morphix init")\n'
-  fi
+  printf 'morphix.yaml: encontrado\n'
   printf 'Token do GitHub: %s\n' "$([ -n "$TOKEN" ] && echo presente || echo ausente)"
   printf 'Perfil: %s\n' "${MORPHIX_PROFILE:-all}"
+  if [ -n "${MORPHIX_MCP_SOURCE:-}" ]; then
+    revision=$(git -C "$MORPHIX_MCP_SOURCE" rev-parse HEAD 2>/dev/null || true)
+    printf 'Fonte local: %s (HEAD: %s)\n' "$MORPHIX_MCP_SOURCE" "${revision:-desconhecido}"
+  else
+    lock="$PUB_CACHE/global_packages/morphix_mcp/pubspec.lock"
+    revision=""
+    if [ -f "$lock" ]; then
+      revision=$(awk '/^  [^ ]/ {pkg = ($1 == "morphix_mcp:")}
+        pkg && $1 == "resolved-ref:" {gsub(/"/, "", $2); print $2; exit}' "$lock")
+    fi
+    printf 'Referencia: %s (commit: %s)\n' "$REF" "${revision:-desconhecido}"
+  fi
   printf 'Cache: %s\n' "$DATA"
   exit 0
-fi
-
-if [ ! -f "$ROOT/morphix.yaml" ]; then
-  log "nenhum morphix.yaml em $ROOT ou acima; o servidor do Morphix nao inicia neste projeto."
-  exit 65
 fi
 
 if [ -n "$TOKEN" ]; then
@@ -177,22 +205,12 @@ if [ -n "$TOKEN" ]; then
 fi
 unset MORPHIX_GITHUB_TOKEN
 
-# Arguments other than --check/--update go to morphix_mcp.
-ARGS=""
-for arg in "$@"; do
-  case "$arg" in
-    --check | --update) ;;
-    *) ARGS="$ARGS $arg" ;;
-  esac
-done
 PROFILE="${MORPHIX_PROFILE:-all}"
 [ -n "$PROFILE" ] || PROFILE=all
 
 if [ -n "${MORPHIX_MCP_SOURCE:-}" ]; then
-  # shellcheck disable=SC2086
   exec "$DART" run "$MORPHIX_MCP_SOURCE/bin/morphix_mcp.dart" \
-    --root "$ROOT" --catalog --profile "$PROFILE" $ARGS
+    --root "$ROOT" --catalog --profile "$PROFILE" "$@"
 fi
-# shellcheck disable=SC2086
 exec "$DART" pub global run morphix_mcp --root "$ROOT" --catalog \
-  --profile "$PROFILE" $ARGS
+  --profile "$PROFILE" "$@"

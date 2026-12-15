@@ -41,6 +41,8 @@ class FixtureHttp {
     if (u.host == 'api.github.com') {
       if (p.endsWith('/issues/12/events') ||
           p.endsWith('/issues/12/comments')) {
+        final status = failing[p.split('/').last];
+        if (status != null) return http.Response('server error', status);
         return http.Response('[]', 200);
       }
       if (p.endsWith('/pulls/12')) file = 'pull.json';

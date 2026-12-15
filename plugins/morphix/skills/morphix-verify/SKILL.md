@@ -17,13 +17,14 @@ dart run morphix tokens check --json
 
 - Compara as linhas alteradas (inclusive não commitadas e arquivos novos) com a base (merge-base com a branch padrão) e aponta `padding: 17` fora da escala, cor que não é do DS e token copiado como número.
 - `--all <arquivo>` confere o arquivo inteiro; `--base <ref>` troca a base.
+- Diferencie `no_changes` de `no_tokens` e `incomplete`. Nos dois últimos, informe que faltou cobertura e confira os erros.
 - Para escolher o token certo: `dart run morphix tokens list --category spacing --json`.
 - Corrija trocando o literal pelo token sugerido em `nearest.ref`. Se o valor fora da escala for intencional, diga isso ao dev em vez de esconder.
 
 ## Completo: verify (dezenas de segundos, precisa do Flutter)
 
 ```bash
-dart run morphix verify --json            # componentes cujos arquivos mudaram
+dart run morphix verify --json            # catálogo completo nos dois lados
 dart run morphix verify ds_button --json  # componentes escolhidos
 ```
 
@@ -31,9 +32,10 @@ dart run morphix verify ds_button --json  # componentes escolhidos
 - `status`:
   - `problems`: há o que corrigir (tokens, acessibilidade nova, story que não renderiza). Exit 1.
   - `changed`: sem problemas, mas o layout mudou. Leia `layoutText` e confirme com o pedido do dev se era a intenção ("altura 48 → 56 (provável quebra em mais linhas)" num botão que não devia crescer é bug).
-  - `ok`: nada mudou no layout e nenhum problema novo.
-- `--no-base` pula a comparação (só tokens e acessibilidade da mudança). Use quando não houver branch padrão local.
-- Sem componente alterado diretamente (ex.: mudou um token), ele confere todos: avise que pode demorar.
+  - `incomplete` (exit 1) indica cobertura insuficiente. Informe o que faltou e preserve os problemas conhecidos.
+  - `ok` cobre apenas os dados verificados. Confira as notas, a base e a lista de stories dos dois lados. Se faltarem dados ou houver remoções, relate a lacuna explicitamente.
+- `--no-base` pula a comparação (tokens contra HEAD e achados locais sem afirmar novidade). Use quando não houver branch padrão local.
+- Sem IDs, a comparação pode demorar. Informe inclusões e remoções mesmo sem mudança de dimensões.
 
 ## Relatar
 

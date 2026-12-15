@@ -87,6 +87,7 @@ Future<int> runCli(
   List<String> args, {
   Map<String, String>? env,
   http.Client? client,
+  IOSink? output,
 }) async {
   final ArgResults a;
   try {
@@ -197,14 +198,14 @@ Future<int> runCli(
         _ => await service.changeRisk(symbol!),
       };
       if (a.flag('json')) {
-        stdout.writeln(
+        (output ?? stdout).writeln(
           jsonEncode({
             'status': out.isError ? 'error' : 'ok',
             'markdown': out.text,
           }),
         );
       } else {
-        (out.isError ? stderr : stdout).writeln(out.text);
+        (out.isError ? stderr : output ?? stdout).writeln(out.text);
       }
       return out.isError ? 1 : 0;
     } finally {

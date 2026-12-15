@@ -20,7 +20,7 @@ O catálogo local tem [contrato próprio](agent-catalog.md). Veja [MCP](mcp.md) 
 
 ## Skills portáteis (opt-in)
 
-O jeito recomendado é o [plugin do Morphix](agent-plugin.md), que instala as skills e o MCP de uma vez (Claude Code, GitHub Copilot, VS Code e, por instalador, OpenCode). A skill `morphix` funciona como mapa: o dev descreve o que quer e ela escolhe o comando ou a ferramenta.
+Consulte o [guia por cliente](agent-plugin.md) para instalar as skills e conectar o MCP. A skill `morphix` escolhe o comando ou a ferramenta pela intenção. Para preparar um chamado, basta a skill de suporte.
 
 As skills de consumo são distribuídas como diretórios no formato [Agent Skills](https://agentskills.io/specification), independentes das skills de manutenção do código do próprio Morphix:
 

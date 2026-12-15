@@ -134,12 +134,33 @@ void main() {
         text,
         contains('**alta** · Gate do Morphix reprovado: 1 regression.'),
       );
-      expect(text, contains('> sem bot'));
+      expect(text, contains('Pedidos não verificados: sem bot'));
     });
 
     test('service explains why review requests were not read', () async {
       final out = await FixtureHttp().service().prTodo('12');
       expect(out.text, contains('MORPHIX_REVIEW_BOT'));
+      expect(out.text, contains('Pedidos não verificados'));
+      expect(out.text, isNot(contains('sem pedidos abertos')));
+    });
+
+    test('only a successful review query establishes an empty list', () async {
+      final fixture = FixtureHttp();
+      final service = MorphixService(fixture.loader(), reviewBotLogin: 'bot');
+      final out = await service.prTodo('12');
+      expect(out.text, contains('nenhum pedido aberto'));
+      expect(out.text, contains('Pedidos de revisão consultados para a Base'));
+    });
+
+    test('review API failure leaves requests unverified', () async {
+      final fixture = FixtureHttp(failing: {'comments': 503});
+      final out = await MorphixService(
+        fixture.loader(),
+        reviewBotLogin: 'bot',
+      ).prTodo('12');
+      expect(out.text, contains('Pedidos não verificados'));
+      expect(out.text, contains('Não foi possível ler'));
+      expect(out.text, isNot(contains('nenhum pedido aberto')));
     });
   });
 
@@ -155,6 +176,44 @@ void main() {
     test('unknown symbol suggests similar ones', () async {
       final out = await FixtureHttp().service().changeRisk('DsButon');
       expect(out.isError, isTrue);
+    });
+
+    test('distinguishes missing and failed sources from an empty list', () async {
+      final missing = await FixtureHttp(
+        missing: {'morphix_manifest.json', 'support.json'},
+      ).service().changeRisk('DsButton');
+      expect(missing.text, contains('Confiança: **limitada**'));
+      expect(
+        missing.text,
+        contains('Manifesto (branch `main`): não publicado ou indisponível'),
+      );
+      expect(
+        missing.text,
+        contains(
+          'dados publicados sem referência de commit): não publicado ou indisponível',
+        ),
+      );
+      final failed = await FixtureHttp(
+        failing: {'support.json': 503},
+      ).service().changeRisk('DsButton');
+      expect(failed.isError, isFalse);
+      expect(failed.text, contains('falha na leitura'));
+      final empty = await FixtureHttp(
+        overrides: {
+          'support.json': jsonEncode({'schemaVersion': 1, 'issues': []}),
+        },
+      ).service().changeRisk('DsButton');
+      expect(empty.text, contains('consultado (0 chamado(s) confirmado(s))'));
+    });
+
+    test('reports uncertain dependency paths', () async {
+      final graph = fixtureJson('graph.json');
+      (graph['edges'] as List).first['uncertain'] = true;
+      final out = await FixtureHttp(
+        overrides: {'graph.json': jsonEncode(graph)},
+      ).service().changeRisk('DsButton');
+      expect(out.text, contains('há dependências incertas'));
+      expect(out.text, contains('Confiança: **limitada**'));
     });
   });
 

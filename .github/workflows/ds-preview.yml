@@ -143,6 +143,8 @@ jobs:
           dart analyze
           dart format --output=none --set-exit-if-changed .
           dart test
+      - name: Check agent plugin installation and project isolation
+        run: python3 tools/check-agent-plugin.py
       - name: Test agent catalog and compare CLI with MCP
         shell: bash
         run: |

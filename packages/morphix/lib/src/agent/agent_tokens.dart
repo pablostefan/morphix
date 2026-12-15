@@ -12,6 +12,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as p;
+
 import '../ci/ci_config.dart';
 import '../ci/ci_errors.dart';
 import '../ci/ci_explain.dart';
@@ -93,22 +95,43 @@ List<TokenFinding> checkLocalSources(
 
 /// The repository root of [dir] (git), or [dir] itself.
 String gitRootOf(String dir) =>
-    runCapture('git', ['rev-parse', '--show-toplevel'],
+    runCapture(
+        'git',
+        [
+          'rev-parse',
+          '--show-toplevel',
+        ],
         workingDirectory: dir) ??
     dir;
 
 /// [path] relative to [root], with forward slashes; '' for the root itself.
 String repoRelative(String root, String path) {
-  final r = Directory(root).absolute.path.replaceAll(r'\', '/');
-  final p = (File(path).isAbsolute ? path : '${Directory.current.path}/$path')
-      .replaceAll(r'\', '/');
-  final normalized = Uri.file(p, windows: false).normalizePath().path;
-  final rootN = Uri.file(r, windows: false).normalizePath().path;
-  final base = rootN.endsWith('/') ? rootN : '$rootN/';
-  if (normalized == rootN || '$normalized/' == base) return '';
-  return normalized.startsWith(base)
-      ? normalized.substring(base.length)
-      : normalized;
+  String physical(String value) {
+    final absolute = p.normalize(p.absolute(value));
+    var existing = absolute;
+    final suffix = <String>[];
+    while (FileSystemEntity.typeSync(existing, followLinks: false) ==
+        FileSystemEntityType.notFound) {
+      final parent = p.dirname(existing);
+      if (parent == existing) break;
+      suffix.insert(0, p.basename(existing));
+      existing = parent;
+    }
+    try {
+      existing = FileSystemEntity.isDirectorySync(existing)
+          ? Directory(existing).resolveSymbolicLinksSync()
+          : File(existing).resolveSymbolicLinksSync();
+    } on FileSystemException {
+      // Keep the normalized path when it cannot be resolved.
+    }
+    return p.normalize(p.joinAll([existing, ...suffix]));
+  }
+
+  final r = physical(root);
+  final target = physical(path);
+  if (p.equals(r, target)) return '';
+  if (!p.isWithin(r, target)) return target.replaceAll(r'\', '/');
+  return p.relative(target, from: r).replaceAll(r'\', '/');
 }
 
 /// The commit local changes are compared with: [explicit], else the
@@ -118,16 +141,25 @@ String? resolveLocalBase(
   MorphixCiConfig config, {
   String? explicit,
 }) {
-  String? sha(String ref) =>
-      runCapture('git', ['rev-parse', '--verify', '--quiet', '$ref^{commit}'],
-          workingDirectory: repoRoot);
+  String? sha(String ref) => runCapture(
+      'git',
+      [
+        'rev-parse',
+        '--verify',
+        '--quiet',
+        '$ref^{commit}',
+      ],
+      workingDirectory: repoRoot);
   if (explicit != null && explicit.isNotEmpty) return sha(explicit);
-  for (final ref in [
-    'origin/${config.defaultBranch}',
-    config.defaultBranch,
-  ]) {
+  for (final ref in ['origin/${config.defaultBranch}', config.defaultBranch]) {
     if (sha(ref) == null) continue;
-    final mb = runCapture('git', ['merge-base', 'HEAD', ref],
+    final mb = runCapture(
+        'git',
+        [
+          'merge-base',
+          'HEAD',
+          ref,
+        ],
         workingDirectory: repoRoot);
     if (mb != null && mb.isNotEmpty) return mb;
   }
@@ -139,28 +171,31 @@ String? resolveLocalBase(
 List<LocalSource> localDartChanges(
   String repoRoot,
   String? base,
-  List<String> pathspecs,
-) {
+  List<String> pathspecs, {
+  List<String>? errors,
+}) {
   final specs = pathspecs.isEmpty ? ['.'] : pathspecs;
   final out = <LocalSource>[];
   final seen = <String>{};
   if (base != null) {
     final text = runCapture(
-      'git',
-      [
-        '-c',
-        'core.quotePath=false',
-        'diff',
-        '--no-color',
-        '--no-ext-diff',
-        '--unified=0',
-        '-M',
-        base,
-        '--',
-        ...specs,
-      ],
-      workingDirectory: repoRoot,
-    );
+        'git',
+        [
+          '-c',
+          'core.quotePath=false',
+          'diff',
+          '--no-color',
+          '--no-ext-diff',
+          '--unified=0',
+          '-M',
+          base,
+          '--',
+          ...specs,
+        ],
+        workingDirectory: repoRoot);
+    if (text == null) {
+      errors?.add('Falha ao coletar alterações rastreadas com git diff.');
+    }
     for (final d
         in text == null ? const <FileDiff>[] : parseUnifiedDiff(text)) {
       if (!d.path.endsWith('.dart') || _generated.hasMatch(d.path)) continue;
@@ -170,20 +205,22 @@ List<LocalSource> localDartChanges(
     }
   }
   final untracked = runCapture(
-    'git',
-    [
-      '-c',
-      'core.quotePath=false',
-      'ls-files',
-      '--others',
-      '--exclude-standard',
-      '--',
-      ...specs
-    ],
-    workingDirectory: repoRoot,
-  );
-  for (final rel in const LineSplitter().convert(untracked ?? '')) {
-    final path = rel.trim();
+      'git',
+      [
+        '-c',
+        'core.quotePath=false',
+        'ls-files',
+        '-z',
+        '--others',
+        '--exclude-standard',
+        '--',
+        ...specs,
+      ],
+      workingDirectory: repoRoot);
+  if (untracked == null) {
+    errors?.add('Falha ao coletar arquivos novos com git ls-files.');
+  }
+  for (final path in (untracked ?? '').split('\x00')) {
     if (path.isEmpty || !path.endsWith('.dart') || _generated.hasMatch(path)) {
       continue;
     }
@@ -193,6 +230,7 @@ List<LocalSource> localDartChanges(
     try {
       out.add(LocalSource.whole(path, f.readAsStringSync()));
     } on FileSystemException {
+      errors?.add('Falha ao ler arquivo novo: $path.');
       continue;
     }
   }
@@ -201,7 +239,8 @@ List<LocalSource> localDartChanges(
 }
 
 /// Every Dart file of [paths] (files or folders, repository-relative), whole.
-List<LocalSource> wholeDartFiles(String repoRoot, List<String> paths) {
+List<LocalSource> wholeDartFiles(String repoRoot, List<String> paths,
+    {List<String>? errors}) {
   final out = <LocalSource>[];
   final seen = <String>{};
   void add(File f) {
@@ -211,6 +250,7 @@ List<LocalSource> wholeDartFiles(String repoRoot, List<String> paths) {
     try {
       out.add(LocalSource.whole(rel, f.readAsStringSync()));
     } on FileSystemException {
+      errors?.add('Falha ao ler arquivo: $rel.');
       return;
     }
   }
@@ -218,9 +258,9 @@ List<LocalSource> wholeDartFiles(String repoRoot, List<String> paths) {
   for (final p in paths) {
     final abs = '$repoRoot/$p';
     if (FileSystemEntity.isDirectorySync(abs)) {
-      for (final f in Directory(abs)
-          .listSync(recursive: true, followLinks: false)
-          .whereType<File>()) {
+      for (final f in Directory(
+        abs,
+      ).listSync(recursive: true, followLinks: false).whereType<File>()) {
         add(f);
       }
     } else if (File(abs).existsSync()) {
@@ -239,6 +279,8 @@ class LocalTokenReport {
     required this.tokenCount,
     required this.findings,
     this.notes = const [],
+    this.errors = const [],
+    this.hasLines = true,
   });
 
   /// Commit the change was compared with; null for a whole-file check.
@@ -249,12 +291,18 @@ class LocalTokenReport {
   final int tokenCount;
   final List<TokenFinding> findings;
   final List<String> notes;
+  final List<String> errors;
+  final bool hasLines;
 
-  String get status => tokenCount == 0
-      ? 'no_tokens'
-      : findings.isEmpty
-          ? 'ok'
-          : 'findings';
+  String get status => errors.isNotEmpty
+      ? 'incomplete'
+      : !hasLines
+          ? 'no_changes'
+          : tokenCount == 0
+              ? 'no_tokens'
+              : findings.isEmpty
+                  ? 'ok'
+                  : 'findings';
 
   Map<String, Object?> toJson() => {
         'status': status,
@@ -263,11 +311,19 @@ class LocalTokenReport {
         'tokens': tokenCount,
         'findings': [for (final f in findings) f.toJson()],
         if (notes.isNotEmpty) 'notes': notes,
+        if (errors.isNotEmpty) 'errors': errors,
       };
 
   String toText() {
     final out = StringBuffer();
-    if (tokenCount == 0) {
+    if (errors.isNotEmpty) {
+      out.writeln('Verificação incompleta:');
+      for (final error in errors) {
+        out.writeln('  $error');
+      }
+    } else if (!hasLines) {
+      out.writeln('Nenhuma linha Dart adicionada para conferir.');
+    } else if (tokenCount == 0) {
       out.writeln(
         'Nenhum token do design system encontrado; nada para comparar. '
         'Veja ai.token_check.classes no morphix.yaml.',
@@ -304,28 +360,40 @@ TokenTable loadLocalTokenTable(String repoRoot, MorphixCiConfig config) =>
     );
 
 /// Runs the check. [paths] are files or folders relative to the current
-/// directory; empty means the package Morphix runs in. With [all] (or when
-/// there is no base commit) the files are checked whole.
+/// directory; empty means the package Morphix runs in. Use [all] to check
+/// whole files. A missing comparison base makes the result incomplete.
 LocalTokenReport runLocalTokenCheck({
   required MorphixCiConfig config,
   List<String> paths = const [],
   String? base,
   bool all = false,
+  bool withBase = true,
 }) {
   final repoRoot = gitRootOf(config.rootDir);
   final table = loadLocalTokenTable(repoRoot, config);
   final notes = <String>[];
+  final errors = <String>[];
   final specs = paths.isEmpty
       ? [repoRelative(repoRoot, config.commandDir)]
           .map((p) => p.isEmpty ? '.' : p)
           .toList()
       : [for (final p in paths) repoRelative(repoRoot, p)];
+  for (final spec in specs) {
+    if (p.isAbsolute(spec) || spec == '..' || spec.startsWith('../')) {
+      errors.add('Caminho fora do repositório: $spec.');
+    }
+  }
   String? baseSha;
   List<LocalSource> sources;
-  if (all) {
-    sources = wholeDartFiles(repoRoot, specs);
+  if (errors.isNotEmpty) {
+    sources = [];
+  } else if (all) {
+    sources = wholeDartFiles(repoRoot, specs, errors: errors);
   } else {
-    baseSha = resolveLocalBase(repoRoot, config, explicit: base);
+    baseSha = withBase
+        ? resolveLocalBase(repoRoot, config, explicit: base)
+        : runCapture('git', ['rev-parse', '--verify', 'HEAD'],
+            workingDirectory: repoRoot);
     if (baseSha == null) {
       if (base != null) {
         throw MorphixCiError.of(
@@ -333,18 +401,19 @@ LocalTokenReport runLocalTokenCheck({
           detail: 'Commit base "$base" nao encontrado.',
         );
       }
-      notes.add(
+      errors.add(
         'Sem commit base (branch ${config.defaultBranch} nao encontrada); '
         'conferindo apenas arquivos novos. Use --base <ref> ou --all.',
       );
     }
-    sources = localDartChanges(repoRoot, baseSha, specs);
+    sources = localDartChanges(repoRoot, baseSha, specs, errors: errors);
   }
   final findings = checkLocalSources(
     sources,
     table,
-    options:
-        TokenCheckOptions(colorDistance: config.ai.tokenCheck.colorDistance),
+    options: TokenCheckOptions(
+      colorDistance: config.ai.tokenCheck.colorDistance,
+    ),
   );
   return LocalTokenReport(
     base: baseSha,
@@ -355,6 +424,12 @@ LocalTokenReport runLocalTokenCheck({
     tokenCount: table.tokens.length,
     findings: findings,
     notes: notes,
+    errors: errors,
+    hasLines: sources.any(
+      (source) => source.text != null
+          ? source.text!.isNotEmpty
+          : source.diff!.hunks.any((h) => h.lines.any((l) => l.kind == '+')),
+    ),
   );
 }
 
@@ -428,18 +503,20 @@ int runAgentTokensCommand(List<String> args) {
             if (category == null || t.category == category) t,
         ];
         if (json) {
-          stdout.writeln(const JsonEncoder.withIndent('  ').convert({
-            'tokens': [
-              for (final t in tokens)
-                {
-                  'ref': t.ref,
-                  'category': t.category,
-                  'value': t.valueText,
-                  'file': t.file,
-                  if (t.line != null) 'line': t.line,
-                },
-            ],
-          }));
+          stdout.writeln(
+            const JsonEncoder.withIndent('  ').convert({
+              'tokens': [
+                for (final t in tokens)
+                  {
+                    'ref': t.ref,
+                    'category': t.category,
+                    'value': t.valueText,
+                    'file': t.file,
+                    if (t.line != null) 'line': t.line,
+                  },
+              ],
+            }),
+          );
         } else if (tokens.isEmpty) {
           stdout.writeln('Nenhum token encontrado.');
         } else {
@@ -449,8 +526,10 @@ int runAgentTokensCommand(List<String> args) {
               stdout.writeln('${t.category}:');
               last = t.category;
             }
-            stdout.writeln('  ${t.ref} = ${t.valueText}  (${t.file}'
-                '${t.line == null ? '' : ':${t.line}'})');
+            stdout.writeln(
+              '  ${t.ref} = ${t.valueText}  (${t.file}'
+              '${t.line == null ? '' : ':${t.line}'})',
+            );
           }
         }
         return 0;
@@ -463,11 +542,15 @@ int runAgentTokensCommand(List<String> args) {
         );
         if (json) {
           stdout.writeln(
-              const JsonEncoder.withIndent('  ').convert(report.toJson()));
+            const JsonEncoder.withIndent('  ').convert(report.toJson()),
+          );
         } else {
           stdout.write(report.toText());
         }
-        return failOnFindings && report.findings.isNotEmpty ? 1 : 0;
+        return report.errors.isNotEmpty ||
+                (failOnFindings && report.findings.isNotEmpty)
+            ? 1
+            : 0;
       default:
         return _usageError('Subcomando desconhecido: "$sub".');
     }

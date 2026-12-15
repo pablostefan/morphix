@@ -1,14 +1,14 @@
 # Plugin do Morphix
 
-Skills por intenção, servidor MCP só leitura e verificação local para agentes de código (Claude Code, GitHub Copilot, VS Code e, por instalador, OpenCode).
+Nove skills para agentes de código. A consulta ao projeto usa o MCP de leitura. A verificação local exige o SDK Morphix no projeto.
 
 Instalação, opções e o que cada parte faz: [docs/agent-plugin.md](../../docs/agent-plugin.md).
 
 | Arquivo | Para quem |
 | --- | --- |
-| `.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json` | Claude Code |
-| `plugin.json`, `mcp.json` | GitHub Copilot e VS Code (Agent Plugins 1.0) |
+| `.claude-plugin/plugin.json`, `.mcp.json`, `hooks/claude.json` | Claude Code |
+| `plugin.json` | Skills para Copilot, VS Code, Codex e ChatGPT desktop. Registre o MCP à parte nos clientes compatíveis. |
 | `skills/` | Todos (formato Agent Skills) |
 | `scripts/morphix-mcp`, `scripts/morphix-mcp.ps1` | Launcher do MCP |
-| `scripts/install.sh` | OpenCode e clientes que leem `.agents/skills` |
+| `scripts/install.sh` | Configuração por projeto para OpenCode, Copilot CLI e Codex ou apenas skills em `.agents/skills` |
 | `scripts/token-hook.sh` | Hook opcional de tokens (Claude Code) |

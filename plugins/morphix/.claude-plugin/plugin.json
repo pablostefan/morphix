@@ -8,7 +8,7 @@
   "repository": "https://github.com/pablostefan/morphix",
   "license": "MIT",
   "keywords": ["flutter", "design-system", "visual-review", "accessibility", "mcp"],
-  "network": { "hosts": ["api.github.com", "github.com", "storage.googleapis.com", "pub.dev"] },
+  "hooks": "./hooks/claude.json",
   "userConfig": {
     "profile": {
       "type": "string",

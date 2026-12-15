@@ -9,10 +9,19 @@ O Morphix reúne evidências para responder o que mudou, quem pode ter sido afet
 Oferecer o Morphix a equipes que mantêm bibliotecas e aplicações Flutter. A primeira hipótese comercial é que equipes pagariam para descobrir o impacto de uma alteração e coordenar sua validação entre Engenharia, Produto e Design.
 
 - Manter regras, nomes de times, caminhos, credenciais e integrações de cada organização fora do produto distribuído. Usar somente exemplos fictícios na documentação, nas demonstrações e nos testes.
-- Permitir distribuição do MCP por plugins de terceiros. Avaliar um plugin próprio do Morphix para simplificar a instalação independente.
+- Permitir distribuição do MCP por plugins de terceiros e manter um plugin próprio com skills portáteis.
 - Validar desde a primeira fase com equipes externas, usando projetos de demonstração. Medir tempo até a primeira revisão, capacidade de identificar consumidores e disposição para pagar por colaboração e histórico.
 - Antes de um piloto pago, revisar licenças e direitos de distribuição, definir acesso e retenção dos relatórios e validar que dados privados ficam restritos às pessoas autorizadas. Separar resultados por pasta não garante controle de acesso.
 - Decidir preço, unidade de cobrança e hospedagem após os pilotos. Uma hipótese é licenciar por equipe, incluindo revisores ocasionais sem custo por assento.
+
+## Frente transversal · Plugin para agentes
+
+[PR #51](https://github.com/pablostefan/morphix/pull/51) em revisão. Prioridade para OpenCode e GitHub Copilot. [Plano](ai-plugin.md) · [Auditoria e critérios de aceite](ai-plugin-audit.md) · [Guia de instalação](../agent-plugin.md).
+
+- [x] Preparar nove skills, perfis de leitura, comandos locais e instruções por cliente na proposta.
+- [x] IA-1 a IA-3 · CLI e MCP sinalizam evidências incompletas. Implementação local com reteste independente pendente.
+- [ ] IA-4 · Instalação por projeto validada localmente. Conferir CI remoto, credenciais distintas e Windows.
+- [ ] IA-5 · Catálogo validado no OpenCode e Copilot CLI. Validar pedido aberto, Claude Code e Codex. Validar a descoberta de skills no ChatGPT desktop.
 
 ## Base disponível
 

@@ -40,6 +40,9 @@ class VerifyStory {
     this.layout,
     this.newFindings = const [],
     this.isNew = false,
+    this.isRemoved = false,
+    this.findingsCompared = true,
+    this.baseError,
     this.error,
   });
 
@@ -55,6 +58,9 @@ class VerifyStory {
 
   /// The story does not exist in Base.
   final bool isNew;
+  final bool isRemoved;
+  final bool findingsCompared;
+  final String? baseError;
   final String? error;
 
   bool get hasLayoutChange => layout != null && !layout!.isEmpty;
@@ -65,12 +71,18 @@ class VerifyStory {
         'story': story,
         'textScale': textScale,
         if (isNew) 'new': true,
+        if (isRemoved) 'removed': true,
+        if (!findingsCompared) 'findingsCompared': false,
+        if (baseError != null) 'baseError': baseError,
         if (error != null) 'error': error,
         if (layout != null) ...{
           'layout': layout!.toJson(),
           'layoutText': describeLayoutDiff(layout!),
         },
-        'newFindings': [for (final f in newFindings) f.toJson()],
+        if (findingsCompared)
+          'newFindings': [for (final f in newFindings) f.toJson()]
+        else
+          'localFindings': [for (final f in newFindings) f.toJson()],
       };
 }
 
@@ -82,6 +94,8 @@ class VerifyReport {
     this.base,
     this.tokens,
     this.notes = const [],
+    this.comparisonRequested = true,
+    this.comparisonAvailable = false,
   });
 
   final String? base;
@@ -89,21 +103,31 @@ class VerifyReport {
   final List<VerifyStory> stories;
   final LocalTokenReport? tokens;
   final List<String> notes;
+  final bool comparisonRequested;
+  final bool comparisonAvailable;
 
   int get tokenFindings => tokens?.findings.length ?? 0;
 
-  /// `problems` (token or new a11y findings, render errors), `changed`
-  /// (layout differs from Base, to be confirmed as intended) or `ok`.
+  /// Missing evidence takes precedence over findings and layout changes.
   String get status {
+    if (stories.isEmpty ||
+        (comparisonRequested && !comparisonAvailable) ||
+        stories.any((s) => s.baseError != null) ||
+        tokens?.status == 'incomplete') {
+      return 'incomplete';
+    }
     if (tokenFindings > 0 || stories.any((s) => s.hasProblem)) {
       return 'problems';
     }
-    if (stories.any((s) => s.hasLayoutChange || s.isNew)) return 'changed';
+    if (stories.any((s) => s.hasLayoutChange || s.isNew || s.isRemoved)) {
+      return 'changed';
+    }
     return 'ok';
   }
 
   Map<String, Object?> toJson() => {
         'status': status,
+        'comparisonRequested': comparisonRequested,
         if (base != null) 'base': base,
         'components': components,
         'stories': [for (final s in stories) s.toJson()],
@@ -115,14 +139,21 @@ class VerifyReport {
     final out = StringBuffer();
     out.writeln(switch (status) {
       'problems' => 'Verificacao: ha problemas para corrigir.',
+      'incomplete' =>
+        'Verificacao incompleta: comparacao ou coleta indisponivel.',
       'changed' => 'Verificacao: sem problemas; o layout mudou '
           '(confirme se era a intencao).',
+      _ when !comparisonRequested =>
+        'Verificacao local: sem problemas encontrados; layout nao comparado.',
       _ => 'Verificacao: OK, nada mudou no layout e nenhum problema novo.',
     });
     if (components.isNotEmpty) {
       out.writeln('Componentes: ${components.join(', ')}');
     }
     final t = tokens;
+    if (t != null && (t.errors.isNotEmpty || t.status == 'no_tokens')) {
+      out.writeln(t.toText());
+    }
     if (t != null && t.findings.isNotEmpty) {
       out.writeln('');
       out.writeln('Tokens (${t.findings.length}):');
@@ -134,8 +165,11 @@ class VerifyReport {
       final lines = <String>[
         if (s.error != null) 'Erro ao renderizar: ${s.error}',
         if (s.isNew) 'Story nova (nao existe na base).',
+        if (s.isRemoved) 'Story removida do working tree.',
+        if (s.baseError != null) 'Erro ao renderizar a base: ${s.baseError}',
         if (s.layout != null) ...describeLayoutDiff(s.layout!),
-        for (final f in s.newFindings) 'Acessibilidade (novo): ${f.message}',
+        for (final f in s.newFindings)
+          'Acessibilidade (${s.findingsCompared ? 'novo' : 'local'}): ${f.message}',
       ];
       if (lines.isEmpty) continue;
       out.writeln('');
@@ -166,39 +200,74 @@ VerifyReport compareVerify({
   List<String> components = const [],
   LocalTokenReport? tokens,
   List<String> notes = const [],
+  bool comparisonRequested = true,
 }) {
   final baseByKey = {
     if (base != null)
       for (final s in base.stories) _key(s): s,
   };
+  final headByKey = {for (final s in head.stories) _key(s): s};
   final stories = <VerifyStory>[];
-  for (final h in head.stories) {
-    final b = baseByKey[_key(h)];
-    final baseFindings = {
-      if (b != null)
-        for (final f in b.findings) '${f.kind}|${f.message}',
-    };
-    stories.add(VerifyStory(
-      component: h.component,
-      story: h.story,
-      textScale: h.textScale,
-      error: h.error,
-      isNew: base != null && b == null,
-      layout: b == null || b.error != null || h.error != null
-          ? null
-          : diffLayout(_layout(b), _layout(h)),
-      newFindings: [
-        for (final f in h.findings)
-          if (!baseFindings.contains('${f.kind}|${f.message}')) f,
-      ],
-    ));
+  for (final key in {...headByKey.keys, ...baseByKey.keys}) {
+    final h = headByKey[key];
+    final b = baseByKey[key];
+    if (h == null) {
+      stories.add(
+        VerifyStory(
+          component: b!.component,
+          story: b.story,
+          textScale: b.textScale,
+          isRemoved: true,
+          baseError: b.error,
+        ),
+      );
+      continue;
+    }
+    final comparable = base != null && b?.error == null;
+    final counts = <String, int>{};
+    if (comparable && b != null) {
+      for (final f in b.findings) {
+        final key = '${f.kind}|${f.message}';
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+    }
+    final findings = <A11yFinding>[];
+    for (final f in h.findings) {
+      final key = '${f.kind}|${f.message}';
+      final count = counts[key] ?? 0;
+      if (count > 0) {
+        counts[key] = count - 1;
+      } else {
+        findings.add(f);
+      }
+    }
+    stories.add(
+      VerifyStory(
+        component: h.component,
+        story: h.story,
+        textScale: h.textScale,
+        error: h.error,
+        baseError: b?.error,
+        findingsCompared: comparable,
+        isNew: base != null && b == null,
+        layout: b == null || b.error != null || h.error != null
+            ? null
+            : diffLayout(_layout(b), _layout(h)),
+        newFindings: findings,
+      ),
+    );
   }
   return VerifyReport(
     base: baseSha,
-    components: components,
+    components: {...components, for (final s in stories) s.component}.toList(),
     stories: stories,
     tokens: tokens,
-    notes: notes,
+    notes: [
+      ...notes,
+      if (stories.isEmpty) 'Nenhuma story encontrada no escopo.'
+    ],
+    comparisonRequested: comparisonRequested,
+    comparisonAvailable: base != null,
   );
 }
 
@@ -212,8 +281,12 @@ typedef VerifyA11yRunner = Future<A11yResult> Function(
 Future<void> _quiet(String executable, List<String> args, String cwd) async {
   final ProcessResult r;
   try {
-    r = await Process.run(executable, args,
-        workingDirectory: cwd, runInShell: Platform.isWindows);
+    r = await Process.run(
+      executable,
+      args,
+      workingDirectory: cwd,
+      runInShell: Platform.isWindows,
+    );
   } on ProcessException {
     throw MorphixCiError.of(
       MorphixCiCode.toolMissing,
@@ -241,39 +314,35 @@ Future<A11yResult> defaultVerifyRunner(
     components: components,
     textScales: verifyTextScales,
     runTest: (path) => _quiet(
-      'flutter',
-      ['test', 'test/$a11yTestName', '--reporter', 'compact'],
-      path,
-    ),
+        'flutter',
+        [
+          'test',
+          'test/$a11yTestName',
+          '--reporter',
+          'compact',
+        ],
+        path),
   );
 }
 
-HiddenCatalog _materializeAt(MorphixCiConfig config, String root) {
+HiddenCatalog? _materializeAt(MorphixCiConfig config, String root) {
   final c = catalogConfigForRoot(config, root);
   final local = '$root/packages/morphix';
-  return materializeHiddenCatalog(
-    rootDir: root,
-    widgetsDirs: c.widgetsDirs,
-    title: c.title,
-    morphixPackageRoot: File('$local/pubspec.yaml').existsSync() ? local : null,
-  );
-}
-
-/// The components whose source files changed; all when none did (a change
-/// to tokens or a shared file can reach any of them).
-({List<String> ids, bool all}) changedComponents(
-  List<GeneratedComponent> components,
-  Set<String> changedFiles,
-  String Function(String sourcePath) toRepoPath,
-) {
-  final ids = [
-    for (final c in components)
-      if (c.sourcePaths.any((p) => changedFiles.contains(toRepoPath(p))) ||
-          c.previewFiles.any((p) => changedFiles.contains(toRepoPath(p))))
-        c.id,
-  ];
-  if (ids.isNotEmpty) return (ids: ids, all: false);
-  return (ids: [for (final c in components) c.id], all: true);
+  try {
+    return materializeHiddenCatalog(
+      rootDir: root,
+      widgetsDirs: c.widgetsDirs,
+      title: c.title,
+      morphixPackageRoot:
+          File('$local/pubspec.yaml').existsSync() ? local : null,
+    );
+  } on MorphixGeneratorException catch (e) {
+    if (e.message.startsWith('Nenhum componente com @Morphix foi encontrado') &&
+        c.widgetsDirs.every((dir) => Directory('$root/$dir').existsSync())) {
+      return null;
+    }
+    rethrow;
+  }
 }
 
 /// Runs the whole check. [log] gets progress lines (stderr in the CLI).
@@ -290,7 +359,8 @@ Future<VerifyReport> runVerify({
   final rootRel = repoRelative(repoRoot, config.rootDir);
 
   log('Conferindo tokens...');
-  final tokens = runLocalTokenCheck(config: config, base: base);
+  final tokens =
+      runLocalTokenCheck(config: config, base: base, withBase: withBase);
   notes.addAll(tokens.notes);
   final baseSha = tokens.base;
 
@@ -298,55 +368,24 @@ Future<VerifyReport> runVerify({
   final head = _materializeAt(config, config.rootDir);
   var ids = components;
   if (ids.isEmpty) {
-    final changed = {
-      for (final s in localDartChanges(
-        repoRoot,
-        baseSha,
-        [rootRel.isEmpty ? '.' : rootRel],
-      ))
-        s.path,
-    };
-    final picked = changedComponents(
-      head.result.components,
-      changed,
-      (p) => rootRel.isEmpty ? p : '$rootRel/$p',
-    );
-    ids = picked.ids;
-    if (picked.all && ids.isNotEmpty) {
-      notes.add('Nenhum componente alterado diretamente; conferindo todos '
-          '(${ids.length}).');
-    }
-  } else {
-    final known = {for (final c in head.result.components) c.id};
-    final unknown = [
-      for (final id in ids)
-        if (!known.contains(id)) id,
+    // A full inventory on both sides is required to detect removals.
+    ids = [
+      if (head != null)
+        for (final c in head.result.components) c.id
     ];
-    if (unknown.isNotEmpty) {
-      throw MorphixCiError.of(
-        MorphixCiCode.configInvalid,
-        detail: 'Componente(s) desconhecido(s): ${unknown.join(', ')}. '
-            'Use "dart run morphix catalog search" para achar o id.',
-      );
-    }
-  }
-  if (ids.isEmpty) {
-    return VerifyReport(
-      base: baseSha,
-      components: const [],
-      stories: const [],
-      tokens: tokens,
-      notes: [...notes, 'Nenhum componente @Morphix encontrado.'],
-    );
   }
 
   log('Lendo as stories do working tree (${ids.length} componente(s))...');
-  final headResult = await runner(head.dir.path, ids);
+  final headResult = head == null || ids.isEmpty
+      ? const A11yResult(stories: [])
+      : await runner(head.dir.path, ids);
 
   A11yResult? baseResult;
   if (!withBase) {
-    notes.add('Sem comparacao com a base (--no-base): o layout nao foi '
-        'comparado.');
+    notes.add(
+      'Sem comparacao com a base (--no-base): o layout nao foi '
+      'comparado.',
+    );
   } else if (baseSha == null) {
     notes.add('Sem commit base: o layout nao foi comparado.');
   } else {
@@ -355,7 +394,7 @@ Future<VerifyReport> runVerify({
       repoRoot: repoRoot,
       rootRel: rootRel,
       sha: baseSha,
-      ids: ids,
+      ids: components.isEmpty ? null : components,
       runner: runner,
       notes: notes,
       log: log,
@@ -364,10 +403,11 @@ Future<VerifyReport> runVerify({
   return compareVerify(
     head: headResult,
     base: baseResult,
-    baseSha: baseSha,
+    baseSha: withBase ? baseSha : null,
     components: ids,
     tokens: tokens,
     notes: notes,
+    comparisonRequested: withBase,
   );
 }
 
@@ -376,7 +416,7 @@ Future<A11yResult?> _readBase({
   required String repoRoot,
   required String rootRel,
   required String sha,
-  required List<String> ids,
+  required List<String>? ids,
   required VerifyA11yRunner runner,
   required List<String> notes,
   required void Function(String) log,
@@ -385,8 +425,10 @@ Future<A11yResult?> _readBase({
   final tree = '${tmp.path}/base';
   var added = false;
   try {
-    log('Montando a base (${sha.substring(0, sha.length.clamp(0, 12))}) '
-        'em uma worktree temporaria...');
+    log(
+      'Montando a base (${sha.substring(0, sha.length.clamp(0, 12))}) '
+      'em uma worktree temporaria...',
+    );
     await _quiet('git', ['worktree', 'add', '--detach', tree, sha], repoRoot);
     added = true;
     final baseRoot = rootRel.isEmpty ? tree : '$tree/$rootRel';
@@ -395,9 +437,10 @@ Future<A11yResult?> _readBase({
       return null;
     }
     final catalog = _materializeAt(config, baseRoot);
+    if (catalog == null) return const A11yResult(stories: []);
     final known = {for (final c in catalog.result.components) c.id};
     final present = [
-      for (final id in ids)
+      for (final id in ids ?? known)
         if (known.contains(id)) id,
     ];
     if (present.isEmpty) {
@@ -412,9 +455,19 @@ Future<A11yResult?> _readBase({
   } on MorphixGeneratorException catch (e) {
     notes.add('Nao foi possivel gerar o catalogo da base: ${e.message}');
     return null;
+  } catch (e) {
+    notes.add('Nao foi possivel ler a base: $e');
+    return null;
   } finally {
     if (added) {
-      await Process.run('git', ['worktree', 'remove', '--force', tree],
+      await Process.run(
+          'git',
+          [
+            'worktree',
+            'remove',
+            '--force',
+            tree,
+          ],
           workingDirectory: repoRoot);
     }
     try {
@@ -478,12 +531,13 @@ Future<int> runAgentVerifyCommand(
       log: stderr.writeln,
     );
     if (json) {
-      stdout
-          .writeln(const JsonEncoder.withIndent('  ').convert(report.toJson()));
+      stdout.writeln(
+        const JsonEncoder.withIndent('  ').convert(report.toJson()),
+      );
     } else {
       stdout.write(report.toText());
     }
-    return report.status == 'problems' ? 1 : 0;
+    return report.status == 'problems' || report.status == 'incomplete' ? 1 : 0;
   } on MorphixCiError catch (e) {
     stderr.writeln('Erro: ${e.message}');
     return 1;

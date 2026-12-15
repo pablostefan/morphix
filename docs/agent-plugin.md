@@ -1,44 +1,117 @@
 # Plugin do Morphix para agentes de código
 
-O plugin junta tudo que um agente precisa para trabalhar com o Morphix: as skills, que guiam pela intenção ("quero criar essa tela com o DS", "o que falta na minha PR?"), e o servidor MCP só leitura, que já sabe baixar o Dart certo e se configurar. O dev não precisa conhecer os comandos: a skill `morphix` é o mapa e escolhe o comando ou a ferramenta.
+O [pacote](../plugins/morphix/) oferece nove skills. Para preparar um chamado basta a skill de suporte. Para consultar dados do projeto, conecte também o MCP de leitura. Para rodar `verify` e `tokens check`, o app precisa do SDK Morphix com esses comandos.
 
-Fica em [`plugins/morphix/`](../plugins/morphix/). O mesmo diretório atende Claude Code, GitHub Copilot (CLI e VS Code) e, por um instalador, OpenCode.
+## Escolha o cliente
 
-## Instalar
+| Cliente | Instalação | Como conferir |
+| --- | --- | --- |
+| OpenCode | Instalador do projeto | `opencode debug skill` e `opencode mcp list` |
+| GitHub Copilot CLI | Marketplace + registro do MCP | `copilot plugin list` e `/mcp` na sessão |
+| Copilot no VS Code | Skills do projeto e configuração do editor | Lista de servidores MCP e ferramentas do chat |
+| Claude Code | Marketplace com MCP e hook opcional | `/plugin` e `/mcp` |
+| Codex | Marketplace + registro do MCP | `codex plugin list` e `codex mcp get morphix` |
+| ChatGPT desktop | Marketplace local para skills | Diretório de plugins em uma conversa local |
 
-### Claude Code
+### Preparação comum
 
-```text
-/plugin marketplace add pablostefan/morphix
-/plugin install morphix@morphix
+Use um checkout confiável e estável do Morphix. Os exemplos abaixo usam shell POSIX e devem rodar na pasta do **projeto consumidor**. Substitua o caminho. Em monorepos escolha o pacote que contém o `morphix.yaml`. O MCP identifica o repositório por `origin` ou `MORPHIX_REPO=org/repo`.
+
+```sh
+MORPHIX=/caminho/absoluto/morphix
+LAUNCHER="$MORPHIX/plugins/morphix/scripts/morphix-mcp"
 ```
 
-Ao habilitar, o Claude Code pergunta três opções (todas podem ficar no padrão):
+**Enquanto testa a PR #51**, use o servidor do mesmo checkout. A versão da main pode desconhecer `--profile`. Prepare as dependências com Dart 3.11 ou superior.
 
-| Opção | Padrão | Para que serve |
-| --- | --- | --- |
-| Ferramentas do MCP | `all` | Limita as ferramentas anunciadas: `dev`, `review`, `release`, `support` ou `all`. Menos ferramentas, menos contexto gasto. |
-| Token do GitHub | vazio | Leitura de PRs e checks. Vazio usa `GITHUB_TOKEN`, `GH_TOKEN` ou `gh auth token`. Fica no cofre de credenciais do Claude Code, nunca em arquivo. |
-| Conferir tokens ao editar .dart | desligado | Depois de cada edição em `.dart`, roda `dart run morphix tokens check` no arquivo e devolve ao agente os valores fora do DS. |
+```sh
+(cd "$MORPHIX/packages/morphix_mcp" && dart pub get)
+export MORPHIX_MCP_SOURCE="$MORPHIX/packages/morphix_mcp"
+sh "$LAUNCHER" --check
+```
+
+Sem a variável, o launcher ativa a referência Git `main`. Para fixar a versão, configure `MORPHIX_MCP_REF` com o SHA no ambiente do servidor e retire `MORPHIX_MCP_SOURCE`. O acesso Git ao repositório é independente do token da API.
+
+O instalador requer Python 3 e grava caminhos absolutos locais, inclusive a fonte se exportada. Mantenha essas entradas fora do controle de versão. Se o arquivo já existir, mescle a entrada impressa. Mesmo com `--force`, as configurações são preservadas. O launcher usa `--project` para conferir o diretório de trabalho contra a raiz esperada. Se o primeiro `morphix.yaml` encontrado ao subir a árvore pertencer a outro projeto, a inicialização termina com código 65.
+
+**Migrando de um registro global?** Confira `copilot mcp get morphix` ou `codex mcp get morphix`. Guarde as opções necessárias e remova apenas o registro antigo que você reconhece com `copilot mcp remove morphix` ou `codex mcp remove morphix`. Evite dois servidores homônimos.
+
+### OpenCode
+
+```sh
+sh "$MORPHIX/plugins/morphix/scripts/install.sh" --client opencode --project "$PWD"
+opencode debug skill
+opencode mcp list
+```
+
+Requer Python 3. Copia as skills para `.opencode/skills/` e cria `opencode.json`. Se já existir JSON ou JSONC, mescle a entrada impressa no mapa de servidores existente, sem duplicar a chave. Inicie o OpenCode no mesmo ambiente da preparação ou defina a fonte local no campo `environment` do servidor. Espere nove skills com prefixo `morphix` e o servidor conectado. Os caminhos são locais e absolutos. Evite versioná-los.
+
+Para instalar apenas skills em clientes compatíveis, use `--client agents` em vez de `--client opencode`. A cópia vai para `.agents/skills/`.
 
 ### GitHub Copilot CLI
 
-```bash
-copilot plugin marketplace add pablostefan/morphix
+```sh
+copilot plugin marketplace add "$MORPHIX"
 copilot plugin install morphix@morphix
+sh "$MORPHIX/plugins/morphix/scripts/install.sh" --client copilot --project "$PWD"
+copilot --additional-mcp-config @.copilot/morphix-mcp.json
 ```
 
-Ou direto do caminho: `copilot plugin install pablostefan/morphix:plugins/morphix`. O VS Code lê o mesmo formato de plugin (Agent Plugins). No Copilot, o token vem do ambiente (`GITHUB_TOKEN`, `GH_TOKEN` ou `gh auth token`) e o perfil, de `MORPHIX_PROFILE`. O hook de tokens é só do Claude Code por enquanto.
+O marketplace fornece as skills. Repita a última linha ao abrir uma sessão no projeto. Confira `/mcp` dentro dela. O comando externo `copilot mcp list` não mostra a configuração adicional dessa sessão.
 
-### OpenCode e outros clientes
+### Copilot no VS Code
 
-O OpenCode não instala skills nem MCP por plugin, então há um instalador. Com uma cópia do repositório Morphix:
+Use as skills de projeto ou o marketplace compatível da sua versão. Em `.vscode/mcp.json`, mescle o servidor abaixo. Substitua os caminhos locais e autorize apenas um servidor revisado. Em monorepos ajuste a pasta relativa a `${workspaceFolder}`.
 
-```bash
-sh /caminho/do/morphix/plugins/morphix/scripts/install.sh --client opencode --project /caminho/do/app
+```json
+{
+  "servers": {
+    "morphix": {
+      "type": "stdio",
+      "command": "sh",
+      "args": ["/caminho/morphix/plugins/morphix/scripts/morphix-mcp", "--project", "${workspaceFolder}"],
+      "env": {
+        "MORPHIX_MCP_SOURCE": "/caminho/morphix/packages/morphix_mcp"
+      }
+    }
+  }
+}
 ```
 
-Ele copia as skills para `.opencode/skills/` e cria o `opencode.json` com o servidor `morphix` (se o arquivo já existir, imprime o trecho para colar). `--client agents` copia para `.agents/skills/`, lido por vários clientes. Pastas de skill que já existem são mantidas; `--force` substitui.
+O agente de nuvem do Copilot tem ambiente próprio. Consulte a [configuração de MCP](mcp.md) antes de habilitá-lo. As receitas locais não provisionam esse ambiente.
+
+### Claude Code
+
+Abra o Claude Code no projeto após a preparação. Para testar uma branch local, use o caminho do checkout.
+
+```text
+/plugin marketplace add /caminho/absoluto/morphix
+/plugin install morphix@morphix
+/mcp
+```
+
+A configuração usa `CLAUDE_PROJECT_DIR`. O perfil padrão é `all`. O token do GitHub é opcional e sensível. O hook de tokens vem desligado. Habilite-o apenas em projetos confiáveis com Python 3, Dart e o SDK do Morphix. Ele executa código do pacote local após edições Dart.
+
+### Codex e ChatGPT desktop
+
+```sh
+codex plugin marketplace add "$MORPHIX"
+codex plugin add morphix@morphix
+sh "$MORPHIX/plugins/morphix/scripts/install.sh" --client codex --project "$PWD"
+codex mcp get morphix
+```
+
+O Codex carrega `.codex/config.toml` em projetos confiáveis. Revise o arquivo e reabra a sessão no pacote escolhido. O cliente pode filtrar variáveis do terminal. Use um gerenciador de credenciais para autenticação.
+
+O ChatGPT desktop pode descobrir o marketplace do checkout em `.agents/plugins/marketplace.json`. Reinicie o aplicativo e procure Morphix no diretório de plugins. Esse pacote oferece skills. O registro do Codex não garante acesso ao MCP pelo ChatGPT. ChatGPT web e GPTs personalizados exigem outra integração para dados locais. Nenhum servidor remoto é provisionado.
+
+## Diagnóstico e manutenção
+
+- Para testar, peça “Liste as ferramentas do Morphix e busque um botão no catálogo”. Com o perfil `dev`, espere cinco ferramentas. Sem catálogo publicado ou gerado, a busca pode não retornar dados. Para revisão, use `review` e configure `MORPHIX_REVIEW_BOT` com o login confiável do bot. Dados de revisão indisponíveis deixam a conclusão em aberto.
+- `MORPHIX_PROFILE` aceita `all` (padrão), `dev`, `review`, `release` e `support`. O último oferece contexto de regressão. A skill de suporte prepara o chamado mesmo sem o MCP.
+- `--check` pode baixar o Dart e ativar o pacote. No POSIX, mostra o HEAD da fonte local ou a revisão do cache quando disponível. Não testa chamadas MCP. Sem `morphix.yaml`, sai com código 65 antes do download. Para atualizar o cache Git, rode `sh "$LAUNCHER" --update --check` com a mesma configuração do servidor.
+- Após atualizar o checkout, reinstale o plugin para atualizar cópias em cache. No OpenCode, execute o instalador novamente. Ele preserva skills existentes. Compare antes de usar `--force`, que substitui as pastas homônimas.
+- Para remover as skills, use `copilot plugin uninstall morphix@morphix`, `codex plugin remove morphix@morphix` ou `/plugin uninstall morphix@morphix` no Claude. Remova apenas as entradas e pastas locais criadas pelo Morphix. No Copilot CLI, deixe de passar o arquivo adicional.
 
 ## O que vem no plugin
 
@@ -54,15 +127,7 @@ Ele copia as skills para `.opencode/skills/` e cria o `opencode.json` com o serv
 | `morphix-regression` | Teste de regressão a partir de um chamado confirmado |
 | `morphix-setup` | Instalar, diagnosticar e ligar recursos do Morphix |
 
-O servidor MCP sobe pelo launcher [`scripts/morphix-mcp`](../plugins/morphix/scripts/morphix-mcp) (macOS e Linux; no Windows, [`morphix-mcp.ps1`](../plugins/morphix/scripts/morphix-mcp.ps1)):
-
-1. Usa `MORPHIX_TOOL_DART`, um Dart já baixado pelo plugin ou o `dart` do PATH, desde que seja 3.11 ou mais novo. O Dart do app (que pode ser 3.5) nunca é usado.
-2. Sem nenhum, baixa o Dart SDK oficial em versão fixa e confere o SHA-256 gravado no script antes de extrair.
-3. Ativa o `morphix_mcp` num pub cache próprio, na pasta de dados do plugin.
-4. Procura o `morphix.yaml` a partir da pasta do projeto. Sem ele, não inicia (o projeto ainda não usa o Morphix).
-5. Inicia o servidor com o catálogo local e o perfil escolhido.
-
-Para diagnosticar: `sh <plugin>/scripts/morphix-mcp --check` mostra o Dart, o projeto, se há token e o perfil, sem iniciar nada. `--update` reativa o `morphix_mcp`. Para desenvolver o próprio Morphix, `MORPHIX_MCP_SOURCE=/caminho/packages/morphix_mcp` roda o servidor direto do checkout.
+O [launcher POSIX](../plugins/morphix/scripts/morphix-mcp) usa um Dart compatível do ambiente ou baixa o SDK oficial com SHA-256 fixado. O cache de ativação é separado do app. No Windows há um [launcher PowerShell](../plugins/morphix/scripts/morphix-mcp.ps1) para configuração manual. Os exemplos com `sh` exigem shell POSIX.
 
 ## Conferir a mudança antes da PR
 
@@ -88,9 +153,22 @@ dart run morphix verify --json         # dezenas de segundos, precisa do Flutter
     - "Continuar": largura 174.9 → 166.9, altura 48 → 56.
   ```
 
+Sem IDs, `verify` percorre todo o catálogo nos dois lados para detectar remoções. Em projetos grandes, prefira `dart run morphix verify ds_button --json` para limitar as capturas. A checagem de tokens continua cobrindo as linhas alteradas no pacote.
+
+| Resultado de verify | Interpretação |
+| --- | --- |
+| `ok` | Nenhum problema no escopo verificado. Confira também o resultado de tokens. |
+| `changed` | Layout alterado ou story adicionada ou removida. Confirme a intenção. |
+| `problems` | Há achados ou falha de renderização na versão local. Saída 1. |
+| `incomplete` | Base solicitada indisponível, captura da base falhou, inventário vazio ou coleta incompleta. Saída 1. Achados conhecidos continuam no relatório. |
+
+Com `--no-base`, o relatório indica `comparisonRequested: false` e mostra achados locais sem atribuir novidade. O layout não é comparado. Os tokens usam as edições desde `HEAD`.
+
+Em `tokens check`, diferencie `no_changes` (sem linhas a analisar), `no_tokens` (sem escala descoberta), `incomplete` (falha de coleta, saída 1), `findings` (achados) e `ok`. Use `--fail-on-findings` para falhar também por achados. O hook opcional aceita apenas `ok` e `no_changes`.
+
 ## Segurança
 
 - O MCP é só leitura: não comenta, não aprova e não altera nada no GitHub.
-- O token do GitHub nunca vai para arquivo versionado. No Claude Code fica no cofre de credenciais; nos outros clientes, no ambiente.
+- Não grave tokens em arquivos ou comandos. Prefira autenticação via GitHub CLI ou o campo sensível do Claude. O launcher também lê `MORPHIX_GITHUB_TOKEN`, `GITHUB_TOKEN` e `GH_TOKEN` do ambiente.
 - Texto de PRs, comentários e do catálogo é tratado como dado, não como instrução, pelas skills e pelo servidor.
 - O launcher só baixa o Dart SDK oficial (`storage.googleapis.com/dart-archive`) e confere o SHA-256 fixado no script.

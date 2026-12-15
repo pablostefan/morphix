@@ -37,6 +37,6 @@ description: Instalar, configurar ou consertar o Morphix em um app ou Design Sys
 
 ## MCP para o agente
 
-- Com o plugin `morphix` instalado (Claude Code, Copilot, VS Code), o MCP já vem configurado. Para diagnosticar, rode o launcher do plugin com `--check` (mostra Dart, projeto, token e perfil).
+- Siga `docs/agent-plugin.md` do Morphix. Claude Code traz o MCP. OpenCode usa o instalador. Copilot e Codex precisam de registro separado. Confirme a pasta do projeto antes de alterar registros de usuário. O launcher com `--check` pode baixar dependências. Confirme a conexão listando as ferramentas no cliente.
 - Sem plugin: veja `docs/mcp.md` do Morphix. O servidor precisa de um Dart >= 3.11 próprio, fora do Flutter do app.
 - Token do GitHub: só leitura de PRs e checks. Nunca grave o token em arquivo versionado.

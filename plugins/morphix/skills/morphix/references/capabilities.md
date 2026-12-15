@@ -22,7 +22,7 @@ Rodam no pacote com `morphix` em `dev_dependencies`. Não precisam de rede nem d
 | `report --pr <n> [--json]` | relatório de impacto da PR (usa o `morphix_mcp` instalado) | cliente sem MCP |
 | `ci run\|prune\|context\|scopes\|cut` | pipeline de preview e revisão | só na CI ou para depurar a CI |
 
-Saídas de `verify`: `status` `ok` (nada mudou), `changed` (layout mudou; confirme se era a intenção) ou `problems` (tokens fora do DS, achado de acessibilidade novo ou story que não renderiza; exit 1).
+Saídas de `verify`: `status` `ok` (confira notas, base e stories removidas antes de concluir), `changed` (layout mudou; confirme se era a intenção), `incomplete` (comparação ou coleta insuficiente, exit 1) ou `problems` (tokens fora do DS, achado de acessibilidade novo ou story que não renderiza; exit 1).
 
 ## Servidor MCP `morphix` (só leitura)
 

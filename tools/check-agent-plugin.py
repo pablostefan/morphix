@@ -1,0 +1,107 @@
+"""Offline POSIX smoke test. Run with python3 tools/check-agent-plugin.py."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import tomllib
+
+repo = Path(__file__).resolve().parents[1]
+plugin = repo / "plugins/morphix"
+scripts = plugin / "scripts"
+for path in [repo / ".agents/plugins/marketplace.json",
+             repo / ".claude-plugin/marketplace.json", *plugin.rglob("*.json")]:
+    json.loads(path.read_text())
+
+with tempfile.TemporaryDirectory() as tmp:
+    project = Path(tmp).resolve() / 'demo "app"'
+    project.mkdir()
+    dart = project / "dart"
+    dart.write_text("""#!/bin/sh
+case "$1" in
+  --version) echo 'Dart SDK version: 3.11.0' ;;
+  run) if [ "$2" = morphix ]; then
+         [ -z "$GITHUB_TOKEN" ] || exit 1
+         echo "$REPORT"
+       else
+         printf '%s\\n' "$@"
+       fi ;;
+  *) exit 1 ;;
+esac
+""")
+    dart.chmod(0o700)
+    env = dict(HOME=tmp, PATH=f"{project}:{os.environ['PATH']}",
+               MORPHIX_TOOL_DART=str(dart), MORPHIX_MCP_SOURCE=str(project),
+               MORPHIX_TOKEN_HOOK="true", GITHUB_TOKEN="fixture")
+
+    def run(script, *args, code=0, payload="", **extra):
+        result = subprocess.run(["sh", scripts / script, *args], cwd=project,
+                                input=payload, capture_output=True, text=True,
+                                timeout=10, env={**env, **extra})
+        assert result.returncode == code, (script, result)
+        return result.stdout
+
+    run("install.sh", "--client", "opencode")
+    config = project / "opencode.json"
+    server = json.loads(config.read_text())["mcp"]["servers"]["morphix"]
+    assert server["command"] == ["sh", str(scripts / "morphix-mcp"), "--project", str(project)]
+    assert len(list(project.glob(".opencode/skills/*/SKILL.md"))) == 9
+    config.unlink()
+    existing = project / "opencode.jsonc"
+    existing.write_text("// keep")
+    run("install.sh", "--client", "opencode")
+    assert existing.read_text() == "// keep" and not config.exists()
+
+    run("morphix-mcp", "--check", code=65)
+    (project / "morphix.yaml").touch()
+    other = project.parent / "outro projeto"
+    other.mkdir()
+    (other / "morphix.yaml").touch()
+    for client, filename in [("copilot", ".copilot/morphix-mcp.json"),
+                             ("codex", ".codex/config.toml")]:
+        for target in (project, other):
+            run("install.sh", "--client", client, "--project", target)
+            path = target / filename
+            data = path.read_text()
+            assert "fixture" not in data
+            entry = (tomllib.loads(data)["mcp_servers"] if client == "codex" else
+                     json.loads(data)["mcpServers"])["morphix"]
+            assert entry["args"] == [str(scripts / "morphix-mcp"), "--project", str(target)]
+            assert entry["env"] == {"MORPHIX_MCP_SOURCE": str(project)}
+            path.write_text("# preserve")
+            run("install.sh", "--client", client, "--project", target, "--force")
+            assert path.read_text() == "# preserve"
+    run("morphix-mcp", "--project", other, "--check", code=65)
+    assert str(project) in run("morphix-mcp", "--project", project, "--check",
+                               MORPHIX_ROOT=str(other))
+    assert run("morphix-mcp", "one argument").splitlines()[-1] == "one argument"
+    run("morphix-mcp", "--check", MORPHIX_MCP_SOURCE="", code=1)
+    assert not list(Path(tmp).rglob("morphix_mcp.ref"))
+    cache = Path(tmp) / "cache"
+    lock = cache / "pub-cache/global_packages/morphix_mcp/pubspec.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text('packages:\n  other:\n      resolved-ref: other\n'
+                    '  morphix_mcp:\n    description:\n      resolved-ref: "abc123"\n')
+    stamp = cache / "morphix_mcp.ref"
+    stamp.write_text("main")
+    options = dict(MORPHIX_MCP_SOURCE="", MORPHIX_DATA=str(cache))
+    assert "commit: abc123" in run("morphix-mcp", "--check", **options)
+    run("morphix-mcp", "--update", "--check", code=1, **options)
+    assert stamp.read_text() == "main"
+    original = dart.read_text()
+    for name in ("curl", "dart"):
+        stub = project / name
+        stub.write_text("#!/bin/sh\nexit 1\n")
+        stub.chmod(0o700)
+    run("morphix-mcp", "--check", MORPHIX_TOOL_DART="", code=1)
+    assert not list(Path(tmp).rglob("dart-install.*"))
+    dart.write_text(original)
+    (project / "pubspec.yaml").write_text("dev_dependencies:\n  morphix: any\n")
+    (project / "sample.dart").touch()
+    event = json.dumps({"tool_input": {"file_path": "sample.dart"}})
+    for report, code in [('{"status":"ok"}', 0), ('invalid', 2),
+                         ('{"status":"no_changes"}', 0), ('{"status":"no_tokens"}', 2),
+                         ('{"status":"incomplete"}', 2),
+                         ('{"status":"findings","findings":[{"line":1,"message":"test"}]}', 2)]:
+        run("token-hook.sh", payload=event, code=code, REPORT=report)
+print("Plugin smoke test passed")

@@ -10,7 +10,7 @@ Pontos importantes:
 
 Pacote: `packages/morphix_mcp`, isolado do `morphix` (o `dart_mcp` não entra no `pubspec` do seu app).
 
-> **Jeito mais simples:** instale o [plugin do Morphix](agent-plugin.md) no Claude Code, no GitHub Copilot ou no VS Code. Ele já traz o servidor configurado (baixa o Dart certo e ativa o `morphix_mcp` sozinho) e as skills. O resto desta página é para configurar à mão ou em outros clientes.
+> O [guia do plugin](agent-plugin.md) cobre OpenCode, Copilot, Claude Code e Codex. No Copilot e no Codex, registre o MCP separadamente das skills. Esta página detalha a configuração manual e os ambientes de nuvem.
 
 ## Pré-requisitos
 

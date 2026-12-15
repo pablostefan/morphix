@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:dart_mcp/client.dart';
@@ -152,6 +153,45 @@ void main() {
     final result = await call(server, 'morphix_pr_todo', {'pr': '12'});
     expect(result.isError, isNot(isTrue));
     expect(textOf(result), contains('# O que fazer · PR #12'));
+  });
+
+  test('CLI and MCP return the same answers with missing sources', () async {
+    final fixture = FixtureHttp(
+      missing: {'morphix_manifest.json', 'support.json'},
+    );
+    final connection = await connect(fixture.service());
+    final root = Directory.systemTemp.createTempSync('morphix_parity_');
+    addTearDown(() => root.deleteSync(recursive: true));
+    for (final entry in [
+      ('todo', 'morphix_pr_todo', '--pr', '12', 'pr'),
+      ('risk', 'morphix_change_risk', '--symbol', 'DsButton', 'symbol'),
+    ]) {
+      final bytes = <int>[];
+      final controller = StreamController<List<int>>();
+      final done = controller.stream.listen(bytes.addAll).asFuture<void>();
+      final sink = IOSink(controller.sink);
+      final code = await runCli(
+        [
+          entry.$1,
+          entry.$3,
+          entry.$4,
+          '--repo',
+          fixtureRepo,
+          '--previews-url',
+          fixturePreviews,
+          '--root',
+          root.path,
+        ],
+        env: const {},
+        client: fixture.client,
+        output: sink,
+      );
+      await sink.close();
+      await done;
+      final mcp = await call(connection, entry.$2, {entry.$5: entry.$4});
+      expect(code, 0);
+      expect(utf8.decode(bytes).trim(), textOf(mcp).trim());
+    }
   });
 
   test('summary tool answers and never writes to GitHub', () async {

@@ -56,6 +56,19 @@ function Find-Dart {
   return $cached
 }
 
+$Root = @($env:MORPHIX_ROOT, $env:CLAUDE_PROJECT_DIR, (Get-Location).Path) | Where-Object { $_ } | Select-Object -First 1
+$dir = (Resolve-Path -LiteralPath $Root).Path
+while ($dir -and -not (Test-Path (Join-Path $dir 'morphix.yaml'))) {
+  $parent = Split-Path $dir -Parent
+  if ($parent -eq $dir) { $dir = $null } else { $dir = $parent }
+}
+if ($dir) { $Root = $dir }
+
+if (-not (Test-Path (Join-Path $Root 'morphix.yaml'))) {
+  Log "nenhum morphix.yaml em $Root ou acima; o servidor do Morphix nao inicia neste projeto."
+  exit 65
+}
+
 $Dart = Find-Dart
 $env:PUB_CACHE = Join-Path $Data 'pub-cache'
 $Stamp = Join-Path $Data 'morphix_mcp.ref'
@@ -66,17 +79,10 @@ if (-not $env:MORPHIX_MCP_SOURCE) {
     Log "ativando morphix_mcp ($Ref)..."
     & $Dart pub global activate --source git $RepoUrl --git-path packages/morphix_mcp --git-ref $Ref 2>&1 |
       ForEach-Object { [Console]::Error.WriteLine($_) }
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Set-Content -Path $Stamp -Value $Ref -NoNewline
   }
 }
-
-$Root = @($env:MORPHIX_ROOT, $env:CLAUDE_PROJECT_DIR, (Get-Location).Path) | Where-Object { $_ } | Select-Object -First 1
-$dir = $Root
-while ($dir -and -not (Test-Path (Join-Path $dir 'morphix.yaml'))) {
-  $parent = Split-Path $dir -Parent
-  if ($parent -eq $dir) { $dir = $null } else { $dir = $parent }
-}
-if ($dir) { $Root = $dir }
 
 $Token = @($env:MORPHIX_GITHUB_TOKEN, $env:GITHUB_TOKEN, $env:GH_TOKEN) | Where-Object { $_ } | Select-Object -First 1
 if (-not $Token -and (Get-Command gh -ErrorAction SilentlyContinue)) {
@@ -94,10 +100,6 @@ if ($Check) {
   exit 0
 }
 
-if (-not (Test-Path (Join-Path $Root 'morphix.yaml'))) {
-  Log "nenhum morphix.yaml em $Root ou acima; o servidor do Morphix nao inicia neste projeto."
-  exit 65
-}
 if ($Token) { $env:GITHUB_TOKEN = $Token }
 Remove-Item Env:MORPHIX_GITHUB_TOKEN -ErrorAction SilentlyContinue
 

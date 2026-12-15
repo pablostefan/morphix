@@ -8,6 +8,7 @@ description: Ajudar o autor de uma PR Flutter com Morphix a resolver o que falta
 ## 1. Saber o que falta
 
 - Com MCP: `morphix_pr_todo {"pr":12}`. A lista já vem por prioridade (alta, média, baixa) e cada item diz a próxima chamada.
+- Para ler conversas, configure `MORPHIX_REVIEW_BOT` com o login confiável. Com dados parciais ou `threadsNote`, relate a lacuna mesmo se a lista vier vazia.
 - Sem MCP: `morphix_mcp todo --pr 12` ou `dart run morphix report --pr 12 --json`.
 - Se o item mais alto for "dados desatualizados" (o preview não é do último commit), espere a CI ou peça ao dev para subir de novo; não trabalhe em cima de evidência velha.
 

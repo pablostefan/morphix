@@ -522,7 +522,7 @@ class MorphixService {
   /// `morphix_pr_todo`: what to do in the PR, highest priority first.
   Future<ToolOutput> prTodo(String pr) => _guard(() async {
     final s = await loader.load(pr);
-    var threads = const <ReviewThread>[];
+    List<ReviewThread>? threads;
     String? note;
     final login = reviewBotLogin.trim();
     if (!_trustedReviewBotLoginPattern.hasMatch(login)) {
@@ -588,21 +588,36 @@ class MorphixService {
       PublishedFiles.manifest,
       problems,
     );
-    final support = await store.rootJson('_morphix/impact/support.json');
-    final issues = <Map<String, Object?>>[
-      if (support != null &&
-          support['schemaVersion'] == 1 &&
-          support['issues'] is List)
-        for (final i in support['issues'] as List)
-          if (i is Map<String, Object?> && i['status'] == 'confirmed') i,
-    ];
+    Map<String, Object?>? support;
+    String? supportProblem;
+    try {
+      support = await store.rootJson('_morphix/impact/support.json');
+    } on MorphixMcpException catch (e) {
+      supportProblem = 'falha na leitura: ${mdInline(e.message)}';
+    }
+    final validSupport =
+        support != null &&
+        support['schemaVersion'] == 1 &&
+        support['issues'] is List;
+    final issues = validSupport
+        ? <Map<String, Object?>>[
+            for (final i in support['issues'] as List)
+              if (i is Map<String, Object?> && i['status'] == 'confirmed') i,
+          ]
+        : null;
     return ToolOutput(
       renderChangeRisk(
         graph.dependents(node, maxDepth: maxDepth.clamp(1, 10)),
         graph,
         source: source,
-        manifest: manifest,
+        manifest: manifest?['components'] is List ? manifest : null,
+        manifestProblem: problems[PublishedFiles.manifest],
         supportIssues: issues,
+        supportProblem:
+            supportProblem ??
+            (support == null
+                ? null
+                : 'dados inválidos ou versão não suportada'),
       ),
     );
   });
