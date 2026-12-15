@@ -125,6 +125,8 @@ Identificar possíveis componentes equivalentes fora do DS e usos de cores, espa
 
 **7.7 · Alertas de governança.** [Configure as regras e os destinos por time](../ci.md#alertas-de-governança-por-pr-e-rc). A PR destaca novos achados e a publicação automática de uma RC compara o corte anterior. O MCP filtra as ocorrências introduzidas. O envio para Teams e Slack começa em simulação. O bloqueio de PRs fica fora desta etapa.
 
+**7.8 · Governança por PR no Studio.** Com um `pr.json` válido na prévia, Impacto → Governança prioriza a comparação da PR, mantendo a seleção de RC disponível quando houver histórico. A lista começa em novos achados e permite alternar entre novos, resolvidos e todos, além de filtrar por time, módulo e regra. Achados resolvidos apontam para os locais na Base.
+
 ## Decisões de escopo
 
 - **Engavetados** — validação de performance, comparação de animações e paridade com Figma.

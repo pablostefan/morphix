@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { governanceDiff } from '../../lib/governanceDiff';
 import { useT } from '../../lib/i18n';
 import { fetchJsonSafe } from '../../lib/manifestLoader';
 import {
@@ -34,37 +35,78 @@ const indicators = [
   ['style', 'Literal text styles'],
 ] as const;
 
-export function ImpactGovernance({ branch, url }: { branch: string; url: string }) {
+interface GovernanceProps {
+  branch: string;
+  url: string;
+  prUrl: string;
+  baseSha?: string;
+  headSha?: string;
+}
+
+const statusLabels = { new: 'New finding', existing: 'Pre-existing', resolved: 'Resolved finding' };
+
+export function ImpactGovernance({ branch, url, prUrl, baseSha, headSha }: GovernanceProps) {
   const t = useT();
-  const [history, setHistory] = useState<GovernanceHistory | null>();
+  const [sources, setSources] = useState<{
+    releases: GovernanceHistory | null;
+    pr: GovernanceHistory | null;
+    hasPrData: boolean;
+  }>();
+  const [showReleases, setShowReleases] = useState(false);
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchJsonSafe(url), fetchJsonSafe(prUrl)]).then(([history, comparison]) => {
+      if (active) setSources({
+        releases: parseGovernanceHistory(history),
+        pr: parseGovernanceHistory(comparison),
+        hasPrData: comparison !== null,
+      });
+    });
+    return () => { active = false; };
+  }, [url, prUrl]);
+  if (!sources) return <div className="impact-empty" role="status">{t('Loading governance report…')}</div>;
+  const { pr, releases } = sources;
+  const validPr = pr?.reports.length === 2 &&
+    pr.reports.every(item => /^[a-f0-9]{40}$/i.test(item.label)) &&
+    (!baseSha || pr.reports[0].label === baseSha) &&
+    (!headSha || pr.reports[1].label === headSha);
+  const isPr = !!validPr && !(showReleases && releases);
+  const history = isPr ? pr : releases;
+  if (!history) return (
+    <div className="impact-empty" role="status">
+      <h3>{t('Governance report unavailable')}</h3>
+      <p>{t('No valid governance report was found for this preview.')}</p>
+      <code>{branch}</code>
+    </div>
+  );
+  return (
+    <section className="analytics-view governance-view">
+      <header>
+        <h2>{t('Design system governance')}</h2>
+        <code className="impact-mode-pill">{branch}</code>
+        {validPr && releases && (
+          <div className="segmented" role="group" aria-label={t('Governance source')}>
+            <button type="button" className={isPr ? 'seg-btn active' : 'seg-btn'} aria-pressed={isPr}
+              onClick={() => setShowReleases(false)}>{t('Current PR')}</button>
+            <button type="button" className={isPr ? 'seg-btn' : 'seg-btn active'} aria-pressed={!isPr}
+              onClick={() => setShowReleases(true)}>{t('RC history')}</button>
+          </div>
+        )}
+      </header>
+      {sources.hasPrData && !validPr && <p role="status">{t('PR comparison unavailable. Showing RC history.')}</p>}
+      <GovernanceDetails key={isPr ? 'pr' : 'rc'} history={history} isPr={isPr} />
+    </section>
+  );
+}
+
+function GovernanceDetails({ history, isPr }: { history: GovernanceHistory; isPr: boolean }) {
+  const t = useT();
+  const [status, setStatus] = useState(isPr ? 'new' : 'all');
   const [limit, setLimit] = useState(100);
   const [selected, setSelected] = useState<number>();
   const [module, setModule] = useState('');
   const [rule, setRule] = useState('');
   const [team, setTeam] = useState('');
-  useEffect(() => {
-    let active = true;
-    fetchJsonSafe(url).then((data) => {
-      if (active) setHistory(parseGovernanceHistory(data));
-    });
-    return () => {
-      active = false;
-    };
-  }, [url]);
-  if (history === undefined)
-    return (
-      <div className="impact-empty" role="status">
-        {t('Loading governance report…')}
-      </div>
-    );
-  if (!history)
-    return (
-      <div className="impact-empty" role="status">
-        <h3>{t('Governance report unavailable')}</h3>
-        <p>{t('No valid governance report was found for this preview.')}</p>
-        <code>{branch}</code>
-      </div>
-    );
   const index = selected ?? history.reports.length - 1;
   const report = history.reports[index];
   const current = moduleMetrics(report);
@@ -73,21 +115,91 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
   const teamMatches = (item: typeof report.modules[number]) =>
     !team || (team === 'unassigned' ? item.team === undefined : 'team:' + item.team === team);
   const modules = report.modules.filter((item) => (!module || item.path === module) && teamMatches(item));
-  const visiblePaths = new Set(modules.map((item) => item.path));
-  const findings = report.findings.filter(
-    (item) => visiblePaths.has(item.module) && (!rule || item.rule === rule),
+  const owners = new Map(modules.map(item => [item.path, item.team]));
+  const rows = useMemo(() => isPr
+    ? governanceDiff(history.reports[0], report)
+    : report.findings.map(finding => ({ finding, status: null })), [history, isPr, report]);
+  const findings = rows.filter(
+    (item) => owners.has(item.finding.module) && (!rule || item.finding.rule === rule)
+      && (status === 'all' || item.status === status),
   );
   const grouped = new Map<string | undefined, typeof modules>();
   for (const item of modules) grouped.set(item.team, [...(grouped.get(item.team) ?? []), item]);
+  const findingsPanel = (
+    <>
+      <div className="governance-filters governance-findings">
+        <h3>{t('Findings')} ({findings.length})</h3>
+        {isPr && <div className="segmented" role="group" aria-label={t('Finding status')}>
+          {([['new', 'New findings'], ['resolved', 'Resolved findings'], ['all', 'All findings']] as const).map(([id, label]) =>
+            <button key={id} type="button" className={status === id ? 'seg-btn active' : 'seg-btn'}
+              aria-pressed={status === id} onClick={() => { setStatus(id); setLimit(100); }}>{t(label)}</button>
+          )}
+        </div>}
+        <label>
+          {t('Rule')}
+          <select
+            className="impact-select"
+            value={rule}
+            onChange={(event) => {
+              setRule(event.target.value);
+              setLimit(100);
+            }}
+          >
+            <option value="">{t('All rules')}</option>
+            {Object.entries(ruleNames).filter(([key]) => key !== 'deprecated' || report.modules[0].deprecated !== undefined).map(([key, name]) => (
+              <option key={key} value={key}>
+                {t(name)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p>{t('Literal values and equivalent components are potential opportunities for review.')}</p>
+      {isPr && status !== 'new' && <p>{t('Resolved locations refer to the base commit.')}</p>}
+      {findings.length ? (
+        <article>
+          <ul>
+            {findings.slice(0, limit).map(({ finding: item, status: state }, i) => (
+              <li key={i}>
+                {state && <>
+                  <strong className={state === 'resolved' ? 'gov-positive' : state === 'new' ? 'gov-negative' : undefined}>
+                    {t(statusLabels[state])}
+                  </strong>
+                  <span>{owners.get(item.module) ?? t('Unassigned')}</span>
+                </>}
+                <code>
+                  {item.file}:{item.line}:{item.column}
+                </code>
+                <span>{t(ruleNames[item.rule])}</span>
+                <span>
+                  <code>{item.value}</code>
+                  {item.replacement && (
+                    <>
+                      {' '}
+                      → <code>{item.replacement}</code>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ) : (
+        <p>{t('No findings match these filters.')}</p>
+      )}
+      {findings.length > limit && (
+        <button type="button" className="action-btn" onClick={() => setLimit(limit + 100)}>
+          {t('Show more findings')}
+        </button>
+      )}
+    </>
+  );
   return (
-    <section className="analytics-view governance-view">
-      <header>
-        <h2>{t('Design system governance')}</h2>
-        <code className="impact-mode-pill">{branch}</code>
-      </header>
+    <>
+      {isPr && <p>{t('Current PR')} · <code>{report.baseLabel?.slice(0, 8)} → {report.label.slice(0, 8)}</code></p>}
       {report.scope && <p>{t('Scope')}: <code>{report.scope}</code></p>}
       <div className="governance-filters">
-        <label>
+        {!isPr && <label>
           {t('Release candidate')}
           <select
             className="impact-select"
@@ -103,7 +215,7 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <label>
           {t('Module')}
           <select
@@ -131,6 +243,7 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
           </select>
         </label>
       </div>
+      {isPr && findingsPanel}
       <h3>{t('Summary by team')}</h3>
       {[...grouped].map(([name, items]) => {
         const counts = items.map((item) => current.get(item.path)!);
@@ -148,13 +261,13 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
         </article>;
       })}
       <h3>{t('Adoption by module')}</h3>
-      <p>
+      {!isPr && <p>
         {report.baseLabel
           ? t('From {base} to {current}. Changes are shown next to the current count.', {
               base: report.baseLabel, current: report.label,
             })
           : t('First release in this history. No earlier data to compare.')}
-      </p>
+      </p>}
       {modules.map((item) => {
         const before = previous?.get(item.path);
         const after = current.get(item.path)!;
@@ -190,58 +303,7 @@ export function ImpactGovernance({ branch, url }: { branch: string; url: string 
           </article>
         );
       })}
-      <div className="governance-filters governance-findings">
-        <h3>{t('Findings')} ({findings.length})</h3>
-        <label>
-          {t('Rule')}
-          <select
-            className="impact-select"
-            value={rule}
-            onChange={(event) => {
-              setRule(event.target.value);
-              setLimit(100);
-            }}
-          >
-            <option value="">{t('All rules')}</option>
-            {Object.entries(ruleNames).filter(([key]) => key !== 'deprecated' || report.modules[0].deprecated !== undefined).map(([key, name]) => (
-              <option key={key} value={key}>
-                {t(name)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <p>{t('Literal values and equivalent components are potential opportunities for review.')}</p>
-      {findings.length ? (
-        <article>
-          <ul>
-            {findings.slice(0, limit).map((item, i) => (
-              <li key={i}>
-                <code>
-                  {item.file}:{item.line}:{item.column}
-                </code>
-                <span>{t(ruleNames[item.rule])}</span>
-                <span>
-                  <code>{item.value}</code>
-                  {item.replacement && (
-                    <>
-                      {' '}
-                      → <code>{item.replacement}</code>
-                    </>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </article>
-      ) : (
-        <p>{t('No findings match these filters.')}</p>
-      )}
-      {findings.length > limit && (
-        <button type="button" className="action-btn" onClick={() => setLimit(limit + 100)}>
-          {t('Show more findings')}
-        </button>
-      )}
-    </section>
+      {!isPr && findingsPanel}
+    </>
   );
 }
