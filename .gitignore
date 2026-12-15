@@ -22,3 +22,8 @@ tools/visual-diff/node_modules/
 
 # Morphix CI scratch and outputs
 .morphix/
+
+# Local QA evidence
+studio/test-results/
+studio/playwright-report/
+.playwright-mcp/

@@ -1,0 +1,73 @@
+name: Bug ou experiência de uso
+description: Relate um problema ou proponha uma melhoria de uso.
+title: "[QA] "
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Descreva o que aconteceu e como reproduzir. Remova dados pessoais,
+        tokens, URLs privadas e informações de clientes das evidências.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Tipo
+      options:
+        - Bug
+        - Experiência de uso
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Prioridade
+      description: Use P0 para bloqueio crítico e P3 para impacto baixo.
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+        - Melhoria
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Resumo
+      description: O que falhou ou poderia ser mais fácil?
+      placeholder: Descreva o resultado observado e o esperado.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Como reproduzir
+      description: Inclua passos e, se aplicável, o comportamento esperado e o observado.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versão
+      description: Versão do Morphix, Flutter/Dart e sistema operacional, quando aplicável.
+      placeholder: "Ex.: commit ou versão; Flutter/Dart; sistema operacional"
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidências sanitizadas
+      description: Anexe captura, log ou resultado mínimo reproduzível. Oculte segredos e dados pessoais.
+      placeholder: Remova tokens, dados pessoais e URLs privadas antes de anexar.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critério de aceite
+      description: Como confirmar que o problema foi corrigido ou a melhoria atende ao uso?
+    validations:
+      required: true

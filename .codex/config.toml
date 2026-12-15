@@ -1,0 +1,10 @@
+# Project-only QA tools. Use isolated browser profiles without personal sessions.
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.87", "--browser", "chrome", "--isolated", "--headless"]
+startup_timeout_sec = 60
+
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = ["-y", "chrome-devtools-mcp@1.16.0", "--isolated", "--headless", "--no-usage-statistics", "--no-performance-crux"]
+startup_timeout_sec = 60
