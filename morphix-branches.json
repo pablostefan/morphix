@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T06:33:11Z",
+  "generatedAt": "2026-12-15T06:36:27Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,13 +14,6 @@
       "branch": "claude/project-thread-kn96a6",
       "shortSha": "ef93619c6c51",
       "builtAt": "2026-12-15T06:09:42Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-refresh-playground",
-      "branch": "codex/refresh-playground",
-      "shortSha": "b5f48c3af373",
-      "builtAt": "2026-12-15T06:29:42Z",
       "componentCount": 12
     }
   ]
