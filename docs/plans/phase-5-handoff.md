@@ -6,6 +6,10 @@ PR: [#46](https://github.com/pablostefan/morphix/pull/46) (rascunho, sem merge).
 
 O registro abaixo descreve a entrega original da #46. A revisão em `codex/azure-review` adiciona o [adaptador Azure Functions](../../tools/review-worker/README.md#azure-functions), conecta `morphix_review_threads` ao servidor MCP e mantém a consulta anterior. O resumo público aponta para o comentário original e oferece um link separado para a comparação. A conversa privada exige convite. No Studio, a lista contextual abre no componente, os filtros respeitam o escopo e os dados são atualizados ao abrir a lista ou recuperar o foco. Apenas revisores com permissão solicitam ajustes de acessibilidade. O ambiente Azure publicado está sem arquivo de imagens. A [retenção temporária opcional](../azure-review.md) usa um contêiner privado e separa os ciclos de reabertura.
 
+## Validação final (15/12/2026)
+
+A [validação final](phase-5-final-validation.md) exercitou o fluxo completo no ambiente real (Azure, GitHub e Pages) com as PRs descartáveis #14 e #15 do playground. Ela substitui as pendências de validação real das seções 4, 6 e 8 deste documento. Dois problemas foram corrigidos: o workflow de limpeza terminava em `startup_failure` porque o GitHub bloqueia `pull_request_target` em repositórios públicos, e o status informativo do Azure Pipelines ficava pendente para sempre. Continuam pendentes de autorização: levar o workflow corrigido e o Morphix atualizado à `main` do playground, validar um merge real e a revogação por `REVOKED_INVITES`.
+
 ## 1. Resumo executivo
 
 **Objetivo.** Permitir que Produto, Design e Desenvolvimento acompanhem uma solicitação de ajuste da criação até a validação da correção, sem conta no GitHub.

@@ -17,7 +17,7 @@ O endpoint deve ser a origem HTTPS do serviço, sem caminho, query ou fragmento.
 
 ## Limpeza de evidências
 
-Copie [`../../templates/github-review-cleanup.yml`](../../templates/github-review-cleanup.yml) para `.github/workflows/`. Configure a variável `MORPHIX_REVIEW_ORIGIN` com a origem HTTPS do serviço e o secret `MORPHIX_CLEANUP_SECRET`. **Morphix Review Cleanup** solicita a limpeza ao fechar ou integrar uma PR, inclusive quando ela vem de fork. Também pode ser executado manualmente, informando o número da PR; o disparo manual só roda na branch padrão. O workflow não faz checkout nem executa código da PR. O endpoint confirma o estado atual no GitHub e remove somente evidências expiradas, de PRs fechadas ou de ciclos anteriores.
+Copie [`../../templates/github-review-cleanup.yml`](../../templates/github-review-cleanup.yml) para `.github/workflows/`. Configure a variável `MORPHIX_REVIEW_ORIGIN` com a origem HTTPS do serviço e o secret `MORPHIX_CLEANUP_SECRET`. **Morphix Review Cleanup** solicita a limpeza ao fechar ou integrar uma PR da própria branch do repositório. PRs de forks não recebem secrets no evento `pull_request`: o job é ignorado e o timer diário do serviço limpa as evidências delas. Também pode ser executado manualmente, informando o número da PR; o disparo manual só roda na branch padrão. O workflow não faz checkout nem executa código da PR. O endpoint confirma o estado atual no GitHub e remove somente evidências expiradas, de PRs fechadas ou de ciclos anteriores.
 
 Para solicitar a limpeza manualmente com `curl`, use uma sessão autenticada do GitHub CLI no repositório e mantenha o secret em uma variável de ambiente, sem colocá-lo no comando ou no histórico do shell:
 

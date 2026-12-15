@@ -103,10 +103,10 @@ class GitHubFeedback implements PrFeedback {
   final CiContext ctx;
 
   Map<String, String> get _h => {
-    'Authorization': 'Bearer ${ctx.token}',
-    'Accept': 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-  };
+        'Authorization': 'Bearer ${ctx.token}',
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      };
 
   String get _repo => '${ctx.apiUrl}/repos/${ctx.repoSlug}';
 
@@ -178,10 +178,17 @@ class GitHubFeedback implements PrFeedback {
     );
     if (r.status == 403) {
       // PATs cannot create GitHub Check Runs (403); fall back to Commit Status.
+      // Commit Status has no `neutral`: an informational verdict maps to
+      // `success` (the check run uses `neutral`, which GitHub also treats as
+      // passing). `pending` would never be resolved by a later run and stays
+      // as "waiting" on the PR.
       final state = switch (verdict.state) {
-        GateState.passed || GateState.approved || GateState.skipped => 'success',
+        GateState.passed ||
+        GateState.approved ||
+        GateState.skipped ||
+        GateState.pending =>
+          'success',
         GateState.blocked || GateState.failed => 'failure',
-        GateState.pending => 'pending',
       };
       final fallback = await _send(
         'POST',
