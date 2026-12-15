@@ -2,7 +2,7 @@
 
 > Nota: referências ao antigo DS interno neste plano descrevem o contexto da época. O exemplo atual fica no [playground externo](https://github.com/pablostefan/morphix-ds-playground).
 
-**Estado:** K1 implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; testes de unidade (K1.S1), `docs/ci.md` (K1.S2) e tipos do Studio (K1.S3) feitos; revisão da fase feita. K2 está implementado localmente; a validação no playground segue pendente.
+**Estado:** K1 implementado (Opus, 09/12/2026): config, teste gerado, parser, relatório, comentário, gate e `doctor`; testes de unidade (K1.S1), `docs/ci.md` (K1.S2) e tipos do Studio (K1.S3) feitos; revisão da fase feita. K2 integrado na [PR #74](https://github.com/pablostefan/morphix/pull/74) e validado localmente com o playground.
 **Origem:** ideia 3 de IA/qualidade do Pablo. Sem doc de discussão.
 **Depende de:** [shared-foundation.md](shared-foundation.md) (F0). Não depende de grafo nem de IA.
 
@@ -13,7 +13,7 @@ Achar, na PR, componentes que quebram com valores-limite dos knobs: texto longo 
 ## Escopo
 
 - **K1 (este):** bloco `fuzz:` no `morphix.yaml`; teste gerado no catálogo escondido; execução no `_review()` depois de saber os componentes alterados; `morphix-fuzz/fuzz.json` publicado com o preview; eixo `fuzz` no `morphix-review.json`; nota e `<details>` no comentário; gate opcional; `doctor`.
-- **K2 (implementado localmente):** no push, publicar `fuzz.json` para todos os componentes quando `fuzz.enabled: true`; na PR, comparar com o relatório da Base somente se o SHA da Base e as configurações coincidirem. A Base também precisa ser válida, completa e cobrir todos os componentes. Com `gate: block`, só achados **novos** em uma comparação completa bloqueiam; achados **preexistentes** ou **sem comparação** não bloqueiam. Base ausente ou incompatível, truncamento, execução incompleta e casos ignorados deixam a comparação indisponível ou parcial, sem assumir Base vazia. No Studio, um selo lateral indica achados e a revisão por componente inclui a aba **Limites visuais**, com estados **novo**, **preexistente** ou **sem comparação** e aviso quando a cobertura é parcial ou há casos ignorados. O aceite desta fase no playground segue pendente.
+- **K2 (integrado):** no push, publicar `fuzz.json` para todos os componentes quando `fuzz.enabled: true`; na PR, comparar com o relatório da Base somente se o SHA da Base e as configurações coincidirem. A Base também precisa ser válida, completa e cobrir todos os componentes. Com `gate: block`, só achados **novos** em uma comparação completa bloqueiam; achados **preexistentes** ou **sem comparação** não bloqueiam. Base ausente ou incompatível, truncamento, execução incompleta e casos ignorados deixam a comparação indisponível ou parcial, sem assumir Base vazia. No Studio, um selo lateral indica achados e a revisão por componente inclui a aba **Limites visuais**, com estados **novo**, **preexistente** ou **sem comparação** e aviso quando a cobertura é parcial ou há casos ignorados. O aceite remoto segue pendente.
 - **Fora:** rodar no Base local, imagens dos casos, sugestão de correção.
 
 ## Como funciona
@@ -73,7 +73,7 @@ fuzz:
 | # | Pergunta | Padrão enquanto não houver resposta |
 | --- | --- | --- |
 | 1 | Com `gate: warn`, o status deveria ficar `pending` (como o Figma em `warn`)? | Não: status inalterado, só nota e bloco |
-| 2 | Contar só achados novos contra a Base (K2) ou tudo do componente alterado? | Tudo do componente alterado (K1) |
+| 2 | Contar só achados novos contra a Base (K2) ou tudo do componente alterado? | Somente novos com comparação completa (K2) |
 | 3 | `assert` do construtor recusando um valor-limite é achado? | Não: conta em `invalid` (o MX-206 cuida das stories padrão) |
 | 4 | Fuzz também no tema escuro e em outras marcas? | Não: só o tema claro padrão |
 
@@ -82,7 +82,22 @@ fuzz:
 - `cd packages/morphix && flutter test`: testes existentes sem mudança; novos testes de config, parser, eixo, gate, comentário e `doctor` (briefing K1.S1).
 - No `morphix_design_system`, `dart run morphix generate` e depois `flutter test test/morphix_knob_fuzz_test.dart` no catálogo escondido gravam `build/morphix_fuzz_result.json` válido (validação manual no CI).
 - PR de teste no playground com um `Row` sem `Expanded` num texto: o comentário mostra o achado `overflow` com o caso (largura, escala, knob); com `gate: block`, o status fica bloqueado até o label.
-- K2: implementação local concluída. Validar no playground publicação no push, comparação da PR com Base compatível, ausência de bloqueio para achados preexistentes, sinalização quando não houver Base confiável ou a cobertura for parcial, selo lateral e os três status por componente na aba Limites visuais.
+- K2 remoto pendente. Validar a publicação da Base no push, o comentário e o status na PR e a aba Limites visuais no Studio com os artefatos publicados.
+
+### Reprodução local com Flutter
+
+Com um clone confiável do playground e Flutter compatível com o seu pubspec, execute a partir da raiz do Morphix.
+
+```sh
+git -C ../morphix-ds-playground fetch origin main
+cd packages/morphix
+flutter pub get
+dart run tool/visual_limits.dart ../../../morphix-ds-playground
+```
+
+O script extrai os fontes de `origin/main` do playground em uma pasta temporária. Usa o SDK local e o catálogo completo com `gate: block`, `max_stories: 100` e `max_cases: 100`. O teste remove o `Flexible` da mensagem do `DsBanner` e confere o bloqueio por overflow, a aprovação, a comparação com achados preexistentes e a restauração. Também verifica que uma Base de outro SHA ou limitada a uma variação não bloqueia. A pasta temporária é apagada ao final.
+
+Na revisão `249f5e2` do playground, as 36 variações geraram 314 casos. Os 13 achados iniciais passaram a 20 com a regressão e voltaram a 13 após a restauração. O limite padrão de 30 variações deixa essa Base parcial. Para reproduzir a cobertura no CI, ajuste os dois limites acima na Base e na PR. A execução local não publica prévias nem altera o GitHub.
 
 ## Riscos
 
