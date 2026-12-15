@@ -850,6 +850,30 @@ class CiRunner {
         logWarn('${MorphixCiCode.a11yFailed.code}: $e');
       }
     }
+    if (config.fuzz.enabled) {
+      try {
+        logStep('Knob fuzz (all components)');
+        final run = await runKnobFuzz(
+          catalogPath: hiddenCatalogPath(config.rootDir),
+          fuzz: config.fuzz,
+          diff: config.diff,
+          components: null,
+          rootDir: config.rootDir,
+        );
+        final result = FuzzResult(
+          stories: run.stories,
+          done: run.done,
+          truncated: run.truncated,
+          storiesRun: run.storiesRun,
+          casesRun: run.casesRun,
+          elapsedMs: run.elapsedMs,
+          settings: fuzzSettings(config.fuzz, config.diff),
+        );
+        writeFuzzReport(head.path, result, fullCoverage: true, sha: ctx.sha);
+      } on Object catch (e) {
+        logWarn('${MorphixCiCode.fuzzFailed.code}: $e');
+      }
+    }
     final inventory = _buildInventoryForPush(head);
     final cutSnapshot = _buildCutSnapshotForPush(head);
     ImpactCutDiff? publishedCut;
@@ -1486,6 +1510,8 @@ class CiRunner {
             changes: changes,
             headComps: headComps,
             headDir: headDir,
+            baseDir: baseDir,
+            hasBase: hasBase,
             notes: notes,
           )
         : null;
@@ -1713,6 +1739,8 @@ class CiRunner {
     required Map<String, ComponentChange> changes,
     required List<Map<String, Object?>> headComps,
     required Directory headDir,
+    required Directory baseDir,
+    required bool hasBase,
     required List<String> notes,
   }) async {
     final targets = fuzzTargets(
@@ -1725,19 +1753,32 @@ class CiRunner {
     );
     if (targets != null && targets.isEmpty) {
       logInfo('Knob fuzz: no changed component to fuzz.');
-      return const _FuzzRun(FuzzResult(stories: []));
+      final result = compareFuzz(
+          const FuzzResult(stories: []),
+          fuzzSettings(config.fuzz, config.diff),
+          hasBase ? File('${baseDir.path}/$fuzzDirName/$fuzzFileName') : null,
+          baseSha: ctx.baseSha);
+      try {
+        writeFuzzReport(headDir.path, result);
+      } on FileSystemException catch (e) {
+        logWarn('Could not write $fuzzDirName/$fuzzFileName: ${e.message}');
+      }
+      return _FuzzRun(result);
     }
     logStep(
       'Knob fuzz (${targets == null ? 'all components' : '${targets.length} component(s)'})',
     );
     try {
-      final result = await runKnobFuzz(
+      final run = await runKnobFuzz(
         catalogPath: hiddenCatalogPath(config.rootDir),
         fuzz: config.fuzz,
         diff: config.diff,
         components: targets,
         rootDir: config.rootDir,
       );
+      final result = compareFuzz(run, fuzzSettings(config.fuzz, config.diff),
+          hasBase ? File('${baseDir.path}/$fuzzDirName/$fuzzFileName') : null,
+          baseSha: ctx.baseSha);
       logInfo(
         '${result.findings} problem(s) in ${result.storiesRun} stories, '
         '${result.casesRun} cases.',

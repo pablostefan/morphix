@@ -34,10 +34,14 @@ class FuzzFinding {
     required this.cases,
     required this.example,
     this.location = '',
+    this.status,
   });
 
   /// One of [FuzzKinds].
   final String kind;
+
+  /// Comparison against the published base, when this is a PR report.
+  final String? status;
 
   /// First line of the error, e.g. `A RenderFlex overflowed by 48 pixels on
   /// the right.`
@@ -66,6 +70,7 @@ class FuzzFinding {
 
   Map<String, Object?> toJson() => {
         'kind': kind,
+        if (status != null) 'status': status,
         'message': message,
         if (location.isNotEmpty) 'location': location,
         'cases': cases,
@@ -112,6 +117,8 @@ class FuzzResult {
     this.storiesRun = 0,
     this.casesRun = 0,
     this.elapsedMs = 0,
+    this.comparison,
+    this.settings,
   });
 
   /// Reads the JSON written by the generated test ([knobFuzzResultPath]).
@@ -188,6 +195,14 @@ class FuzzResult {
   final int storiesRun;
   final int casesRun;
   final int elapsedMs;
+  final String? comparison;
+  final Map<String, Object?>? settings;
+
+  bool get partial =>
+      truncated || !done || stories.any((s) => s.skippedCases > 0);
+  Iterable<FuzzFinding> get newFindings => stories
+      .expand((s) => s.findings)
+      .where((f) => f.status == null || f.status == 'new');
 
   /// Findings per component, in the order the stories ran.
   Map<String, List<(FuzzStory, FuzzFinding)>> get byComponent {
@@ -219,6 +234,8 @@ class FuzzResult {
     }
     return {
       'schemaVersion': 1,
+      if (comparison != null) 'comparison': comparison,
+      if (settings != null) 'settings': settings,
       'done': done,
       'truncated': truncated,
       'storiesRun': storiesRun,
@@ -227,6 +244,143 @@ class FuzzResult {
       'components': components,
     };
   }
+}
+
+/// Conditions that determine which inputs and problems are collected.
+Map<String, Object?> fuzzSettings(FuzzConfig fuzz, DiffConfig diff) => {
+      'width': diff.width,
+      'narrowWidth': fuzz.narrowWidth,
+      'textScale': fuzz.textScale,
+      'longTextLength': fuzz.longTextLength,
+      'maxCases': fuzz.maxCases,
+      'version': 1,
+      'kinds': [...fuzz.kinds]..sort(),
+    };
+
+String _findingKey(String kind, String message, String location) =>
+    '$kind|${message.replaceAll(RegExp(r'\d+(\.\d+)?'), 'N')}|${location.replaceFirst(RegExp(r':\d+(?::\d+)?$'), '')}';
+
+/// Compares only against a complete, full-catalog report with identical inputs.
+/// Missing, legacy and malformed reports are never treated as an empty base.
+FuzzResult compareFuzz(
+    FuzzResult head, Map<String, Object?> settings, File? baseFile,
+    {required String baseSha}) {
+  Map? base;
+  try {
+    final decoded =
+        baseFile == null ? null : jsonDecode(baseFile.readAsStringSync());
+    if (decoded is Map) base = decoded;
+  } on Object catch (_) {
+    // An optional axis must not break the visual diff.
+  }
+  var comparison = 'unavailable';
+  final keys = <String>{};
+  if (base != null &&
+      base['schemaVersion'] == 1 &&
+      baseSha.isNotEmpty &&
+      base['sha'] == baseSha &&
+      base['coverage'] == 'all' &&
+      base['settings'] is Map &&
+      jsonEncode(base['settings']) == jsonEncode(settings) &&
+      base['done'] is bool &&
+      base['truncated'] is bool &&
+      base['storiesRun'] is int &&
+      (base['storiesRun'] as int) >= 0 &&
+      base['casesRun'] is int &&
+      (base['casesRun'] as int) >= 0 &&
+      base['components'] is Map) {
+    var valid = true;
+    var storyCount = 0;
+    var caseCount = 0;
+    var incomplete = base['done'] != true || base['truncated'] == true;
+    for (final component in (base['components'] as Map).entries) {
+      final stories =
+          component.value is Map ? (component.value as Map)['stories'] : null;
+      if (component.key is! String || stories is! Map) {
+        valid = false;
+        break;
+      }
+      for (final story in stories.entries) {
+        final data = story.value;
+        if (story.key is! String ||
+            data is! Map ||
+            data['cases'] is! int ||
+            data['invalid'] is! int ||
+            data['findings'] is! List ||
+            (data.containsKey('skippedCases') &&
+                data['skippedCases'] is! int)) {
+          valid = false;
+          break;
+        }
+        final cases = data['cases'] as int;
+        final invalid = data['invalid'] as int;
+        final skipped = data['skippedCases'] as int? ?? 0;
+        if (cases < 0 || invalid < 0 || invalid > cases || skipped < 0) {
+          valid = false;
+          break;
+        }
+        storyCount++;
+        caseCount += cases;
+        if (skipped > 0) incomplete = true;
+        for (final f in data['findings'] as List) {
+          if (f is! Map ||
+              f['kind'] is! String ||
+              f['message'] is! String ||
+              f['cases'] is! int ||
+              (f['cases'] as int) <= 0 ||
+              (f['cases'] as int) > cases ||
+              f['example'] is! Map ||
+              (f.containsKey('location') && f['location'] is! String)) {
+            valid = false;
+            break;
+          }
+          keys.add(
+              '${component.key}|${story.key}|${_findingKey(f['kind'] as String, f['message'] as String, f['location'] as String? ?? '')}');
+        }
+      }
+    }
+    if (storyCount != base['storiesRun'] || caseCount != base['casesRun']) {
+      valid = false;
+    }
+    if (valid) {
+      comparison = incomplete || head.partial ? 'partial' : 'available';
+    }
+  }
+  final stories = [
+    for (final story in head.stories)
+      FuzzStory(
+        component: story.component,
+        story: story.story,
+        cases: story.cases,
+        skippedCases: story.skippedCases,
+        invalid: story.invalid,
+        findings: [
+          for (final f in story.findings)
+            FuzzFinding(
+              kind: f.kind,
+              message: f.message,
+              location: f.location,
+              cases: f.cases,
+              example: f.example,
+              status: comparison != 'available'
+                  ? 'unknown'
+                  : (keys.contains(
+                          '${story.component}|${story.story}|${_findingKey(f.kind, f.message, f.location)}')
+                      ? 'existing'
+                      : 'new'),
+            )
+        ],
+      )
+  ];
+  return FuzzResult(
+      stories: stories,
+      done: head.done,
+      truncated: head.truncated,
+      storiesRun: head.storiesRun,
+      casesRun: head.casesRun,
+      elapsedMs: head.elapsedMs,
+      comparison: comparison,
+      settings: settings);
 }
 
 /// Input of the generated test ([knobFuzzInputPath]).
@@ -326,12 +480,17 @@ Future<void> _flutterTest(String catalogPath, Duration timeout) => runStreaming(
     );
 
 /// Writes `<headDir>/morphix-fuzz/fuzz.json`, published with the preview.
-File writeFuzzReport(String headDir, FuzzResult result) {
+File writeFuzzReport(String headDir, FuzzResult result,
+    {bool fullCoverage = false, String? sha}) {
   final file = File('$headDir/$fuzzDirName/$fuzzFileName');
   file.parent.createSync(recursive: true);
   return file
     ..writeAsStringSync(
-      const JsonEncoder.withIndent('  ').convert(result.toJson()),
+      const JsonEncoder.withIndent('  ').convert({
+        ...result.toJson(),
+        if (fullCoverage) 'coverage': 'all',
+        if (sha != null) 'sha': sha,
+      }),
     );
 }
 
@@ -341,19 +500,21 @@ ReviewAxis fuzzReviewAxis(FuzzResult? result, FuzzConfig fuzz) {
   if (result == null) {
     return const ReviewAxis(enabled: true, data: {'failed': true});
   }
-  final findings = result.findings;
+  final newCount = result.newFindings.length;
   return ReviewAxis(
     enabled: true,
     data: {
       FuzzAxisKeys.components: result.byComponent.length,
-      FuzzAxisKeys.findings: findings,
+      FuzzAxisKeys.findings: result.findings,
       FuzzKinds.overflow: result.count(FuzzKinds.overflow),
       FuzzKinds.layout: result.count(FuzzKinds.layout),
       FuzzKinds.exception: result.count(FuzzKinds.exception),
+      if (result.comparison != null) 'comparison': result.comparison,
+      if (result.comparison != null) 'newFindings': newCount,
       'storiesRun': result.storiesRun,
       'casesRun': result.casesRun,
       FuzzAxisKeys.truncated: result.truncated,
-      FuzzAxisKeys.blocking: fuzz.blocks ? findings : 0,
+      FuzzAxisKeys.blocking: fuzz.blocks ? newCount : 0,
     },
   );
 }
@@ -390,15 +551,24 @@ String? buildFuzzNote(
 }) {
   if (result == null) return null; // The MX-251 note says it.
   final parts = <String>[];
+  if (result.comparison == 'unavailable') {
+    parts.add(
+        '⚠️ Comparação do teste de combinações indisponível: base ausente ou incompatível; nenhum achado será bloqueante.');
+  }
+  if (result.comparison == 'partial') {
+    parts.add(
+        '⚠️ Comparação do teste de combinações parcial; nenhum achado será bloqueante.');
+  }
   final by = result.byComponent;
   if (by.isNotEmpty) {
     final names = by.keys.map((id) => '**${_md(titles[id] ?? id)}**').toList();
     final shown = names.take(3).join(', ');
     final more = names.length > 3 ? ' +${names.length - 3}' : '';
     parts.add(
-      '${fuzz.blocks ? '⛔' : '⚠️'} Teste de combinações: '
+      '${fuzz.blocks && result.newFindings.isNotEmpty ? '⛔' : '⚠️'} Teste de combinações: '
       '${result.findings} problema${result.findings == 1 ? '' : 's'} de layout '
       'em ${by.length} componente${by.length == 1 ? '' : 's'} ($shown$more). '
+      '${result.comparison == 'available' ? '${result.newFindings.length} novo(s), ${result.findings - result.newFindings.length} preexistente(s). ' : ''}'
       'Veja "Teste de combinações" abaixo.',
     );
   }
@@ -441,7 +611,7 @@ CommentDetails? buildFuzzDetails(
               : ' (${knobs.entries.map((k) => '${k.key}=${_short('${k.value}')}').join(', ')})';
           final line =
               '| **${_md(titles[e.key] ?? e.key)}** | ${_md(story.story)} | '
-              '${f.kind}: ${_md(f.message)}$where | '
+              '${f.kind}${f.status == null ? '' : ' (${_statusLabel(f.status!)})'}: ${_md(f.message)}$where | '
               '${_md(f.caseLabel)}${_md(knobText)} | ${f.cases} |\n';
           final rest = total - shown - 1;
           final tail = rest > 0 ? '\n+mais $rest; veja no Morphix Studio.' : '';
@@ -457,6 +627,12 @@ CommentDetails? buildFuzzDetails(
     },
   );
 }
+
+String _statusLabel(String status) => switch (status) {
+      'new' => 'novo',
+      'existing' => 'preexistente',
+      _ => 'indeterminado',
+    };
 
 // Text from the pull request's code (error messages, knob values) goes into
 // Markdown: no table breaks, no HTML, no links, one line. Clipped before

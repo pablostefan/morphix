@@ -118,9 +118,10 @@ GateVerdict? _fuzzGate(DiffConfig diff, ReviewAxis? fuzz, bool approved) {
   if (fuzz == null || !fuzz.enabled) return null;
   final blocking = fuzz.count(FuzzAxisKeys.blocking);
   if (blocking == 0) return null;
-  final what =
-      '$blocking problema(s) de layout encontrado(s) pelo teste de propriedades em '
-      '${fuzz.count(FuzzAxisKeys.components)} componente(s)';
+  final what = fuzz.data['comparison'] == 'available'
+      ? '$blocking novo(s) problema(s) de layout encontrado(s) pelo teste de propriedades'
+      : '$blocking problema(s) de layout encontrado(s) pelo teste de propriedades em '
+          '${fuzz.count(FuzzAxisKeys.components)} componente(s)';
   if (approved) {
     return GateVerdict(
       GateState.approved,
