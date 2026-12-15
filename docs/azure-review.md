@@ -1,8 +1,8 @@
 # Azure do Morphix — ambiente de teste e retenção de imagens
 
-Inventário consultado em 14/12/2026 no grupo de recursos de teste. A configuração de [Azure Pipelines com GitHub](azure-pipelines-github.md) é separada. Os nomes abaixo identificam este ambiente. Para outra instalação, substitua os nomes, URLs e repositório.
+Inventário consultado em 14/12/2026 e atualizado em 15/12/2026, após a ativação da retenção, no grupo de recursos de teste. A configuração de [Azure Pipelines com GitHub](azure-pipelines-github.md) é separada. Os nomes abaixo identificam este ambiente. Para outra instalação, substitua os nomes, URLs e repositório.
 
-**Estado publicado** — O serviço usa o GitHub para guardar conversas e o GitHub Pages para buscar prévias. A cópia privada de imagens marcadas está desativada. O site estático do Storage já contém outras cópias públicas de prévias. A retenção proposta abaixo só afeta o contêiner privado.
+**Estado publicado (15/12/2026)** — O serviço usa o GitHub para guardar conversas e o GitHub Pages para buscar prévias. A cópia privada de imagens marcadas está **ativa** no contêiner `morphix-review-evidence`, com o timer diário `cleanupReviewEvidence` e a regra nativa `expire-review-evidence`. O site estático do Storage contém outras cópias públicas de prévias, publicadas pelo Azure Pipelines do consumidor. A retenção abaixo só afeta o contêiner privado. O registro da validação está em [azure-review-validation.md](plans/azure-review-validation.md).
 
 ## Recursos ativos
 
@@ -20,7 +20,7 @@ No Portal Azure, abra **Grupos de recursos → rg-morphix-test** na assinatura `
 - **Rede e configuração geral** — entrada pública habilitada, regra Allow, HTTPS obrigatório, TLS mínimo 1.2 na aplicação e no SCM. FTPS Only, HTTP/2 desligado, sem origens CORS configuradas. Mantenha Studio e API na mesma origem. O limite por convite é de 10 chamadas por minuto por categoria (leitura, escrita, imagem) por processo. Reinícios e escala afetam os contadores.
 - **Monitoramento** — sem Application Insights vinculado, logs HTTP desativados e sem caminho de health check configurado. Para acompanhar falhas, verifique o histórico do Actions e as métricas da função. Avalie o custo de ingestão antes de habilitar telemetria detalhada.
 
-### As nove variáveis ativas
+### As doze variáveis ativas
 
 Em **Function App → Configurações → Variáveis de ambiente**, consulte os nomes. Não copie valores secretos para o repositório, Studio, chamados ou logs.
 
@@ -35,6 +35,9 @@ Em **Function App → Configurações → Variáveis de ambiente**, consulte os 
 | `MORPHIX_INVITE_SECRET` | Segredo independente para emitir convites. Sincronize a troca com o emissor confiável. Convites já assinados continuam válidos. |
 | `GITHUB_TOKEN` | Token pessoal de acesso restrito. Permissões necessárias no repositório são leitura de pull requests e leitura e escrita de issues. Renove antes de expirar. |
 | `MORPHIX_REVIEW_BOT` | `pablostefan`. É a conta pessoal usada pelo token. Trocar o login afeta o reconhecimento dos comentários anteriores. |
+| `MORPHIX_EVIDENCE_CONTAINER` | `morphix-review-evidence`. Habilita a retenção e o timer. |
+| `MORPHIX_EVIDENCE_IDLE_DAYS` | `30`. |
+| `MORPHIX_CLEANUP_SECRET` | Segredo exclusivo da limpeza, igual ao secret de Actions do consumidor. |
 
 Para revogar convites específicos, a variável opcional `REVOKED_INVITES` aceita IDs separados por espaço ou vírgula. Está ausente. Gere cada segredo independente com 32 bytes aleatórios, por exemplo com `openssl rand -hex 32`. Restrinja o acesso às configurações. Ao rotacionar chaves do Storage, atualize as duas conexões afetadas e valide o runtime e a publicação antes de revogar a chave anterior.
 
@@ -43,8 +46,8 @@ Para revogar convites específicos, a variável opcional `REVOKED_INVITES` aceit
 | Área no Portal | Estado observado |
 | --- | --- |
 | Rede e segurança | HTTPS obrigatório, firewall com ação padrão Allow. Acesso anônimo a blobs desabilitado. A CLI não retornou valores explícitos para `publicNetworkAccess` e `allowSharedKeyAccess`. |
-| TLS | Mínimo configurado `TLS1_0`. Recomenda-se definir `TLS1_2` após verificar os clientes da conta compartilhada. Nenhuma alteração aplicada. |
-| Proteção de dados | Exclusão reversível de blobs desligada. Versionamento e exclusão reversível de contêineres sem habilitação explícita no inventário. Sem política de ciclo de vida. |
+| TLS | Mínimo `TLS1_2` desde 15/12/2026. Os clientes da conta são o runtime do Functions, o Azure Pipelines (AzCopy e Azure CLI) e navegadores no site estático, todos com TLS 1.2. Após a troca, uma conexão TLS 1.1 recebe 400 e o Studio e o site continuam respondendo. |
+| Proteção de dados | Exclusão reversível de blobs desligada. Versionamento e exclusão reversível de contêineres sem habilitação explícita no inventário. Política de ciclo de vida com uma única regra, `expire-review-evidence`, restrita ao prefixo das evidências. |
 | Contêineres internos | `azure-webjobs-hosts` e `azure-webjobs-secrets` pertencem ao runtime. `app-package-morphixreviewpablostefan-4870639` contém pacotes de implantação. Não aplicar limpeza de imagens nesses locais. |
 | Site estático | [Endpoint público](https://stmorphixpablo01.z13.web.core.windows.net/) habilitado, com `index.html` para entrada e erro 404. O endpoint de site estático permite leitura pública dos arquivos de `$web` mesmo com acesso anônimo de blobs desativado. |
 
@@ -52,7 +55,7 @@ Na consulta, `$web` tinha 370 arquivos (95.893.254 bytes), incluindo 234 PNGs, `
 
 ## Retenção opcional de imagens de revisão
 
-**Pendente de publicação e ativação.** Sem contêiner configurado, o serviço continua registrando pedidos sem arquivar PNGs. O Studio pode perder a imagem original quando a prévia é substituída. A ativação não recupera imagens antigas.
+**Ativa neste ambiente desde 15/12/2026.** Em outra instalação, sem contêiner configurado, o serviço continua registrando pedidos sem arquivar PNGs. O Studio pode perder a imagem original quando a prévia é substituída. A ativação não recupera imagens antigas.
 
 | Evento | Comportamento com a opção ativa |
 | --- | --- |
