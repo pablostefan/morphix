@@ -2,6 +2,7 @@ import type {
   A11yReport,
   BranchesIndex,
   ComponentDiffStatus,
+  CaptureIssue,
   ManifestComponent,
   MorphixManifest,
   MorphixReview,
@@ -17,6 +18,7 @@ export interface ComponentWithDiff {
   inBase: boolean;
   inHead: boolean;
   visualDiff?: VisualDiffComponentReport;
+  captureIssues?: CaptureIssue[];
 }
 
 export interface StudioLoadResult {
@@ -356,6 +358,9 @@ export function mergeAndDiffComponents(
     const headComp = headById.get(id);
     const component = headComp ?? baseComp!;
     const visualDiff = diffReport?.components?.[id];
+    const captureIssues = diffReport?.captureIssues?.filter(
+      (issue) => issue.componentId === id,
+    );
 
     let status: ComponentDiffStatus = 'unchanged';
     if (!baseManifest) {
@@ -383,6 +388,7 @@ export function mergeAndDiffComponents(
       inBase: Boolean(baseComp),
       inHead: Boolean(headComp),
       visualDiff,
+      captureIssues,
     });
   }
 

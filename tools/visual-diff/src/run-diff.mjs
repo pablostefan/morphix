@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core';
 import { parseCliArgs } from './cli-args.mjs';
 import {
   comparePngBuffers,
+  isUniformPng,
   diffThresholdFor,
   extractBaseHref,
   normalizeScope,
@@ -146,8 +147,14 @@ async function prepareMorphixPage(context, { width, height }) {
   const page = await context.newPage();
   await page.setViewportSize({ width, height });
   await page.addInitScript(() => {
-    window.__morphixReadyEvents = [];
+    const query = new URLSearchParams(location.search);
+    window.__morphixCapture = {
+      componentId: query.get('component'),
+      storyId: query.get('story'),
+      theme: query.get('theme'),
+    };
     window.addEventListener('message', (event) => {
+      if (event.source !== window) return;
       let data = event.data;
       if (typeof data === 'string') {
         try {
@@ -156,42 +163,35 @@ async function prepareMorphixPage(context, { width, height }) {
           return;
         }
       }
+      const target = window.__morphixCapture;
       if (
-        data &&
-        typeof data === 'object' &&
-        data.source === 'morphix-flutter' &&
-        data.type === 'ready'
-      ) {
-        window.__morphixReadyEvents.push({
-          componentId: data.componentId,
-          storyId: data.storyId,
-          found: Boolean(data.found),
-          ts: Date.now(),
-        });
+        data?.source !== 'morphix-flutter' ||
+        data.componentId !== target.componentId ||
+        data.storyId !== target.storyId ||
+        (data.theme && data.theme !== target.theme)
+      ) return;
+      if (data.type === 'ready') window.__morphixStartupTimeout = false;
+      if (data.type === 'renderError' || (data.type === 'ready' && data.invalid)) {
+        target.renderError = true;
+      } else if (data.type === 'ready') {
+        target.found = data.found !== false;
       }
     });
   });
   return page;
 }
 
-async function waitForMatchingReady(
-  page,
-  { componentId, storyId, sinceIndex = 0, timeoutMs = 35000 },
-) {
-  await page.waitForFunction(
-    ({ cid, sid, minIdx }) => {
-      const list = window.__morphixReadyEvents || [];
-      for (let i = minIdx; i < list.length; i += 1) {
-        const item = list[i];
-        if (item && item.componentId === cid && item.storyId === sid) {
-          return true;
-        }
-      }
-      return false;
-    },
-    { cid: componentId, sid: storyId, minIdx: sinceIndex },
-    { timeout: timeoutMs },
-  );
+async function waitForReady(page, timeout) {
+  try {
+    await page.waitForFunction(() => {
+      const target = window.__morphixCapture;
+      return target.renderError || target.found !== undefined;
+    }, null, { timeout });
+    return true;
+  } catch (error) {
+    if (error.name !== 'TimeoutError') throw error;
+    return false;
+  }
 }
 
 async function settleFlutterRender(page, settleMs) {
@@ -212,15 +212,19 @@ async function settleFlutterRender(page, settleMs) {
   }
 }
 
-async function switchPageStory(
+async function captureStory(
   page,
   { componentId, storyId, theme, textScale = 1, settleMs },
 ) {
-  const startCount = await page.evaluate(
-    () => (window.__morphixReadyEvents || []).length,
-  );
-  await page.evaluate(
+  const startupTimeout = await page.evaluate(
     ({ cid, sid, stageTheme, scale }) => {
+      // The first frame may have failed before the first Studio sync.
+      const previous = window.__morphixCapture;
+      window.__morphixCapture = {
+        componentId: cid, storyId: sid, theme: stageTheme,
+        renderError: previous.componentId === cid && previous.storyId === sid &&
+          previous.theme === stageTheme && previous.renderError,
+      };
       window.postMessage(
         JSON.stringify({
           source: 'morphix-studio',
@@ -234,33 +238,29 @@ async function switchPageStory(
         }),
         '*',
       );
+      return window.__morphixStartupTimeout;
     },
     { cid: componentId, sid: storyId, stageTheme: theme, scale: textScale },
   );
 
-  try {
-    await waitForMatchingReady(page, {
-      componentId,
-      storyId,
-      sinceIndex: startCount,
-      timeoutMs: 12000,
-    });
-  } catch {
+  if (!startupTimeout && !(await waitForReady(page, 12000))) {
     await page.evaluate(() => {
       window.postMessage(
         JSON.stringify({ source: 'morphix-studio', type: 'ping' }),
         '*',
       );
     });
-    await waitForMatchingReady(page, {
-      componentId,
-      storyId,
-      sinceIndex: startCount,
-      timeoutMs: 8000,
-    }).catch(() => {});
+    await waitForReady(page, 8000);
   }
 
   await settleFlutterRender(page, settleMs);
+  const buffer = await page.screenshot({ type: 'png' });
+  const reason = await page.evaluate(() => {
+    const target = window.__morphixCapture;
+    if (target.renderError) return 'renderError';
+    return target.found ? null : 'notReady';
+  });
+  return { buffer, reason };
 }
 
 function buildEmbedUrl({
@@ -273,6 +273,7 @@ function buildEmbedUrl({
 }) {
   const url = new URL(baseHref || '/', origin);
   url.searchParams.set('embed', '1');
+  url.searchParams.set('morphixCapture', '1');
   if (componentId) url.searchParams.set('component', componentId);
   if (storyId) url.searchParams.set('story', storyId);
   url.searchParams.set('theme', theme);
@@ -384,70 +385,33 @@ async function main() {
       deviceScaleFactor: scale,
     });
 
-    const firstBaseComp = baseManifest.components?.[0];
-    const firstHeadComp = headManifest.components?.[0];
+    async function openPreview(server, components) {
+      const id = targetIds.find(cid => components.get(cid)?.stories?.length);
+      if (!id) return null;
+      const component = components.get(id);
+      const viewport = viewportFor(headById.get(id) ?? component, { width, height });
+      const page = await prepareMorphixPage(context, viewport);
+      await page.goto(buildEmbedUrl({
+        origin: server.origin,
+        baseHref: server.baseHref,
+        componentId: id,
+        storyId: component.stories[0].id,
+        theme: primaryTheme,
+        textScale,
+      }), { waitUntil: 'domcontentloaded' });
+      // Keep reporting the other side even when this app never starts.
+      if (!(await waitForReady(page, 35000))) {
+        await page.evaluate(() => { window.__morphixStartupTimeout = true; });
+      }
+      return page;
+    }
 
-    const hasBaseEntries = targetIds.some((cid) => baseById.has(cid));
-    const hasHeadEntries = targetIds.some((cid) => headById.has(cid));
-
-    const basePage = hasBaseEntries
-      ? await prepareMorphixPage(context, { width, height })
-      : null;
-    const headPage = hasHeadEntries
-      ? await prepareMorphixPage(context, { width, height })
-      : null;
-
-    await Promise.all([
-      basePage
-        ? (async () => {
-            const cid = firstBaseComp?.id ?? '';
-            const sid = firstBaseComp?.stories?.[0]?.id ?? '';
-            await basePage.goto(
-              buildEmbedUrl({
-                origin: baseServer.origin,
-                baseHref: baseServer.baseHref,
-                componentId: cid,
-                storyId: sid,
-                theme: primaryTheme,
-                textScale,
-              }),
-              { waitUntil: 'domcontentloaded' },
-            );
-            await waitForMatchingReady(basePage, {
-              componentId: cid,
-              storyId: sid,
-              sinceIndex: 0,
-              timeoutMs: 35000,
-            });
-            await settleFlutterRender(basePage, settleMs);
-          })()
-        : Promise.resolve(),
-      headPage
-        ? (async () => {
-            const cid = firstHeadComp?.id ?? '';
-            const sid = firstHeadComp?.stories?.[0]?.id ?? '';
-            await headPage.goto(
-              buildEmbedUrl({
-                origin: headServer.origin,
-                baseHref: headServer.baseHref,
-                componentId: cid,
-                storyId: sid,
-                theme: primaryTheme,
-                textScale,
-              }),
-              { waitUntil: 'domcontentloaded' },
-            );
-            await waitForMatchingReady(headPage, {
-              componentId: cid,
-              storyId: sid,
-              sinceIndex: 0,
-              timeoutMs: 35000,
-            });
-            await settleFlutterRender(headPage, settleMs);
-          })()
-        : Promise.resolve(),
+    const [basePage, headPage] = await Promise.all([
+      openPreview(baseServer, baseById),
+      openPreview(headServer, headById),
     ]);
 
+    const captureIssues = [];
     const componentReports = {};
     let changedComponentsCount = 0;
     let totalStoriesCount = 0;
@@ -492,19 +456,32 @@ async function main() {
         const inBase = baseStories.has(sid);
         const inHead = headStories.has(sid);
 
+        function recordCapture(side, theme, capture, empty) {
+          const reason = capture.reason ?? (empty ? 'empty' : null);
+          if (!reason) return;
+          const issue = { componentId: cid, storyId: sid, theme, side, reason };
+          captureIssues.push(issue);
+          const message = {
+            renderError: 'Falha de renderização do Flutter',
+            notReady: 'Flutter não confirmou a prévia',
+            empty: 'Captura possivelmente vazia',
+          }[reason];
+          console.warn(message, JSON.stringify(issue));
+        }
+
         if (inBase && inHead && basePage && headPage) {
           const variants = {};
 
           for (const activeTheme of themes) {
-            await Promise.all([
-              switchPageStory(basePage, {
+            const [base, head] = await Promise.all([
+              captureStory(basePage, {
                 componentId: cid,
                 storyId: sid,
                 theme: activeTheme,
                 textScale,
                 settleMs,
               }),
-              switchPageStory(headPage, {
+              captureStory(headPage, {
                 componentId: cid,
                 storyId: sid,
                 theme: activeTheme,
@@ -513,15 +490,15 @@ async function main() {
               }),
             ]);
 
-            const [baseBuffer, headBuffer] = await Promise.all([
-              basePage.screenshot({ type: 'png' }),
-              headPage.screenshot({ type: 'png' }),
-            ]);
-
+            const baseBuffer = base.buffer;
+            const headBuffer = head.buffer;
             const result = comparePngBuffers(baseBuffer, headBuffer, {
               threshold,
               scale,
             });
+            const previousIssues = captureIssues.length;
+            recordCapture('base', activeTheme, base, result.baseEmpty);
+            recordCapture('head', activeTheme, head, result.headEmpty);
             const isVariantChanged = result.diffPercent >= effThreshold;
             const variantEntry = {
               status: isVariantChanged ? 'changed' : 'unchanged',
@@ -536,7 +513,7 @@ async function main() {
               height: result.height,
             };
 
-            if (isVariantChanged || isGitChanged) {
+            if (isVariantChanged || isGitChanged || captureIssues.length > previousIssues) {
               const isPrimary = activeTheme === primaryTheme;
               const relPrefix = isPrimary
                 ? `morphix-diff/${cid}/${sid}`
@@ -603,14 +580,15 @@ async function main() {
         } else if (!inBase && inHead && headPage) {
           const variants = {};
           for (const activeTheme of themes) {
-            await switchPageStory(headPage, {
+            const capture = await captureStory(headPage, {
               componentId: cid,
               storyId: sid,
               theme: activeTheme,
               textScale,
               settleMs,
             });
-            const headBuffer = await headPage.screenshot({ type: 'png' });
+            const headBuffer = capture.buffer;
+            recordCapture('head', activeTheme, capture, isUniformPng(headBuffer));
             const isPrimary = activeTheme === primaryTheme;
             const relPrefix = isPrimary
               ? `morphix-diff/${cid}/${sid}`
@@ -658,14 +636,15 @@ async function main() {
         } else if (inBase && !inHead && basePage) {
           const variants = {};
           for (const activeTheme of themes) {
-            await switchPageStory(basePage, {
+            const capture = await captureStory(basePage, {
               componentId: cid,
               storyId: sid,
               theme: activeTheme,
               textScale,
               settleMs,
             });
-            const baseBuffer = await basePage.screenshot({ type: 'png' });
+            const baseBuffer = capture.buffer;
+            recordCapture('base', activeTheme, capture, isUniformPng(baseBuffer));
             const isPrimary = activeTheme === primaryTheme;
             const relPrefix = isPrimary
               ? `morphix-diff/${cid}/${sid}`
@@ -761,6 +740,7 @@ async function main() {
         maxDiffPercent: Number(globalMaxDiff.toFixed(3)),
         maxContentDiffPercent: Number(globalMaxContentDiff.toFixed(2)),
       },
+      ...(captureIssues.length ? { captureIssues } : {}),
       components: componentReports,
     };
 
@@ -768,7 +748,7 @@ async function main() {
     fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 
     console.log(
-      `Morphix Visual Diff: ${changedComponentsCount}/${targetIds.length} componente(s) e ${changedStoriesCount}/${totalStoriesCount} story(ies) com alteracao visual (max componente ${report.summary.maxContentDiffPercent}% · tela ${report.summary.maxDiffPercent}% · temas: ${themes.join(',')}).`,
+      `Morphix Visual Diff: ${changedComponentsCount}/${targetIds.length} componente(s) e ${changedStoriesCount}/${totalStoriesCount} story(ies) com alteracao visual (max componente ${report.summary.maxContentDiffPercent}% · tela ${report.summary.maxDiffPercent}% · temas: ${themes.join(',')}). Capturas a verificar: ${captureIssues.length}.`,
     );
   } finally {
     if (browser) {

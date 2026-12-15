@@ -333,6 +333,34 @@ describe('mergeAndDiffComponents', () => {
     expect(items[0].visualDiff?.maxDiffPercent).toBe(2);
   });
 
+  it('attaches capture diagnostics without changing pixel status', () => {
+    const base = manifest(component('a'));
+    const head = manifest(component('a'));
+    const issue = {
+      componentId: 'a',
+      storyId: 'default',
+      theme: 'dark',
+      side: 'head' as const,
+      reason: 'notReady' as const,
+    };
+    const [item] = mergeAndDiffComponents(base, head, [], {
+      schemaVersion: 1,
+      components: {
+        a: {
+          status: 'unchanged',
+          maxDiffPercent: 0,
+          changedStories: 0,
+          totalStories: 1,
+          stories: {},
+        },
+      },
+      captureIssues: [issue],
+    } as never);
+
+    expect(item.status).toBe('unchanged');
+    expect(item.captureIssues).toEqual([issue]);
+  });
+
   it('sorts changed first, then by title', () => {
     const base = manifest(component('b'), component('a'), component('c'));
     const head = manifest(component('b'), component('a'), component('c'), component('z'));

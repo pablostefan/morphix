@@ -878,6 +878,29 @@ Com `diff.fail_on_changes: true`, o status falha até a aprovação. Com `false`
 
 A aprovação é única. Quando o Figma está em `block`, a mesma label (ou `/morphix approve`) aceita também as divergências do Figma, e o comentário diz isso. Com `fuzz.gate: block`, a mesma aprovação aceita também os achados do fuzz de knobs.
 
+### Confiabilidade das capturas
+
+Ao gerar o catálogo, o Morphix avisa sobre possíveis telas com `Scaffold`
+anotadas como componentes sem dimensões definidas. Para telas e etapas de
+fluxo, use `@MorphixPage` para fornecer um viewport. O aviso é uma heurística
+e não muda a anotação automaticamente.
+
+O runner verifica cada lado, variação e tema. No `morphix-diff/report.json`
+(schema 1), o campo opcional `captureIssues` identifica `componentId`,
+`storyId`, `theme`, `side` (`base` ou `head`) e `reason`.
+
+- `renderError` indica erro reportado pelo Flutter ou uma prévia inválida.
+- `notReady` indica que o Flutter não confirmou a variação solicitada.
+- `empty` indica uma imagem uniforme ou quase uniforme, inclusive no tema escuro.
+  Fundos sólidos podem ser intencionais. Confira a imagem no Studio.
+
+As duas primeiras ocorrências no **Depois** falham o CI mesmo com a etiqueta
+de aprovação. Imagens uniformes e problemas no **Antes** geram avisos.
+Os limites de diferença visual continuam valendo. O status dos pixels continua
+compatível com relatórios anteriores. Para determinar se uma comparação é
+confiável, consulte também `captureIssues`. Prévias com SDK antigo podem não
+emitir o sinal de erro do Flutter.
+
 ## Códigos de erro
 
 Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR, e diz como resolver.
@@ -893,6 +916,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-204 | O runner de diff falhou | Node.js 20+ e download do Chromium |
 | MX-205 | Comando obrigatório não instalado | Instale o comando citado ou use o template da sua CI |
 | MX-206 | Stories que falham um `assert` do construtor | Ficam fora do preview e do diff. Corrija os valores em `@Morphix(args: ...)` ou use `skipStories` |
+| MX-207 | Falha de captura na prévia da PR | Verifique a variação e o tema indicados, corrija a renderização e rode a comparação novamente |
 | MX-251 | O fuzz de knobs falhou ou não terminou | Veja o log da etapa do fuzz; o diff visual rodou normalmente. Para repetir, `flutter test test/morphix_knob_fuzz_test.dart` em `.dart_tool/morphix/catalog` |
 | MX-252 | O fuzz de knobs achou problemas de layout com `fuzz.gate: block` | Corrija o overflow ou erro citado, ou aprove com a label `diff.approval_label`; com `fuzz.gate: warn` o achado só é reportado |
 | MX-253 | O fuzz de knobs atingiu o limite; o resultado é parcial | Aumente `fuzz.max_stories`, `fuzz.max_cases` ou `fuzz.timeout_seconds`, ou mantenha `fuzz.scope: changed` |

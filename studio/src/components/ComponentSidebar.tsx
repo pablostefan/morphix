@@ -65,14 +65,15 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   const t = useT();
   const [search, setSearch] = useState('');
   const changedCount = useMemo(
-    () => items.filter((item) => item.status !== 'unchanged').length,
+    () => items.filter((item) => item.status !== 'unchanged' || (item.captureIssues?.length ?? 0) > 0).length,
     [items],
   );
   const pendingCount = useMemo(
     () =>
       items.filter(
         (item) =>
-          item.status !== 'unchanged' && !reviewedIds.has(item.component.id),
+          (item.status !== 'unchanged' || (item.captureIssues?.length ?? 0) > 0) &&
+          !reviewedIds.has(item.component.id),
       ).length,
     [items, reviewedIds],
   );
@@ -86,12 +87,13 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      if (effectiveFilter === 'changed' && item.status === 'unchanged') {
+      const hasCaptureIssues = (item.captureIssues?.length ?? 0) > 0;
+      if (effectiveFilter === 'changed' && item.status === 'unchanged' && !hasCaptureIssues) {
         return false;
       }
       if (
         effectiveFilter === 'pending' &&
-        (item.status === 'unchanged' || reviewedIds.has(item.component.id))
+        (item.status === 'unchanged' && !hasCaptureIssues || reviewedIds.has(item.component.id))
       ) {
         return false;
       }
@@ -184,7 +186,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
           grouped.map(([category, groupItems]) => (
             <div key={category}>
               <div className="category-label">{t(category)}</div>
-              {groupItems.map(({ component, status, visualDiff }) => {
+              {groupItems.map(({ component, status, visualDiff, captureIssues }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
                 const hasRequest = requested.has(component.id);
@@ -194,6 +196,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                 const ReviewIcon = hasRequest ? MessageSquareText : awaiting ? RotateCcw : Check;
                 const impact = impactBadge(review?.components?.[component.id]?.impact, titles);
                 const badgeText = view === 'compare' ? statusLabel(status) : null;
+                const hasCaptureIssues = view === 'compare' && (captureIssues?.length ?? 0) > 0;
                 const primaryCompDiffPct =
                   visualDiff?.maxContentDiffPercent ?? visualDiff?.maxDiffPercent ?? 0;
                 const viewportCompDiffPct = visualDiff?.maxDiffPercent ?? 0;
@@ -203,11 +206,13 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                   primaryCompDiffPct > 0;
                 const showUnchangedZero =
                   view === 'compare' &&
+                  !hasCaptureIssues &&
                   !hasVisualChanged &&
                   status === 'unchanged' &&
                   visualDiff?.status === 'unchanged';
                 const isCodeOnlyModified =
                   view === 'compare' &&
+                  !hasCaptureIssues &&
                   !hasVisualChanged &&
                   status === 'modified' &&
                   visualDiff?.status === 'unchanged';
@@ -260,7 +265,11 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           )}
                         </span>
 
-                        {hasVisualChanged ? (
+                        {hasCaptureIssues ? (
+                          <span className="capture-issue-badge" title={t('Capture issue detected')}>
+                            {t('Capture issue')}
+                          </span>
+                        ) : hasVisualChanged ? (
                           <span
                             id={`diff-pct-${component.id}`}
                             className="diff-pct-pill changed"
@@ -316,6 +325,9 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             view === 'compare'
                               ? visualDiff?.stories[story.id]
                               : undefined;
+                          const storyHasCaptureIssue = view === 'compare' && (captureIssues ?? []).some(
+                            (issue) => issue.storyId === story.id,
+                          );
                           const storyVariant = stageTheme
                             ? storyDiff?.variants?.[stageTheme]
                             : undefined;
@@ -352,6 +364,9 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                                   className="story-diff-dot"
                                   aria-hidden="true"
                                 />
+                              )}
+                              {storyHasCaptureIssue && (
+                                <span className="capture-issue-dot" title={t('Capture issue detected')} aria-label={t('Capture issue')} />
                               )}
                               <span style={{ flex: 1, textAlign: 'left' }}>
                                 {story.kind === 'playground' ? t('Customize') : story.name}

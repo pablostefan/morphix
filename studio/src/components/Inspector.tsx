@@ -50,6 +50,12 @@ interface InspectorProps {
   onClose: () => void;
 }
 
+const captureReason = {
+  renderError: 'Flutter failed to render the preview',
+  notReady: 'Preview was not ready',
+  empty: 'Possibly blank image',
+};
+
 function primaryPercent(report?: VisualDiffVariantReport): number {
   if (!report) return 0;
   return report.contentDiffPercent ?? report.diffPercent ?? 0;
@@ -129,11 +135,22 @@ export const Inspector: React.FC<InspectorProps> = ({
   const componentDiff = component
     ? diffReport?.components?.[component.id]
     : undefined;
+  const selectedCaptureIssues = component
+    ? (diffReport?.captureIssues ?? []).filter(
+        (issue) =>
+          issue.componentId === component.id &&
+          (storyId === ALL_STORIES_ID || issue.storyId === storyId),
+      )
+    : [];
   const storyDiff =
     component && storyId !== ALL_STORIES_ID
       ? componentDiff?.stories?.[storyId]
       : undefined;
   const themed = storyDiff?.variants?.[stageTheme] ?? storyDiff;
+  const captureTheme = storyDiff?.variants?.[stageTheme] ? stageTheme : diffReport?.theme ?? stageTheme;
+  const inconclusive = selectedCaptureIssues.some(
+    (issue) => storyId === ALL_STORIES_ID || issue.theme === captureTheme,
+  );
   const headline = themed
     ? primaryPercent(themed)
     : (componentDiff?.maxContentDiffPercent ?? componentDiff?.maxDiffPercent ?? 0);
@@ -241,7 +258,18 @@ export const Inspector: React.FC<InspectorProps> = ({
 
         {activeTab === 'changes' && component && (
           <div className="changes-panel">
-            <div className="changes-stat">
+            {selectedCaptureIssues.length > 0 && (
+              <div className="capture-issues" role="alert">
+                <strong>{t('Capture could not be trusted')}</strong>
+                {selectedCaptureIssues.map((issue, index) => (
+                  <div key={`${issue.storyId}-${issue.theme}-${issue.side}-${index}`}>
+                    {storyId === ALL_STORIES_ID && `${issue.storyId} · `}
+                    {issue.side === 'base' ? t('Before') : t('After')} · {issue.theme === 'dark' ? t('Dark') : issue.theme === 'light' ? t('Light') : issue.theme} · {t(captureReason[issue.reason])}
+                  </div>
+                ))}
+              </div>
+            )}
+            {!inconclusive && <div className="changes-stat">
               <span
                 className={`changes-stat-value ${headline > 0 ? 'changed' : ''}`}
                 id="inspector-diff-percent"
@@ -253,14 +281,14 @@ export const Inspector: React.FC<InspectorProps> = ({
                   ? t('pixels changed in this story · {theme}', { theme: stageTheme === 'dark' ? t('Dark') : t('Light') })
                   : t('largest change across stories')}
               </span>
-            </div>
+            </div>}
 
             <dl className="changes-meta">
               <div>
                 <dt>{t('Status')}</dt>
                 <dd>
                   <span className={`status-badge ${entry?.status ?? 'unchanged'}`}>
-                    {t(STATUS_LABEL[entry?.status ?? 'unchanged'])}
+                    {inconclusive ? t('Capture issue') : t(STATUS_LABEL[entry?.status ?? 'unchanged'])}
                   </span>
                 </dd>
               </div>
@@ -309,7 +337,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                     <div key={theme} className="changes-row">
                       <span>{theme === 'light' ? t('Light') : t('Dark')}</span>
                       <span className={primaryPercent(v) > 0 ? 'pct changed' : 'pct'}>
-                        {formatPercent(primaryPercent(v))}
+                        {selectedCaptureIssues.some((issue) => issue.theme === theme) ? '—' : formatPercent(primaryPercent(v))}
                       </span>
                     </div>
                   );
@@ -326,7 +354,12 @@ export const Inspector: React.FC<InspectorProps> = ({
                 </div>
                 {component.stories.map((story) => {
                   const d = componentDiff.stories?.[story.id];
-                  const pct = primaryPercent(d?.variants?.[stageTheme] ?? d);
+                  const variant = d?.variants?.[stageTheme];
+                  const pct = primaryPercent(variant ?? d);
+                  const suspect = entry?.captureIssues?.some(
+                    (issue) => issue.storyId === story.id &&
+                      issue.theme === (variant ? stageTheme : diffReport?.theme ?? stageTheme),
+                  );
                   return (
                     <div
                       key={story.id}
@@ -334,7 +367,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                     >
                       <span>{story.name}</span>
                       <span className={pct > 0 ? 'pct changed' : 'pct'}>
-                        {formatPercent(pct)}
+                        {suspect ? '—' : formatPercent(pct)}
                       </span>
                     </div>
                   );

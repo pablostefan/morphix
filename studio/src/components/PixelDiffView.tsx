@@ -8,6 +8,7 @@ import type {
   DiffRegion,
   ManifestComponent,
   StageTheme,
+  CaptureIssue,
   VisualDiffComponentReport,
   VisualDiffVariantReport,
 } from '../types/morphix';
@@ -21,6 +22,7 @@ interface PixelDiffViewProps {
   onChangeLayout: (layout: DiffLayout) => void;
   storyDiff?: VisualDiffVariantReport;
   componentDiff?: VisualDiffComponentReport;
+  captureIssues?: CaptureIssue[];
   headBranch: string;
   headUrlOverride?: string;
   headVersion: string;
@@ -69,6 +71,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
   onChangeLayout,
   storyDiff,
   componentDiff,
+  captureIssues = [],
   headBranch,
   headUrlOverride,
   headVersion,
@@ -195,7 +198,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
           >
             <div className="diff-card-header">
               <span className="diff-status-pill changed">{t('Heatmap Diff')}</span>
-              <span className="diff-card-sub">{formatPercent(primaryPercent)}</span>
+              <span className="diff-card-sub">{captureIssues.length ? '—' : formatPercent(primaryPercent)}</span>
             </div>
             <div className="diff-card-img-wrap">
               {diffUrl ? (
@@ -207,7 +210,9 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
                 />
               ) : (
                 <div className="diff-card-empty">
-                  {effectiveStatus === 'unchanged'
+                  {captureIssues.length > 0
+                    ? t('Capture issues make this comparison unreliable')
+                    : effectiveStatus === 'unchanged'
                     ? '0% difference, no heatmap needed'
                     : t('No heatmap for an added or removed story')}
                 </div>
@@ -259,7 +264,7 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
               <div className="diff-card-header">
                 <span className="diff-status-pill changed">{t('Heatmap Pixel Diff')}</span>
                 <span className="diff-card-sub">
-                  {formatPercent(primaryPercent)} · {component.id}/{storyId}
+                  {captureIssues.length ? '—' : formatPercent(primaryPercent)} · {component.id}/{storyId}
                 </span>
               </div>
               <div className="diff-card-img-wrap large">
@@ -311,7 +316,9 @@ export const PixelDiffView: React.FC<PixelDiffViewProps> = ({
             </div>
           ) : (
             <div className="diff-card-empty" style={{ minHeight: 280 }}>
-              {effectiveStatus === 'unchanged'
+              {captureIssues.length > 0
+                ? t('Capture issues make this comparison unreliable')
+                : effectiveStatus === 'unchanged'
                 ? t('No visual change detected for this story (0.00%).')
                 : t('Heatmap unavailable. Use Triptych to see the captured images.')}
             </div>

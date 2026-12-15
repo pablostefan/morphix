@@ -18,6 +18,7 @@ class MorphixEmbedStage extends StatefulWidget {
     this.darkTheme,
     this.themePresets = const <MorphixThemePreset>[],
     this.bridge,
+    this.captureMode = false,
     super.key,
   });
 
@@ -28,6 +29,7 @@ class MorphixEmbedStage extends StatefulWidget {
   final ThemeData? darkTheme;
   final List<MorphixThemePreset> themePresets;
   final MorphixBridge? bridge;
+  final bool captureMode;
 
   @override
   State<MorphixEmbedStage> createState() => _MorphixEmbedStageState();
@@ -36,6 +38,9 @@ class MorphixEmbedStage extends StatefulWidget {
 class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
   late final MorphixBridge _bridge;
   late final bool _ownsBridge;
+  void Function(FlutterErrorDetails details)? _previousFlutterErrorHandler;
+  void Function(FlutterErrorDetails details)? _captureFlutterErrorHandler;
+  bool _renderErrorSent = false;
   late MorphixStageState _state;
   List<MorphixKnobDescriptor> _discoveredKnobs =
       const <MorphixKnobDescriptor>[];
@@ -50,12 +55,39 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     _ownsBridge = widget.bridge == null;
     _bridge = widget.bridge ?? MorphixBridge();
     _state = widget.initialState;
+    if (widget.captureMode) {
+      _previousFlutterErrorHandler = FlutterError.onError;
+      _captureFlutterErrorHandler = (details) {
+        if (!_renderErrorSent && mounted) {
+          _renderErrorSent = true;
+          _bridge.postReady(<String, dynamic>{
+            'type': 'renderError',
+            'code': 'flutter_render_error',
+            'componentId': _state.componentId,
+            'storyId': _state.storyId,
+            'theme': _state.isDark ? 'dark' : 'light',
+          });
+        }
+        final previous = _previousFlutterErrorHandler;
+        if (previous != null) {
+          previous(details);
+        } else {
+          FlutterError.presentError(details);
+        }
+      };
+      FlutterError.onError = _captureFlutterErrorHandler;
+    }
     _bridge.listen(_handleStudioMessage);
     _scheduleReadyNotification();
   }
 
   @override
   void dispose() {
+    final captureHandler = _captureFlutterErrorHandler;
+    if (captureHandler != null &&
+        identical(FlutterError.onError, captureHandler)) {
+      FlutterError.onError = _previousFlutterErrorHandler;
+    }
     if (_ownsBridge) {
       _bridge.dispose();
     }
@@ -136,9 +168,14 @@ class _MorphixEmbedStageState extends State<MorphixEmbedStage> {
     final componentOrStoryChanged =
         nextComponentId != _state.componentId ||
         resolvedStoryId != _state.storyId;
+    final renderSelectionChanged =
+        componentOrStoryChanged || nextIsDark != _state.isDark;
     if (componentOrStoryChanged) {
       _invalidMessage = null;
       _lastInvalidRevert = null;
+    }
+    if (renderSelectionChanged) {
+      _renderErrorSent = false;
     }
 
     Map<String, dynamic> nextKnobValues;

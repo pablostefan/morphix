@@ -40,6 +40,10 @@ String prepareCatalog(MorphixCiConfig config, {String? rootDir}) {
       morphixPackageRoot: _morphixPackageRootAt(root),
     );
     logInfo('${hidden.result.components.length} component(s) found.');
+    for (final suggestion in hidden.result.pageSuggestions) {
+      logWarn('${suggestion.className} em ${suggestion.file} parece uma tela. '
+          'Considere usar @MorphixPage.');
+    }
     return hidden.dir.path;
   } on MorphixGeneratorException catch (e) {
     throw MorphixCiError.of(

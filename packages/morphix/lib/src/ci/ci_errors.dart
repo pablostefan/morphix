@@ -55,6 +55,11 @@ enum MorphixCiCode {
         "@Morphix(args: ...) or drop the story with @Morphix(skipStories: "
         "['Name']).",
   ),
+  captureFailed(
+    'MX-207',
+    'Flutter failed to render or confirm the pull request preview.',
+    'Check the affected stories and use @MorphixPage for full screens.',
+  ),
   fuzzFailed(
     'MX-251',
     'The knob fuzz failed or did not finish.',
