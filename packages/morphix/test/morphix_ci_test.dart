@@ -1370,6 +1370,143 @@ previews:
       expect(states, ['success']);
     });
   });
+
+  group('GitHubFeedback.previewUrl', () {
+    CiContext contextFor(HttpServer server) => CiContext(
+          provider: CiProvider.github,
+          event: CiEvent.pullRequest,
+          branch: 'feat/x',
+          sha: 'abc123',
+          baseBranch: 'main',
+          prNumber: '17',
+          repoSlug: 'org/ds',
+          token: 'ghp_tok',
+          apiUrl: 'http://127.0.0.1:${server.port}',
+        );
+
+    test('returns the base URL when repository metadata has Pages enabled',
+        () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        expect(request.method, 'GET');
+        expect(request.uri.path, '/repos/org/ds');
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..write('{"has_pages":true}');
+        await request.response.close();
+      });
+
+      final url = await GitHubFeedback(contextFor(server)).previewUrl(
+        const PreviewsConfig(),
+        'https://org.github.io/ds',
+      );
+
+      expect(url, 'https://org.github.io/ds');
+    });
+
+    test('returns an empty URL when repository metadata disables Pages',
+        () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..write('{"has_pages":false}');
+        await request.response.close();
+      });
+
+      final url = await GitHubFeedback(contextFor(server)).previewUrl(
+        const PreviewsConfig(),
+        'https://org.github.io/ds',
+      );
+
+      expect(url, isEmpty);
+    });
+
+    test('returns an empty URL when repository metadata responds with an error',
+        () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        request.response
+          ..statusCode = HttpStatus.forbidden
+          ..write('{"message":"forbidden"}');
+        await request.response.close();
+      });
+
+      final url = await GitHubFeedback(contextFor(server)).previewUrl(
+        const PreviewsConfig(),
+        'https://org.github.io/ds',
+      );
+
+      expect(url, isEmpty);
+    });
+
+    test('keeps the base URL for an explicit URL or a non-Pages target',
+        () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var requests = 0;
+      server.listen((request) async {
+        requests++;
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..write('{"has_pages":false}');
+        await request.response.close();
+      });
+      final fb = GitHubFeedback(contextFor(server));
+
+      expect(
+        await fb.previewUrl(
+          const PreviewsConfig(publicUrl: 'https://cdn.example.com'),
+          'https://cdn.example.com',
+        ),
+        'https://cdn.example.com',
+      );
+      expect(
+        await fb.previewUrl(
+          const PreviewsConfig(target: PreviewTargetKind.artifact),
+          'https://org.github.io/ds',
+        ),
+        'https://org.github.io/ds',
+      );
+      expect(requests, 0);
+    });
+  });
+
+  test('PR comment explains unavailable GitHub Pages without artifact links', () {
+    const ctx = CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.pullRequest,
+      branch: 'feat/x',
+      sha: 'abc123',
+      baseBranch: 'main',
+      prNumber: '17',
+      repoSlug: 'org/ds',
+    );
+    const config = MorphixCiConfig(rootDir: '/repo');
+    final comment = buildPrComment(
+      ctx: ctx,
+      config: config,
+      head: const [],
+      base: const [],
+      changes: const {},
+      report: null,
+      verdict: evaluateGate(diff: config.diff, summary: null, approved: false),
+      links: StudioLinks(
+        siteUrl: '',
+        pagesUnavailable: true,
+        ctx: ctx,
+        changedIds: const [],
+      ),
+    );
+
+    expect(comment, contains('GitHub Pages'));
+    expect(comment, isNot(contains('morphix-site')));
+    expect(comment, isNot(contains('artefato')));
+    expect(comment, isNot(contains('[**Abrir no Morphix Studio**]')));
+  });
 }
 
 /// PR comment of `ci_report.dart` before the F0 axis slots existed.

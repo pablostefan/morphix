@@ -249,6 +249,12 @@ previews:
 | `bucket` | Repos privados, Azure DevOps e GitLab. Fica atrás do CDN ou da rede da empresa | Sim |
 | `artifact` | Nada pode ser publicado. Os previews ficam no artifact `morphix-site` da execução | Não |
 
+### Links da PR no GitHub
+
+Com `target: gh-pages` e sem `previews.public_url`, o Morphix consulta o campo `has_pages` do repositório. Se o Pages estiver desativado ou a consulta falhar, a comparação continua, mas o comentário omite os links e miniaturas do Studio. O check aponta para a execução do CI e a saída `preview-url` fica vazia. Para revisar localmente, sirva a raiz da branch de publicação com `python3 -m http.server 8771 --bind 127.0.0.1` e abra `http://127.0.0.1:8771/`.
+
+O campo confirma que o Pages está habilitado, sem garantir que o deploy já terminou. Para outra hospedagem ou domínio personalizado, configure `previews.public_url`. O Morphix respeita essa URL sem consultar o Pages.
+
 ### gh-pages: tamanho do site
 
 O GitHub Pages recusa sites com mais de 1 GB: o deploy estoura o tempo e os previews dão 404. Cada preview tem o `main.dart.js` do catálogo (uns 3 MB) e o runtime do Flutter web (`canvaskit/`, uns 37 MB), que é igual em todas as branches compiladas com a mesma versão do Flutter. Por isso, no `gh-pages`, o Morphix guarda uma cópia só do runtime por revisão do engine:
