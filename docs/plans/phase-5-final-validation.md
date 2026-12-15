@@ -6,7 +6,7 @@ Registro da execução de 15/12/2026 (UTC; Brasília = UTC−3), escrito para um
 
 ## 1. Resumo
 
-- A limpeza automática **não funcionava** em nenhum fechamento de PR. Causa: o GitHub bloqueia `pull_request_target` por padrão em repositórios públicos, e o workflow terminava em `startup_failure`. Não era uma corrida da PR #12. Corrigido trocando o gatilho para `pull_request: closed` (commit `6e34e34`), sem alterar configurações do GitHub. Validado no ambiente real em duas PRs descartáveis.
+- A limpeza automática **não funcionava** em nenhum fechamento de PR. Causa: o GitHub bloqueia `pull_request_target` por padrão em repositórios públicos, e o workflow terminava em `startup_failure`. Não era uma corrida da PR #12. Corrigido trocando o gatilho para `pull_request: closed` (commit `6e34e34`), sem alterar configurações do GitHub. Validado no ambiente real em duas PRs descartáveis e, depois do merge da #16 do playground, pela `main` (PR descartável #17).
 - O fluxo de revisão (convites, pedidos de texto, ponto, região, acessibilidade, páginas e etapas de fluxo, conversas, ciclo, resumo, novo commit, expiração, fechamento, reabertura e limpeza) foi validado de ponta a ponta no ambiente real.
 - O MCP da `main` foi exercitado pelo protocolo MCP real (stdio, `initialize`, `tools/list`, `tools/call`). Continua somente leitura.
 - O check do Azure Pipelines nas PRs ficava “pendente” para sempre por causa do mapeamento do veredito informativo no fallback de Commit Status. Corrigido no commit `623ce8d`. A fila de builds é real e vem do limite de 1 job paralelo do plano gratuito.
@@ -28,10 +28,10 @@ Registro da execução de 15/12/2026 (UTC; Brasília = UTC−3), escrito para um
 
 | # | Problema | Causa raiz | Situação |
 | --- | --- | --- | --- |
-| P1 | `Morphix Review Cleanup` termina em `startup_failure` em todo fechamento de PR, não só no da #12 | Anotação do run: “GitHub restricts `pull_request_target` on public repositories by default. To allow the event trigger, configure an Actions policy.” O playground é público. A execução manual funciona porque usa `workflow_dispatch` | Corrigido (`6e34e34`) e validado no ambiente real. Falta levar o workflow novo à `main` do playground (seção 11) |
-| P2 | O check `Morphix Visual Review` do Azure Pipelines fica `pending` para sempre nas PRs | O pipeline usa um PAT. Check Runs exigem GitHub App (403), então o Morphix cai para Commit Status. Lá o veredito informativo (`fail_on_changes: false`) era publicado como `pending`, que nenhuma execução posterior conclui. No GitHub Actions o mesmo veredito vira `neutral` | Corrigido (`623ce8d`) com teste de regressão. Só vale no playground depois de atualizar o Morphix fixado (seção 11) |
+| P1 | `Morphix Review Cleanup` termina em `startup_failure` em todo fechamento de PR, não só no da #12 | Anotação do run: “GitHub restricts `pull_request_target` on public repositories by default. To allow the event trigger, configure an Actions policy.” O playground é público. A execução manual funciona porque usa `workflow_dispatch` | Corrigido (`6e34e34`) e validado no ambiente real. Workflow na `main` do playground desde `5cb9436` (#16) e disparo validado pela `main` (seção 11) |
+| P2 | O check `Morphix Visual Review` do Azure Pipelines fica `pending` para sempre nas PRs | O pipeline usa um PAT. Check Runs exigem GitHub App (403), então o Morphix cai para Commit Status. Lá o veredito informativo (`fail_on_changes: false`) era publicado como `pending`, que nenhuma execução posterior conclui. No GitHub Actions o mesmo veredito vira `neutral` | Corrigido (`623ce8d`) com teste de regressão. Morphix atualizado na `main` do playground e na PR #1 (seção 11) |
 | P3 | Builds do Azure Pipelines esperam na fila | Plano gratuito com 1 job paralelo hospedado (`totalCount: 1`, 1.800 min/mês). Builds de PRs diferentes e o agendamento das 03h00 entram em fila única | Diagnóstico, sem ação (seção 8) |
-| P4 | Na `main` do playground (Morphix `31716f6`), páginas e fluxos aparecem em branco no diff (`contentAreaPixels: 0`) e o checkout em etapas não existe | Versão antiga do Morphix fixada na `main` do playground. Com o Morphix `8c1ce8b` (mesmo estado da PR #1) as páginas e fluxos renderizam | Contornado na PR descartável #14, que parte do estado da PR #1. Atualizar a `main` do playground depende de autorização |
+| P4 | Na `main` do playground, páginas e fluxos aparecem em branco no diff (`contentAreaPixels: 0`) | **Hipótese inicial descartada:** a versão do Morphix não é a causa; a auditoria não achou diferenças no SDK nem no visual-diff entre `31716f6` e `8c1ce8b`. **Causa confirmada:** na `main`, `OrderHistoryPage` e `SignupFlow` usam `@Morphix` e são tratados como componentes; na PR #1 usam `@MorphixPage`. A/B isolado na PR descartável [#17](https://github.com/pablostefan/morphix-ds-playground/pull/17), com o mesmo Morphix `31716f6`, mudando só a página: `order_history_page` passou a renderizar (2.490.240 px de conteúdo, `changed`), e `signup_flow`, mantido com `@Morphix`, continuou em branco (0 px) | Corrigido e integrado na PR [#19](https://github.com/pablostefan/morphix-ds-playground/pull/19) do playground (`main` em `249f5e2`): `@MorphixPage` nas duas telas e `Flexible` na previsão de entrega de `order_history_page.dart`, que transbordava ao renderizar como página (achado reproduzido pelo Codex). Na prévia da #19 (`5907c4a`), `order_history_page` tem 2.446.272 px de conteúdo e `signup_flow` 2.804.193 px. Todos os checks verdes |
 | P5 | Convite pedido para uma PR inexistente devolve 502 em vez de 404 | `pullState` trata erro `NOT_FOUND` do GraphQL como falha do GitHub | Registrado como limitação, sem correção (não afeta o fluxo válido) |
 
 ## 4. Correções realizadas
@@ -133,7 +133,7 @@ Servidor da árvore desta branch (código do MCP idêntico à `main` `8c1ce8b`),
 
 | Ponto | Constatação |
 | --- | --- |
-| Estado atual | Builds 24–31 concluídos com sucesso. O 32 (PR #15) falhou depois do fechamento da PR. Nenhum preso |
+| Estado atual | Builds 24–37 concluídos. Os builds 32 (PR #15) e 36 (PR #18) falharam em menos de 1 minuto porque as PRs foram fechadas ou integradas antes de o job sair da fila. Nenhum preso |
 | Agentes | Pool hospedado `Azure Pipelines`. `resourceusage` (privado): `totalCount: 1`, `totalMinutes: 1800`, 135 minutos usados no início desta execução |
 | Fila | Real: build 26 esperou 5,5 min o 25; o agendamento das 03h00 (build 27) esperou 9,5 min. Cada build leva 6–8 min |
 | “Permanece em fila” na PR #1 | O build terminou (24, sucesso). O que ficava pendente era o status `Morphix Visual Review` (problema P2) |
@@ -142,7 +142,7 @@ Servidor da árvore desta branch (código do MCP idêntico à `main` `8c1ce8b`),
 | Redundância | Sim: as mesmas prévias são publicadas no GitHub Pages e no `$web` do Storage, e cada PR consome um job do Azure além do Actions |
 | Template | O pipeline usa `templates/azure-pipelines/morphix.yml` da branch `feat/azure-github-repo`, diferente da `main` em 10 linhas |
 
-**Recomendação.** Manter enquanto o suporte ao Azure Pipelines for objeto de teste, já que o custo é desprezível e os minutos estão longe do limite. Para reduzir fila e ruído, restringir o gatilho de PR do pipeline (por exemplo, só para a PR #1) ou desativá-lo e esvaziar o `$web`. As duas opções exigem autorização e nada foi alterado.
+**Recomendação.** Manter enquanto o suporte ao Azure Pipelines for objeto de teste, já que o custo é desprezível e os minutos estão longe do limite. Para reduzir fila e ruído, restringir o gatilho de PR do pipeline (por exemplo, só para a PR #1) ou desativá-lo e esvaziar o `$web`. As duas opções exigem autorização e nada foi alterado. **Decisão do Pablo (15/12/2026): manter o Azure Pipelines por enquanto.**
 
 ## 10. Segurança, retenção e custos
 
@@ -160,16 +160,28 @@ Servidor da árvore desta branch (código do MCP idêntico à `main` `8c1ce8b`),
 
 Nenhuma ação desta execução gera cobrança: só leituras na Azure, execuções de workflows do GitHub e minutos gratuitos do Azure Pipelines.
 
-## 11. Pendências que dependem de autorização
+## 11. Integração após a auditoria (15/12/2026, a partir de 04h06 UTC)
 
-1. **Levar o workflow corrigido à `main` do playground** (PR [#16](https://github.com/pablostefan/morphix-ds-playground/pull/16), aberta sem merge). Sem isso, todo fechamento de PR gera um run `startup_failure` e a limpeza fica a cargo do timer diário. Exige merge de uma PR no playground. Alternativa: criar uma política do Actions que permita `pull_request_target`, o que mexe em configuração de segurança do GitHub e não é recomendado.
-2. **Atualizar o Morphix fixado na `main` do playground** para incluir `623ce8d` (status informativo) e corrigir as páginas em branco (P4). Exige merge.
-3. **Merge desta PR no Morphix.** Aguarda auditoria.
-4. **Validar merge real** de uma PR descartável (exige merge na `main` do playground).
-5. **Revogação por `REVOKED_INVITES`** no ambiente real (exige alterar configuração da Function App).
-6. **Azure Pipelines e `$web`**: decidir entre manter, restringir ou desativar (seção 9).
+A auditoria do Codex foi aprovada e o Pablo autorizou a sequência abaixo.
 
-## 12. Limitações conhecidas
+| Passo | Resultado | Estado |
+| --- | --- | --- |
+| Merge da PR [#16](https://github.com/pablostefan/morphix-ds-playground/pull/16) do playground | `main` em `5cb9436`. O próprio merge disparou o workflow novo por `pull_request` ([run](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49460431093), sucesso). Nenhum run `pull_request_target` depois disso | Real |
+| Disparo automático pela `main` | PR descartável [#17](https://github.com/pablostefan/morphix-ds-playground/pull/17), sem alterar o workflow: pedido com captura (1 blob), fechamento, [run](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49461259179) com sucesso, contêiner vazio, convite 410 | Real |
+| Merge da PR [#49](https://github.com/pablostefan/morphix/pull/49) do Morphix | `main` em `e6d74e8` | Real |
+| Morphix fixado na `main` do playground | PR [#18](https://github.com/pablostefan/morphix-ds-playground/pull/18), `31716f6` → `e6d74e8`, `main` em `85d44e2`. O merge também disparou a limpeza ([run](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49461332606), sucesso, sem evidências a apagar) | Real |
+| Morphix fixado na PR #1 | Commit `6deba59` na branch `codex/test-latest-morphix` (`8c1ce8b` → `e6d74e8`). PR #1 continua aberta | Real |
+| Status `Morphix Visual Review` do Azure Pipelines | Build [37](https://dev.azure.com/pablostefan744/57dad8c7-e3bf-4b77-8c80-a3eb4e0a4cda/_build/results?buildId=37) da PR #1 (commit `6deba59`) com sucesso. Commit Status `Morphix Visual Review`: `success`, “Alterações visuais detectadas (informativo)”, criado às 04h25 UTC. Antes, no `135a2f9`, o mesmo veredito ficava `pending`. O build esperou na fila atrás de outros três (1 job paralelo) | Real |
+| Páginas e fluxos em branco | Causa confirmada por A/B e correção integrada na #19 (ver P4 na seção 3) | Real |
+
+## 12. Pendências que dependem de autorização
+
+1. **Merge real com evidência guardada.** Os merges das #16 e #18 dispararam a limpeza, mas nenhuma das duas tinha evidência. O caminho do serviço é o mesmo do fechamento (`state != OPEN`).
+2. **Revogação por `REVOKED_INVITES`** no ambiente real (exige alterar configuração da Function App).
+3. **Azure Pipelines e `$web`**: mantidos por decisão do Pablo. Reavaliar quando o suporte ao Azure Pipelines deixar de ser objeto de teste.
+4. **Fim do Free Trial em 06/01/2027**: tudo para sem cobrança, salvo upgrade, que está descartado.
+
+## 13. Limitações conhecidas
 
 - Forks: o workflow não roda para PRs de forks; o timer diário cobre esses casos.
 - MCP: sem estado da PR, sem link da captura, ids de variante sem acentos (seção 8).
@@ -177,7 +189,7 @@ Nenhuma ação desta execução gera cobrança: só leituras na Azure, execuçõ
 - Convite para PR inexistente responde 502 (P5).
 - Leitura de todo o histórico de comentários a cada escrita, limites de taxa por processo e ausência de Application Insights continuam como descrito em `azure-review-validation.md`.
 
-## 13. Reprodução
+## 14. Reprodução
 
 1. `cd packages/morphix && very_good test -- test/morphix_ci_test.dart` (37 testes) e `flutter analyze`.
 2. `cd tools/review-worker && npm test` (23 testes).
@@ -185,7 +197,7 @@ Nenhuma ação desta execução gera cobrança: só leituras na Azure, execuçõ
 4. MCP: `GITHUB_TOKEN=… MORPHIX_REVIEW_BOT=pablostefan dart run bin/morphix_mcp.dart serve --repo pablostefan/morphix-ds-playground` e um cliente stdio que chame `initialize`, `tools/list` e `tools/call` com `pr` como string.
 5. Azure (somente leitura): `az functionapp function list`, `az storage account management-policy show`, `az rest` na assinatura (`subscriptionPolicies`) e no orçamento; status do timer em `azure-webjobs-hosts/timers/…/status`.
 
-## 14. Checklist para auditoria
+## 15. Checklist para auditoria
 
 - [ ] `git log origin/main..HEAD` na PR [#49](https://github.com/pablostefan/morphix/pull/49) contém só `623ce8d`, `118da8c`, `6e34e34` e a documentação.
 - [ ] `ci_feedback.dart`: só o fallback de Commit Status mudou; Check Run continua `neutral`; `blocked`/`failed` continuam `failure`.
@@ -193,6 +205,10 @@ Nenhuma ação desta execução gera cobrança: só leituras na Azure, execuçõ
 - [ ] `github-review-cleanup.yml`: `pull_request: closed`, condição de mesmo repositório, `workflow_dispatch` só na branch padrão, `permissions: {}`, sem checkout, sem eco do segredo.
 - [ ] Runs [49456466618](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49456466618) e [49456671128](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49456671128) com sucesso; runs `pull_request_target` com `startup_failure` e a anotação do GitHub.
 - [ ] Contêiner `morphix-review-evidence` vazio após a validação.
-- [ ] PR #1 do playground aberta e sem alterações; PRs #14 e #15 fechadas sem merge.
+- [ ] PR #1 do playground aberta; única mudança desta entrega é o commit `6deba59` (Morphix fixado). PRs #14, #15 e #17 fechadas sem merge.
+- [ ] `main` do playground com o workflow `pull_request` (`5cb9436`) e Morphix `e6d74e8` (`85d44e2`); run da #17 com sucesso e contêiner vazio.
+- [ ] PR #19 do playground integrada (`249f5e2`): `@MorphixPage` em `OrderHistoryPage` e `SignupFlow` e `Flexible` na previsão de entrega.
+- [ ] A/B da #17: `order_history_page` com `@MorphixPage` renderiza e `signup_flow` com `@Morphix` fica em branco, com o mesmo Morphix `31716f6`.
+- [ ] Status `Morphix Visual Review` do Azure Pipelines no commit `6deba59` da PR #1 (seção 11).
 - [ ] Nenhuma configuração da Azure, do GitHub ou do Azure DevOps alterada; `spendingLimit: On`.
-- [ ] Nenhum `#review=` nos comentários das PRs #14 e #15.
+- [ ] Nenhum `#review=` nos comentários das PRs #14, #15 e #17.
