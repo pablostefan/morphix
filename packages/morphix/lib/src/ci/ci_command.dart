@@ -1572,7 +1572,7 @@ class CiRunner {
     }
     logStep(verdict.title);
     logInfo(verdict.summary);
-    return verdict.state == GateState.blocked ? 1 : 0;
+    return verdict.ok ? 0 : 1;
   }
 
   /// Runs the knob fuzz on the Head catalog (still resolved from the Head

@@ -213,12 +213,30 @@ class DiffSummary {
     required this.changedStories,
     required this.totalStories,
     required this.maxPercent,
+    this.captureFailures = 0,
+    this.captureWarnings = 0,
   });
 
   factory DiffSummary.fromReport(Map<String, Object?> report) {
     final s = (report['summary'] as Map?) ?? const {};
     num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
+    // Approval commands read only the compact summary saved in the PR.
+    final issues = report['captureIssues'];
+    var failures = n(s['captureFailures']).toInt();
+    var warnings = n(s['captureWarnings']).toInt();
+    if (issues is List) {
+      failures = issues
+          .whereType<Map>()
+          .where((issue) =>
+              issue['side'] == 'head' &&
+              (issue['reason'] == 'renderError' ||
+                  issue['reason'] == 'notReady'))
+          .length;
+      warnings = issues.length - failures;
+    }
     return DiffSummary(
+      captureFailures: failures,
+      captureWarnings: warnings,
       changedComponents: n(s['changedComponents']).toInt(),
       changedStories: n(s['changedStories']).toInt(),
       totalStories: n(s['totalStories']).toInt(),
@@ -232,4 +250,8 @@ class DiffSummary {
   final int changedStories;
   final int totalStories;
   final double maxPercent;
+  final int captureFailures;
+  final int captureWarnings;
+
+  bool exceedsLimit(num limit) => changedComponents > 0 && maxPercent > limit;
 }

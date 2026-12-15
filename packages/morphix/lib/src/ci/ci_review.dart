@@ -41,6 +41,10 @@ class ReviewAxis {
             'changedStories': summary.changedStories,
             'totalStories': summary.totalStories,
             'maxPercent': summary.maxPercent,
+            if (summary.captureFailures > 0)
+              'captureFailures': summary.captureFailures,
+            if (summary.captureWarnings > 0)
+              'captureWarnings': summary.captureWarnings,
           },
   );
 

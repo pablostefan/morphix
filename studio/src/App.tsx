@@ -431,7 +431,9 @@ export const App: React.FC = () => {
 
 
   const reviewTargets = useMemo(() => {
-    const changed = diffItems.filter((item) => item.status !== 'unchanged');
+    const changed = diffItems.filter(
+      (item) => item.status !== 'unchanged' || (item.captureIssues?.length ?? 0) > 0,
+    );
     return changed.length > 0 ? changed : diffItems;
   }, [diffItems]);
 

@@ -318,6 +318,7 @@ class MorphixGenerationResult {
     this.packages = const <MorphixSourcePackage>[],
     this.harnesses = const <DiscoveredHarnessFunction>[],
     this.sourceDigests = const {},
+    this.pageSuggestions = const <MorphixPageSuggestion>[],
   });
 
   /// `@MorphixHarness` functions found while scanning.
@@ -336,6 +337,16 @@ class MorphixGenerationResult {
   /// Absolute source paths and SHA-256 digests of the text actually scanned.
   /// Populated only for the opt-in agent catalog.
   final Map<String, String> sourceDigests;
+
+  /// Non-blocking suggestions for annotated pages that may need a viewport.
+  final List<MorphixPageSuggestion> pageSuggestions;
+}
+
+class MorphixPageSuggestion {
+  const MorphixPageSuggestion({required this.className, required this.file});
+
+  final String className;
+  final String file;
 }
 
 String slugifyIdentifier(String input, {String fallback = 'default'}) {
@@ -559,6 +570,7 @@ MorphixGenerationResult runMorphixGenerator({
   final enums = <String, _EnumInfo>{};
   final parsedFiles = <_ParsedFile>[];
   final sourceDigests = <String, String>{};
+  final pageSuggestions = <MorphixPageSuggestion>[];
 
   for (final path in sortedPaths) {
     final content = filesByPath[path]!.readAsStringSync();
@@ -571,6 +583,19 @@ MorphixGenerationResult runMorphixGenerator({
         content.contains('@MorphixHarness') ||
         content.contains('Preview(');
     final parsed = parseMorphixSource(content);
+    for (final candidate in parsed.classes) {
+      if (candidate.annotation.kind == morphixKindComponent &&
+          candidate.annotation.viewport == null &&
+          (candidate.extendsWidget && candidate.buildsScaffold ||
+              _hasStatefulScaffold(content, candidate.className))) {
+        pageSuggestions.add(
+          MorphixPageSuggestion(
+            className: candidate.className,
+            file: _relativeTo(path, root),
+          ),
+        );
+      }
+    }
     for (final e in parsed.enums.entries) {
       enums.putIfAbsent(e.key, () => _EnumInfo(e.value, path));
     }
@@ -708,6 +733,7 @@ MorphixGenerationResult runMorphixGenerator({
     themes: themes,
     harnesses: harnesses,
     sourceDigests: sourceDigests,
+    pageSuggestions: pageSuggestions,
     packages: usedPackages.values.toList()
       ..sort((a, b) => a.name.compareTo(b.name)),
   );
@@ -1745,6 +1771,8 @@ class RawMorphixClass {
     required this.fieldTypes,
     this.hasExplicitUnnamedConstructor = false,
     this.canConstruct = false,
+    this.extendsWidget = false,
+    this.buildsScaffold = false,
   });
 
   final String className;
@@ -1754,6 +1782,8 @@ class RawMorphixClass {
   final Map<String, String> fieldTypes;
   final bool hasExplicitUnnamedConstructor;
   final bool canConstruct;
+  final bool extendsWidget;
+  final bool buildsScaffold;
 }
 
 /// A `@Story` function as written in source.
@@ -2502,6 +2532,7 @@ RawMorphixClass _parseMorphixClass(
 
   cursor.skipWhitespaceAndComments();
   final isGeneric = cursor.peek() == '<';
+  final classHeaderStart = cursor.pos;
   while (!cursor.isAtEnd && cursor.peek() != '{') {
     if (cursor.peek() == '<') {
       cursor.readBalancedGroup('<', '>');
@@ -2513,6 +2544,7 @@ RawMorphixClass _parseMorphixClass(
     }
     cursor.advance();
   }
+  final classHeader = source.substring(classHeaderStart, cursor.pos);
   final body = cursor.isAtEnd ? '' : cursor.readBalancedGroup('{', '}');
 
   final declarations = _splitClassBody(body);
@@ -2555,7 +2587,42 @@ RawMorphixClass _parseMorphixClass(
     fieldTypes: fieldTypes,
     hasExplicitUnnamedConstructor: params != null,
     canConstruct: params != null && !isAbstract && !isGeneric,
+    extendsWidget: RegExp(
+      r'\bextends\s+(?:StatelessWidget|StatefulWidget)\b',
+    ).hasMatch(classHeader),
+    buildsScaffold: _buildUsesScaffold(body),
   );
+}
+
+bool _buildUsesScaffold(String classBody) {
+  final build = RegExp(r'\bbuild\s*\([^)]*\)\s*').firstMatch(classBody);
+  if (build == null) return false;
+  final tail = classBody.substring(build.end);
+  if (tail.startsWith('=>')) {
+    final expression = tail.substring(2).split(';').first;
+    return RegExp(r'\bScaffold\s*\(').hasMatch(expression);
+  }
+  if (!tail.startsWith('{')) return false;
+  final scanner = _DartSourceScanner(tail);
+  final methodBody = scanner.readBalancedGroup('{', '}');
+  return RegExp(r'\bScaffold\s*\(').hasMatch(methodBody);
+}
+
+bool _hasStatefulScaffold(String source, String className) {
+  final stateDeclaration = RegExp(
+    r'\bclass\s+[_A-Za-z$][_A-Za-z0-9$]*\s+extends\s+State\s*<\s*'
+    '${RegExp.escape(className)}'
+    r'\s*>',
+  ).firstMatch(source);
+  if (stateDeclaration == null) return false;
+
+  final scanner = _DartSourceScanner(source.substring(stateDeclaration.end));
+  while (!scanner.isAtEnd && scanner.peek() != '{') {
+    scanner.advance();
+  }
+  if (scanner.isAtEnd) return false;
+  final stateBody = scanner.readBalancedGroup('{', '}');
+  return _buildUsesScaffold(stateBody);
 }
 
 /// Splits a class body into top-level declarations. Method bodies (`{...}`)

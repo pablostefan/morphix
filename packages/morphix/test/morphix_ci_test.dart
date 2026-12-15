@@ -329,6 +329,32 @@ previews:
       );
     });
 
+    test('capture failures survive approval, suspicions stay advisory', () {
+      for (final reason in ['renderError', 'notReady', 'empty']) {
+        for (final side in ['head', 'base']) {
+          final summary = DiffSummary.fromReport({
+            'captureIssues': [
+              {'reason': reason, 'side': side},
+            ],
+          });
+          final state =
+              CommentState(sha: 'abc', studioUrl: '', summary: summary);
+          final verdict = evaluateGate(
+            diff: diff,
+            summary: CommentState.parse(state.encode())!.summary,
+            approved: true,
+          );
+          if (side == 'head' && reason != 'empty') {
+            expect(verdict.state, GateState.failed);
+            expect(verdict.title, contains('MX-207'));
+          } else {
+            expect(verdict.state, GateState.pending);
+            expect(verdict.ok, isTrue);
+          }
+        }
+      }
+    });
+
     test('informational, blocking and approved', () {
       expect(
         evaluateGate(diff: diff, summary: changed, approved: false).state,
@@ -489,6 +515,21 @@ previews:
               siteUrl: site, ctx: ctx, changedIds: const ['button']),
         );
     final md = build('https://cdn.example.com/ds', report);
+    final warning = build('', {
+      ...report,
+      'captureIssues': [
+        {
+          'componentId': 'button',
+          'storyId': 'default',
+          'theme': 'dark',
+          'side': 'head',
+          'reason': 'empty'
+        },
+      ],
+    });
+    expect(warning, contains('button/default'));
+    expect(warning, contains('Depois · dark · imagem possivelmente vazia'));
+    expect(warning, contains('@MorphixPage'));
     expect(md, contains('Novos componentes para conhecer'));
     expect(md, contains('morphix-diff/button/default/head.png'));
     expect(md, contains('Ver componente no Morphix Studio'));

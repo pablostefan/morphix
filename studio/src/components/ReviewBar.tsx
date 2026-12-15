@@ -23,6 +23,9 @@ function describeChange(entry: ComponentWithDiff | null, t: TFn): {
 } {
   if (!entry) return { tone: 'neutral', text: t('Nothing selected') };
   const diff = entry.visualDiff;
+  if (entry.captureIssues?.length) {
+    return { tone: 'changed', text: t('Capture issues found · comparison is unreliable') };
+  }
   if (entry.status === 'added') {
     return { tone: 'added', text: t('New component in this branch') };
   }

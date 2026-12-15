@@ -212,3 +212,20 @@ test('comparePngBuffers groups changed pixels into regions', () => {
   assert.equal(r.regions.length, 2);
   assert.ok(r.regions.every((g) => g.width >= 6 && g.height >= 6));
 });
+
+test('detects uniform captures per side, independently of the pixel diff', () => {
+  const white = makeSolidPng(32, 32, [255, 255, 255, 255]);
+  const dark = makeSolidPng(32, 32, [20, 20, 20, 255]);
+  const content = makeSolidPng(32, 32, [255, 255, 255, 255], {
+    x: 12, y: 10, w: 1, h: 1, rgba: [0, 0, 0, 255],
+  });
+  for (const blank of [white, dark]) {
+    const pair = comparePngBuffers(blank, blank);
+    assert.equal(pair.diffPixels, 0);
+    assert.ok(pair.baseEmpty && pair.headEmpty);
+    const mixed = comparePngBuffers(content, blank);
+    assert.ok(!mixed.baseEmpty && mixed.headEmpty);
+  }
+  const same = comparePngBuffers(content, content);
+  assert.ok(!same.baseEmpty && !same.headEmpty);
+});

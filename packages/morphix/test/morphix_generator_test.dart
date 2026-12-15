@@ -119,6 +119,74 @@ void main() {
       expect(second.manifestJsonContent, result.manifestJsonContent);
     });
 
+    test('suggests page annotations for page-like widgets without viewport',
+        () {
+      File('${tempDir.path}/lib/order_history_page.dart').writeAsStringSync('''
+@Morphix()
+class OrderHistoryPage extends StatelessWidget {
+  const OrderHistoryPage({super.key});
+  Widget build(BuildContext context) => const Scaffold();
+}
+''');
+      File('${tempDir.path}/lib/signup_flow.dart').writeAsStringSync('''
+@Morphix()
+class SignupFlow extends StatefulWidget {
+  const SignupFlow({super.key});
+  State<SignupFlow> createState() => _SignupFlowState();
+}
+
+class _SignupFlowState extends State<SignupFlow> {
+  Widget build(BuildContext context) {
+    return Scaffold(body: const SizedBox());
+  }
+}
+''');
+      File('${tempDir.path}/lib/checkout_screen.dart').writeAsStringSync('''
+@Morphix()
+class CheckoutScreen extends StatelessWidget {
+  const CheckoutScreen({super.key});
+  Widget build(BuildContext context) => Scaffold(body: const SizedBox());
+}
+''');
+      File('${tempDir.path}/lib/not_a_page.dart').writeAsStringSync('''
+@Morphix()
+class NotARealPage extends StatelessWidget {
+  const NotARealPage({super.key});
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+      File('${tempDir.path}/lib/explicit_page.dart').writeAsStringSync('''
+@MorphixPage()
+class ExplicitPage extends StatelessWidget {
+  const ExplicitPage({super.key});
+}
+''');
+      File('${tempDir.path}/lib/viewport_page.dart').writeAsStringSync('''
+@Morphix(viewport: 'phone')
+class ViewportPage extends StatelessWidget {
+  const ViewportPage({super.key});
+}
+''');
+
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+
+      expect(
+        result.pageSuggestions.map((suggestion) => suggestion.className),
+        ['CheckoutScreen', 'OrderHistoryPage', 'SignupFlow'],
+      );
+      expect(
+        result.pageSuggestions.map((suggestion) => suggestion.file),
+        [
+          'lib/checkout_screen.dart',
+          'lib/order_history_page.dart',
+          'lib/signup_flow.dart',
+        ],
+      );
+    });
+
     test('adds @Story functions and records their files', () {
       File(
         '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',

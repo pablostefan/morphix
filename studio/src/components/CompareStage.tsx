@@ -316,6 +316,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
       : undefined;
   const themeVariant = storyDiff?.variants?.[urlState.stageTheme];
   const activeSnapshot = themeVariant ?? storyDiff;
+  const activeCaptureIssues = (diffReport?.captureIssues ?? []).filter(
+    (issue) =>
+      issue.componentId === component.id &&
+      issue.storyId === effectiveStoryId &&
+      issue.theme === (themeVariant ? urlState.stageTheme : diffReport?.theme ?? urlState.stageTheme),
+  );
   const hasSnapshot =
     effectiveStoryId !== ALL_STORIES_ID &&
     Boolean(
@@ -617,7 +623,9 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             {urlState.mode === 'diff' && (() => {
               const effectiveDiffStatus =
                 activeSnapshot?.status ?? componentDiff?.status ?? 'unchanged';
-              const meta = diffStatusMeta(effectiveDiffStatus);
+              const meta = activeCaptureIssues.length > 0
+                ? { label: 'Capture issue', className: 'removed' }
+                : diffStatusMeta(effectiveDiffStatus);
               const primaryDiffPct =
                 activeSnapshot?.contentDiffPercent ??
                 activeSnapshot?.diffPercent ??
@@ -644,12 +652,12 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                             className="diff-metric-pct"
                             id="pixel-diff-percent"
                           >
-                            {formatMetricPercent(primaryDiffPct)}
+                            {activeCaptureIssues.length > 0 ? '—' : formatMetricPercent(primaryDiffPct)}
                           </span>
-                          {hasContentPct && (
+                          {hasContentPct && activeCaptureIssues.length === 0 && (
                             <span className="diff-metric-sub">{t('of the component')}</span>
                           )}
-                          {activeSnapshot && (
+                          {activeSnapshot && activeCaptureIssues.length === 0 && (
                             <span
                               className="diff-metric-meta"
                               title={t('{a} of {b} pixels changed', { a: activeSnapshot.diffPixels.toLocaleString('pt-BR'), b: activeSnapshot.totalPixels.toLocaleString('pt-BR') }) + (activeSnapshot.contentAreaPixels ? ' ' + t('(component area: {n} px)', { n: activeSnapshot.contentAreaPixels.toLocaleString('pt-BR') }) : '')}
@@ -753,6 +761,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                 onChangeLayout={setDiffLayout}
                 storyDiff={activeSnapshot}
                 componentDiff={componentDiff}
+                captureIssues={activeCaptureIssues}
                 headBranch={urlState.headBranch}
                 headUrlOverride={urlState.headUrlOverride}
                 headVersion={urlState.headVersion}
