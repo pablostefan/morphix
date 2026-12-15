@@ -308,7 +308,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
   };
 
   return (
-    <div className="impact-center-shell">
+    <main className="impact-center-shell">
       <nav className="impact-nav" aria-label={t('Impact')}>
         {navItems.map((item) => (
           <button
@@ -347,7 +347,7 @@ export const ImpactCenterView: React.FC<ImpactCenterViewProps> = ({
         </div>
       )}
       <div className="impact-main">{renderBody()}</div>
-    </div>
+    </main>
   );
 };
 
