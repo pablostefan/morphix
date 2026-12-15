@@ -18,6 +18,7 @@ import 'dart:io';
 import 'package:args/args.dart';
 
 import 'extract.dart';
+import 'governance_report.dart';
 import 'impact.dart';
 import 'mocks.dart';
 import 'model.dart';
@@ -57,6 +58,20 @@ ArgParser _buildParser() => ArgParser()
   ..addOption('sdk', help: 'Dart SDK path (default: the running SDK).')
   ..addOption('out', help: 'Output file (default: stdout).');
 
+ArgParser _governanceParser() => ArgParser()
+  ..addOption('root', mandatory: true)
+  ..addOption(
+    'policy',
+    mandatory: true,
+    help: 'JSON from morphix.yaml governance.',
+  )
+  ..addOption('package-root')
+  ..addMultiOption('consumer', splitCommas: false)
+  ..addOption('scope', defaultsTo: '')
+  ..addOption('label', defaultsTo: 'HEAD')
+  ..addOption('base')
+  ..addOption('out');
+
 ArgParser _impactParser() => ArgParser()
   ..addOption('head', help: 'Head graph.json.')
   ..addOption('base', help: 'Base graph.json (optional).')
@@ -86,6 +101,8 @@ String get _usage =>
     'Usage:\n'
     '  morphix_graph build --root <pkg> [options]\n'
     '${_buildParser().usage}\n\n'
+    '  morphix_graph governance --root <dir> --policy <json> [options]\n'
+    '${_governanceParser().usage}\n\n'
     '  morphix_graph impact --head <graph.json> [options]\n'
     '${_impactParser().usage}\n\n'
     '  morphix_graph mocks --root <pkg> --type <Class> [options]\n'
@@ -130,6 +147,45 @@ Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
           );
         }
         _write(graph.toJson(), a.option('out'), stdoutSink);
+        return exitOk;
+      case 'governance':
+        final a = _governanceParser().parse(rest);
+        final path = a.option('base');
+        final output = a.option('out');
+        if (path != null &&
+            output != null &&
+            File(output).existsSync() &&
+            FileSystemEntity.identicalSync(path, output)) {
+          throw const FormatException(
+            'Use different baseline and output files.',
+          );
+        }
+        final policy = jsonDecode(a.option('policy')!);
+        final root = Directory(a.option('root')!);
+        final consumers = a.multiOption('consumer').toSet().toList()..sort();
+        final files = <String>{};
+        Graph? graph;
+        if (policy is Map && policy['deprecated'] == true) {
+          graph = await buildGraph(
+            rootDir: a.option('package-root') ?? root.path,
+            workspaceRoot: root.path,
+            consumers: consumers,
+            onResolvedFile: files.add,
+          );
+        }
+        final report = governanceReport(
+          root: root,
+          policy: policy,
+          graph: graph,
+          resolvedFiles: files,
+          scope: a.option('scope')!,
+          label: a.option('label')!,
+          base: path == null
+              ? null
+              : jsonDecode(await _readInput(path)) ??
+                    (throw const FormatException('Empty baseline.')),
+        );
+        _write(report, a.option('out'), stdoutSink);
         return exitOk;
       case 'impact':
         final a = _impactParser().parse(rest);

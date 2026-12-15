@@ -717,3 +717,30 @@
   user-select: text;
 }
 .agent-setup a { color: var(--text-primary); text-underline-offset: 3px; }
+
+.governance-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.governance-filters label { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
+.governance-filters select { max-width: 100%; }
+.governance-view > h3 { margin: 20px 0 12px; }
+.governance-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+  gap: 16px 12px;
+  margin: 0;
+  padding: 14px 16px;
+  border-top: 1px solid var(--border-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.governance-metrics dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 15px;
+}
+.governance-metrics strong { color: var(--text-primary); font-size: 18px; }
+.governance-metrics dd span:last-child { font-size: 13px; font-weight: 600; }
+.gov-positive { color: var(--accent-success); }
+.gov-negative { color: var(--accent-danger); }
+.governance-findings { align-items: center; margin-bottom: 8px; }

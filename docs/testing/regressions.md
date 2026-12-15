@@ -151,16 +151,23 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Depois** — A Central de Impacto mantém busca, status, componente e versão em memória para o índice ativo. Outro índice não herda o estado. Abrir ou fechar arquivo local limpa os filtros. Com os dados do playground, DEMO-103 → ds_badge → Voltar ao suporte preservou o único resultado e o status sem expor a busca na URL, em desktop e celular.
 - **Prevenção** — `Support keeps` em `studio/e2e/studio.e2e.ts` cobre ida e volta, URL, abertura e fechamento de arquivo. Execute as três regressões com `cd studio && npm run qa -- --grep 'Support '`.
 
+### QA-GOV-01 · Componente sugerido dentro da própria implementação
+
+- **Estado** — Retestada pelo QA sobre `d9a17bc` com as mudanças locais. Studio em 390 e 1440 px e MCP confirmaram zero equivalentes nas duas RCs.
+- **Antes** — Nas RCs 2 e 3 do playground, a análise por nome sugeria substituir `Card` por `DsCard` no próprio `DsCard.build`. Aplicar essa sugestão poderia gerar recursão.
+- **Depois** — O analisador descarta a sugestão quando o destino tem o nome da classe envolvente ou é o componente de um `State<T>` diretamente estendido por ela. Cada RC passou de dez para nove achados. Regenere históricos antigos para refletir a correção. A regra não infere vínculos entre classes auxiliares e o componente.
+- **Prevenção** — `packages/morphix_graph/test/governance_test.dart` cobre a classe e o seu `State`, preservando sugestões em outros consumidores no mesmo arquivo.
+
 ### QA-IMPACT-A11Y-01 — Título principal da Central de Impacto
 
-- **Estado** — Corrigida localmente sobre `9793041`, aguardando reteste independente.
+- **Estado** — Reteste independente aprovado na PR #67 após sincronização com a main em `06853fb`, em celular e desktop.
 - **Antes** — Na PR #1 do playground, abrir Analytics e Grafo com Ds Button em Chromium a 390×850 deixava a página sem h1 acessível. A marca era ocultada no celular e era o único título principal a 1440×850.
 - **Depois** — Cada seção tem um h1 localizado, sem repetir visualmente o texto da navegação. Suporte mantém o próprio título e o relatório de versão passa a h2. Nas duas larguras, o axe deixou de apontar `page-has-heading-one` e os títulos foram Analytics e Grafo.
 - **Prevenção** — Em `studio/e2e/studio.e2e.ts`, `Impact views` exige um h1 por seção e `Impact analytics` confere nomes PT/EN e axe no desktop e celular.
 
 ### QA-GRAPH-A11Y-02 — Nome acessível dos nós do grafo
 
-- **Estado** — Corrigida localmente sobre `9793041`, aguardando reteste independente.
+- **Estado** — Reteste independente aprovado na PR #67 após sincronização com a main em `06853fb`, em celular e desktop.
 - **Antes** — Na mesma PR e larguras, o axe apontou 7 e 14 ocorrências de `label-content-name-mismatch`. A análise incluía o tooltip SVG e concatenava as linhas. A ação Comparar também omitia o tipo visível do nó.
 - **Depois** — O tooltip fica no grupo externo. O botão usa as duas linhas visíveis, inclusive o tipo e o indicador indireto quando presente. Nomes truncados têm descrição completa. Zero ocorrências nas duas larguras, sem exceções e sem caminho de arquivo no nome.
 - **Prevenção** — `GraphView.test.tsx` cobre seleção com nome truncado e ação Comparar. Em `studio`, execute `npm run qa -- --grep 'Impact '` para testar ambas as regressões no Chromium.

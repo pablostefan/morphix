@@ -177,7 +177,27 @@ def mcp_catalog_search(project: Path, data_dir: Path, query: str, *, local=False
     if local:
         assert names == {"morphix_catalog_search", "morphix_catalog_get"}, names
         return json.loads(response["result"]["content"][0]["text"])
-    assert len(names) == 17, names
+    expected = {
+        "morphix_analytics",
+        "morphix_catalog_get",
+        "morphix_catalog_search",
+        "morphix_change_risk",
+        "morphix_component",
+        "morphix_dependents",
+        "morphix_deprecated_usages",
+        "morphix_draft_review_reply",
+        "morphix_explain",
+        "morphix_get_images",
+        "morphix_governance",
+        "morphix_impact_report",
+        "morphix_pr_summary",
+        "morphix_pr_todo",
+        "morphix_review_requests",
+        "morphix_review_threads",
+        "morphix_test_plan",
+        "morphix_what_changed",
+    }
+    assert names == expected, (expected - names, names - expected)
     threads = json.loads(by_id[3]["result"]["content"][0]["text"])
     assert threads["repo"] == env["MORPHIX_REPO"] and threads["counts"]["open"] == 1
     raw = by_id[4]["result"]["content"][0]["text"]

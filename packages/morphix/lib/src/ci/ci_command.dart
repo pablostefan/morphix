@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:morphix_catalog/governance_report.dart';
+
 import 'ai/anthropic.dart';
 import 'ai/narrate.dart';
 import 'ai/on_demand.dart';
@@ -19,9 +21,11 @@ import '../a11y/a11y_runner.dart';
 import 'ci_a11y.dart';
 import 'ci_fuzz.dart';
 import 'ci_graph.dart';
+import 'ci_governance_alerts.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_impact_center.dart';
+import 'ci_preview_report.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
 import 'ci_release_notifications.dart';
@@ -33,7 +37,7 @@ import 'ci_triage.dart';
 import '../generator/morphix_hidden_catalog.dart' show hiddenCatalogPath;
 
 const _usage = '''
-Usage: dart run morphix ci [run|cut|prune|context|explain|scopes] [options]
+Usage: dart run morphix ci [run|cut|prune|context|explain|scopes|governance] [options]
 
   run (default)   Does what the CI event needs:
                     push            build and publish the branch preview
@@ -44,6 +48,8 @@ Usage: dart run morphix ci [run|cut|prune|context|explain|scopes] [options]
   scopes          Prints a CI matrix for a workspace, optionally filtered by
                   --scope <id> and --from <ref> [--to <ref>] (default HEAD).
                   --workspace <file> defaults to morphix.workspace.yaml.
+  governance      Scan consumer modules using the governance section.
+                  --label <release> --base <previous.json> --out <report.json>
   cut             Records an RC / release cut snapshot and computes its diff
                   against the previous RC (or --from <ref>) in Impact Center.
   prune           (also what `run` does on a scheduled pipeline)
@@ -100,7 +106,7 @@ Future<int> runCiCommand(List<String> args) async {
     }
 
     switch (a) {
-      case 'run' || 'cut' || 'context' || 'prune' || 'explain':
+      case 'run' || 'governance' || 'cut' || 'context' || 'prune' || 'explain':
         sub = a;
       case '--config':
         configPath = next();
@@ -143,11 +149,61 @@ Future<int> runCiCommand(List<String> args) async {
     stderr.writeln(e);
     return 1;
   }
+  final routes = governanceRoutes(Platform.environment);
   for (final names in config.impactCenter.releaseDestinations.values) {
     for (final name in names) {
       if (RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name)) {
         hideFromChildProcesses(name);
       }
+    }
+  }
+  if (sub == 'governance') {
+    if (config.governance.isEmpty) {
+      stderr.writeln(MorphixCiError.of(MorphixCiCode.configInvalid,
+          detail: 'Missing governance.paths and governance.components.'));
+      return 1;
+    }
+    try {
+      final tool =
+          await prepareGraphTool(rootDir: config.rootDir, ref: studioRef);
+      final output = File(cutOut ??
+              '${config.rootDir}/build/morphix/governance$scopeSuffix.json')
+          .absolute;
+      await runStreaming(
+          tool.dart.executable,
+          [
+            'run',
+            'morphix_graph:morphix_graph',
+            'governance',
+            '--root',
+            config.rootDir,
+            if (config.governance['deprecated'] == true) ...[
+              '--package-root',
+              config.commandDir,
+              for (final consumer in config.graph.consumers) ...[
+                '--consumer',
+                consumer,
+              ],
+            ],
+            '--policy',
+            jsonEncode(config.governance),
+            '--scope=$ciScope',
+            '--label=${cutLabel ?? 'HEAD'}',
+            if (baseRef != null) ...['--base', File(baseRef).absolute.path],
+            '--out',
+            output.path,
+          ],
+          workingDirectory: tool.dir,
+          failCode: MorphixCiCode.governanceFailed);
+      stdout.writeln('Governance report: ${output.path}');
+      return 0;
+    } on MorphixCiError catch (error) {
+      stderr.writeln(error);
+      return 1;
+    } on FileSystemException catch (error) {
+      stderr.writeln(MorphixCiError.of(MorphixCiCode.governanceFailed,
+          detail: error.message));
+      return 1;
     }
   }
   if (sub == 'explain') {
@@ -185,6 +241,7 @@ Future<int> runCiCommand(List<String> args) async {
   }
 
   final runner = CiRunner(
+    routes: routes,
     config: config,
     ctx: ctx,
     workDir: workDir ?? '${config.rootDir}/.morphix/work',
@@ -303,9 +360,12 @@ class CiRunner {
     required this.ctx,
     required this.workDir,
     this.studioRef,
+    this.routes = const {},
   });
 
   final MorphixCiConfig config;
+  final GovernanceRoutes routes;
+  Map<String, Object?>? _history;
   CiContext ctx;
   final String workDir;
   final String? studioRef;
@@ -385,12 +445,31 @@ class CiRunner {
     );
     deleteIfExists(dest.path);
     copyDirectory(web, dest);
+    // Reserve this namespace for validated reports only.
+    deleteIfExists('${dest.path}/morphix-governance');
     if (Platform.environment['MORPHIX_PUBLISH_ANALYTICS'] == 'true') {
       try {
         publishAnalyticsReport(
           sourcePath: '${config.commandDir}/build/morphix/analytics.json',
           dest: dest,
         );
+      } on MorphixCiError catch (e) {
+        logWarn(e.message);
+      }
+    }
+    if (Platform.environment['MORPHIX_PUBLISH_GOVERNANCE'] == 'true') {
+      try {
+        _history = publishPreviewReport(
+          sourcePath:
+              '${config.commandDir}/build/morphix/governance-history.json',
+          dest: dest,
+          limit: maxGovernanceBytes,
+          validate: (value) =>
+              isGovernanceBundle(value) &&
+              ((value as Map)['reports'] as List).last['scope'] == ciScope,
+          relativePath: 'morphix-governance/governance.json',
+          error: MorphixCiCode.governanceInvalid,
+        ) as Map<String, Object?>;
       } on MorphixCiError catch (e) {
         logWarn(e.message);
       }
@@ -771,6 +850,30 @@ class CiRunner {
         logWarn('${MorphixCiCode.a11yFailed.code}: $e');
       }
     }
+    if (config.fuzz.enabled) {
+      try {
+        logStep('Knob fuzz (all components)');
+        final run = await runKnobFuzz(
+          catalogPath: hiddenCatalogPath(config.rootDir),
+          fuzz: config.fuzz,
+          diff: config.diff,
+          components: null,
+          rootDir: config.rootDir,
+        );
+        final result = FuzzResult(
+          stories: run.stories,
+          done: run.done,
+          truncated: run.truncated,
+          storiesRun: run.storiesRun,
+          casesRun: run.casesRun,
+          elapsedMs: run.elapsedMs,
+          settings: fuzzSettings(config.fuzz, config.diff),
+        );
+        writeFuzzReport(head.path, result, fullCoverage: true, sha: ctx.sha);
+      } on Object catch (e) {
+        logWarn('${MorphixCiCode.fuzzFailed.code}: $e');
+      }
+    }
     final inventory = _buildInventoryForPush(head);
     final cutSnapshot = _buildCutSnapshotForPush(head);
     ImpactCutDiff? publishedCut;
@@ -837,7 +940,31 @@ class CiRunner {
         null,
       );
     }
-    if (publishedCut != null) await _notifyCut(publishedCut!);
+    final cut = publishedCut;
+    if (cut != null) {
+      await _notifyCut(cut);
+      final from = cut.from;
+      final history = _history;
+      if (from != null &&
+          history != null &&
+          config.governanceAlerts.isNotEmpty) {
+        final alerts = GovernanceAlerts.compare(history, from.label,
+            cut.to.label, ciScope, config.governanceAlerts);
+        if (alerts == null) {
+          logWarn(
+              'MX-905: Governance history does not match the published cuts.');
+        } else {
+          final url = target.baseUrl;
+          await alerts.notify(
+              'RC ${from.label} → ${cut.to.label}',
+              url.isEmpty
+                  ? null
+                  : '$url/?view=impact&section=governance&head=${ctx.branchSlug}',
+              routes);
+          if (alerts.note != null) writeJobSummary('> ${alerts.note}');
+        }
+      }
+    }
     await _autoPrune(null);
     _checkSiteSize(null);
     final url = target.baseUrl;
@@ -1266,6 +1393,24 @@ class CiRunner {
       ctx = ctx.copyWith(baseSha: _manifestSha(baseDir));
     }
 
+    GovernanceAlerts? governance;
+    if (Platform.environment['MORPHIX_PUBLISH_GOVERNANCE_PR'] == 'true') {
+      try {
+        final bundle = publishGovernancePr(
+          dest: headDir,
+          sourcePath: '${config.commandDir}/build/morphix/governance-pr.json',
+          base: ctx.baseSha,
+          head: ctx.sha,
+          scope: ciScope,
+        );
+        governance = GovernanceAlerts.compare(
+            bundle, ctx.baseSha, ctx.sha, ciScope, config.governanceAlerts);
+      } on MorphixCiError catch (e) {
+        logWarn(e.message);
+        notes.add('MX-905 · Governança indisponível para esta comparação.');
+      }
+    }
+
     // Which components changed.
     final files = gitChangedFiles(config.rootDir, ctx.baseSha, ctx.sha);
     final changes = detectChangedComponents(
@@ -1365,6 +1510,8 @@ class CiRunner {
             changes: changes,
             headComps: headComps,
             headDir: headDir,
+            baseDir: baseDir,
+            hasBase: hasBase,
             notes: notes,
           )
         : null;
@@ -1526,6 +1673,11 @@ class CiRunner {
         ? null
         : buildA11yNote(a11y.comparison, config.a11y, titles: titles);
     if (a11yNote != null) notes.add(a11yNote);
+    if (governance != null && governance.note != null) {
+      notes.add(governance.note!);
+      await governance.notify('PR #${ctx.prNumber}',
+          links.hasSite ? links.compare(diff: true) : null, routes);
+    }
     final impactDetails = buildImpactDetails(
       impact,
       titles: titles,
@@ -1587,6 +1739,8 @@ class CiRunner {
     required Map<String, ComponentChange> changes,
     required List<Map<String, Object?>> headComps,
     required Directory headDir,
+    required Directory baseDir,
+    required bool hasBase,
     required List<String> notes,
   }) async {
     final targets = fuzzTargets(
@@ -1599,19 +1753,32 @@ class CiRunner {
     );
     if (targets != null && targets.isEmpty) {
       logInfo('Knob fuzz: no changed component to fuzz.');
-      return const _FuzzRun(FuzzResult(stories: []));
+      final result = compareFuzz(
+          const FuzzResult(stories: []),
+          fuzzSettings(config.fuzz, config.diff),
+          hasBase ? File('${baseDir.path}/$fuzzDirName/$fuzzFileName') : null,
+          baseSha: ctx.baseSha);
+      try {
+        writeFuzzReport(headDir.path, result);
+      } on FileSystemException catch (e) {
+        logWarn('Could not write $fuzzDirName/$fuzzFileName: ${e.message}');
+      }
+      return _FuzzRun(result);
     }
     logStep(
       'Knob fuzz (${targets == null ? 'all components' : '${targets.length} component(s)'})',
     );
     try {
-      final result = await runKnobFuzz(
+      final run = await runKnobFuzz(
         catalogPath: hiddenCatalogPath(config.rootDir),
         fuzz: config.fuzz,
         diff: config.diff,
         components: targets,
         rootDir: config.rootDir,
       );
+      final result = compareFuzz(run, fuzzSettings(config.fuzz, config.diff),
+          hasBase ? File('${baseDir.path}/$fuzzDirName/$fuzzFileName') : null,
+          baseSha: ctx.baseSha);
       logInfo(
         '${result.findings} problem(s) in ${result.storiesRun} stories, '
         '${result.casesRun} cases.',

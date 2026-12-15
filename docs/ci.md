@@ -373,6 +373,97 @@ env:
 
 Na publicação estática, o índice `_morphix/impact/index.json` aponta para o JSON e o Markdown em `_morphix/impact/cuts/diffs/`. O primeiro corte estabelece a referência. Cada corte seguinte compara com o anterior publicado. Histórico Git indisponível não comprova ausência de PRs. A seção `a11y`, quando presente, descreve o alvo e separa cenários com falha de execução. Consulte [as ferramentas MCP](mcp.md) para usar o relatório com uma LLM.
 
+## Governança e adoção do DS
+
+Use `ci governance` como etapa opcional no checkout dos consumidores. O comando usa o analisador isolado do grafo. Cada caminho é um módulo relativo à pasta do `morphix.yaml`. Use diretórios sem sobreposição e com arquivos Dart. As exclusões são caminhos, sem glob.
+
+```yaml
+graph:
+  consumers: [apps/checkout]
+governance:
+  paths: [apps/checkout/lib]
+  teams:
+    apps/checkout/lib: Checkout
+  deprecated: true
+  exclude: [apps/checkout/lib/generated]
+  components: [DsButton, DsCard]
+  equivalents:
+    ElevatedButton: DsButton
+```
+
+Os campos `teams` e `deprecated` são opcionais. Cada chave de `teams` precisa coincidir com um caminho em `paths`. Atribua o mesmo nome a vários módulos para consolidá-los. Quando houver ao menos um time configurado, os demais módulos aparecem em **Sem time**.
+
+Com `deprecated: true`, execute `flutter pub get` no pacote principal e nos consumidores de `graph.consumers` em cada corte. O Analyzer identifica referências a símbolos depreciados do pacote principal, incluindo construtores e membros, independentemente da lista de componentes. Se houver erros de análise, pacotes ignorados ou arquivos selecionados fora da cobertura do grafo, o comando falha. Sem essa opção, a contagem fica indisponível. Ao mudar times ou ativar a análise, regenere os cortes com a mesma configuração antes de compará-los.
+
+Gere o primeiro relatório no checkout da RC 1 e guarde o JSON como artefato. Na RC 2, baixe esse arquivo e execute o segundo comando.
+
+```bash
+dart run morphix ci governance --label rc1 --out rc1.json
+dart run morphix ci governance --label rc2 --base rc1.json --out rc2.json
+```
+
+Sem `--out`, o destino é `build/morphix/governance.json`, com sufixo quando há `MORPHIX_SCOPE`. O rótulo padrão é `HEAD`. A comparação exige a mesma política, os mesmos módulos e o mesmo escopo de equipe.
+
+- `modules` traz arquivos analisados, chamadas do DS (`usages`) e chamadas com equivalente configurado (`candidates`). Com base, `delta` mostra a diferença atual menos anterior para cada contagem.
+- `findings` indica arquivo, linha, coluna e nome, sem trechos de código. A análise sinaliza equivalentes e argumentos literais diretos em `Color`, `EdgeInsets` e `TextStyle`.
+- Quando habilitado, `modules[].deprecated` conta as referências da regra `deprecated`. Studio e MCP calculam a variação por caminho entre RCs e permitem filtrar por time. O relatório localiza os usos sem executar migrações.
+- As contagens de adoção e os candidatos a equivalentes usam nomes pela sintaxe. Símbolos homônimos podem gerar falsos positivos. Revise os candidatos manualmente. As contagens não representam uma porcentagem de adoção.
+
+O comando não altera arquivos Dart, não publica o relatório e não faz parte de `ci run`. Achados permitem concluir a execução. Erros de análise retornam falha.
+
+### Histórico de governança no Studio e no MCP
+
+Gere um relatório por corte com a mesma política e o mesmo escopo. Comece sem base e, para cada corte seguinte, passe o JSON anterior em `--base`. Use rótulos únicos. Monte o histórico do mais antigo para o mais recente no diretório onde o CI executa `ci run`.
+
+```bash
+mkdir -p build/morphix
+jq -s '{schemaVersion:1,reports:.}' rc1.json rc2.json > build/morphix/governance-history.json
+MORPHIX_PUBLISH_GOVERNANCE=true dart run morphix ci run
+```
+
+Em jobs separados, transfira o histórico como artefato. A publicação é opcional. A prévia disponibiliza `morphix-governance/governance.json` com a mesma visibilidade do site. Revise nomes de times, módulos, símbolos, caminhos e posições antes de publicar. O relatório da CLI omite o conteúdo dos arquivos.
+
+O limite é 5 MiB. Arquivo ausente, inválido ou acima do limite gera aviso `MX-905` e a comparação visual continua. Em **Central de Impacto → Governança**, selecione uma RC para ver as contagens e a diferença em relação à anterior. O filtro de regra restringe os achados e preserva os totais do módulo.
+
+Quando a prévia contém um `morphix-governance/pr.json` válido, **Impacto → Governança** abre a comparação da PR por padrão, mesmo quando há histórico de RCs; ainda é possível selecionar uma RC. A lista começa em **Novos**. Alterne para **Resolvidos** ou **Todos**; **Todos** inclui achados existentes. Os filtros por time, módulo e regra podem ser combinados. Achados resolvidos mostram o arquivo e a posição na Base.
+
+Cada módulo mostra usos do DS, possíveis equivalentes e ocorrências de cores, espaçamentos e estilos de texto literais. A primeira RC mostra apenas as contagens. A partir da segunda, leia da esquerda para a direita, da RC anterior para a selecionada. O número com sinal indica a variação quando há mudança. Mais usos do DS ou menos achados aparecem em verde. Confira também o número de arquivos, pois remover uma tela pode reduzir as contagens sem melhorar a adoção.
+
+### Alertas de governança por PR e RC
+
+Os alertas são opcionais e informativos. No nível raiz de `morphix.yaml`, liste as regras que devem gerar avisos. As demais continuam disponíveis no relatório e no MCP. Sem a lista, os alertas ficam desligados.
+
+```yaml
+governance_alerts: [deprecated, equivalent, color, spacing, style]
+```
+
+**PR.** Gere os dois relatórios em checkouts separados dos commits reais, com a mesma política e escopo. Use os SHAs completos que aparecem em `dart run morphix ci context` como `baseSha` e `sha`. Transfira o arquivo da base para o job do Head. No exemplo, `SHARED` é um diretório absoluto de artefatos, fora da árvore analisada.
+
+```bash
+# Checkout da Base
+dart run morphix ci governance --label "$BASE_SHA" --out "$SHARED/base.json"
+
+# Checkout do Head
+dart run morphix ci governance --label "$HEAD_SHA" --base "$SHARED/base.json" --out "$SHARED/head.json"
+mkdir -p build/morphix
+jq -s '{schemaVersion:1,reports:.}' "$SHARED/base.json" "$SHARED/head.json" > build/morphix/governance-pr.json
+MORPHIX_PUBLISH_GOVERNANCE_PR=true dart run morphix ci run
+```
+
+A prévia publica `morphix-governance/pr.json` com a mesma visibilidade do site. A publicação exige exatamente dois relatórios, na ordem dos commits da PR, até 5 MiB. Erros geram aviso MX-905 sem afetar a aprovação visual. O comentário existente resume os novos achados por time e mostra até cinco locais. Para consultar todos os tipos de achado pelo [MCP](mcp.md#governança-da-pr), use `morphix_governance` com `{"pr":12,"pullRequestComparison":true,"introducedOnly":true}`.
+
+**RC.** No push que publica um novo corte automático, use `MORPHIX_PUBLISH_GOVERNANCE=true` e o histórico descrito acima. Os dois últimos rótulos devem coincidir com os cortes anterior e atual. O primeiro corte não tem comparação. Para perguntar sobre uma RC pelo MCP, use `introducedOnly: true` e o rótulo em `rc` no histórico publicado na prévia.
+
+O comparador agrupa por módulo, arquivo, regra, valor e substituição. Primeiro preserva posições idênticas e depois desconta ocorrências deslocadas. Renomear arquivos pode gerar novos achados e a posição de duplicatas deslocadas é aproximada. A comparação de depreciados requer coleta nas duas versões. Regenere históricos que misturem versões com e sem coleta.
+
+**Canais.** Defina `MORPHIX_GOVERNANCE_ROUTES` na configuração protegida do CI. O JSON associa o nome exato de cada time aos nomes das variáveis que guardam os webhooks HTTPS.
+
+```json
+{"Checkout":{"teams":["CHECKOUT_TEAMS_URL"],"slack":["CHECKOUT_SLACK_URL"]}}
+```
+
+O modo padrão simula o envio. Apenas em jobs confiáveis, configure os segredos e `MORPHIX_SEND_GOVERNANCE_ALERTS=true`. Nunca exponha segredos a código de PRs não confiáveis. Cada canal recebe apenas o resumo do time associado e o link do Studio quando disponível. Sem rota ou sem achados novos, nenhum aviso é enviado. Uma nova execução da mesma PR pode reenviar o resumo. Falhas de entrega não bloqueiam a revisão.
+
 ## Eixos opcionais
 
 Os eixos de grafo de impacto, IA, Figma e fuzz de knobs vêm desligados por padrão:
@@ -860,7 +951,9 @@ Achados com o mesmo tipo e mensagem (números ignorados) na mesma story viram um
 **Gate:**
 
 - `gate: warn` (padrão): o comentário ganha a nota "Knob fuzz" e o bloco `<details>` "Knob fuzz". O status da PR não muda.
-- `gate: block`: cada achado bloqueia a PR com `MX-252` até a aprovação. A aprovação é única: a mesma label `diff.approval_label` (ou `/morphix approve`) aceita os achados do fuzz.
+- `gate: block`: somente achados classificados como novos em uma comparação completa bloqueiam a PR com `MX-252` até a aprovação. Achados preexistentes não bloqueiam. Se a comparação estiver parcial ou indisponível, a condição é sinalizada e não bloqueia. A aprovação é única: a mesma label `diff.approval_label` (ou `/morphix approve`) aceita os achados do fuzz.
+
+**K2 (implementado localmente; aceite no playground pendente):** no push, publicar `fuzz.json` com cobertura `all` e o SHA do commit quando `fuzz.enabled: true`. Na PR, comparar com o relatório da Base somente se o SHA da Base coincidir e as configurações de fuzz forem idênticas (`width`, `narrowWidth`, `textScale`, `longTextLength`, `maxCases`, versão e `kinds`). O relatório da Base também precisa ser válido, completo e ter cobertura total; relatório ausente, legado ou incompatível não é tratado como Base vazia. A comparação informa se está `available`, `partial` ou `unavailable`. Com `gate: block`, apenas achados **novos** em uma comparação completa bloqueiam; achados **preexistentes** e **sem comparação** não bloqueiam. Truncamento, execução incompleta ou casos ignorados tornam a comparação parcial e não bloqueiam. No Studio, componentes com achados recebem um selo lateral e a revisão por componente mostra a aba **Limites visuais**, com os estados **novo**, **preexistente** e **sem comparação** e sinalização de cobertura parcial ou casos ignorados.
 
 **Custo e limites:**
 
@@ -943,7 +1036,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-206 | Stories que falham um `assert` do construtor | Ficam fora do preview e do diff. Corrija os valores em `@Morphix(args: ...)` ou use `skipStories` |
 | MX-207 | Falha de captura na prévia da PR | Verifique a variação e o tema indicados, corrija a renderização e rode a comparação novamente |
 | MX-251 | O fuzz de knobs falhou ou não terminou | Veja o log da etapa do fuzz; o diff visual rodou normalmente. Para repetir, `flutter test test/morphix_knob_fuzz_test.dart` em `.dart_tool/morphix/catalog` |
-| MX-252 | O fuzz de knobs achou problemas de layout com `fuzz.gate: block` | Corrija o overflow ou erro citado, ou aprove com a label `diff.approval_label`; com `fuzz.gate: warn` o achado só é reportado |
+| MX-252 | O fuzz achou problemas de layout novos em uma comparação completa com `fuzz.gate: block` | Corrija o overflow ou erro citado, ou aprove com a label `diff.approval_label`; com `fuzz.gate: warn` o achado só é reportado |
 | MX-253 | O fuzz de knobs atingiu o limite; o resultado é parcial | Aumente `fuzz.max_stories`, `fuzz.max_cases` ou `fuzz.timeout_seconds`, ou mantenha `fuzz.scope: changed` |
 | MX-301 | A publicação falhou | Credenciais e permissões do destino |
 | MX-302 | Push no gh-pages recusado | `contents: write`, ou outro `previews.target` |
@@ -966,6 +1059,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 | MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
+| MX-804 | Falha na análise de governança | Confira caminhos, sintaxe Dart, política e compatibilidade da base |
 | MX-851 | Falha ao atualizar ou publicar o retrato do Impact Center (`_morphix/impact/` ou API) | Veja o log e confira as permissões de destino ou API; não bloqueia o preview nem o diff visual |
 | MX-852 | Snapshot ou ref Git de corte/RC indisponível | Garanta `fetch-depth: 0` no checkout ou passe `--from`/`--to` válidos |
 | MX-853 | Falha ao enviar notificação para o Microsoft Teams (ou variável `webhook_env` ausente/não HTTPS) | Defina a variável em `webhook_env` com uma URL HTTPS válida e veja o log; não bloqueia a PR nem a RC |
@@ -1062,7 +1156,7 @@ Com `fuzz.enabled: true`, o preview do Head também publica `morphix-fuzz/fuzz.j
 - A poda a cada execução (`previews.prune_on_run`) é só do GitHub. O histórico da branch `gh-pages` continua crescendo a cada deploy; o limite de 1 GB do Pages é sobre o site publicado, não sobre o histórico.
 - O grafo de impacto não enxerga chamada dinâmica, reflexão nem código gerado fora de `lib/`. Apps consumidores (quem usa o DS, como o checkout de um app) ficam para uma fase futura.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.
-- O fuzz de knobs roda só no tema claro padrão. Ele conta todos os achados dos componentes alterados, não só os novos em relação à Base; contar só os novos fica para a fase K2.
+- O fuzz de knobs roda só no tema claro padrão. K2 já compara com a Base compatível; a comparação e o gate apenas para achados novos dependem de relatório válido, completo e com cobertura total. A validação no playground segue pendente.
 - A explicação do código é determinística e cobre só o que está no diff. Mudanças de fonte, asset ou pacote externo aparecem como "no cause found". Sem grafo, a evidência é parcial.
 - O leitor de literais lê o diff linha a linha, então três casos dão resultado impreciso: string `'''` de várias linhas (o corpo vira falsos literais numéricos), hunk que começa dentro de um `/* */` aberto antes dele (o texto do comentário é lido como código) e valor reescrito em várias linhas (`line` aponta a linha da chamada inteira, não a do argumento alterado).
 - A IA (A1) só reescreve o texto determinístico, sem imagens (`ai.images` ainda não é usado). O `/morphix explain` é só GitHub; no Azure e no GitLab a IA roda só com `mode: auto`.

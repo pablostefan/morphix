@@ -467,6 +467,8 @@ class MorphixCiConfig {
     this.diff = const DiffConfig(),
     this.previews = const PreviewsConfig(),
     this.graph = const GraphConfig(),
+    this.governance = const {},
+    this.governanceAlerts = const [],
     this.ai = const AiConfig(),
     this.figma = const FigmaConfig(),
     this.fuzz = const FuzzConfig(),
@@ -489,6 +491,8 @@ class MorphixCiConfig {
   final DiffConfig diff;
   final PreviewsConfig previews;
   final GraphConfig graph;
+  final Map<String, Object?> governance;
+  final List<String> governanceAlerts;
   final AiConfig ai;
   final FigmaConfig figma;
   final FuzzConfig fuzz;
@@ -513,6 +517,10 @@ class MorphixCiConfig {
 
   static MorphixCiConfig fromYaml(String yaml, {required String rootDir}) {
     final map = parseYamlSubset(yaml);
+    final governance = _map(map['governance']);
+    // YAML scalars arrive as strings. Leave unknown values for strict
+    // validation by the optional governance command.
+    final deprecated = _str(governance['deprecated']).toLowerCase();
     final diff = _map(map['diff']);
     final previews = _map(map['previews']);
 
@@ -580,6 +588,12 @@ class MorphixCiConfig {
 
     return MorphixCiConfig(
       rootDir: rootDir,
+      governanceAlerts: _list(map['governance_alerts']),
+      governance: {
+        ...governance,
+        if (deprecated == 'true' || deprecated == 'false')
+          'deprecated': deprecated == 'true',
+      },
       packageDir: _trimSlashes(_str(map['package_dir'])),
       title: _str(map['title'], 'Design System Catalog'),
       defaultBranch: _str(map['default_branch'], 'main'),

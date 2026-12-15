@@ -35,6 +35,10 @@ PRs [#51](https://github.com/pablostefan/morphix/pull/51) e [#57](https://github
 
 As fases abaixo são propostas de trabalho. Ao concluir uma entrega, registre aqui o que foi validado e vincule a PR ou evidência correspondente.
 
+### Fuzz de limites visuais
+
+K1 e K2 integrados ([#74](https://github.com/pablostefan/morphix/pull/74)). Teste local com Flutter no playground validou 314 casos e 7 achados novos no cenário de regressão. Falta o aceite remoto. K2 publica `fuzz.json` no push quando habilitado e compara PRs apenas com uma Base válida, completa, de cobertura total e com SHA e configurações compatíveis. Com `gate: block`, só achados novos em uma comparação completa bloqueiam; resultados parciais (por truncamento, execução incompleta ou casos ignorados) e comparações indisponíveis são sinalizados e não bloqueiam. O Studio mostra um selo lateral para componentes com achados e a aba **Limites visuais** na revisão por componente, com estados **novo**, **preexistente** ou **sem comparação**. Consulte o [plano](knob-fuzz.md).
+
 ### 1. Relatórios de releases e MCP · prioridade máxima
 
 Aproveitar os cortes automáticos do CI. Ao abrir a RC 3, apresentar por padrão as mudanças desde a RC 2. Permitir outras bases e preservar a consulta de qualquer PR, mesmo sem vínculo com uma RC.
@@ -99,19 +103,33 @@ Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem 
 
 **6.1 · Piloto local.** [Coletor de teste e checkout com duas configurações](../analytics-testing.md).
 
-**6.2 · Checkout externo validado localmente.** Seis eventos conferidos com entrega expressa disponível e indisponível no playground. Publicar a revisão do SDK antes de atualizar o playground.
+**6.2 e 6.3 · Checkout externo e CI validados.** O [run do playground](../analytics-testing.md#validação-real-da-fase-6) publicou o artefato com seis eventos conferidos em cada cenário, com e sem entrega expressa.
 
-**6.3 · Relatório de CI implementado e validado localmente.** O workflow do playground salva o artefato `morphix-analytics` com contagens e problemas por cenário, sem os valores dos eventos. Pendente executar no GitHub Actions.
+**6.4 · Relatório publicado.** JSON conferido no GitHub Pages e testes locais do Studio aprovados. Falta conferir a aba Impacto → Analytics no navegador.
 
-**6.4 · Studio validado localmente.** A aba Impacto → Analytics mostra eventos por cenário e problemas por etapa. Publicação opcional na prévia da branch. Pendente validar no GitHub Pages.
-
-**6.5 · MCP validado localmente.** [`morphix_analytics`](../mcp.md#analytics-da-pr) consulta o relatório da PR por cenário e etapa. Testado pelo protocolo MCP com os relatórios do checkout e HTTP simulado. Pendente validar com a prévia publicada.
+**6.5 · MCP validado.** [`morphix_analytics`](../mcp.md#analytics-da-pr) retornou os dois cenários da PR de teste e filtrou o checkout expresso pela conexão stdio real.
 
 Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplicações e propriedades incorretas ou proibidas. Exercitar combinações relevantes de flags. Começar com um fluxo crítico e um coletor de teste, usando adaptadores opcionais.
 
 ### 7. Governança e adoção do DS · prioridade média
 
 Identificar possíveis componentes equivalentes fora do DS e usos de cores, espaçamentos e estilos fora dos tokens. Acompanhar adoção por módulo e evolução entre RCs. Sinalizar candidatos para revisão quando a equivalência for incerta.
+
+**7.1 · CLI e histórico de RCs.** [`ci governance`](../ci.md#governança-e-adoção-do-ds) conta chamadas por módulo e sinaliza equivalentes e literais. O primeiro teste do playground comparou `v1.0.0-rc.2` e `v1.0.0-rc.3` com a mesma política. As duas tags antecedem o app consumidor, por isso a comparação cobre páginas e widgets. Na execução local os deltas foram zero. A análise separada do checkout atual encontrou dois usos e nenhum candidato.
+
+**7.2 · Studio e MCP.** A Central de Impacto e [`morphix_governance`](../mcp.md#governança-da-pr) consultam o mesmo histórico opcional com filtros por RC, módulo e regra. Na [PR de teste #1](https://github.com/pablostefan/morphix-ds-playground/pull/1), o artefato do [CI](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49620813252) coincidiu com o histórico validado localmente. A prévia publicada abriu na RC.3 e permitiu selecionar a RC.2. Studio e MCP mostraram os mesmos 17 usos e nenhum candidato a substituição nas duas RCs.
+
+**7.3 · Checkout consumidor.** No playground, a RC.4 usa `Card`, `ElevatedButton` e quatro literais em `apps/checkout/lib`. Na RC.5, a mesma tela usa `DsCard`, `DsButton` e os espaçamentos do DS. Na análise local do checkout, os usos do DS passaram de zero para dois, os possíveis equivalentes de dois para zero e os literais de quatro para zero. Páginas e widgets do DS servem de controle.
+
+**7.4 · Evolução por módulo.** Em **Impacto → Governança**, a RC selecionada é comparada à anterior. Cada módulo mostra cinco indicadores com contagens e variações. A primeira RC só mostra as contagens. O filtro de regra afeta apenas a lista de achados. Para validar, rode `npm run qa -- governance.e2e.ts` em `studio/`.
+
+**7.5 · Usos depreciados.** Com `governance.deprecated: true`, o Analyzer localiza referências depreciadas do DS por arquivo, linha e coluna. Studio e MCP comparam a contagem por módulo entre RCs. Relatórios anteriores continuam legíveis sem assumir zero. No checkout do playground, a análise local identificou `DsSpacing.medium` e `DsButton.legacy`.
+
+**7.6 · Consolidação por time.** [Configure o mapa de caminhos para times](../ci.md#governança-e-adoção-do-ds) em `governance.teams`. Studio e MCP consolidam os totais e permitem filtrar os módulos de cada time. A validação local do playground registrou dois usos e dois depreciados no checkout e 18 usos sem depreciados nos dois módulos do DS.
+
+**7.7 · Alertas de governança.** [Configure as regras e os destinos por time](../ci.md#alertas-de-governança-por-pr-e-rc). A PR destaca novos achados e a publicação automática de uma RC compara o corte anterior. O MCP filtra as ocorrências introduzidas. O envio para Teams e Slack começa em simulação. O bloqueio de PRs fica fora desta etapa.
+
+**7.8 · Governança por PR no Studio.** Com um `pr.json` válido na prévia, Impacto → Governança prioriza a comparação da PR, mantendo a seleção de RC disponível quando houver histórico. A lista começa em novos achados e permite alternar entre novos, resolvidos e todos, além de filtrar por time, módulo e regra. Achados resolvidos apontam para os locais na Base.
 
 ## Decisões de escopo
 

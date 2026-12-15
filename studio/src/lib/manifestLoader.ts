@@ -1,3 +1,4 @@
+import { parseFuzzReport, type FuzzReport } from './fuzzReport';
 import type {
   A11yReport,
   BranchesIndex,
@@ -32,6 +33,7 @@ export interface StudioLoadResult {
   baseManifest: MorphixManifest | null;
   headManifest: MorphixManifest | null;
   diffReport: VisualDiffReport | null;
+  fuzz: FuzzReport | null;
   review: MorphixReview | null;
   a11yHead: A11yReport | null;
   a11yBase: A11yReport | null;
@@ -294,6 +296,7 @@ export async function loadStudioData(
       baseManifest: DEMO_BASE_MANIFEST,
       headManifest: DEMO_HEAD_MANIFEST,
       diffReport: null,
+      fuzz: null,
       review: null,
       a11yHead: null,
       a11yBase: null,
@@ -331,6 +334,11 @@ export async function loadStudioData(
     headManifest,
     diffReport,
     review,
+    fuzz: review?.axes.fuzz?.enabled && !review.axes.fuzz.failed
+      ? parseFuzzReport(await fetchJsonSafe(previewFileUrl(
+          resolvedHeadBranch, state.headVersion, 'morphix-fuzz/fuzz.json', headOverride,
+        )))
+      : null,
     a11yHead,
     a11yBase,
     resolvedBaseBranch,

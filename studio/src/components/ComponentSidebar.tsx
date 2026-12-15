@@ -194,6 +194,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                 const reviewLabel = hasRequest ? t('Changes requested') : awaiting ? t('Awaiting re-review') :
                   isReviewed ? t('No changes needed') : t('Not reviewed');
                 const ReviewIcon = hasRequest ? MessageSquareText : awaiting ? RotateCcw : Check;
+                const fuzzCount = review?.components?.[component.id]?.fuzz?.findings ?? 0;
                 const impact = impactBadge(review?.components?.[component.id]?.impact, titles);
                 const badgeText = view === 'compare' ? statusLabel(status) : null;
                 const hasCaptureIssues = view === 'compare' && (captureIssues?.length ?? 0) > 0;
@@ -255,6 +256,11 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                           <span className="component-id-sub">
                             {component.id}
                           </span>
+                          {Number.isSafeInteger(fuzzCount) && fuzzCount > 0 && (
+                            <span className="impact-badge component-impact-sub tone-neutral">
+                              {t('Visual limits: {count}', { count: fuzzCount })}
+                            </span>
+                          )}
                           {impact && (
                             <span
                               className={`impact-badge component-impact-sub tone-${impact.tone}`}

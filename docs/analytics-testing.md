@@ -121,3 +121,11 @@ incorreta pode reprovar o cenário. Cada problema mostra a etapa, o evento e
 a propriedade quando conhecidos. Sem relatório válido, a aba indica que o
 resultado está indisponível. A [consulta pelo MCP](mcp.md#analytics-da-pr)
 usa o mesmo arquivo publicado pelo CI.
+
+## Validação real da fase 6
+
+Em 15/12/2026, o [run 49475100075](https://github.com/pablostefan/morphix-ds-playground/actions/runs/49475100075) da [PR #1 do playground](https://github.com/pablostefan/morphix-ds-playground/pull/1) passou no commit `8b648f01ba8d`.
+
+- O artefato `morphix-analytics` (ID `16849321248`) e o [JSON publicado no GitHub Pages](https://pablostefan.github.io/morphix-ds-playground/codex-test-latest-morphix/morphix-analytics/analytics.json) mostraram `checkout.standard` e `checkout.express` aprovados, cada um com 6 eventos esperados, 6 observados e nenhum problema. O relatório omite os valores dos eventos.
+- Pelo protocolo MCP via stdio, `morphix_analytics` retornou os dois cenários. Com `scenario=checkout.express`, retornou apenas o cenário solicitado.
+- A prévia do status Morphix Visual Review no site estático do Azure Storage respondeu HTTP 200. A conferência visual da aba Impacto → Analytics no navegador continua pendente.

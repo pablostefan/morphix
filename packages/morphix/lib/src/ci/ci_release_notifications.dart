@@ -7,6 +7,117 @@ import 'ci_impact_center.dart';
 
 const _requestTimeout = Duration(seconds: 10);
 
+/// Sends one team's governance summary to its configured destinations.
+Future<void> sendGovernanceNotifications({
+  required String title,
+  required String summary,
+  required String? studioUrl,
+  required Map<String, List<String>> destinations,
+  required bool dryRun,
+  required void Function(String) log,
+  Map<String, String>? environment,
+  Future<void> Function(Uri, Map<String, Object?>) post = _postNotification,
+}) async {
+  final targets = <({String provider, String environmentName})>[];
+  for (final entry in destinations.entries) {
+    if (!_supportedProviders.contains(entry.key)) {
+      _logSafely(log, 'Governance notification skipped: unsupported provider.');
+      continue;
+    }
+    for (final name in entry.value) {
+      if (!_validEnvironmentName(name)) {
+        _logSafely(log,
+            'Governance notification skipped for ${entry.key}: invalid environment name.');
+        continue;
+      }
+      targets.add((provider: entry.key, environmentName: name));
+    }
+  }
+  if (dryRun) {
+    _logSafely(log,
+        'Governance notification dry run: ${targets.length} destination(s).');
+    return;
+  }
+
+  final env = environment ?? Platform.environment;
+  final studioUri = _httpsUri(studioUrl);
+  if (studioUrl != null && studioUri == null) {
+    _logSafely(log, 'Governance notification: invalid Studio link omitted.');
+  }
+  var sent = 0;
+  for (final target in targets) {
+    final uri = _httpsUri(env[target.environmentName]);
+    if (uri == null) {
+      _logSafely(log,
+          'Governance notification skipped for ${target.provider}: invalid endpoint.');
+      continue;
+    }
+    try {
+      await post(
+          uri, _governancePayload(target.provider, title, summary, studioUri));
+      sent++;
+    } catch (_) {
+      // Exception text may contain a webhook URL or other secret.
+      _logSafely(log, 'Governance notification failed for ${target.provider}.');
+    }
+  }
+  _logSafely(log, 'Governance notifications sent: $sent/${targets.length}.');
+}
+
+Map<String, Object?> _governancePayload(
+    String provider, String title, String summary, Uri? studioUri) {
+  // Avoid Slack mentions and markup in user-controlled labels.
+  String safeText(String value) => value
+      .replaceAll(RegExp(r'[\x00-\x1f\x7f<>@]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  final safeTitle = safeText(title);
+  final safeSummary = safeText(summary);
+  return switch (provider) {
+    'teams' => {
+        'type': 'message',
+        'attachments': [
+          {
+            'contentType': 'application/vnd.microsoft.card.adaptive',
+            'content': {
+              r'$schema': 'http://adaptivecards.io/schemas/adaptive-card.json',
+              'type': 'AdaptiveCard',
+              'version': '1.4',
+              'body': [
+                {
+                  'type': 'TextBlock',
+                  'text': safeTitle,
+                  'weight': 'Bolder',
+                  'wrap': true
+                },
+                {'type': 'TextBlock', 'text': safeSummary, 'wrap': true},
+              ],
+              if (studioUri != null)
+                'actions': [
+                  {
+                    'type': 'Action.OpenUrl',
+                    'title': 'Abrir Studio',
+                    'url': studioUri.toString()
+                  },
+                ],
+            },
+          },
+        ],
+      },
+    'slack' => {
+        'text':
+            '$safeTitle\n$safeSummary${studioUri == null ? '' : '\n<${studioUri.toString()}|Abrir Studio>'}',
+        'unfurl_links': false,
+      },
+    _ => {
+        'event': 'morphix.governance.alert',
+        'title': safeTitle,
+        'summary': safeSummary,
+        if (studioUri != null) 'studioUrl': studioUri.toString(),
+      },
+  };
+}
+
 /// Sends the safe summary of a published release cut to configured webhooks.
 ///
 /// [destinations] maps `teams`, `slack`, or `webhook` to environment variable

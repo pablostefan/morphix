@@ -68,6 +68,43 @@ class Legacy {}
   Future<Graph> scan(List<String> consumers) =>
       buildGraph(rootDir: root, workspaceRoot: workspace, consumers: consumers);
 
+  test(
+    'governance counts resolved DS references only in covered modules',
+    () async {
+      config();
+      final out = File('$workspace/report.json');
+      Future<int> run(bool includeConsumer) => runCli([
+        'governance',
+        '--root',
+        workspace,
+        '--package-root',
+        root,
+        if (includeConsumer) ...['--consumer', 'app'],
+        '--policy',
+        jsonEncode({
+          'paths': ['app/lib'],
+          'teams': {'app/lib': 'Checkout'},
+          'components': ['Modern'],
+          'deprecated': true,
+        }),
+        '--out',
+        out.path,
+      ]);
+      expect(await run(false), isNot(exitOk));
+      expect(out.existsSync(), isFalse);
+      expect(await run(true), exitOk);
+      final report = jsonDecode(out.readAsStringSync());
+      expect(report['modules'].single['team'], 'Checkout');
+      expect(report['modules'].single['deprecated'], 4);
+      expect(
+        (report['findings'] as List)
+            .where((f) => f['rule'] == 'deprecated')
+            .map((f) => f['value']),
+        ['Legacy', 'Modern.old', 'Modern.value', 'Modern.previous'],
+      );
+    },
+  );
+
   for (final shared in [false, true]) {
     test(
       'resolved locations across packages, shared config: $shared',

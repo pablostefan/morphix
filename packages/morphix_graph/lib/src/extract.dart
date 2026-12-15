@@ -44,6 +44,7 @@ Future<Graph> buildGraph({
   List<String> globals = const [],
   String sha = '',
   String? sdkPath,
+  void Function(String relativePath)? onResolvedFile,
 }) async {
   final root = p.normalize(p.absolute(rootDir));
   final workspace = p.normalize(p.absolute(workspaceRoot ?? root));
@@ -162,6 +163,7 @@ Future<Graph> buildGraph({
         if (result.diagnostics.any((d) => d.severity == Severity.error)) {
           extractor.errorFiles.add(file);
         }
+        onResolvedFile?.call(_relative(file, workspace));
         units.add(result);
       }
     }
