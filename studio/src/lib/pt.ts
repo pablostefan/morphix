@@ -270,6 +270,7 @@ export const PT: Record<string, string> = {
   Examples: 'Exemplos',
   Customize: 'Personalizar',
   'Choose one variation or example to edit its properties.': 'Escolha uma variação ou exemplo para editar suas propriedades.',
+  'These are fixed images from CI. Switch to Side by side to edit properties.': 'Estas imagens fixas foram geradas pelo CI. Para editar as propriedades, use Lado a lado.',
   'This variation or example has no editable properties.': 'Esta variação ou exemplo não tem propriedades editáveis.',
   story: 'story',
   stories: 'stories',

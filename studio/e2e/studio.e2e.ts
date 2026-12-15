@@ -97,3 +97,68 @@ test.describe('touch navigation', () => {
     }
   });
 });
+
+test('static captures explain how to edit properties on navigation and reload', async ({ page, isMobile }) => {
+  await page.route('**/morphix_manifest.json*', route => route.fulfill({ json: {
+    schemaVersion: 1, build: { branch: 'test', branchSlug: 'test', shortSha: 'abc123' },
+    components: [{
+      id: 'ds_button', title: 'DS Button', category: 'Actions', tags: [], sourcePaths: [], previewFiles: [],
+      stories: [
+        { id: 'primary', name: 'Primary', kind: 'variant' },
+        { id: 'secondary', name: 'Secondary', kind: 'variant' },
+      ],
+    }],
+  } }));
+  await page.route('**/morphix-diff/report.json*', route => route.fulfill({ json: {
+    schemaVersion: 1,
+    components: { ds_button: { status: 'changed', stories: { primary: {
+      status: 'changed', diffPercent: 1, diffPixels: 1, totalPixels: 100,
+      baseImage: 'base.png', headImage: 'head.png', diffImage: 'diff.png',
+    } } } },
+  } }));
+  await page.route('**/*.png*', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>',
+  }));
+  await page.route(url => url.searchParams.get('embed') === '1', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<script>parent.postMessage(JSON.stringify({
+      source: 'morphix-flutter', type: 'ready', componentId: 'ds_button',
+      storyId: new URLSearchParams(location.search).get('story'),
+      knobs: [{type: 'text', id: 'label', label: 'Label', defaultValue: 'Continue'}]
+    }), '*')</script>`,
+  }));
+  await page.goto('/?compare=0&component=ds_button&story=primary&base=main&head=test');
+  const label = page.locator('#knob-input-label');
+  const variation = page.locator('#scenario-select-0');
+  const notice = page.locator('.inspector-empty').filter({ hasText: /imagens fixas.*Lado a lado/i });
+  const openProps = async () => {
+    if (isMobile) await page.locator('#toggle-inspector-btn').click();
+    await expect(variation).toHaveValue('primary');
+  };
+  const switchMode = async (mode: string) => {
+    if (isMobile) await page.locator('.inspector-backdrop').click({ position: { x: 5, y: 20 } });
+    await page.locator('#mode-' + mode).click();
+    await openProps();
+  };
+  await page.locator('#view-tab-compare').click();
+  await openProps();
+  await label.fill('Edited');
+  await switchMode('diff');
+  await expect(notice).toBeVisible();
+  await expect(label).toHaveCount(0);
+  await expect(page.locator('#inspector-tab-props')).toHaveAccessibleName('Propriedades');
+  if (!isMobile) {
+    await page.locator('#toggle-lang-btn').click();
+    await expect(page.locator('.inspector-empty')).toContainText('Switch to Side by side');
+    await page.locator('#toggle-lang-btn').click();
+  }
+  await switchMode('side-by-side');
+  await expect(label).toHaveValue('Edited');
+  await switchMode('diff');
+  await page.reload();
+  await openProps();
+  await expect(notice).toBeVisible();
+  await variation.selectOption('secondary');
+  await expect(label).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});

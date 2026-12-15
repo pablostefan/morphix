@@ -3,9 +3,10 @@ import { useI18n } from '../lib/i18n';
 import React from 'react';
 import { AudioLines, GitCompare, Network, PenTool, SlidersHorizontal } from 'lucide-react';
 import { isSafeFigmaUrl } from '../lib/figma';
-import type { ComponentWithDiff } from '../lib/manifestLoader';
+import { hasSnapshotImages, type ComponentWithDiff } from '../lib/manifestLoader';
 import {
   ALL_STORIES_ID,
+  type CompareMode,
   type KnobDescriptor,
   type KnobValue,
   type KnobValues,
@@ -29,6 +30,7 @@ export type InspectorTab = 'props' | 'changes' | 'impact' | 'a11y' | 'figma';
 interface InspectorProps {
   onRequestReading?: (request: ReadingRequest) => void;
   view: StudioView;
+  mode?: CompareMode;
   comparisonAvailable?: boolean;
   tab: InspectorTab;
   entry: ComponentWithDiff | null;
@@ -81,6 +83,7 @@ const tabIcons = {
 
 export const Inspector: React.FC<InspectorProps> = ({
   view,
+  mode,
   comparisonAvailable = true,
   tab,
   entry,
@@ -147,6 +150,8 @@ export const Inspector: React.FC<InspectorProps> = ({
       ? componentDiff?.stories?.[storyId]
       : undefined;
   const themed = storyDiff?.variants?.[stageTheme] ?? storyDiff;
+  const showingSnapshots =
+    view === 'compare' && comparisonAvailable && mode === 'diff' && hasSnapshotImages(themed);
   const captureTheme = storyDiff?.variants?.[stageTheme] ? stageTheme : diffReport?.theme ?? stageTheme;
   const inconclusive = selectedCaptureIssues.some(
     (issue) => storyId === ALL_STORIES_ID || issue.theme === captureTheme,
@@ -162,7 +167,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           {tabs.map(({ id, label }, index) => {
             const Icon = tabIcons[id];
             const active = activeTab === id;
-            const count = id === 'props' ? knobs.length : id === 'a11y' ? a11yCount : 0;
+            const count = id === 'props' && !showingSnapshots ? knobs.length : id === 'a11y' ? a11yCount : 0;
             const title =
               id === 'a11y' && count > 0
                 ? t('{label} ({count} semantic changes)', { label, count })
@@ -239,7 +244,11 @@ export const Inspector: React.FC<InspectorProps> = ({
               )}
             </div>
           )}
-          {knobs.length > 0 ? (
+          {showingSnapshots ? (
+            <div className="inspector-empty">
+              {t('These are fixed images from CI. Switch to Side by side to edit properties.')}
+            </div>
+          ) : knobs.length > 0 ? (
             <KnobsPanel
               knobs={knobs}
               baseKnobIds={baseKnobIds}

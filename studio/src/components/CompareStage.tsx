@@ -1,3 +1,4 @@
+import { hasSnapshotImages } from '../lib/manifestLoader';
 import { useT } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -322,14 +323,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
       issue.storyId === effectiveStoryId &&
       issue.theme === (themeVariant ? urlState.stageTheme : diffReport?.theme ?? urlState.stageTheme),
   );
-  const hasSnapshot =
-    effectiveStoryId !== ALL_STORIES_ID &&
-    Boolean(
-      activeSnapshot &&
-        (activeSnapshot.diffImage ||
-          activeSnapshot.baseImage ||
-          activeSnapshot.headImage),
-    );
+  const hasSnapshot = hasSnapshotImages(activeSnapshot);
   const missingSnapshot = urlState.mode === 'diff' && !hasSnapshot;
   const isSplitGridMode =
     urlState.mode === 'side-by-side' || urlState.mode === 'stacked' || missingSnapshot;
