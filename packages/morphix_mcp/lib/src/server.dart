@@ -344,7 +344,7 @@ base class MorphixMcpServer extends MCPServer
     description:
         'Answers "what do I need to do in this PR?": a short prioritized '
         'list joining the gate, visual changes to confirm, side effects on '
-        'dependents, new accessibility problems, values outside the design '
+        'dependents, new visual limit failures, new accessibility problems, values outside the design '
         'tokens and open Product/Design review requests. Each item names the '
         'tool to call for details. Start here as the PR author or reviewer.',
     annotations: _readOnly,
@@ -358,7 +358,7 @@ base class MorphixMcpServer extends MCPServer
         'Describes in words what changed in a component (or every changed '
         'one): pixel % per story, layout differences from the semantics tree '
         '(sizes, positions, wrapped text, values, states, reading order), '
-        'code causes with file:line, token notes and new accessibility '
+        'code causes with file:line, token notes, visual limit examples and new accessibility '
         'problems. Prefer it to images; it names the image call when needed.',
     annotations: _readOnly,
     inputSchema: Schema.object(
@@ -447,7 +447,7 @@ base class MorphixMcpServer extends MCPServer
     name: 'morphix_pr_summary',
     title: 'Resumo Morphix da PR',
     description:
-        'Gate verdict, accessibility findings, visual changes, impact role '
+        'Gate verdict, visual limits, accessibility findings, visual changes, impact role '
         '(changed, dependent, global) and Morphix Studio links for a pull '
         'request. Start here.',
     annotations: _readOnly,
@@ -519,7 +519,7 @@ base class MorphixMcpServer extends MCPServer
     title: 'Componente na PR',
     description:
         'Component, page or flow: simulated reading order, accessibility alerts, '
-        'stories, themes, visual changes, impact path and code diff.',
+        'stories, themes, visual changes, visual limit reproduction steps, impact path and code diff.',
     annotations: _readOnly,
     inputSchema: Schema.object(
       properties: {
