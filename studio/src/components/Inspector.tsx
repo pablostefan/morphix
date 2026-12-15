@@ -1,3 +1,4 @@
+import { captureViewport } from '../lib/captureViewport';
 import { isFlow } from '../lib/flowSteps';
 import { useI18n } from '../lib/i18n';
 import React from 'react';
@@ -156,6 +157,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   const inconclusive = selectedCaptureIssues.some(
     (issue) => storyId === ALL_STORIES_ID || issue.theme === captureTheme,
   );
+  const capturedSize = captureViewport(diffReport, storyDiff?.variants?.[stageTheme], storyDiff, component?.viewport);
   const headline = themed
     ? primaryPercent(themed)
     : (componentDiff?.maxContentDiffPercent ?? componentDiff?.maxDiffPercent ?? 0);
@@ -326,11 +328,11 @@ export const Inspector: React.FC<InspectorProps> = ({
                   </dd>
                 </div>
               )}
-              {diffReport?.viewport && (
+              {capturedSize && (
                 <div>
                   <dt>{t('Captured at')}</dt>
                   <dd>
-                    {diffReport.viewport.width} × {diffReport.viewport.height} px
+                    {capturedSize.width} × {capturedSize.height} px
                   </dd>
                 </div>
               )}

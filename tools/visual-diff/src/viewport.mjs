@@ -11,3 +11,14 @@ export function viewportFor(component, fallback) {
   }
   return { width: fallback.width, height: fallback.height };
 }
+
+// With no counterpart, the entire capture counts as changed.
+export function singleSideMetrics(viewport, scale) {
+  const width = viewport.width * scale;
+  const height = viewport.height * scale;
+  const totalPixels = width * height;
+  return {
+    width, height, totalPixels, diffPixels: totalPixels, contentAreaPixels: totalPixels,
+    diffPercent: 100, contentDiffPercent: 100, bbox: null,
+  };
+}
