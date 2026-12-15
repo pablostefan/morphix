@@ -92,3 +92,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — Ao abrir B com raiz global de A, o launcher selecionava A.
 - **Correção e prova** — A configuração gerada compara o projeto esperado com a pasta ativa. A configuração de A copiada para B termina com código 65.
 - **Prevenção** — `tools/check-agent-plugin.py` exercita duas pastas, instalação repetida, cache, hook e preservação das configurações.
+
+### QA-APPROVAL-01 — Aprovação visual repetida em convite compartilhado
+
+- **Estado** — Corrigida localmente, aguardando reteste independente.
+- **Antes e causa** — Em `ca6b0f3`, o Studio recebia o histórico, mas a barra ignorava aprovações e sempre mostrava a confirmação inicial. O teste falhou em desktop e celular após o primeiro envio.
+- **Correção** — A barra mostra “Versão aprovada visualmente” para o par de SHAs da Base e do Head. “Aprovar novamente” avisa que será registrada outra aprovação da PR. O convite continua compartilhável e a aprovação não marca itens como revisados.
+- **Prova e prevenção** — Em `studio/`, rode `npm run qa -- approval.e2e.ts`. Com API simulada, o teste cobre retorno pelo convite, cancelamento sem envio, segunda aprovação intencional, novo Head com evento antigo e PT/EN. Verifica também se a indicação e o botão cabem em 390, 601, 841, 1024, 1280 e 1440 px. Ambos os projetos passaram. No reteste, repetir com o worker local e conferir os comentários gerados.

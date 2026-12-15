@@ -101,6 +101,9 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     selectedCapture && captureMatchesReport && !imageUnavailable && !contextError,
   );
   const events = invite?.events ?? [];
+  const visuallyApproved = invite && events.some(event =>
+    event.kind === 'approve' && event.headSha === invite.headSha && event.baseSha === invite.baseSha,
+  );
 
   const handleCapturePointer = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!canMarkCapture || !event.isPrimary || event.button > 0) return;
@@ -126,7 +129,12 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
   const send = async (kind: 'request' | 'approve') => {
     if (!token || !invite || !component || contextError || submitting) return;
     if (invite.role === 'developer') return;
-    if (kind === 'approve' && !window.confirm(t('Confirm visual approval of the entire pull request? This records a visual review only; it is not a technical approval and does not merge the pull request.'))) return;
+    if (kind === 'approve') {
+      const confirmation = visuallyApproved
+        ? t('This version already has visual approval. Record another visual approval for the entire pull request? This does not grant technical approval or merge the pull request.')
+        : t('Confirm visual approval of the entire pull request? This records a visual review only; it is not a technical approval and does not merge the pull request.');
+      if (!window.confirm(confirmation)) return;
+    }
     const payload: ReviewInvitePayload = {
       kind,
       text: kind === 'approve' ? t('Visually approved the pull request.') : prefix + text,
@@ -194,9 +202,12 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
         {t('Requests')}{openCount > 0 && <> · {openCount}</>}
       </button>
     )}
+    {visuallyApproved && !contextError && (
+      <span role="status" className="review-approval-status">{t('Version visually approved')}</span>
+    )}
     {invite?.allowApproval && invite.role !== 'developer' && !contextError && (
       <button type="button" className="action-btn review-approve" disabled={submitting || !component} onClick={() => void send('approve')}>
-        <CircleCheck size={14} />{t('Approve visually')}
+        <CircleCheck size={14} />{visuallyApproved ? t('Approve again') : t('Approve visually')}
       </button>
     )}
     {dialog && <dialog ref={dialogRef} className={`review-invite-dialog ${history ? 'review-threads-dialog' : ''}`} aria-labelledby="review-invite-title"

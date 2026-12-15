@@ -22,7 +22,7 @@ Quando uma área não puder ser validada localmente, indique o motivo e o aceite
 | Acessibilidade e largura | Automática no catálogo da demo nas duas larguras. Revisar manualmente foco, leitura e cortes internos |
 | Propriedades e novos componentes | Playwright `static captures` cobre troca de variação, recarga e retorno à edição. Pendente validar item novo sem base |
 | Páginas e fluxos | Pendente. Selecionar uma etapa e conferir imagens reais de Antes e Depois, inclusive captura inválida |
-| Convites, aprovação e ajustes | Pendente. Testar expiração, papéis, texto, ponto, região e distinção entre revisado e aprovado |
+| Convites, aprovação e ajustes | Playwright `approval.e2e.ts` cobre aprovação por versão, convite compartilhado e distinção entre revisado e aprovado com API simulada. Pendentes expiração, papéis, texto, ponto e região |
 | Grafo, PRs e RCs | Pendente. Conferir conexões, filtros e a origem dos dados exportados |
 | Integração com MCP e CI | Pendente. Conferir SHA, disponibilidade do link e consistência entre publicação e relatório |
 

@@ -2904,6 +2904,24 @@ a.pr-context:hover {
   background: var(--bg-surface);
 }
 
+.review-bar:has(.review-approval-status) {
+  height: auto;
+  padding-block: 6px;
+}
+
+.review-bar-actions:has(.review-approval-status) {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.review-approval-status {
+  color: var(--accent-success);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
 .review-bar-note {
   display: flex;
   align-items: center;
