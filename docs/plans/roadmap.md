@@ -84,7 +84,7 @@ O [monorepo de demonstração](https://github.com/pablostefan/morphix-ds-playgro
 
 Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem ajustes sem conta no GitHub. Registrar a decisão e a versão revisada. Manter a comparação em destaque e separar a aprovação funcional da permissão de integrar código. Ver [plano de revisão](product-design-review.md).
 
-**Validado no ambiente real (15/12/2026, pendente de piloto):** convites, aprovação visual, solicitações com conversa e ciclo de vida, filtros, resumo único na PR, imagem original na Azure com limpeza no fechamento, reabertura e timer, e consulta pelo MCP. A limpeza automática exigiu trocar o gatilho para `pull_request` e ainda precisa chegar à `main` do playground. Ver [validação final](phase-5-final-validation.md) e [handoff da fase 5](phase-5-handoff.md).
+**Validado no ambiente real (15/12/2026, pendente de piloto):** convites, aprovação visual, solicitações com conversa e ciclo de vida, filtros, resumo único na PR, imagem original na Azure com limpeza no fechamento, reabertura e timer, e consulta pelo MCP. A limpeza automática usa o evento `pull_request` e está ativa na `main` do playground, com o Morphix fixado em `e6d74e8`. Pendente: correção das páginas em branco do playground (PR #19 do playground) e piloto com Produto e Design. Ver [validação final](phase-5-final-validation.md) e [handoff da fase 5](phase-5-handoff.md).
 
 ### 6. Analytics e feature flags · prioridade média
 
