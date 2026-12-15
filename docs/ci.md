@@ -415,6 +415,8 @@ Em jobs separados, transfira o histórico como artefato. A publicação é opcio
 
 O limite é 5 MiB. Arquivo ausente, inválido ou acima do limite gera aviso `MX-905` e a comparação visual continua. Em **Central de Impacto → Governança**, selecione uma RC para ver as contagens e a diferença em relação à anterior. O filtro de regra restringe os achados e preserva os totais do módulo.
 
+Cada módulo mostra usos do DS, possíveis equivalentes e ocorrências de cores, espaçamentos e estilos de texto literais. A primeira RC mostra apenas as contagens. A partir da segunda, leia da esquerda para a direita, da RC anterior para a selecionada. O número com sinal indica a variação quando há mudança. Mais usos do DS ou menos achados aparecem em verde. Confira também o número de arquivos, pois remover uma tela pode reduzir as contagens sem melhorar a adoção.
+
 ## Eixos opcionais
 
 Os eixos de grafo de impacto, IA, Figma e fuzz de knobs vêm desligados por padrão:
