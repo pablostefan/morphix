@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T20:08:06Z",
+  "generatedAt": "2026-12-15T20:15:39Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,13 +14,6 @@
       "branch": "codex/governance-alerts",
       "shortSha": "7eea783d84c9",
       "builtAt": "2026-12-15T20:05:07Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-governance-teams",
-      "branch": "codex/governance-teams",
-      "shortSha": "d41dcf5539c1",
-      "builtAt": "2026-12-15T19:36:33Z",
       "componentCount": 12
     },
     {
