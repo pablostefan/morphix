@@ -164,7 +164,7 @@ GateVerdict _visualGate(DiffConfig diff, DiffSummary? summary, bool approved) {
   if (!exceeds) {
     return GateVerdict(
       GateState.passed,
-      'Nenhuma regressão visual',
+      'Comparação de imagens dentro do limite',
       '${summary.changedStories}/${summary.totalStories} variações alteradas '
           '(máximo $pct%).',
     );
@@ -250,7 +250,28 @@ String verdictLine(GateVerdict verdict) {
     GateState.pending => '👀',
     GateState.skipped => 'ℹ️',
   };
-  return '$icon **${verdict.title}.** ${verdict.summary}';
+  final prefix =
+      verdict.state == GateState.blocked ? 'Revisão bloqueada · ' : '';
+  return '$icon **$prefix${verdict.title}.** ${verdict.summary}';
+}
+
+/// Evidence stays valid when a label changes the verdict on the same SHA.
+String _axisSummary(ReviewAxis axis, {required bool layout}) {
+  final data = axis.data;
+  if (data['failed'] == true) return 'falha na análise';
+  final total = data['findings'];
+  if (total is! int) return 'sem dados';
+  final count = '$total ${total == 1 ? "achado" : "achados"}';
+  if (layout &&
+      (data['comparison'] == 'partial' || data['truncated'] == true)) {
+    return '$count (análise parcial)';
+  }
+  final comparable = layout
+      ? data['comparison'] == 'available'
+      : data[A11yAxisKeys.baseAvailable] == true;
+  final added = data['newFindings'];
+  if (!comparable || added is! int) return '$count (sem comparação)';
+  return '$count ($added ${added == 1 ? "novo" : "novos"})';
 }
 
 /// Replaces the verdict line of an existing comment (after an approval).
@@ -415,7 +436,26 @@ String buildPrComment({
     ..writeln('## Revisão visual do Morphix')
     ..writeln()
     ..writeln(verdictLine(verdict))
-    ..writeln()
+    ..writeln();
+  final checks = [
+    if ((axes?.fuzz?.enabled == true || axes?.a11y?.enabled == true) &&
+        verdict.state != GateState.passed &&
+        summary != null)
+      if (summary.captureFailures > 0 || summary.captureWarnings > 0)
+        '**Imagens** · verificar capturas'
+      else
+        '**Imagens** · ${summary.changedStories}/${summary.totalStories} variações alteradas',
+    if (axes?.fuzz case final fuzz? when fuzz.enabled)
+      '**Limites visuais** · ${_axisSummary(fuzz, layout: true)}',
+    if (axes?.a11y case final a11y? when a11y.enabled)
+      '**Acessibilidade** · ${_axisSummary(a11y, layout: false)}',
+  ];
+  if (checks.isNotEmpty) {
+    out
+      ..writeln(checks.join('  \n'))
+      ..writeln();
+  }
+  out
     ..writeln('**Base** ${ctx.baseBranch} → **Head** ${ctx.branch}')
     ..writeln();
 

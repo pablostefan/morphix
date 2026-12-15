@@ -111,6 +111,10 @@ jobs:
 
 A action nomeia o artefato `morphix-site-<escopo>`. Para outros provedores, defina `MORPHIX_SCOPE` no job e use `ci run --config` com o caminho absoluto da configuração. O escopo diferencia comentários e status quando há permissão de escrita. Mantenha o mesmo identificador ao reavaliar a PR. A aprovação por label continua sujeita à configuração de cada equipe. Não entregue segredos ou credenciais de escrita a código de PRs não confiáveis.
 
+Quando GitHub Actions e Azure Pipelines avaliam a mesma PR com configurações diferentes, use escopos distintos. Por exemplo, mantenha o GitHub sem escopo e defina `MORPHIX_SCOPE: azure` nas variáveis do pipeline secundário, com destino de prévias próprio. Assim, o comentário e o status `Morphix Visual Review (azure)` não substituem o resultado do GitHub. O escopo também identifica a equipe nos artefatos.
+
+O resumo mostra o veredito da execução e separa a comparação de imagens dos achados de limites visuais e acessibilidade. Mesmo com imagens idênticas, uma combinação de propriedades pode causar um erro de layout e bloquear a revisão. O total de achados inclui os preexistentes. A contagem de novos só aparece com comparação disponível.
+
 ### Identificação da equipe e histórico de releases
 
 O Studio e o MCP leem o identificador da equipe em `build.teamScope` do manifesto da prévia e em `teamScope` do índice do Impact Center. Os campos são opcionais. Projetos sem escopo mantêm o formato anterior. No MCP, use [`--root <raiz> --scope ui`](mcp.md#selecionar-uma-equipe-no-workspace) ou `MORPHIX_SCOPE=ui`. Cada equipe mantém os destinos de notificação no próprio `morphix.yaml`. Para identificar impacto entre pacotes, configure [os consumidores do grafo](#consumidores-e-usos-depreciados) na equipe que fornece a biblioteca.
