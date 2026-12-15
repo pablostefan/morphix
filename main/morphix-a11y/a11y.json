@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "readingLocale": "pt-BR",
   "stories": [
     {
       "component": "banner",
