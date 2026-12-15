@@ -1,9 +1,21 @@
 # Plugin de IA do Morphix (Claude Code, GitHub Copilot e OpenCode)
 
-**Estado:** planejado (15/12/2026). Nada implementado.
+**Estado:** primeira entrega implementada em 15/12/2026 (PR #51). Veja "Entregue" logo abaixo; o resto do plano segue como próximo passo.
 **Depende de:** [agent-platform.md](agent-platform.md) (AG0 e AG1 entregues: catálogo, MCP de catálogo e skills), [ai-pr-context.md](ai-pr-context.md) (M1, A0 a A1) e [mcp-integration.md](mcp-integration.md) (instalação validada no Codex).
 **Cumpre:** o item do [roadmap](roadmap.md) "permitir distribuição do MCP por plugins de terceiros e avaliar um plugin próprio do Morphix".
 **Pedido do Pablo:** melhorar como a IA consome o Morphix e juntar essa parte num plugin para OpenCode, GitHub Copilot e Claude.
+
+## Entregue (15/12/2026)
+
+O Pablo escolheu três melhorias de consumo por IA para virem primeiro, dentro do plugin, e pediu uma estrutura que conheça tudo que o Morphix faz:
+
+1. **A IA confere o próprio trabalho na hora.** `dart run morphix tokens list|check` e `dart run morphix verify` no CLI (`packages/morphix/lib/src/agent/agent_tokens.dart` e `agent_verify.dart`). `verify` junta tokens, acessibilidade nova e layout em texto, comparando o working tree com a base numa worktree temporária. Testado de ponta a ponta no DS de exemplo.
+2. **Ferramentas que respondem perguntas.** `morphix_pr_todo`, `morphix_what_changed` e `morphix_change_risk` no MCP, também como `morphix_mcp todo|what-changed|risk`, e perfis de ferramentas (`--profile dev|review|release|support|all`).
+3. **Mudança descrita em texto.** `package:morphix_catalog/layout_diff.dart` compara a árvore semântica de Base e Head e descreve em português (tamanho, posição, provável quebra de linha, deslocamento em grupo, estado, ordem de leitura). Usado pelo `what_changed` e pelo `verify`.
+
+Estrutura: [`plugins/morphix/`](../../plugins/morphix/) com manifesto do Claude Code e do Agent Plugins (Copilot e VS Code), launcher do MCP (sh e PowerShell, Dart fixado com SHA-256), hook opcional de tokens, instalador para OpenCode, marketplace na raiz do repositório e as skills: `morphix` (mapa de tudo), `morphix-verify`, `morphix-fix-pr`, `morphix-release-notes`, `morphix-setup` e as quatro anteriores revisadas (movidas de `skills/`). Guia: [docs/agent-plugin.md](../agent-plugin.md).
+
+Ainda abertos deste plano: o subcomando `dart run morphix agents install` (hoje é o `scripts/install.sh`), o plugin fino do DS que depende do `morphix` e o modo de escrita (A2/A4).
 
 ## Objetivo
 

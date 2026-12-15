@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "morphix": {
+      "command": "sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/morphix-mcp"],
+      "env": {
+        "MORPHIX_ROOT": "${CLAUDE_PROJECT_DIR}",
+        "MORPHIX_DATA": "${CLAUDE_PLUGIN_DATA}",
+        "MORPHIX_PROFILE": "${user_config.profile}",
+        "MORPHIX_GITHUB_TOKEN": "${user_config.github_token}"
+      }
+    }
+  }
+}

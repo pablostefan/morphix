@@ -1,0 +1,198 @@
+#!/bin/sh
+# Launcher of the Morphix MCP server for the agent plugin (Claude Code,
+# GitHub Copilot, VS Code) and for the OpenCode installer.
+#
+# It finds a Dart SDK >= 3.11 (never the app's own Dart, which may be 3.5),
+# downloads the official SDK when there is none (pinned version, checked by
+# SHA-256), activates morphix_mcp in its own pub cache and starts it on the
+# project. Read-only: the server never writes to GitHub.
+#
+# Environment (all optional):
+#   MORPHIX_ROOT          project folder (default: CLAUDE_PROJECT_DIR or PWD)
+#   MORPHIX_PROFILE       tools to announce: dev, review, release, support, all
+#   MORPHIX_GITHUB_TOKEN  token for the GitHub API (else GITHUB_TOKEN,
+#                         GH_TOKEN or `gh auth token`)
+#   MORPHIX_TOOL_DART     Dart executable to use (>= 3.11)
+#   MORPHIX_MCP_REF       git ref of morphix_mcp to activate (default: main)
+#   MORPHIX_MCP_SOURCE    local checkout of packages/morphix_mcp (dev mode)
+#   MORPHIX_DATA          cache folder (default: plugin data folder)
+#
+# Usage: morphix-mcp [--check] [--update] [extra morphix_mcp arguments]
+set -eu
+
+DART_VERSION="3.14.3"
+REF="${MORPHIX_MCP_REF:-main}"
+REPO_URL="https://github.com/pablostefan/morphix"
+
+log() { printf '%s\n' "morphix-mcp: $*" >&2; }
+
+DATA="${MORPHIX_DATA:-${PLUGIN_DATA:-${CLAUDE_PLUGIN_DATA:-${COPILOT_PLUGIN_DATA:-}}}}"
+if [ -z "$DATA" ]; then
+  DATA="${XDG_DATA_HOME:-$HOME/.local/share}/morphix"
+fi
+mkdir -p "$DATA"
+
+CHECK=0
+UPDATE=0
+for arg in "$@"; do
+  case "$arg" in
+    --check) CHECK=1 ;;
+    --update) UPDATE=1 ;;
+  esac
+done
+
+# --- Dart ------------------------------------------------------------------
+
+# Prints "major minor" of a Dart executable, or nothing.
+dart_version() {
+  "$1" --version 2>&1 | sed -n 's/.*version: \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p' | head -n 1
+}
+
+dart_ok() {
+  [ -x "$1" ] || command -v "$1" >/dev/null 2>&1 || return 1
+  v=$(dart_version "$1")
+  [ -n "$v" ] || return 1
+  set -- $v
+  [ "$1" -gt 3 ] || { [ "$1" -eq 3 ] && [ "$2" -ge 11 ]; }
+}
+
+sha256_of() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d ' ' -f 1
+  else
+    sha256sum "$1" | cut -d ' ' -f 1
+  fi
+}
+
+download_dart() {
+  os=$(uname -s)
+  arch=$(uname -m)
+  case "$os" in
+    Darwin) os=macos ;;
+    Linux) os=linux ;;
+    *) log "sistema $os sem download automatico; defina MORPHIX_TOOL_DART."; return 1 ;;
+  esac
+  case "$arch" in
+    arm64 | aarch64) arch=arm64 ;;
+    x86_64 | amd64) arch=x64 ;;
+    *) log "arquitetura $arch sem download automatico; defina MORPHIX_TOOL_DART."; return 1 ;;
+  esac
+  case "$os-$arch" in
+    macos-arm64) sum=882db27e5f76ab2f7a40dee36884543bd6a5a26bf85d355387ff25ab74ee7844 ;;
+    macos-x64) sum=13bc4393aa43429b98ba55aad0733bd4d71f2229d3e5db4b9c00988d312e62f5 ;;
+    linux-x64) sum=648ebde962aab334099dcb5f9bbbce7c58e7b89a343ae8b28290c9723bfabe02 ;;
+    linux-arm64) sum=d461797668f5445d28ef31f2d500ad851498ddef75a180cb3deca5e7a2df6e9a ;;
+  esac
+  url="https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-$os-$arch-release.zip"
+  tmp="$DATA/dart-download.zip"
+  log "baixando o Dart SDK $DART_VERSION ($os-$arch) para $DATA/dart-sdk..."
+  curl -fsSL "$url" -o "$tmp"
+  got=$(sha256_of "$tmp")
+  if [ "$got" != "$sum" ]; then
+    rm -f "$tmp"
+    log "SHA-256 do Dart SDK nao confere (esperado $sum, veio $got); abortado."
+    return 1
+  fi
+  rm -rf "$DATA/dart-sdk" "$DATA/dart-unzip"
+  mkdir -p "$DATA/dart-unzip"
+  unzip -q "$tmp" -d "$DATA/dart-unzip"
+  mv "$DATA/dart-unzip/dart-sdk" "$DATA/dart-sdk"
+  rm -rf "$DATA/dart-unzip" "$tmp"
+}
+
+find_dart() {
+  if [ -n "${MORPHIX_TOOL_DART:-}" ]; then
+    if dart_ok "$MORPHIX_TOOL_DART"; then
+      printf '%s' "$MORPHIX_TOOL_DART"
+      return 0
+    fi
+    log "MORPHIX_TOOL_DART ($MORPHIX_TOOL_DART) nao e um Dart >= 3.11."
+    return 1
+  fi
+  if [ -x "$DATA/dart-sdk/bin/dart" ] && dart_ok "$DATA/dart-sdk/bin/dart"; then
+    printf '%s' "$DATA/dart-sdk/bin/dart"
+    return 0
+  fi
+  if command -v dart >/dev/null 2>&1 && dart_ok "$(command -v dart)"; then
+    command -v dart
+    return 0
+  fi
+  download_dart >&2 || return 1
+  printf '%s' "$DATA/dart-sdk/bin/dart"
+}
+
+DART=$(find_dart) || exit 1
+
+# --- morphix_mcp -------------------------------------------------------------
+
+export PUB_CACHE="$DATA/pub-cache"
+STAMP="$DATA/morphix_mcp.ref"
+
+if [ -z "${MORPHIX_MCP_SOURCE:-}" ]; then
+  if [ "$UPDATE" -eq 1 ] || [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$REF" ]; then
+    log "ativando morphix_mcp ($REF)..."
+    "$DART" pub global activate --source git "$REPO_URL" \
+      --git-path packages/morphix_mcp --git-ref "$REF" >&2
+    printf '%s' "$REF" >"$STAMP"
+  fi
+fi
+
+# --- Project and token -------------------------------------------------------
+
+ROOT="${MORPHIX_ROOT:-${CLAUDE_PROJECT_DIR:-$PWD}}"
+dir="$ROOT"
+while [ "$dir" != "/" ] && [ ! -f "$dir/morphix.yaml" ]; do
+  dir=$(dirname "$dir")
+done
+if [ -f "$dir/morphix.yaml" ]; then
+  ROOT="$dir"
+fi
+
+TOKEN="${MORPHIX_GITHUB_TOKEN:-${GITHUB_TOKEN:-${GH_TOKEN:-}}}"
+if [ -z "$TOKEN" ] && command -v gh >/dev/null 2>&1; then
+  TOKEN=$(gh auth token 2>/dev/null || true)
+fi
+
+if [ "$CHECK" -eq 1 ]; then
+  printf 'Dart: %s (%s)\n' "$DART" "$("$DART" --version 2>&1 | head -n 1)"
+  printf 'Projeto: %s\n' "$ROOT"
+  if [ -f "$ROOT/morphix.yaml" ]; then
+    printf 'morphix.yaml: encontrado\n'
+  else
+    printf 'morphix.yaml: NAO encontrado (rode "dart run morphix init")\n'
+  fi
+  printf 'Token do GitHub: %s\n' "$([ -n "$TOKEN" ] && echo presente || echo ausente)"
+  printf 'Perfil: %s\n' "${MORPHIX_PROFILE:-all}"
+  printf 'Cache: %s\n' "$DATA"
+  exit 0
+fi
+
+if [ ! -f "$ROOT/morphix.yaml" ]; then
+  log "nenhum morphix.yaml em $ROOT ou acima; o servidor do Morphix nao inicia neste projeto."
+  exit 65
+fi
+
+if [ -n "$TOKEN" ]; then
+  export GITHUB_TOKEN="$TOKEN"
+fi
+unset MORPHIX_GITHUB_TOKEN
+
+# Arguments other than --check/--update go to morphix_mcp.
+ARGS=""
+for arg in "$@"; do
+  case "$arg" in
+    --check | --update) ;;
+    *) ARGS="$ARGS $arg" ;;
+  esac
+done
+PROFILE="${MORPHIX_PROFILE:-all}"
+[ -n "$PROFILE" ] || PROFILE=all
+
+if [ -n "${MORPHIX_MCP_SOURCE:-}" ]; then
+  # shellcheck disable=SC2086
+  exec "$DART" run "$MORPHIX_MCP_SOURCE/bin/morphix_mcp.dart" \
+    --root "$ROOT" --catalog --profile "$PROFILE" $ARGS
+fi
+# shellcheck disable=SC2086
+exec "$DART" pub global run morphix_mcp --root "$ROOT" --catalog \
+  --profile "$PROFILE" $ARGS

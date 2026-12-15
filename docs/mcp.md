@@ -10,6 +10,8 @@ Pontos importantes:
 
 Pacote: `packages/morphix_mcp`, isolado do `morphix` (o `dart_mcp` não entra no `pubspec` do seu app).
 
+> **Jeito mais simples:** instale o [plugin do Morphix](agent-plugin.md) no Claude Code, no GitHub Copilot ou no VS Code. Ele já traz o servidor configurado (baixa o Dart certo e ativa o `morphix_mcp` sozinho) e as skills. O resto desta página é para configurar à mão ou em outros clientes.
+
 ## Pré-requisitos
 
 - Um **Dart SDK standalone compatível com `^3.11.0`**, instalado fora do projeto. O cliente MCP deve iniciar esse executável pelo caminho absoluto; não é preciso trocar o Dart do Flutter nem alterar o `PATH` do projeto. O requisito `sdk: ^3.11.0` vale só para o processo do servidor MCP.
@@ -242,6 +244,9 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 
 | Ferramenta | Argumentos | O que devolve | Exemplo de pergunta |
 | --- | --- | --- | --- |
+| `morphix_pr_todo` | `pr` (obrigatório) | O que falta fazer na PR, por prioridade (alta, média, baixa): dados desatualizados, gate, dependentes que mudaram, triagem "revisar", achados de acessibilidade novos, tokens e conversas de revisão abertas. Cada item diz a próxima chamada. É o ponto de partida recomendado. | "O que falta na PR 12?" |
+| `morphix_what_changed` | `pr` (obrigatório), `component` (opcional) | O que mudou, em texto, por componente: pixels por story e tema, layout comparado pela árvore semântica de Base e Head ("altura 48 → 56, provável quebra em mais linhas"), causas no código, tokens e acessibilidade nova. Lê o modelo sem precisar de imagem. | "O que mudou no DsButton da PR 12?" |
+| `morphix_change_risk` | `symbol` (obrigatório), `max_depth` (opcional) | Risco de mudar um widget, token ou componente na branch padrão: nível (baixo, médio, alto), motivos, componentes afetados com caminho e chamados de suporte confirmados ligados a eles. Para usar antes de mexer. | "É arriscado mudar o DsSpacing.md?" |
 | `morphix_pr_summary` | `pr` (obrigatório) | Veredito do gate, componentes alterados com % de diff, papel no impacto (alterado, dependente, global), triagem (veredito e resumo do código) e links do Studio. É o ponto de partida. | "Resuma a PR 12 do Morphix" |
 | `morphix_component` | `pr`, `component` (obrigatórios) | Stories e temas alterados com %, caminho de impacto, triagem e resumo do código, arquivos do componente alterados na PR e o diff. `component` aceita id (`ds_card`), título ou classe (`DsCard`). | "Por que o DsCard mudou nessa PR?" |
 | `morphix_explain` | `pr` (obrigatório), `component` (opcional) | Por que o componente mudou, a partir do `explain.json`: veredito da triagem (provavelmente intencional, revisar ou desconhecido), resumo, causas com `arquivo:linha` (antes → depois), sinais da triagem (código e texto) e os achados da checagem de tokens que citam o componente. Sem `component`, todos os componentes explicados e todos os achados. | "Esse componente parece intencional?", "Tem valor fora dos tokens?" |
@@ -267,6 +272,7 @@ As duas consultas de versões são somente leitura. Elas usam o índice estátic
 Além das ferramentas:
 
 - **Resource** `morphix://pr/<n>/impact-report`: o mesmo Markdown de `morphix_impact_report`, com tipo `text/markdown`.
+- **Perfis**: `--profile` (ou `MORPHIX_PROFILE`) limita as ferramentas anunciadas ao que a tarefa precisa, o que economiza contexto do modelo. `dev` (usar o DS: risco, dependentes, catálogo), `review` (revisar PR), `release` (cortes e plano de testes), `support` (regressão por chamado) ou `all` (padrão). Aceita lista: `--profile dev,review`.
 - **Prompt** `review_pr`, com o argumento `pr` (obrigatório): encadeia `morphix_pr_summary` e `morphix_component` (e `morphix_explain` para componentes com triagem "revisar") e pede uma resposta em português, só com fatos das ferramentas.
 
 ## Relatório sem MCP
@@ -276,7 +282,12 @@ O mesmo relatório sai pelo CLI, sem cliente de IA:
 ```bash
 "$MORPHIX_TOOL_DART" pub global run morphix_mcp report --pr 12
 "$MORPHIX_TOOL_DART" pub global run morphix_mcp report --pr 12 --out impact-report.md
+"$MORPHIX_TOOL_DART" pub global run morphix_mcp todo --pr 12
+"$MORPHIX_TOOL_DART" pub global run morphix_mcp what-changed --pr 12 --component ds_button
+"$MORPHIX_TOOL_DART" pub global run morphix_mcp risk --symbol DsButton
 ```
+
+`todo`, `what-changed` e `risk` aceitam `--json`.
 
 Sem `--out`, o Markdown vai para a saída padrão. Em GitHub Actions, por exemplo: `>> "$GITHUB_STEP_SUMMARY"`. Com `--out`, o arquivo é gravado e a confirmação vai para a saída de erro.
 

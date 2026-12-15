@@ -76,7 +76,7 @@ O [monorepo de demonstração](https://github.com/pablostefan/morphix-ds-playgro
 ### 4. Regressões e planos de teste · prioridade alta
 
 - **4.1.1 · Rastreabilidade.** A [aba Suporte](../support.md#testes-de-regressão) liga cada defeito confirmado à PR, à versão entregue e à prova de regressão. Identifica entregas sem teste comprovado.
-- **4.1.2 · Geração assistida.** A [skill de regressão](../../skills/morphix-regression/SKILL.md) usa o contexto de um chamado confirmado via `morphix_regression_context` para propor um teste com dados fictícios e revisão humana.
+- **4.1.2 · Geração assistida.** A [skill de regressão](../../plugins/morphix/skills/morphix-regression/SKILL.md) usa o contexto de um chamado confirmado via `morphix_regression_context` para propor um teste com dados fictícios e revisão humana.
 - **4.1.3 · Verificação automática.** O [verificador](../../tools/regression/verify.dart) e o [modelo de CI](../../templates/github/regressions.yml) registram a falha de expectativa na base e o sucesso no commit corrigido. A [integração local](../../tools/regression/integration_test.dart) também cobre a rejeição de erro de compilação. A publicação automática pelo workflow foi validada no playground (PR descartável #9, evidência DEMO-102): veja [phase-4-handoff.md](phase-4-handoff.md).
 - **4.2 · Planos de teste.** O detalhe da PR e a comparação de versões no Studio, junto com [`morphix_test_plan`](../mcp.md#planos-de-teste), priorizam verificações pelo grafo, mudanças e chamados confirmados. Os dois usam a mesma [amostra de validação](../../studio/test/fixtures/impact-test-plan.json). Uma recomendação descreve risco potencial e não comprova execução.
 

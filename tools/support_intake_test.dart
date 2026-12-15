@@ -4,7 +4,7 @@ import 'dart:io';
 Future<void> main() async {
   final repository = Directory.current.absolute;
   final script = File(
-    '${repository.path}/skills/morphix-support/scripts/draft.dart',
+    '${repository.path}/plugins/morphix/skills/morphix-support/scripts/draft.dart',
   );
   if (!script.existsSync()) {
     fail('Support intake script not found: ${script.path}');

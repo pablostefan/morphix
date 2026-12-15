@@ -1,0 +1,14 @@
+{
+  "name": "morphix",
+  "owner": { "name": "Pablo Stefan", "url": "https://github.com/pablostefan" },
+  "metadata": {
+    "description": "Plugin do Morphix para agentes de código: skills, MCP só leitura e verificação local."
+  },
+  "plugins": [
+    {
+      "name": "morphix",
+      "source": "plugins/morphix",
+      "description": "Use, verifique e revise o Design System Flutter com o Morphix."
+    }
+  ]
+}

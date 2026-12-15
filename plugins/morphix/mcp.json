@@ -1,0 +1,12 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "morphix": {
+      "command": "sh",
+      "args": ["${PLUGIN_ROOT}/scripts/morphix-mcp"],
+      "env": {
+        "MORPHIX_DATA": "${PLUGIN_DATA}"
+      }
+    }
+  }
+}

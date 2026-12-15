@@ -108,7 +108,7 @@ Em **Impacto → Suporte**, cada defeito confirmado começa como **Aguardando te
 
 ### Do chamado à prova
 
-1. Confirme o defeito e revise a anonimização do cenário. Peça à IA do cliente para usar a [skill de regressão](../skills/morphix-regression/SKILL.md) com o ID do chamado. O MCP `morphix_regression_context` fornece contexto somente leitura. Confira se o resultado esperado foi informado e se a asserção reproduz o problema.
+1. Confirme o defeito e revise a anonimização do cenário. Peça à IA do cliente para usar a [skill de regressão](../plugins/morphix/skills/morphix-regression/SKILL.md) com o ID do chamado. O MCP `morphix_regression_context` fornece contexto somente leitura. Confira se o resultado esperado foi informado e se a asserção reproduz o problema.
 2. Na PR de correção, inclua um arquivo com um único `testWidgets` independente. Use `expect` diretamente no arquivo e dados fictícios. O teste precisa compilar nas duas versões. Revise o teste, as dependências e a correção. Vincule `fixPr` ao chamado e aguarde a atualização do `support.json`.
 3. Execute o verificador em ambiente descartável, sem segredos, apenas com commits confiáveis. Ele executa código Flutter das duas revisões. Copie [tools/regression](../tools/regression/) para o repositório. Use Git, tar, Dart e o Flutter do projeto em Linux ou macOS. No diretório do pacote Flutter, com o histórico disponível e uma cópia do site em `site`, execute por exemplo para uma correção de um commit:
 

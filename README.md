@@ -29,6 +29,7 @@
   <a href="#adoção-rápida-em-qualquer-repositório-flutter">Adoção Rápida</a> ·
   <a href="#configuração-morphixyaml">Configuração</a> ·
   <a href="docs/mcp.md">Servidor MCP</a> ·
+  <a href="docs/agent-plugin.md">Plugin para agentes</a> ·
   <a href="docs/ci.md">Docs CI</a>
 </p>
 
@@ -406,5 +407,6 @@ O fluxo completo (Base × Head, diff e comentário) também roda fora de uma CI 
 - [docs/ci.md](docs/ci.md) — Configuração da pipeline em cada CI, destinos de preview, códigos `MX-xxx` e segurança.
 - [docs/pr-compare.md](docs/pr-compare.md) — Checklist de validação visual em Pull Requests, modos de comparação, atalhos e troubleshooting.
 - [docs/contracts.md](docs/contracts.md) — Contratos de `morphix_manifest.json`, `postMessage` Studio ↔ Flutter e layout dos previews publicados.
+- [docs/agent-plugin.md](docs/agent-plugin.md) — Plugin do Morphix para Claude Code, GitHub Copilot, VS Code e OpenCode (skills, MCP e verificação local). No Claude Code: `/plugin marketplace add pablostefan/morphix` e `/plugin install morphix@morphix`.
 - [docs/plans/README.md](docs/plans/README.md) — Planos de evolução (grafo de impacto, IA nas PRs, comparação com Figma), auditados e prontos para execução por agentes.
 - [packages/morphix/README.md](packages/morphix/README.md) — Referência do pacote Flutter `morphix` e seus comandos CLI.

@@ -1,0 +1,33 @@
+{
+  "name": "morphix",
+  "displayName": "Morphix",
+  "version": "0.1.0",
+  "description": "Use, verifique e revise o Design System Flutter com o Morphix: skills por intenção, servidor MCP só leitura e checagem local de tokens e layout.",
+  "author": { "name": "Pablo Stefan", "url": "https://github.com/pablostefan" },
+  "homepage": "https://github.com/pablostefan/morphix/blob/main/docs/agent-plugin.md",
+  "repository": "https://github.com/pablostefan/morphix",
+  "license": "MIT",
+  "keywords": ["flutter", "design-system", "visual-review", "accessibility", "mcp"],
+  "network": { "hosts": ["api.github.com", "github.com", "storage.googleapis.com", "pub.dev"] },
+  "userConfig": {
+    "profile": {
+      "type": "string",
+      "title": "Ferramentas do MCP",
+      "description": "Quais ferramentas o MCP anuncia: all, dev (usar o DS), review (revisar PR), release (cortes) ou support (chamados).",
+      "options": ["all", "dev", "review", "release", "support"],
+      "default": "all"
+    },
+    "github_token": {
+      "type": "string",
+      "title": "Token do GitHub (opcional)",
+      "description": "Leitura de pull requests e checks. Vazio usa GITHUB_TOKEN, GH_TOKEN ou 'gh auth token'.",
+      "sensitive": true
+    },
+    "token_hook": {
+      "type": "boolean",
+      "title": "Conferir tokens ao editar .dart",
+      "description": "Depois de cada edição em um arquivo .dart, roda 'dart run morphix tokens check' no arquivo e avisa o agente dos valores fora do DS.",
+      "default": false
+    }
+  }
+}
