@@ -467,6 +467,7 @@ class MorphixCiConfig {
     this.diff = const DiffConfig(),
     this.previews = const PreviewsConfig(),
     this.graph = const GraphConfig(),
+    this.governance = const {},
     this.ai = const AiConfig(),
     this.figma = const FigmaConfig(),
     this.fuzz = const FuzzConfig(),
@@ -489,6 +490,7 @@ class MorphixCiConfig {
   final DiffConfig diff;
   final PreviewsConfig previews;
   final GraphConfig graph;
+  final Map<String, Object?> governance;
   final AiConfig ai;
   final FigmaConfig figma;
   final FuzzConfig fuzz;
@@ -580,6 +582,7 @@ class MorphixCiConfig {
 
     return MorphixCiConfig(
       rootDir: rootDir,
+      governance: _map(map['governance']),
       packageDir: _trimSlashes(_str(map['package_dir'])),
       title: _str(map['title'], 'Design System Catalog'),
       defaultBranch: _str(map['default_branch'], 'main'),

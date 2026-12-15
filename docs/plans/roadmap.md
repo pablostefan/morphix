@@ -99,19 +99,19 @@ Permitir que as equipes visualizem, testem, aprovem funcionalmente ou solicitem 
 
 **6.1 · Piloto local.** [Coletor de teste e checkout com duas configurações](../analytics-testing.md).
 
-**6.2 · Checkout externo validado localmente.** Seis eventos conferidos com entrega expressa disponível e indisponível no playground. Publicar a revisão do SDK antes de atualizar o playground.
+**6.2 e 6.3 · Checkout externo e CI validados.** O [run do playground](../analytics-testing.md#validação-real-da-fase-6) publicou o artefato com seis eventos conferidos em cada cenário, com e sem entrega expressa.
 
-**6.3 · Relatório de CI implementado e validado localmente.** O workflow do playground salva o artefato `morphix-analytics` com contagens e problemas por cenário, sem os valores dos eventos. Pendente executar no GitHub Actions.
+**6.4 · Relatório publicado.** JSON conferido no GitHub Pages e testes locais do Studio aprovados. Falta conferir a aba Impacto → Analytics no navegador.
 
-**6.4 · Studio validado localmente.** A aba Impacto → Analytics mostra eventos por cenário e problemas por etapa. Publicação opcional na prévia da branch. Pendente validar no GitHub Pages.
-
-**6.5 · MCP validado localmente.** [`morphix_analytics`](../mcp.md#analytics-da-pr) consulta o relatório da PR por cenário e etapa. Testado pelo protocolo MCP com os relatórios do checkout e HTTP simulado. Pendente validar com a prévia publicada.
+**6.5 · MCP validado.** [`morphix_analytics`](../mcp.md#analytics-da-pr) retornou os dois cenários da PR de teste e filtrou o checkout expresso pela conexão stdio real.
 
 Validar eventos e parâmetros em etapas de fluxos, detectando ausências, duplicações e propriedades incorretas ou proibidas. Exercitar combinações relevantes de flags. Começar com um fluxo crítico e um coletor de teste, usando adaptadores opcionais.
 
 ### 7. Governança e adoção do DS · prioridade média
 
 Identificar possíveis componentes equivalentes fora do DS e usos de cores, espaçamentos e estilos fora dos tokens. Acompanhar adoção por módulo e evolução entre RCs. Sinalizar candidatos para revisão quando a equivalência for incerta.
+
+**7.1 · CLI implementada localmente.** [`ci governance`](../ci.md#governança-e-adoção-do-ds) conta chamadas por módulo, sinaliza equivalentes configurados e literais e compara relatórios entre RCs. A simulação local usou uma cópia do checkout externo. Falta validar com dois cortes reais no CI.
 
 ## Decisões de escopo
 

@@ -419,6 +419,9 @@ $agentsUsage
   dart run morphix serve [--dir <caminho>] [--device <id>]
       Gera o catalogo e abre com "flutter run -d chrome" (ou o device informado).
 
+  dart run morphix ci governance [--config <arquivo>] [--label <rc>] [--base <json>] [--out <json>]
+      Mede o uso do DS por modulo e compara com um relatorio anterior.
+
   dart run morphix ci scopes [--workspace <arquivo>] [--scope <id>] [--from <ref> [--to <ref>]]
       Lista os escopos do monorepo em JSON para a matriz da CI.
 
