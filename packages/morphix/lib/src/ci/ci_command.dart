@@ -33,7 +33,7 @@ import 'ci_triage.dart';
 import '../generator/morphix_hidden_catalog.dart' show hiddenCatalogPath;
 
 const _usage = '''
-Usage: dart run morphix ci [run|cut|prune|context|explain|scopes] [options]
+Usage: dart run morphix ci [run|cut|prune|context|explain|scopes|governance] [options]
 
   run (default)   Does what the CI event needs:
                     push            build and publish the branch preview
@@ -44,6 +44,8 @@ Usage: dart run morphix ci [run|cut|prune|context|explain|scopes] [options]
   scopes          Prints a CI matrix for a workspace, optionally filtered by
                   --scope <id> and --from <ref> [--to <ref>] (default HEAD).
                   --workspace <file> defaults to morphix.workspace.yaml.
+  governance      Scan consumer modules using the governance section.
+                  --label <release> --base <previous.json> --out <report.json>
   cut             Records an RC / release cut snapshot and computes its diff
                   against the previous RC (or --from <ref>) in Impact Center.
   prune           (also what `run` does on a scheduled pipeline)
@@ -100,7 +102,7 @@ Future<int> runCiCommand(List<String> args) async {
     }
 
     switch (a) {
-      case 'run' || 'cut' || 'context' || 'prune' || 'explain':
+      case 'run' || 'governance' || 'cut' || 'context' || 'prune' || 'explain':
         sub = a;
       case '--config':
         configPath = next();
@@ -148,6 +150,47 @@ Future<int> runCiCommand(List<String> args) async {
       if (RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name)) {
         hideFromChildProcesses(name);
       }
+    }
+  }
+  if (sub == 'governance') {
+    if (config.governance.isEmpty) {
+      stderr.writeln(MorphixCiError.of(MorphixCiCode.configInvalid,
+          detail: 'Missing governance.paths and governance.components.'));
+      return 1;
+    }
+    try {
+      final tool =
+          await prepareGraphTool(rootDir: config.rootDir, ref: studioRef);
+      final output = File(cutOut ??
+              '${config.rootDir}/build/morphix/governance$scopeSuffix.json')
+          .absolute;
+      await runStreaming(
+          tool.dart.executable,
+          [
+            'run',
+            'morphix_graph:morphix_graph',
+            'governance',
+            '--root',
+            config.rootDir,
+            '--policy',
+            jsonEncode(config.governance),
+            '--scope=$ciScope',
+            '--label=${cutLabel ?? 'HEAD'}',
+            if (baseRef != null) ...['--base', File(baseRef).absolute.path],
+            '--out',
+            output.path,
+          ],
+          workingDirectory: tool.dir,
+          failCode: MorphixCiCode.governanceFailed);
+      stdout.writeln('Governance report: ${output.path}');
+      return 0;
+    } on MorphixCiError catch (error) {
+      stderr.writeln(error);
+      return 1;
+    } on FileSystemException catch (error) {
+      stderr.writeln(MorphixCiError.of(MorphixCiCode.governanceFailed,
+          detail: error.message));
+      return 1;
     }
   }
   if (sub == 'explain') {

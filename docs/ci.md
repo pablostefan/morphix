@@ -373,6 +373,34 @@ env:
 
 Na publicação estática, o índice `_morphix/impact/index.json` aponta para o JSON e o Markdown em `_morphix/impact/cuts/diffs/`. O primeiro corte estabelece a referência. Cada corte seguinte compara com o anterior publicado. Histórico Git indisponível não comprova ausência de PRs. A seção `a11y`, quando presente, descreve o alvo e separa cenários com falha de execução. Consulte [as ferramentas MCP](mcp.md) para usar o relatório com uma LLM.
 
+## Governança e adoção do DS
+
+Use `ci governance` como etapa opcional no checkout dos consumidores. O comando usa o analisador isolado do grafo. Cada caminho é um módulo relativo à pasta do `morphix.yaml`. Use diretórios sem sobreposição e com arquivos Dart. As exclusões são caminhos, sem glob.
+
+```yaml
+governance:
+  paths: [apps/checkout/lib]
+  exclude: [apps/checkout/lib/generated]
+  components: [DsButton, DsCard]
+  equivalents:
+    ElevatedButton: DsButton
+```
+
+Gere o primeiro relatório no checkout da RC 1 e guarde o JSON como artefato. Na RC 2, baixe esse arquivo e execute o segundo comando.
+
+```bash
+dart run morphix ci governance --label rc1 --out rc1.json
+dart run morphix ci governance --label rc2 --base rc1.json --out rc2.json
+```
+
+Sem `--out`, o destino é `build/morphix/governance.json`, com sufixo quando há `MORPHIX_SCOPE`. O rótulo padrão é `HEAD`. A comparação exige a mesma política, os mesmos módulos e o mesmo escopo de equipe.
+
+- `modules` traz arquivos analisados, chamadas do DS (`usages`) e chamadas com equivalente configurado (`candidates`). Com base, `delta` mostra a diferença atual menos anterior para cada contagem.
+- `findings` indica arquivo, linha, coluna e nome, sem trechos de código. A análise sinaliza equivalentes e argumentos literais diretos em `Color`, `EdgeInsets` e `TextStyle`.
+- A análise reconhece nomes pela sintaxe. Símbolos homônimos podem gerar falsos positivos. Revise os candidatos manualmente. As contagens não representam uma porcentagem de adoção.
+
+O comando não altera arquivos Dart, não publica o relatório e não faz parte de `ci run`. Achados permitem concluir a execução. Erros de análise retornam falha.
+
 ## Eixos opcionais
 
 Os eixos de grafo de impacto, IA, Figma e fuzz de knobs vêm desligados por padrão:
@@ -966,6 +994,7 @@ Todo erro do `morphix ci` tem um código, aparece no log e no comentário da PR,
 | MX-801 | A análise de impacto falhou | Veja o log da etapa do grafo; o diff visual rodou normalmente |
 | MX-802 | Grafo da Base indisponível | Rode o Morphix na branch principal para publicar o grafo da Base; até lá a análise usa só o Head, e toda declaração alterada conta como mudança |
 | MX-803 | `diff.scope: affected` sem grafo | Ligue `graph.enabled` ou veja a nota MX-801; o diff rodou com `auto` |
+| MX-804 | Falha na análise de governança | Confira caminhos, sintaxe Dart, política e compatibilidade da base |
 | MX-851 | Falha ao atualizar ou publicar o retrato do Impact Center (`_morphix/impact/` ou API) | Veja o log e confira as permissões de destino ou API; não bloqueia o preview nem o diff visual |
 | MX-852 | Snapshot ou ref Git de corte/RC indisponível | Garanta `fetch-depth: 0` no checkout ou passe `--from`/`--to` válidos |
 | MX-853 | Falha ao enviar notificação para o Microsoft Teams (ou variável `webhook_env` ausente/não HTTPS) | Defina a variável em `webhook_env` com uma URL HTTPS válida e veja o log; não bloqueia a PR nem a RC |

@@ -197,6 +197,11 @@ enum MorphixCiCode {
     'The impact analysis failed.',
     'Check the log of the graph step; the visual diff still ran.',
   ),
+  governanceFailed(
+    'MX-804',
+    'The governance scan failed.',
+    'Check governance paths, components, equivalents and the baseline report.',
+  ),
   graphBaseUnavailable(
     'MX-802',
     'The Base graph is not available; the structural graph of the Head is '

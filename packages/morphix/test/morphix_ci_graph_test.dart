@@ -56,6 +56,22 @@ GraphImpact _impact() => GraphImpact.fromJson({
 });
 
 void main() {
+  test('governance is optional and preserves the module policy', () {
+    expect(_parse('title: Demo').governance, isEmpty);
+    final config = _parse('''
+governance:
+  paths: [apps/checkout/lib]
+  components: [DsButton]
+  equivalents:
+    ElevatedButton: DsButton
+''');
+    expect(config.governance, {
+      'paths': ['apps/checkout/lib'],
+      'components': ['DsButton'],
+      'equivalents': {'ElevatedButton': 'DsButton'},
+    });
+  });
+
   group('GraphConfig', () {
     test('defaults without a block', () {
       final g = _parse('title: X\n').graph;
