@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-15T16:32:56Z",
+  "generatedAt": "2026-12-15T19:00:28Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,6 +7,13 @@
       "branch": "main",
       "shortSha": "d9a17bc55fca",
       "builtAt": "2026-12-15T16:32:28Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "codex-governance-studio",
+      "branch": "codex/governance-studio",
+      "shortSha": "f3b923c90423",
+      "builtAt": "2026-12-15T18:56:56Z",
       "componentCount": 12
     },
     {
