@@ -1,6 +1,6 @@
 # Plugin de IA do Morphix
 
-**Em revisão em 15/12/2026.** A [PR #51](https://github.com/pablostefan/morphix/pull/51) propõe a primeira entrega. As correções IA-1 a IA-3 estão implementadas localmente. OpenCode e Copilot CLI consultaram o catálogo do playground. A [auditoria](ai-plugin-audit.md) reúne os bloqueios e critérios de aceite do [roadmap](roadmap.md). Para instalar, siga o [guia por cliente](../agent-plugin.md).
+**Atualizado em 15/12/2026.** A [PR #51](https://github.com/pablostefan/morphix/pull/51) entrou na main com as correções IA-1 a IA-3. OpenCode e Copilot CLI consultaram o catálogo do playground. A [auditoria](ai-plugin-audit.md) reúne os bloqueios e critérios de aceite do [roadmap](roadmap.md). Para instalar, siga o [guia por cliente](../agent-plugin.md).
 
 ## Escopo da PR
 
@@ -10,7 +10,7 @@
 
 Estrutura: [`plugins/morphix/`](../../plugins/morphix/) com manifesto do Claude Code e do Agent Plugins (Copilot e VS Code), launcher do MCP (sh e PowerShell, Dart fixado com SHA-256), hook opcional de tokens, instalador para OpenCode, marketplace na raiz do repositório e as skills: `morphix` (mapa de tudo), `morphix-verify`, `morphix-fix-pr`, `morphix-release-notes`, `morphix-setup` e as quatro anteriores revisadas (movidas de `skills/`). Guia: [docs/agent-plugin.md](../agent-plugin.md).
 
-Ainda abertos deste plano: o subcomando `dart run morphix agents install` (hoje é o `scripts/install.sh`), o plugin fino do DS que depende do `morphix` e o modo de escrita (A2/A4).
+P2 parcial. `dart run morphix agents install` usa o instalador POSIX para OpenCode, Copilot CLI, Codex e skills locais. Continuam abertos os demais itens de P2, o plugin fino do DS e o modo de escrita (A2/A4).
 
 ## Objetivo
 

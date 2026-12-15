@@ -1,6 +1,6 @@
 # Auditoria do plugin de IA · 15/12/2026
 
-**Parecer para a [PR #51](https://github.com/pablostefan/morphix/pull/51) em `ef93619`** — manter em revisão até corrigir IA-1 a IA-3. A consulta por pergunta e a descrição textual de layout ajudam o agente a escolher o próximo passo sem carregar imagens a cada interação. A confiança depende de explicitar quais comparações e fontes estavam disponíveis.
+**Parecer original para a [PR #51](https://github.com/pablostefan/morphix/pull/51) em `ef93619`** — manter em revisão até corrigir IA-1 a IA-3. A consulta por pergunta e a descrição textual de layout ajudam o agente a escolher o próximo passo sem carregar imagens a cada interação. A confiança depende de explicitar quais comparações e fontes estavam disponíveis.
 
 [Instalação e diagnóstico](../agent-plugin.md) · [Plano](ai-plugin.md) · [Roadmap](roadmap.md)
 
@@ -68,6 +68,15 @@ O registro explícito no Copilot CLI e no Codex é do usuário. Trocar de pasta 
 ### IA-5 · Validação de produto
 
 Executar no playground uma busca de componente, uma alteração local e uma revisão com pedido aberto. Começar pelo OpenCode e pelo Copilot. Repetir em Claude Code e Codex. Registrar versão, perfil, projeto, resultado esperado e observado, chamadas e dados ausentes. Confirmar que a skill de suporte funciona sem MCP. No ChatGPT desktop, verificar separadamente a descoberta das skills.
+
+## Revisão no playground após a integração da #51
+
+Na cópia isolada da [PR #1](https://github.com/pablostefan/morphix-ds-playground/pull/1), a árvore de `lib/` coincidiu com o Head `8b648f0` antes das edições. OpenCode 1.19.6 e Copilot CLI 1.0.106 usaram o MCP local com perfil `dev,review` e bot confiável. O modelo simulado pediu as quatro chamadas abaixo. A edição e os testes foram executados separadamente.
+
+1. `morphix_pr_todo` e `morphix_review_threads` com PR 1 e filtro `awaiting` na segunda chamada localizaram o pedido sobre “Tentar de novo”. O pedido já aguardava validação. Falta repetir com um pedido aberto para correção.
+2. `morphix_catalog_search` buscou `banner` e `morphix_catalog_get` retornou `ds_banner` com `actionLabel`. A prévia clara não fornecia `onAction` e o botão aparecia desabilitado.
+3. Um teste Flutter local mediu a cor efetiva do texto sobre `errorContainer`. Usar `onErrorContainer` no estado desabilitado elevou o contraste de 1,95–2,27 para 7,24 nas duas marcas em modo claro e escuro. O resultado não comprova que o botão deveria estar habilitado.
+4. Após consultar `tokens list` e substituir os espaçamentos de teste por `DsSpacing.lg` e `DsSpacing.md`, `verify banner --no-base` e `verify ds_button --no-base` retornaram `ok`. A medição de contraste foi independente do `verify`. Sem base não há comparação de layout. Nenhuma alteração foi publicada no playground.
 
 ## Como repetir a validação local
 

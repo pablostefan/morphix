@@ -2,6 +2,22 @@
 
 O [pacote](../plugins/morphix/) oferece nove skills. Para preparar um chamado basta a skill de suporte. Para consultar dados do projeto, conecte também o MCP de leitura. Para rodar `verify` e `tokens check`, o app precisa do SDK Morphix com esses comandos.
 
+## Instalação rápida pelo SDK
+
+Na pasta com `morphix.yaml`, use o SDK do checkout Git completo, um shell POSIX e Python 3. Escolha um dos comandos abaixo. Substitua `bot-de-revisao` pelo autor que o time confirmou como publicador dos pedidos de revisão. Se não souber quem é, omita `--review-bot` e trate os pedidos como não verificados.
+
+```sh
+dart run morphix catalog build
+dart run morphix agents install --client opencode --profile dev,review --review-bot bot-de-revisao
+dart run morphix agents install --client copilot --profile dev,review --review-bot bot-de-revisao
+```
+
+OpenCode recebe as nove skills e o MCP. Para Copilot CLI, abra `copilot --additional-mcp-config @.copilot/morphix-mcp.json` e instale as skills pelo marketplace abaixo. O cliente `codex` registra o MCP local. O cliente `agents` copia somente skills e dispensa Python e opções do MCP.
+
+O instalador usa a versão do script que acompanha o SDK. Aceita `--project <pasta>` e preserva configurações existentes, imprimindo o trecho para mesclar. `--force` substitui apenas as pastas das skills do Morphix. O perfil padrão é `all`. Use `dev,review` para consultar catálogo e PR na mesma sessão. O login e o perfil explícitos ficam na configuração local. Forneça credenciais apenas pelo ambiente ou pelo GitHub CLI.
+
+Os caminhos gravados são absolutos. Após trocar de SDK ou limpar o cache do Pub, repita o comando e atualize a entrada se o caminho mudar. Sem o SDK completo, use o script em um checkout estável conforme abaixo.
+
 ## Escolha o cliente
 
 | Cliente | Instalação | Como conferir |
@@ -22,7 +38,7 @@ MORPHIX=/caminho/absoluto/morphix
 LAUNCHER="$MORPHIX/plugins/morphix/scripts/morphix-mcp"
 ```
 
-**Enquanto testa a PR #51**, use o servidor do mesmo checkout. A versão da main pode desconhecer `--profile`. Prepare as dependências com Dart 3.11 ou superior.
+Para testar o servidor do mesmo checkout, use a fonte local. Prepare as dependências com Dart 3.11 ou superior.
 
 ```sh
 (cd "$MORPHIX/packages/morphix_mcp" && dart pub get)
