@@ -412,7 +412,7 @@ class GitHubApi {
   static const maxEventPages = 30;
 
   /// Time of the latest reopening, or null if the PR was never reopened.
-  /// Fails closed when the history is too long to read completely.
+  /// Fails closed when the history is unavailable, invalid or incomplete.
   Future<DateTime?> _lastReopenedAt(String repo, int number) async {
     DateTime? latest;
     for (var page = 1; ; page++) {
@@ -425,11 +425,18 @@ class GitHubApi {
       final json = await _get(
         '/repos/$repo/issues/$number/events?per_page=100&page=$page',
       );
-      if (json is! List) break;
+      if (json is! List) {
+        throw MorphixMcpException(
+          'Histórico de eventos da PR indisponível ou inválido.',
+        );
+      }
       for (final value in json) {
-        if (value is! Map<String, Object?> || value['event'] != 'reopened') {
-          continue;
+        if (value is! Map<String, Object?> ||
+            value['event'] is! String ||
+            (value['event'] as String).trim().isEmpty) {
+          throw MorphixMcpException('Histórico de eventos da PR inválido.');
         }
+        if (value['event'] != 'reopened') continue;
         final at = DateTime.tryParse('${value['created_at']}');
         if (at == null) {
           throw MorphixMcpException('Evento de reabertura sem data.');

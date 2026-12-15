@@ -712,6 +712,9 @@ void main() {
           200,
         );
       }
+      if (request.url.path.endsWith('/issues/12/events')) {
+        return http_pkg.Response('[]', 200);
+      }
       if (request.url.path.endsWith('/issues/12/comments')) {
         return http_pkg.Response(jsonEncode(comments), 200);
       }
@@ -812,6 +815,9 @@ void main() {
             }),
             200,
           );
+        }
+        if (request.url.path.endsWith('/issues/12/events')) {
+          return http_pkg.Response('[]', 200);
         }
         if (request.url.path.endsWith('/issues/12/comments')) {
           return http_pkg.Response(
