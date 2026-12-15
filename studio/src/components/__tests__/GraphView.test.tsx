@@ -1,13 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { GraphPanel, type GraphPanelProps } from '../GraphView';
+import { I18nProvider, type Lang } from '../../lib/i18n';
 import { PT } from '../../lib/pt';
 import { dsGraph, id } from '../../lib/__tests__/dsGraph';
-import type { MorphixImpact } from '../../types/morphix';
+import type { ImpactVisual, MorphixImpact } from '../../types/morphix';
 
-function render(overrides: Partial<GraphPanelProps> = {}): string {
-  return renderToStaticMarkup(
+function render(overrides: Partial<GraphPanelProps> = {}, lang?: Lang): string {
+  const panel = (
     <GraphPanel
       graph={dsGraph()}
       impact={null}
@@ -19,8 +20,15 @@ function render(overrides: Partial<GraphPanelProps> = {}): string {
       onFocusChange={() => undefined}
       onOpenComponent={() => undefined}
       {...overrides}
-    />,
+    />
   );
+  if (!lang) return renderToStaticMarkup(panel);
+  vi.stubGlobal('window', { location: { search: '?lang=' + lang } });
+  try {
+    return renderToStaticMarkup(<I18nProvider>{panel}</I18nProvider>);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 }
 
 /** Class list of the node `<g>` with this `data-node-id`. */
@@ -73,6 +81,22 @@ describe('GraphPanel', () => {
     expect(html).toContain('aria-label="Comparar DsCard"');
     expect(html).toContain(PT['Full graph']);
     expect(html).toContain(PT['Potential impact']);
+  });
+
+  it.each([
+    ['changed', 'Pixels alterados', 'Pixels changed'],
+    ['same', 'Sem mudança visual', 'No visual change'],
+    ['unverified', 'Não comparado', 'Not compared'],
+    ['unexpected', 'Alterado sem aresta no grafo', 'Changed without a graph edge'],
+    ['future-status', 'future-status', 'future-status'],
+  ])('localizes the selected visual status %s in both languages', (visual, pt, en) => {
+    const impact: MorphixImpact = {
+      schemaVersion: 1, changed: [], dependents: [], globals: [],
+      components: { ds_button: { role: 'changed', visual: visual as ImpactVisual } },
+    };
+    const props = { focusSymbol: 'DsButton', impact };
+    expect(render(props, 'pt')).toContain('Visual: ' + pt);
+    expect(render(props, 'en')).toContain('Visual: ' + en);
   });
 
   it('colours nodes with the PR impact', () => {

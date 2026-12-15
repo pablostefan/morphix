@@ -93,6 +93,13 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Correção e prova** — A configuração gerada compara o projeto esperado com a pasta ativa. A configuração de A copiada para B termina com código 65.
 - **Prevenção** — `tools/check-agent-plugin.py` exercita duas pastas, instalação repetida, cache, hook e preservação das configurações.
 
+### QA-GRAPH-01 — Estado visual sem tradução no grafo
+
+- **Estado** — Reteste independente aprovado no Chromium em 390 e 1440 px com os dados da PR #1 do playground, PT → EN → PT.
+- **Antes e causa** — Em `b1c0505`, o painel da seleção traduzia a frase e inseria o código do relatório diretamente. O teste falhou nos quatro estados conhecidos, incluindo “Visual: changed”.
+- **Correção** — O grafo usa o mesmo dicionário `VISUAL_LABEL` do painel de impacto. Códigos desconhecidos continuam visíveis e a linha permanece oculta quando não há estado.
+- **Prova e prevenção** — Em `studio/`, rode `npm test -- --run GraphView.test.tsx`. Os 16 testes passaram, incluindo os quatro estados e um código futuro em PT-BR e inglês. Para retestar com a PR #1 do playground, selecione Ds Button em Impacto → Grafo e alterne o idioma. Confira “Visual: Pixels alterados” e “Visual: Pixels changed”.
+
 ### QA-APPROVAL-01 — Aprovação visual repetida em convite compartilhado
 
 - **Estado** — Corrigida localmente, aguardando reteste independente.

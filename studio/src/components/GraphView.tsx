@@ -18,6 +18,7 @@ import {
   type PrStatus,
   type Reach,
 } from '../lib/graphLayout';
+import { VISUAL_LABEL } from '../lib/impactView';
 import { fetchGraph, fetchImpact } from '../lib/graphLoader';
 import type {
   GraphNode,
@@ -1030,6 +1031,7 @@ const GraphSelection: React.FC<{
   const component = node.component ? components.find((c) => c.id === node.component) : undefined;
   const status = overlay.status.get(node.id);
   const visual = overlay.visual.get(node.id);
+  const visualLabel = visual && Object.hasOwn(VISUAL_LABEL, visual) ? t(VISUAL_LABEL[visual]) : visual;
   const name = (id: string) => index.nodes.get(id)?.name ?? id;
 
   const counts = { Component: 0, Screen: 0, Flow: 0 };
@@ -1105,7 +1107,7 @@ const GraphSelection: React.FC<{
         <p className="graph-muted">{t('Component: {title}', { title: component?.title ?? node.component })}</p>
       )}
       {node.global && status !== 'global' && <span className="graph-muted">{t('Global')}</span>}
-      {visual && <span className="graph-muted">{t('Visual: {status}', { status: visual })}</span>}
+      {visualLabel && <span className="graph-muted">{t('Visual: {status}', { status: visualLabel })}</span>}
       {component && (
         <div className="graph-actions">
           <button type="button" className="graph-btn" onClick={() => onOpenComponent(component.id, 'compare')}>
