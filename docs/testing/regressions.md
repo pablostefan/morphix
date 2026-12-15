@@ -1,6 +1,6 @@
 # Registro de regressões
 
-Use uma entrada por regressão. Registre evidências sanitizadas, sem tokens, dados pessoais ou URLs privadas. Este arquivo começa sem ocorrências documentadas.
+Use uma entrada por regressão. Registre evidências sanitizadas, sem tokens, dados pessoais ou URLs privadas.
 
 ## Modelo de entrada
 
@@ -16,3 +16,21 @@ Use uma entrada por regressão. Registre evidências sanitizadas, sem tokens, da
 - **Reteste independente:** pessoa diferente da implementação, data, versão e resultado; registre pendências se não foi possível
 
 Não marque como retestada sem a prova depois e o reteste independente. A matriz de validação está em [coverage.md](coverage.md).
+
+## Rodada 01 — Studio em `52f6c86`
+
+Ambiente de reprodução e verificação das correções em 15/12/2026 — Chromium em 1440×900 e 390×844, demo local, `cd studio && npm run qa`. Testes em [studio.e2e.ts](../../studio/e2e/studio.e2e.ts). As duas exceções do axe foram removidas.
+
+### QA-A11Y-01 — Contraste de Continue
+
+- **Antes** — O texto branco de 14 px sobre o verde da prévia Depois atingia 3,77:1 no tema claro e 2,54:1 no escuro. O axe reportou `color-contrast` nas duas larguras no catálogo. A comparação escura também falhou no desktop.
+- **Correção** — O renderizador da demo seleciona texto escuro para os fundos mais claros, preservando o branco sobre o azul escuro. O botão verde agora atinge 5,19:1 e 7,72:1, acima do mínimo AA de 4,5:1.
+- **Prevenção e prova depois** — A varredura do catálogo e o teste de contraste da comparação escura passaram nas duas larguras.
+- **Estado** — Corrigida, aguardando reteste independente.
+
+### QA-A11Y-02 — Nome acessível do seletor de idioma
+
+- **Antes** — O `aria-label` substituía a sigla visível por “Mudar idioma”. O axe reportou `label-content-name-mismatch` e a asserção de nome falhou nas duas larguras.
+- **Correção** — A sigla do idioma de destino inicia o nome acessível, seguida da ação traduzida.
+- **Prevenção e prova depois** — O Playwright alternou EN → PT → EN, conferiu as siglas nos nomes acessíveis e o axe deixou de reportar a divergência.
+- **Estado** — Corrigida, aguardando reteste independente.

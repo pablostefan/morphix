@@ -116,6 +116,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   const t = useT();
   const { lang, setLang } = useI18n();
+  const nextLang = lang === 'pt' ? 'en' : 'pt';
   const prUrl =
     prUrlProp ??
     (prNumber && repoSlug
@@ -337,10 +338,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             className="icon-btn ghost lang-btn"
             title={t('Change language')}
-            aria-label={t('Change language')}
-            onClick={() => setLang(lang === 'pt' ? 'en' : 'pt')}
+            aria-label={`${nextLang.toUpperCase()} — ${t('Change language')}`}
+            onClick={() => setLang(nextLang)}
           >
-            {lang === 'pt' ? 'EN' : 'PT'}
+            {nextLang.toUpperCase()}
           </button>
         </div>
       </div>

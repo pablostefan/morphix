@@ -18,7 +18,7 @@ No Linux, se faltarem bibliotecas de sistema, use `npx playwright install --with
 
 O [Playwright](../../studio/playwright.config.ts) inicia e encerra o Vite em 127.0.0.1 na porta 4179. Uma porta ocupada interrompe a execução para evitar testar outro worktree. Execute uma suíte local por vez. Os [testes](../../studio/e2e/studio.e2e.ts) usam a demo do Studio com requisições externas bloqueadas. Desktop e celular são emulações Chromium. Ainda é necessário verificar builds reais do Flutter, links publicados e aparelhos reais separadamente.
 
-- O relatório contém o anexo axe.json e anotações por regra. Novos achados sérios ou críticos falham. As duas exceções iniciais estão na [matriz](coverage.md). Remova cada uma junto com a correção.
+- O relatório contém o anexo axe.json e anotações por regra. Qualquer achado sério ou crítico no catálogo faz o teste falhar. Não há exceções.
 - Em falhas, abra o trace pelo relatório para ver passos, DOM e rede. Capturas e traces ficam em `studio/test-results/` e no relatório em `studio/playwright-report/`. A próxima execução pode substituí-los. Não anexe traces brutos de sessões reais a issues ou commits.
 - O workflow [Studio QA](../../.github/workflows/studio-qa.yml) é manual para economizar minutos. Após integração na branch padrão, selecione Actions → Studio QA → Run workflow. Em falha, o relatório da demo fica disponível por três dias. O workflow não publica prévias nem altera o gate das PRs.
 

@@ -45,14 +45,29 @@ test('catalog accessibility and document width', async ({ page }, info) => {
     info.annotations.push({ type: 'axe', description: `${impact}: ${id} (${nodes.length})` });
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  // Remove each exact exception with its fix (docs/testing/coverage.md).
-  const known = new Set([
-    'serious:color-contrast:.demo-stage > div > button > span',
-    'serious:label-content-name-mismatch:#toggle-lang-btn',
-  ]);
   const unexpected = violations
     .filter(v => v.impact === 'critical' || v.impact === 'serious')
-    .flatMap(v => v.nodes.map(node => [v.impact, v.id, ...node.target].join(':')))
-    .filter(key => !known.delete(key));
+    .flatMap(v => v.nodes.map(node => [v.impact, v.id, ...node.target].join(':')));
   expect(unexpected).toEqual([]);
+});
+
+test('language switch includes the visible destination in both languages', async ({ page }) => {
+  const toggle = page.locator('#toggle-lang-btn');
+  await expect(toggle).toHaveText('EN');
+  await expect(toggle).toHaveAccessibleName(/\bEN\b/);
+  await toggle.click();
+  await expect(toggle).toHaveText('PT');
+  await expect(toggle).toHaveAccessibleName(/\bPT\b/);
+  await toggle.click();
+  await expect(toggle).toHaveText('EN');
+});
+
+test('dark preview buttons meet AA contrast on both sides', async ({ page }) => {
+  await page.goto('/?compare=1&component=ds_button&theme=dark');
+  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(2);
+  const { violations, incomplete } = await new AxeBuilder({ page })
+    .include('.demo-stage button')
+    .withRules(['color-contrast'])
+    .analyze();
+  expect([...violations, ...incomplete].map(rule => rule.id)).toEqual([]);
 });
