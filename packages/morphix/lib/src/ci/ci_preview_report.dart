@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'ci_errors.dart';
 
-void publishPreviewReport({
+Object? publishPreviewReport({
   required String sourcePath,
   required Directory dest,
   required int limit,
@@ -36,6 +36,7 @@ void publishPreviewReport({
     final target = File('${dest.path}/$relativePath');
     target.parent.createSync(recursive: true);
     target.writeAsBytesSync(reportBytes, flush: true);
+    return decoded;
   } on MorphixCiError {
     rethrow;
   } on Object {

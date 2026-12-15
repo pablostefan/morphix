@@ -26,6 +26,7 @@ abstract final class PublishedFiles {
   static const explain = 'morphix-explain/explain.json';
   static const analytics = 'morphix-analytics/analytics.json';
   static const governance = 'morphix-governance/governance.json';
+  static const governancePr = 'morphix-governance/pr.json';
   static const a11y = 'morphix-a11y/a11y.json';
 }
 

@@ -427,6 +427,41 @@ O limite é 5 MiB. Arquivo ausente, inválido ou acima do limite gera aviso `MX-
 
 Cada módulo mostra usos do DS, possíveis equivalentes e ocorrências de cores, espaçamentos e estilos de texto literais. A primeira RC mostra apenas as contagens. A partir da segunda, leia da esquerda para a direita, da RC anterior para a selecionada. O número com sinal indica a variação quando há mudança. Mais usos do DS ou menos achados aparecem em verde. Confira também o número de arquivos, pois remover uma tela pode reduzir as contagens sem melhorar a adoção.
 
+### Alertas de governança por PR e RC
+
+Os alertas são opcionais e informativos. No nível raiz de `morphix.yaml`, liste as regras que devem gerar avisos. As demais continuam disponíveis no relatório e no MCP. Sem a lista, os alertas ficam desligados.
+
+```yaml
+governance_alerts: [deprecated, equivalent, color, spacing, style]
+```
+
+**PR.** Gere os dois relatórios em checkouts separados dos commits reais, com a mesma política e escopo. Use os SHAs completos que aparecem em `dart run morphix ci context` como `baseSha` e `sha`. Transfira o arquivo da base para o job do Head. No exemplo, `SHARED` é um diretório absoluto de artefatos, fora da árvore analisada.
+
+```bash
+# Checkout da Base
+dart run morphix ci governance --label "$BASE_SHA" --out "$SHARED/base.json"
+
+# Checkout do Head
+dart run morphix ci governance --label "$HEAD_SHA" --base "$SHARED/base.json" --out "$SHARED/head.json"
+mkdir -p build/morphix
+jq -s '{schemaVersion:1,reports:.}' "$SHARED/base.json" "$SHARED/head.json" > build/morphix/governance-pr.json
+MORPHIX_PUBLISH_GOVERNANCE_PR=true dart run morphix ci run
+```
+
+A prévia publica `morphix-governance/pr.json` com a mesma visibilidade do site. A publicação exige exatamente dois relatórios, na ordem dos commits da PR, até 5 MiB. Erros geram aviso MX-905 sem afetar a aprovação visual. O comentário existente resume os novos achados por time e mostra até cinco locais. Para consultar todos os tipos de achado pelo [MCP](mcp.md#governança-da-pr), use `morphix_governance` com `{"pr":12,"pullRequestComparison":true,"introducedOnly":true}`.
+
+**RC.** No push que publica um novo corte automático, use `MORPHIX_PUBLISH_GOVERNANCE=true` e o histórico descrito acima. Os dois últimos rótulos devem coincidir com os cortes anterior e atual. O primeiro corte não tem comparação. Para perguntar sobre uma RC pelo MCP, use `introducedOnly: true` e o rótulo em `rc` no histórico publicado na prévia.
+
+O comparador agrupa por módulo, arquivo, regra, valor e substituição. Primeiro preserva posições idênticas e depois desconta ocorrências deslocadas. Renomear arquivos pode gerar novos achados e a posição de duplicatas deslocadas é aproximada. A comparação de depreciados requer coleta nas duas versões. Regenere históricos que misturem versões com e sem coleta.
+
+**Canais.** Defina `MORPHIX_GOVERNANCE_ROUTES` na configuração protegida do CI. O JSON associa o nome exato de cada time aos nomes das variáveis que guardam os webhooks HTTPS.
+
+```json
+{"Checkout":{"teams":["CHECKOUT_TEAMS_URL"],"slack":["CHECKOUT_SLACK_URL"]}}
+```
+
+O modo padrão simula o envio. Apenas em jobs confiáveis, configure os segredos e `MORPHIX_SEND_GOVERNANCE_ALERTS=true`. Nunca exponha segredos a código de PRs não confiáveis. Cada canal recebe apenas o resumo do time associado e o link do Studio quando disponível. Sem rota ou sem achados novos, nenhum aviso é enviado. Uma nova execução da mesma PR pode reenviar o resumo. Falhas de entrega não bloqueiam a revisão.
+
 ## Eixos opcionais
 
 Os eixos de grafo de impacto, IA, Figma e fuzz de knobs vêm desligados por padrão:
