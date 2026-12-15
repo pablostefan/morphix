@@ -355,6 +355,25 @@ previews:
       }
     });
 
+    test('approving a change does not validate a missing base capture', () {
+      const strict = DiffConfig(failOnChanges: true);
+      const summary = DiffSummary(
+        changedComponents: 1,
+        changedStories: 1,
+        totalStories: 1,
+        maxPercent: 80,
+        captureWarnings: 1,
+      );
+      expect(
+        evaluateGate(diff: strict, summary: summary, approved: false).state,
+        GateState.blocked,
+      );
+      final verdict = evaluateGate(diff: strict, summary: summary, approved: true);
+      expect(verdict.ok, isTrue);
+      expect(verdict.state, GateState.pending);
+      expect(verdict.title, contains('inconclusiva'));
+    });
+
     test('informational, blocking and approved', () {
       expect(
         evaluateGate(diff: diff, summary: changed, approved: false).state,

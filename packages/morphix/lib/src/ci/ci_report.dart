@@ -65,7 +65,8 @@ Map<String, Object?>? readDiffReport(String path) {
 /// the worst of the visual, the Figma (`axes.figma`, see [FigmaAxisKeys])
 /// and the knob fuzz (`axes.fuzz.blocking`, see [FuzzAxisKeys]) states; the
 /// graph and the AI axes never change the gate. One approval ([approved])
-/// accepts every axis except failed captures. Without a Figma or blocking fuzz axis the result is
+/// accepts changes but cannot validate a missing or suspect capture.
+/// Without a Figma or blocking fuzz axis the result is
 /// exactly the visual one.
 GateVerdict evaluateGate({
   required DiffConfig diff,
@@ -152,7 +153,7 @@ GateVerdict _visualGate(DiffConfig diff, DiffSummary? summary, bool approved) {
   }
   final pct = summary.maxPercent.toStringAsFixed(2);
   final exceeds = summary.exceedsLimit(diff.maxAllowedPercent);
-  if (summary.captureWarnings > 0 && !exceeds) {
+  if (summary.captureWarnings > 0 && (!exceeds || approved)) {
     return GateVerdict(
       GateState.pending,
       'Comparação visual inconclusiva',
