@@ -72,6 +72,8 @@ Para evitar seta dupla (`▼ ⌄`) no Chromium/Electron/WebView e quebras de lay
 - **Árvore legível:** stories aninhadas ficam em `.story-sublist` com linha-guia vertical sutil (`border-left: 1px solid var(--border-subtle)`).
 - **Indicadores pontuais:** use `.story-diff-dot` apenas em stories com mudança visual real (não use bullets `•` soltos em itens sem alteração).
 - **Prevenção de truncamento:** badges secundários como `via <Componente>` (`.component-impact-sub`) devem quebrar para uma sublinha abaixo de `.component-name`, preservando o nome completo do componente ao lado da porcentagem.
+- **Navegação do catálogo** — Agrupe os itens em Componentes, Páginas e Fluxos, nessa ordem. Cada botão exibe a contagem após a filtragem e abre seus itens logo abaixo, com as categorias internas quando úteis. Oculte grupos vazios. O manifesto identifica fluxos pela combinação de `kind: page` e tag `morphix:flow`. Itens sem `kind` são componentes.
+- **Seleção e busca** — Um link direto abre o grupo do item selecionado. A busca revela resultados mesmo nos grupos recolhidos. Ao limpar, preserve os grupos que estavam abertos e o da seleção atual.
 - **Filtros:** pills de filtro no topo da sidebar (`Alterados`, `Pendentes`, `Todos`) devem caber em uma única linha sem reticências nos textos e contadores.
 
 ---

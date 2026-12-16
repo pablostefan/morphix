@@ -284,6 +284,9 @@ export const PT: Record<string, string> = {
     'Elementos numerados na ordem em que o VoiceOver os lê',
   // Barra lateral
   Components: 'Componentes',
+  'Other': 'Outros',
+  'Search catalog': 'Buscar no catálogo',
+  'No catalog items match.': 'Nenhum item encontrado no catálogo.',
   'Search components': 'Buscar componentes',
   'No components match.': 'Nenhum componente encontrado.',
   'No components registered in this branch.': 'Nenhum componente registrado nesta branch.',
