@@ -1,6 +1,6 @@
 # Planos do Morphix
 
-Comece pelo [roadmap do Morphix](roadmap.md) para consultar as prioridades de produto, as funcionalidades disponíveis e as decisões de escopo.
+Comece pelo [estado atual](current-state.md) para retomar o piloto. O [roadmap do Morphix](roadmap.md) reúne as prioridades, funcionalidades disponíveis e decisões de escopo.
 
 Índice dos planos de evolução do Morphix, auditados contra o código em dezembro de 2026. Cada plano é autocontido: um agente (Antigravity, Claude Code, Cursor) pode executá-lo sem ler o histórico de conversa.
 
@@ -13,6 +13,7 @@ Leia primeiro [shared-foundation.md](shared-foundation.md): os planos escrevem n
 | Plano | Arquivo | Estado | Próximo passo | Doc original |
 | --- | --- | --- | --- | --- |
 | Validação ampla de adoção | [pilot-validation.md](pilot-validation.md) | Planejada; jornadas parciais já exercitadas | Executar checklist com instalação limpa, primeiro CI/publicação e consumidores reais | (novo, continuidade do piloto) |
+| Auditoria de integração do consumidor | [Guia da skill](../../plugins/morphix/skills/morphix-integration-audit/SKILL.md) | Disponível no plugin | Executar o piloto em projeto consumidor e avaliar o relatório anonimizado | [Estado atual](current-state.md) |
 | MCP no Codex e DS externo | [mcp-integration.md](mcp-integration.md) | Validado localmente | Revisar a PR do MCP no Morphix | DS #1, #2 e #3 |
 | Revisão por Produto e Design | [product-design-review.md](product-design-review.md) | Primeira melhoria visual e fase 5 (conversas, ciclo de vida, evidência, resumo na PR, MCP) implementadas; [handoff](phase-5-handoff.md) | Validar com Produto e Design; testar o Worker com Cloudflare real | (novo, pedido do Pablo) |
 | Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Implementado (F0), pendente de validação em PR | Fase G0 / A0 | (novo, nasceu da auditoria) |

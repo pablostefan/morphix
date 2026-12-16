@@ -62,9 +62,15 @@ esac
     assert server["command"] == ["sh", str(scripts / "morphix-mcp"), "--project", str(project)]
     installed = project / ".opencode/skills"
     expected_skills = {p.parent.name for p in (plugin / "skills").glob("*/SKILL.md")}
-    assert len(expected_skills) >= 10
+    assert len(expected_skills) >= 11 and "morphix-integration-audit" in expected_skills
     assert {p.parent.name for p in installed.glob("*/SKILL.md")} == expected_skills
-    for guide in ("morphix-setup/references/adocao.md", "morphix-teams/references/teams.md"):
+    for guide in (
+        "morphix-setup/references/adocao.md",
+        "morphix-teams/references/teams.md",
+        "morphix-integration-audit/SKILL.md",
+        "morphix-integration-audit/references/checklist.md",
+        "morphix-integration-audit/references/report-template.md",
+    ):
         assert (installed / guide).read_bytes() == (plugin / "skills" / guide).read_bytes()
     config.unlink()
     existing = project / "opencode.jsonc"
