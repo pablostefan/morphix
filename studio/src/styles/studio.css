@@ -3760,3 +3760,17 @@ select:focus:not(:focus-visible) {
 .team-directory li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-subtle); }
 .team-directory a { color: var(--text-primary); overflow-wrap: anywhere; }
 .team-directory li span { color: var(--text-muted); font-size: 12px; }
+
+.catalog-kind { margin-bottom: 4px; }
+.catalog-kind-toggle {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  padding: 9px 8px; border: 0; border-radius: var(--radius-md);
+  background: transparent; color: var(--text-primary);
+  font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.catalog-kind-toggle:hover { background: var(--bg-hover); }
+.catalog-kind-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.catalog-kind-count { margin-left: auto; color: var(--text-secondary); font-weight: 500; }
+
+.catalog-kind-content { max-height: clamp(180px, calc(100dvh - 400px), 75dvh); overflow-y: auto; }
+.catalog-kind-content:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }

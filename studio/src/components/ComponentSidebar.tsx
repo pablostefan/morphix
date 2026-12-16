@@ -1,7 +1,7 @@
 import { isFlow } from '../lib/flowSteps';
 import { useT } from '../lib/i18n';
-import React, { useMemo, useState } from 'react';
-import { Check, Search, MessageSquareText, RotateCcw } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Check, Search, MessageSquareText, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
 import { impactBadge } from '../lib/impactView';
 import type {
@@ -27,6 +27,15 @@ interface ComponentSidebarProps {
   onShowRequests: (componentId: string) => void;
   onToggleReviewed: (componentId: string) => void;
 }
+
+type CatalogKind = 'Components' | 'Pages' | 'Flows' | 'Other';
+
+function catalogKind(component: ComponentWithDiff['component']): CatalogKind {
+  if (component.kind === 'page') return component.tags.includes('morphix:flow') ? 'Flows' : 'Pages';
+  return !component.kind || component.kind === 'component' ? 'Components' : 'Other';
+}
+
+const catalogKinds: CatalogKind[] = ['Components', 'Pages', 'Flows', 'Other'];
 
 function statusLabel(status: ComponentDiffStatus): string | null {
   switch (status) {
@@ -64,6 +73,28 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
 }) => {
   const t = useT();
   const [search, setSearch] = useState('');
+  const [searchClosedKinds, setSearchClosedKinds] = useState<Set<CatalogKind>>(new Set());
+  const selectedItem = items.find(item => item.component.id === selectedComponentId)?.component;
+  const selectedCatalogKind = selectedItem ? catalogKind(selectedItem) : undefined;
+  const [openKinds, setOpenKinds] = useState<Set<CatalogKind>>(
+    () => new Set(selectedCatalogKind ? [selectedCatalogKind] : []),
+  );
+  const [lastSelection, setLastSelection] = useState(selectedItem?.id);
+  if (lastSelection !== selectedItem?.id) {
+    setLastSelection(selectedItem?.id);
+    if (selectedCatalogKind && !openKinds.has(selectedCatalogKind)) {
+      setOpenKinds(new Set([...openKinds, selectedCatalogKind]));
+    }
+  }
+  useEffect(() => {
+    const selected = document.getElementById(`nav-component-${selectedComponentId}`);
+    const list = selected?.closest<HTMLElement>('.catalog-kind-content');
+    if (!selected || !list) return;
+    const itemBounds = selected.getBoundingClientRect();
+    const listBounds = list.getBoundingClientRect();
+    if (itemBounds.top < listBounds.top) list.scrollTop += itemBounds.top - listBounds.top;
+    else if (itemBounds.bottom > listBounds.bottom) list.scrollTop += itemBounds.bottom - listBounds.bottom;
+  }, [open, selectedComponentId, selectedCatalogKind, openKinds, search]);
   const changedCount = useMemo(
     () => items.filter((item) => item.status !== 'unchanged' || (item.captureIssues?.length ?? 0) > 0).length,
     [items],
@@ -108,21 +139,22 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
     });
   }, [items, effectiveFilter, reviewedIds, search]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, ComponentWithDiff[]>();
-    for (const item of visibleItems) {
-      const cat = item.component.category || 'General';
-      const arr = map.get(cat) ?? [];
-      arr.push(item);
-      map.set(cat, arr);
+  const grouped = useMemo(() => catalogKinds.flatMap(kind => {
+    const matching = visibleItems.filter(item => catalogKind(item.component) === kind);
+    if (!matching.length) return [];
+    const categories = new Map<string, ComponentWithDiff[]>();
+    for (const item of matching) {
+      const category = item.component.category || 'General';
+      if (!categories.has(category)) categories.set(category, []);
+      categories.get(category)!.push(item);
     }
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
-  }, [visibleItems]);
+    return [{ kind, count: matching.length, categories: Array.from(categories.entries()).sort(([a], [b]) => a.localeCompare(b)) }];
+  }), [visibleItems]);
 
   if (!open) return null;
 
   return (
-    <aside className="sidebar" aria-label={t('Components')}>
+    <aside className="sidebar" aria-label={t('Catalog')}>
       <div className="sidebar-header">
         <div className="search-box">
           <Search size={14} className="search-icon" />
@@ -130,9 +162,13 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
             id="sidebar-search"
             type="search"
             className="search-input"
-            placeholder={t('Search components')}
+            placeholder={t('Search catalog')}
+            aria-label={t('Search catalog')}
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setSearchClosedKinds(new Set());
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
             }}
@@ -180,12 +216,30 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               textAlign: 'center',
             }}
           >
-            {t('No components match.')}
+            {t('No catalog items match.')}
           </div>
         ) : (
-          grouped.map(([category, groupItems]) => (
+          grouped.map(({ kind, count, categories }) => {
+            const searching = search.trim().length > 0;
+            const expanded = searching ? !searchClosedKinds.has(kind) : openKinds.has(kind);
+            return (
+            <section key={kind} className="catalog-kind" aria-label={t(kind)}>
+              <button type="button" className="catalog-kind-toggle" aria-expanded={expanded}
+                onClick={() => {
+                  const update = searching ? setSearchClosedKinds : setOpenKinds;
+                  update(current => {
+                    const next = new Set(current);
+                    if (next.has(kind)) next.delete(kind); else next.add(kind);
+                    return next;
+                  });
+                }}>
+                {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
+                <span>{t(kind)}</span><span className="catalog-kind-count">{count}</span>
+              </button>
+              {expanded && <div className="catalog-kind-content" tabIndex={0}>
+              {categories.map(([category, groupItems]) => (
             <div key={category}>
-              <div className="category-label">{t(category)}</div>
+              {category !== kind && <div className="category-label">{t(category)}</div>}
               {groupItems.map(({ component, status, visualDiff, captureIssues }) => {
                 const isSelected = component.id === selectedComponentId;
                 const isReviewed = reviewedIds.has(component.id);
@@ -410,7 +464,10 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                 );
               })}
             </div>
-          ))
+              ))}
+              </div>}
+            </section>
+          ); })
         )}
       </div>
 
