@@ -308,8 +308,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             id="open-guide-btn"
             type="button"
             className="icon-btn ghost"
-            title={t('Setup guide')}
-            aria-label={t('Open setup guide')}
+            title={t('How Morphix works')}
+            aria-label={t('How Morphix works')}
             onClick={onOpenGuide}
           >
             <BookOpen size={14} />

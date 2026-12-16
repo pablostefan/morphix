@@ -4,6 +4,21 @@ Decisões de produto de 13/12/2026. Este documento registra o escopo e a ordem s
 
 O Morphix reúne evidências para responder o que mudou, quem pode ter sido afetado e o que precisa ser validado. O Studio apresenta essas informações às equipes. O MCP oferece acesso estruturado e somente leitura aos agentes de IA. A interpretação por uma LLM é opcional.
 
+## Entrega prioritária · piloto sem cobrança
+
+A primeira entrega termina quando uma equipe consegue publicar uma mudança, revisá-la e consultar o impacto da versão sem acompanhamento de quem desenvolve o Morphix. O piloto usa dados fictícios. A demonstração pública não deve receber conteúdo privado.
+
+| Jornada | Evidência para encerrar | Situação |
+| --- | --- | --- |
+| Entender o fluxo | Abrir o livro no Studio, explorar o Catálogo, ir a Revisar e consultar Impacto. Instalação disponível em separado. | Guia implementado. Teste automático em desktop e celular em `studio/e2e/productGuide.e2e.ts`. |
+| Publicar a primeira prévia | Uma equipe segue o [guia de instalação](../../README.md) em um projeto limpo e compartilha a prévia. Registrar tempo e impedimentos. | Playground disponível. Falta o teste autônomo com outra equipe. |
+| Tomar uma decisão visual | Produto ou Design abre o convite, pede um ajuste, confere a nova versão e aprova. Engenharia encontra o pedido na PR e pelo MCP. | Fluxo técnico exercitado. Falta o piloto com participantes reais. |
+| Consultar a entrega | Identificar a PR e a mudança entre duas RCs no Studio e conferir o relatório. | Histórico publicado no playground, com as PRs #25 e #26. |
+
+**Regra de saída.** Registrar o resultado de cada jornada, versão testada e bloqueios. Corrigir antes da entrega falhas que impeçam completar a jornada, exponham dados ou produzam uma decisão incorreta. Encaminhar melhorias opcionais para depois do piloto.
+
+**Depois do piloto.** Retomar cobrança, planos e licenças somente após decisão explícita. A integração opcional com Figma aguarda acesso. Nenhum desses itens condiciona esta entrega.
+
 ## Direção comercial
 
 Oferecer o Morphix a equipes que mantêm bibliotecas e aplicações Flutter. A primeira hipótese comercial é que equipes pagariam para descobrir o impacto de uma alteração e coordenar sua validação entre Engenharia, Produto e Design.
@@ -54,7 +69,7 @@ Aproveitar os cortes automáticos do CI. Ao abrir a RC 3, apresentar por padrão
 - Diferenciar histórico indisponível de uma lista comprovadamente vazia. Validar com três RCs e uma PR integrada no DS de teste.
 - Enviar um resumo com link direto para o corte a grupos e canais configuráveis no Teams, Slack ou via webhook JSON. Começar em simulação e manter as URLs nos segredos do CI.
 
-**Validação parcial em 15/12/2026.** [Relatórios e avisos](../ci.md#relatórios-e-avisos-de-rc) · [Consultas MCP por público](../mcp.md). O índice público do playground contém RC1, RC2 e RC3. O MCP local via stdio selecionou RC2 (`f897bb736a29`) ao consultar RC3 (`3c2360b97c12`) nos quatro públicos, com alterações em `order_history_page` e `signup_flow`. Os relatórios antigos não confirmam o histórico Git. Separadamente, a [PR integrada #19](https://github.com/pablostefan/morphix-ds-playground/pull/19) retornou os dois itens arquivados mesmo após a remoção da prévia. A simulação local de Teams, Slack e webhook preservou o link RC2 → RC3. Faltam um novo ciclo com uma PR integrada **dentro** do intervalo, histórico confirmado e acessibilidade publicada, além da entrega real nos canais.
+**Validação parcial em 15/12/2026.** [Relatórios e avisos](../ci.md#relatórios-e-avisos-de-rc) · [Consultas MCP por público](../mcp.md). O índice público do playground contém RC1, RC2 e RC3. O MCP local via stdio selecionou RC2 (`f897bb736a29`) ao consultar RC3 (`3c2360b97c12`) nos quatro públicos, com alterações em `order_history_page` e `signup_flow`. Os relatórios antigos não confirmam o histórico Git. Separadamente, a [PR integrada #19](https://github.com/pablostefan/morphix-ds-playground/pull/19) retornou os dois itens arquivados mesmo após a remoção da prévia. A simulação local de Teams, Slack e webhook preservou o link RC2 → RC3. No ciclo posterior `v1.1.0-rc.1` a `v1.1.0-rc.3`, o índice confirmou o histórico e uma PR por intervalo, [#25](https://github.com/pablostefan/morphix-ds-playground/pull/25) e [#26](https://github.com/pablostefan/morphix-ds-playground/pull/26). A publicação de acessibilidade nesse ciclo e a entrega real nos canais ainda precisam de confirmação.
 
 Planos relacionados — [Impact Center](impact-center.md), [versões](impacto-releases.md) e [MCP](mcp-integration.md).
 
