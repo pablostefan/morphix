@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T01:47:31Z",
+  "generatedAt": "2026-12-16T01:48:33Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,6 +7,13 @@
       "branch": "main",
       "shortSha": "54a7c2b5d208",
       "builtAt": "2026-12-16T01:47:01Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "codex-fix-mobile-preview-status",
+      "branch": "codex/fix-mobile-preview-status",
+      "shortSha": "ac6e8b6603ea",
+      "builtAt": "2026-12-16T01:44:55Z",
       "componentCount": 12
     }
   ]
