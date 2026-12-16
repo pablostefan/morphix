@@ -314,7 +314,7 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                 )}
                 <ImpactTestPlan report={diff} support={support} />
                 {diff.fuzz && (
-                  <section className="cuts-priority" aria-label={t('Visual limits')}>
+                  <section className="cuts-priority cuts-limits" aria-label={t('Visual limits')}>
                     <div className="cuts-section-heading"><h2>{t('Visual limits')}</h2></div>
                     <p className="cuts-note">{t(diff.fuzz.comparison === 'available' ? 'Visual limits comparison available' : diff.fuzz.comparison === 'partial' ? 'Visual limits comparison is partial' : 'Visual limits comparison is unavailable')}</p>
                     {diff.fuzz.storiesRun !== null && diff.fuzz.casesRun !== null && diff.fuzz.casesRun > 0 && <p>{t('Target coverage: {stories} stories, {cases} cases', { stories: diff.fuzz.storiesRun, cases: diff.fuzz.casesRun })}</p>}
@@ -476,12 +476,12 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                       <summary>
                         {t('Potentially affected components')} <span>{diff.impacted.length}</span>
                       </summary>
-                      <ul>
+                      <ul className="cuts-impacted">
                         {diff.impacted.map((item) => (
                           <li key={item.id}>
                             <span>
                               <strong>{item.title}</strong>
-                              <small>
+                              <small className="impact-chain">
                                 {item.chain.length ? item.chain.join(' → ') : item.via.join(', ')}
                               </small>
                             </span>
