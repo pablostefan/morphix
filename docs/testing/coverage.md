@@ -20,6 +20,7 @@ Quando uma área não puder ser validada localmente, indique o motivo e o aceite
 | Catálogo → revisão | Automática na demo. Teclado no desktop e toque no celular, mantendo o componente na URL |
 | Revisão → Impacto → catálogo | Automática por teclado no desktop e por toque em 390, 840, 841 e 1440 px, preservando o componente |
 | Acessibilidade e largura | Automática no catálogo da demo nas duas larguras. Revisar manualmente foco, leitura e cortes internos |
+| Foco dos seletores de branch | Playwright `branchFocus.e2e.ts` verifica foco por teclado no catálogo e na revisão, nos dois temas e larguras. Reteste visual com dados reais continua necessário |
 | Landmarks de Impacto | Playwright `Impact views expose` aplica quatro regras axe à página completa em desktop e celular, incluindo relatório RC e outras seções de Impacto |
 | Suporte | Playwright `Support has` e `Support keeps` validam contraste nos dois temas, título PT/EN, filtros após o grafo, privacidade da busca e troca de arquivo. Conferir também isolamento entre equipes ao mudar a origem dos dados. |
 | Voz da leitura | Playwright `voice.e2e.ts` verifica texto e idioma enviados à síntese de voz, troca de idioma da interface e relatório legado. Conferir áudio nativo separadamente |
