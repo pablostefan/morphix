@@ -128,15 +128,15 @@ MorphixInitResult runMorphixInit({
   String workflowRef = 'main',
   MorphixInitCi? ci,
   bool withExample = false,
+  bool teams = false,
   bool force = false,
 }) {
   final effectiveCi = ci ?? MorphixInitCi.detect(rootDir);
   final notes = <String>[];
   String clean(String v) =>
       v.replaceAll('\\', '/').replaceAll(RegExp(r'^/+|/+$'), '');
-  final effectiveBranch = defaultBranch.trim().isEmpty
-      ? 'main'
-      : defaultBranch.trim();
+  final effectiveBranch =
+      defaultBranch.trim().isEmpty ? 'main' : defaultBranch.trim();
   final effectiveRef = workflowRef.trim().isEmpty ? 'main' : workflowRef.trim();
 
   final detectedWidgetsDirs = detectWidgetsDirs(rootDir);
@@ -164,9 +164,8 @@ MorphixInitResult runMorphixInit({
     }
   }
 
-  final widgetsYamlLines = detectedWidgetsDirs
-      .map((dir) => '  - $dir')
-      .join('\n');
+  final widgetsYamlLines =
+      detectedWidgetsDirs.map((dir) => '  - $dir').join('\n');
 
   final previewsYaml = effectiveCi == MorphixInitCi.github
       ? '''
@@ -188,13 +187,28 @@ previews:
   target: artifact
 ''';
 
+  const teamsConfig = '''
+impact_center:
+  enabled: true
+  cuts:
+    enabled: true
+    ref_patterns:
+      - "v*-rc.*"
+  notifications:
+    dry_run: true
+    teams:
+      enabled: true
+      on_pr: high_risk
+      on_cut: true
+      webhook_env: MORPHIX_TEAMS_WEBHOOK
+''';
   writeManagedFile('morphix.yaml', '''
 # Morphix: previews e revisao visual do design system
 ${effectivePackageDir.isEmpty ? '' : 'package_dir: $effectivePackageDir\n'}default_branch: $effectiveBranch
 widgets_dirs:
 $widgetsYamlLines
 
-$previewsYaml
+$previewsYaml${teams ? teamsConfig : ''}
 diff:
   themes:
     - light
@@ -207,6 +221,16 @@ diff:
   approval_label: morphix-approved
 ''');
 
+  if (teams) {
+    notes.add(skippedFiles.contains('morphix.yaml')
+        ? 'YAML preservado. Para configurar Teams, consulte docs/ci.md.'
+        : 'Teams em simulação para PRs de alto risco e RCs. Confira o log da CI.');
+    if (effectiveCi != MorphixInitCi.github) {
+      notes.add(
+          'Confira se a CI dispara para tags v*-rc.* com histórico completo.');
+    }
+  }
+
   switch (effectiveCi) {
     case MorphixInitCi.github:
       writeManagedFile(
@@ -214,8 +238,12 @@ diff:
         githubWorkflowTemplate(
           defaultBranch: effectiveBranch,
           ref: effectiveRef,
+          includeCuts: teams,
         ),
       );
+      if (teams && skippedFiles.contains('.github/workflows/morphix.yml')) {
+        notes.add('Workflow preservado. Confira o gatilho de tags v*-rc.* e fetch-depth: 0.');
+      }
       notes.add(
         'Ative Settings > Pages com a branch gh-pages, pasta / (ou troque '
         'previews.target).',
@@ -257,8 +285,8 @@ diff:
       );
     case MorphixInitCi.none:
       notes.add(
-        'Na sua CI, rode "dart run morphix ci" dentro de '
-        '${effectivePackageDir.isEmpty ? 'o projeto' : effectivePackageDir} '
+        'Na sua CI, rode "dart run morphix ci" em '
+        '${effectivePackageDir.isEmpty ? 'seu projeto' : effectivePackageDir} '
         'com Flutter e Node.js 20+ instalados (veja docs/ci.md).',
       );
   }
@@ -287,6 +315,7 @@ String githubWorkflowTemplate({
   required String defaultBranch,
   required String ref,
   String approvalLabel = 'morphix-approved',
+  bool includeCuts = false,
 }) =>
     '''
 name: Morphix
@@ -295,7 +324,7 @@ on:
   push:
     branches:
       - $defaultBranch
-  pull_request:
+${includeCuts ? '    tags:\n      - "v*-rc.*"\n' : ''}  pull_request:
     types: [opened, synchronize, reopened, closed, labeled, unlabeled]
   issue_comment:
     types: [created]
@@ -363,8 +392,7 @@ steps:
 ''';
 
 /// `include:` block for GitLab written by `morphix init`.
-String gitlabIncludeTemplate({required String ref}) =>
-    '''
+String gitlabIncludeTemplate({required String ref}) => '''
 include:
   - remote: https://raw.githubusercontent.com/pablostefan/morphix/$ref/templates/gitlab/morphix.gitlab-ci.yml
 ''';
@@ -372,7 +400,7 @@ include:
 const _sampleButtonSource = '''
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:morphix/morphix.dart';
+import 'package:morphix_annotations/morphix_annotations.dart';
 
 /// Componente inicial gerado pelo dart run morphix init.
 ///

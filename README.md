@@ -165,6 +165,8 @@ Depois que Base e Head inicializam CanvasKit uma única vez no navegador, todas 
 
 ## Adoção rápida em qualquer repositório Flutter
 
+[Guia da primeira prévia](docs/adocao.md) — com as dependências instaladas, use `dart run morphix init --guided --ci none` para experimentar localmente. O guia também cobre a primeira PR e a simulação de avisos no Teams.
+
 O SDK e a CLI exigem Flutter 3.24.0 ou superior, com Dart 3.5.0 ou superior. O servidor MCP e as ferramentas auxiliares podem exigir versões mais recentes; confira os respectivos `pubspec.yaml`.
 
 O grafo de impacto e a geração de mocks para páginas com `provides` exigem Dart 3.11 ou superior. Se o Flutter do projeto usa um Dart mais antigo, instale um SDK Dart separado e defina `MORPHIX_TOOL_DART` com o caminho absoluto para o executável `dart`. O Flutter do projeto continua usando sua própria versão. Para configurar o MCP com esse SDK separado, consulte [o guia do MCP](docs/mcp.md).

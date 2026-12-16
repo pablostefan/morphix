@@ -151,6 +151,25 @@ MorphixDoctorReport runMorphixDoctor({
     ),
   );
 
+  final impact = config.impactCenter;
+  if (impact.teams.enabled) {
+    checks.add(MorphixDoctorCheck(
+      id: 'teams',
+      title: 'Notificações do Teams',
+      severity: impact.enabled
+          ? MorphixCheckSeverity.ok
+          : MorphixCheckSeverity.warning,
+      detail: !impact.enabled
+          ? 'Central de Impacto desativada.'
+          : impact.notificationsDryRun
+              ? 'Simulação na CI, sem envio.'
+              : 'Envio configurado. A entrega não foi testada.',
+      hint: impact.enabled
+          ? null
+          : 'Ative impact_center.enabled para processar os avisos.',
+    ));
+  }
+
   if (config.graph.enabled || config.ai.enabled || config.figma.enabled) {
     String axis(bool on) => on ? 'ligado' : 'desligado';
     checks.add(
@@ -295,7 +314,7 @@ List<MorphixDoctorCheck> _checkCatalog(
           : 'Faltando em $where: ${missing.join(', ')}.',
       hint: missing.isEmpty
           ? null
-          : 'Adicione ${missing.join(' e ')} em dev_dependencies e rode "dart pub get".',
+          : 'Declare morphix em dev_dependencies e morphix_annotations em dependencies. Rode "flutter pub get".',
     ),
   );
   try {
@@ -544,14 +563,14 @@ MorphixDoctorCheck _impactCenterCheck(
         'a variavel de ambiente ${ic.apiTokenEnv} nao esta definida neste '
             'ambiente',
     ],
-    for (final provider in ic.releaseDestinations.entries) ...[
+    for (final provider in {...ic.prDestinations, ...ic.releaseDestinations}.entries) ...[
       if (provider.value.isEmpty)
         'MX-853: ${provider.key} sem destinos configurados',
       for (final name in provider.value)
         if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name))
           'impact_center.notifications.${provider.key} deve usar o nome de '
               'uma variavel de ambiente, nunca a URL do webhook'
-        else if ((env[name] ?? '').trim().isEmpty)
+        else if (!ic.notificationsDryRun && (env[name] ?? '').trim().isEmpty)
           'MX-853: a variavel de ambiente $name nao esta definida neste ambiente',
     ],
   ];
