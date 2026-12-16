@@ -533,6 +533,45 @@ List<File> _listDartFiles(Directory dir) {
   return files;
 }
 
+/// Reads top-level part directives without treating comments or strings as code.
+({bool isPart, String? ownerUri, List<String> parts}) _readPartDirectives(
+  String source,
+) {
+  final scanner = _DartSourceScanner(source);
+  final parts = <String>[];
+  var isPart = false;
+  String? ownerUri;
+  var depth = 0;
+  while (!scanner.isAtEnd) {
+    scanner.skipWhitespaceAndComments();
+    if (scanner.isAtEnd) break;
+    if (scanner.isAtStringStart()) {
+      scanner.readStringLiteral();
+    } else if (scanner.peek() == '{') {
+      depth++;
+      scanner.advance();
+    } else if (scanner.peek() == '}') {
+      if (depth > 0) depth--;
+      scanner.advance();
+    } else if (_isIdentStart(scanner.peek())) {
+      final word = scanner.readIdentifier();
+      if (depth != 0 || word != 'part') continue;
+      scanner.skipWhitespaceAndComments();
+      if (scanner.isAtStringStart()) {
+        parts.add(scanner.readStringLiteral());
+      } else if (_isIdentStart(scanner.peek()) &&
+          scanner.readIdentifier() == 'of') {
+        isPart = true;
+        scanner.skipWhitespaceAndComments();
+        if (scanner.isAtStringStart()) ownerUri = scanner.readStringLiteral();
+      }
+    } else {
+      scanner.advance();
+    }
+  }
+  return (isPart: isPart, ownerUri: ownerUri, parts: parts);
+}
+
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
@@ -571,9 +610,22 @@ MorphixGenerationResult runMorphixGenerator({
   final parsedFiles = <_ParsedFile>[];
   final sourceDigests = <String, String>{};
   final pageSuggestions = <MorphixPageSuggestion>[];
+  final partOwners = <String, String>{};
+  final partFiles = <String>{};
 
   for (final path in sortedPaths) {
     final content = filesByPath[path]!.readAsStringSync();
+    final directives = _readPartDirectives(content);
+    if (directives.isPart) partFiles.add(path);
+    for (final uri in directives.parts) {
+      if (Uri.tryParse(uri)?.hasScheme == false) {
+        partOwners[_canonical('${File(path).parent.path}/$uri')] = path;
+      }
+    }
+    final ownerUri = directives.ownerUri;
+    if (ownerUri != null && Uri.tryParse(ownerUri)?.hasScheme == false) {
+      partOwners[path] = _canonical('${File(path).parent.path}/$ownerUri');
+    }
     if (includeSourceDigests) {
       sourceDigests[path] = sha256.convert(utf8.encode(content)).toString();
     }
@@ -703,7 +755,16 @@ MorphixGenerationResult runMorphixGenerator({
   final enumFiles = <String, MorphixSourceFile>{};
   MorphixSourceFile enumFile(String enumName) => enumFiles.putIfAbsent(
         enumName,
-        () => sourceFileFor(enums[enumName]!.path),
+        () {
+          final path = enums[enumName]!.path;
+          if (partFiles.contains(path) && !partOwners.containsKey(path)) {
+            throw MorphixGeneratorException(
+              'Nao foi possivel encontrar a biblioteca proprietaria do part '
+              '${_relativeTo(path, root)}.',
+            );
+          }
+          return sourceFileFor(partOwners[path] ?? path);
+        },
       );
 
   final build = _buildComponents(

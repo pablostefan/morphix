@@ -171,3 +171,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes** — Na mesma PR e larguras, o axe apontou 7 e 14 ocorrências de `label-content-name-mismatch`. A análise incluía o tooltip SVG e concatenava as linhas. A ação Comparar também omitia o tipo visível do nó.
 - **Depois** — O tooltip fica no grupo externo. O botão usa as duas linhas visíveis, inclusive o tipo e o indicador indireto quando presente. Nomes truncados têm descrição completa. Zero ocorrências nas duas larguras, sem exceções e sem caminho de arquivo no nome.
 - **Prevenção** — `GraphView.test.tsx` cobre seleção com nome truncado e ação Comparar. Em `studio`, execute `npm run qa -- --grep 'Impact '` para testar ambas as regressões no Chromium.
+
+### Enum em arquivo `part` gera import inválido
+
+- **Estado** — Reteste independente aprovado sobre `9698d5c`.
+- **Antes e causa** — O gerador importava diretamente o arquivo que declara o enum, mesmo sendo `part`; o Dart rejeita esse import com `import_of_non_library`. Testes com `part of` por URI e por nome falharam antes da correção.
+- **Depois e prevenção** — O gerador resolve o enum pela biblioteca proprietária e mantém as variantes e o seletor. `cd packages/morphix && flutter test test/morphix_generator_test.dart` cobre as duas formas e a falha explícita quando uma biblioteca nomeada não é localizada.
+- **Limite** — Para `part of` por nome, a biblioteca proprietária deve estar entre os diretórios analisados; caso contrário a geração informa o problema. Em cópia do playground `aad65d2` com a variante de DsNotice em `.dart`, a geração dos 14 componentes e o build web passaram. O seletor foi conferido no código gerado. A análise apontou apenas um import desnecessário no teste de acessibilidade gerado.
