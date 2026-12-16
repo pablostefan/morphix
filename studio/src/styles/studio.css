@@ -2444,6 +2444,26 @@ a.pr-context:hover {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+@media (max-width: 600px) {
+  .catalog-pane-header {
+    height: auto;
+    min-height: 40px;
+    padding: 8px 14px;
+    flex-wrap: wrap;
+  }
+
+  .catalog-pane-header .pane-header-left,
+  .catalog-pane-header .pane-header-right {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .catalog-pane-header .sha-chip {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+}
+
 .pane-role-tag {
   padding: 0;
   background: none !important;

@@ -51,6 +51,29 @@ test('catalog accessibility and document width', async ({ page }, info) => {
   expect(unexpected).toEqual([]);
 });
 
+test('catalog preview header keeps status and actions separate at narrow widths', async ({ page, isMobile }) => {
+  if (!isMobile) return;
+  for (const width of [320, 390, 600, 841]) {
+    await page.setViewportSize({ width, height: 850 });
+    const backdrop = page.locator('.sidebar-backdrop');
+    if (await backdrop.isVisible()) await backdrop.click({ position: { x: 5, y: 5 } });
+    const header = page.locator('.pane-header').first();
+    const left = header.locator('.pane-header-left');
+    const right = header.locator('.pane-header-right');
+    await expect(header.locator('.status-pill.ready')).toBeVisible();
+    const a = (await left.boundingBox())!;
+    const b = (await right.boundingBox())!;
+    expect(a.x + a.width <= b.x || a.y + a.height <= b.y).toBe(true);
+    for (const element of await header.locator('.pane-header-left > *, .pane-header-right > *').all()) {
+      const box = (await element.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.getByRole('button', { name: 'Comparar com outra branch' }).tap();
+  await expect(page).toHaveURL(/compare=1/);
+});
+
 test('language switch includes the visible destination in both languages', async ({ page }) => {
   const toggle = page.locator('#toggle-lang-btn');
   await expect(toggle).toHaveText('EN');
