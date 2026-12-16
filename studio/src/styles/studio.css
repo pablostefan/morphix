@@ -855,11 +855,13 @@ button {
 }
 
 /* Keyboard Shortcuts Modal */
+.product-guide::backdrop,
+.modal-backdrop { background: rgba(0, 0, 0, 0.55); }
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 90;
-  background: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3774,3 +3776,21 @@ select:focus:not(:focus-visible) {
 
 .catalog-kind-content { max-height: clamp(180px, calc(100dvh - 400px), 75dvh); overflow-y: auto; }
 .catalog-kind-content:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+
+.product-guide {
+  margin: auto;
+  padding: 0;
+  width: min(680px, 100% - 24px);
+  max-width: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+}
+.product-guide .modal-card { max-height: calc(100dvh - 48px); }
+.product-guide .modal-header { gap: 8px; flex-wrap: wrap; }
+.guide-switch { padding: 12px 16px 0; align-self: start; }
+.guide-switch .segmented { flex-wrap: wrap; }
+.guide-flow { margin: 0; list-style: none; gap: 18px; padding-block: 18px; }
+.guide-flow .guide-step-title { margin: 0; font-size: 14px; }
+.guide-flow .guide-step-desc { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+.guide-flow .action-btn { margin-top: 8px; }

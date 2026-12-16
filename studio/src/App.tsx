@@ -585,10 +585,6 @@ export const App: React.FC = () => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
-        if (guideOpen) {
-          setGuideOpen(false);
-          return;
-        }
         if (shortcutsOpen) {
           setShortcutsOpen(false);
           return;
@@ -685,7 +681,6 @@ export const App: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    guideOpen,
     shortcutsOpen,
     urlState.view,
     urlState.mode,
@@ -1109,13 +1104,19 @@ export const App: React.FC = () => {
         onClose={() => setShortcutsOpen(false)}
       />
 
-      <ProductGuideModal
-        open={guideOpen}
-        onClose={() => setGuideOpen(false)}
-        onCopyText={copyText}
-      />
+      {guideOpen && (
+        <ProductGuideModal
+          toast={toast}
+          onClose={() => setGuideOpen(false)}
+          onNavigate={view => {
+            setGuideOpen(false);
+            setUrlState(prev => ({ ...prev, view }));
+          }}
+          onCopyText={copyText}
+        />
+      )}
 
-      {toast && (
+      {!guideOpen && toast && (
         <div className="toast" role="status" aria-live="polite">
           <Check size={14} color="var(--accent-success)" />
           <span>{toast}</span>
