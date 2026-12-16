@@ -53,6 +53,7 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `
 
 - Conduza cada entrega autorizada até a publicação. Ao iniciar ou retomar, confira PRs abertas, pendências do Tester e o [roadmap](docs/plans/roadmap.md). Não espere que o usuário avise que os checks terminaram ou peça a próxima etapa.
 - Após o OK do Tester para a versão de uma funcionalidade, publique a PR, acompanhe o CI e investigue falhas. Coordene correções com o Fixer e retestes com o Tester. Com os checks verdes, sem bloqueios e dentro da autorização do usuário, integre o commit validado, confira a main e verifique o resultado publicado. Preserve PRs de teste e rascunhos que devam ficar abertos.
+- Mantenha o Tester ativo também nas funcionalidades já entregues que ainda não tenham validação registrada. Cruze o roadmap e as evidências de QA, priorize risco e uso real e encaminhe lotes pequenos sem duplicar testes. Registre versão, cenário, resultado e lacunas. Dê precedência aos retestes que bloqueiam entregas.
 - Enquanto aguarda, avance em trabalho independente. Escolha a próxima tarefa pelo impacto, pelas dependências e pelas prioridades acordadas. Informe o que foi entregue, a evidência e o que vem a seguir. Peça uma decisão apenas quando faltar autorização, houver risco relevante ou o escopo estiver ambíguo. Respeite itens adiados e o trabalho de outros chats.
 
 ## QA e correções
