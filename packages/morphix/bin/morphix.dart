@@ -197,6 +197,8 @@ Future<void> _handleInit(List<String> args) async {
   var workflowRef = 'main';
   MorphixInitCi? ci;
   var withExample = false;
+  var guided = false;
+  var teams = false;
   String? agentsClient;
   var force = false;
 
@@ -204,6 +206,10 @@ Future<void> _handleInit(List<String> args) async {
     final arg = args[i];
     if (arg == '--force') {
       force = true;
+    } else if (arg == '--guided') {
+      guided = true;
+    } else if (arg == '--teams') {
+      teams = true;
     } else if (arg == '--with-example') {
       withExample = true;
     } else if (arg == '--agents' && i + 1 < args.length) {
@@ -232,13 +238,24 @@ Future<void> _handleInit(List<String> args) async {
     }
   }
 
+  if (guided && force) {
+    stderr.writeln('--guided preserva os arquivos existentes. Remova --force.');
+    exit(64);
+  }
+  if (guided && File('$dirPath/morphix.yaml').existsSync()) {
+    stdout.writeln(
+        'Projeto já configurado. Apenas diagnóstico, sem aplicar opções de instalação.');
+    _guidedDoctor(dirPath);
+    return;
+  }
   final result = runMorphixInit(
     rootDir: Directory(dirPath),
     packageDir: packageDir,
     defaultBranch: defaultBranch,
     workflowRef: workflowRef,
     ci: ci,
-    withExample: withExample,
+    withExample: withExample || guided,
+    teams: teams,
     force: force,
   );
 
@@ -281,15 +298,18 @@ Future<void> _handleInit(List<String> args) async {
     }
   }
   stdout.writeln('');
-  stdout.writeln('Proximos passos:');
+  if (guided) {
+    _guidedDoctor(dirPath);
+    if (exitCode != 0) return;
+  }
+  stdout.writeln('Próximos passos:');
   final steps = [
-    'Adicione morphix e morphix_annotations em dev_dependencies de '
-        '${result.packageDir.isEmpty ? 'seu pubspec.yaml' : '${result.packageDir}/pubspec.yaml'}'
-        ' e anote os widgets com @Morphix',
-    'Rode "dart run morphix serve" para ver o catalogo (gerado em .dart_tool, fora do Git)',
-    'Rode "dart run morphix doctor" na raiz para validar a configuracao',
+    if (!guided)
+      'Declare morphix_annotations em dependencies e morphix em dev_dependencies. Anote os widgets com @Morphix e rode "dart run morphix doctor".',
+    'Rode "dart run morphix serve" no pacote para abrir o catálogo local.',
     ...result.notes,
-    'Faca push na branch "${result.defaultBranch}" para publicar a Base e o Studio.',
+    if (result.ci != MorphixInitCi.none)
+      'Integre os arquivos na branch "${result.defaultBranch}" para gerar a Base. Abra uma PR com uma alteração para comparar.',
   ];
   for (var i = 0; i < steps.length; i++) {
     stdout.writeln('  ${i + 1}. ${steps[i]}');
@@ -329,6 +349,24 @@ void _handleDoctor(List<String> args) {
     exit(report.hasErrors ? 1 : 0);
   }
 
+  _printDoctor(report);
+  exit(report.hasErrors ? 1 : 0);
+}
+
+void _guidedDoctor(String dirPath) {
+  final report = runMorphixDoctor(rootDir: Directory(dirPath));
+  _printDoctor(report);
+  if (report.hasErrors) {
+    stderr.writeln(
+        'Corrija os erros e repita o diagnóstico com dart run morphix doctor.');
+    exitCode = 1;
+    return;
+  }
+  stdout.writeln(
+      'Guia da primeira prévia: https://github.com/pablostefan/morphix/blob/main/docs/adocao.md');
+}
+
+void _printDoctor(MorphixDoctorReport report) {
   stdout.writeln('Morphix Doctor (${report.rootDir})');
   stdout.writeln('');
 
@@ -349,8 +387,6 @@ void _handleDoctor(List<String> args) {
     'Resumo: ${report.checks.length} verificacao(oes), '
     '${report.errorCount} erro(s), ${report.warningCount} aviso(s).',
   );
-
-  exit(report.hasErrors ? 1 : 0);
 }
 
 void _printUsage() {
@@ -403,7 +439,9 @@ $agentsUsage
         --ref <tag|branch>        Versao do Morphix usada na CI (padrao: main)
         --ci <github|azure|gitlab|none>  CI do time (padrao: detectada pelo repo)
         --agents <cliente>        Instala integracao opcional (agents, opencode, copilot, codex)
-        --with-example            Cria lib/main.dart e um widget SampleButton com @Morphix
+        --guided                  Cria exemplo e executa doctor. Com YAML existente, só diagnostica
+        --teams                   Simula avisos de PR de alto risco e RC em nova configuração
+        --with-example            Cria um widget SampleButton com @Morphix
         --force                   Sobrescreve arquivos existentes
 
   dart run morphix a11y [--dir <caminho>] [--component <id>] [--text-scale <n>]

@@ -12,6 +12,7 @@ Leia primeiro [shared-foundation.md](shared-foundation.md): os planos escrevem n
 
 | Plano | Arquivo | Estado | Próximo passo | Doc original |
 | --- | --- | --- | --- | --- |
+| Validação ampla de adoção | [pilot-validation.md](pilot-validation.md) | Planejada; jornadas parciais já exercitadas | Executar checklist com instalação limpa, primeiro CI/publicação e consumidores reais | (novo, continuidade do piloto) |
 | MCP no Codex e DS externo | [mcp-integration.md](mcp-integration.md) | Validado localmente | Revisar a PR do MCP no Morphix | DS #1, #2 e #3 |
 | Revisão por Produto e Design | [product-design-review.md](product-design-review.md) | Primeira melhoria visual e fase 5 (conversas, ciclo de vida, evidência, resumo na PR, MCP) implementadas; [handoff](phase-5-handoff.md) | Validar com Produto e Design; testar o Worker com Cloudflare real | (novo, pedido do Pablo) |
 | Base comum (contratos) | [shared-foundation.md](shared-foundation.md) | Implementado (F0), pendente de validação em PR | Fase G0 / A0 | (novo, nasceu da auditoria) |

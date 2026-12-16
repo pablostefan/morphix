@@ -1100,6 +1100,7 @@ graph:
 impact_center:
   enabled: true
   notifications:
+    dry_run: false
     teams:
       enabled: true
       webhook_env: MORPHIX_TEAMS_WEBHOOK
