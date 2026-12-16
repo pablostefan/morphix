@@ -40,11 +40,16 @@ class Morphix {
     this.viewport,
     this.harness,
     this.provides = const <String>[],
+    this.inject = const <String, String>{},
   });
 
   /// Class names of the dependencies (repositories, APIs) Morphix writes fakes
   /// for. See [MorphixPage.provides].
   final List<String> provides;
+
+  /// Maps provided type names to public top-level wrapper functions in this
+  /// library. Each function takes the fake and a child and returns a widget.
+  final Map<String, String> inject;
 
   /// `'component'` (default) or `'page'`. Prefer [MorphixPage] for pages.
   final String kind;
@@ -189,6 +194,7 @@ class MorphixPage {
     this.viewport = 'phone',
     this.harness,
     this.provides = const <String>[],
+    this.inject = const <String, String>{},
   });
 
   /// Class names (strings, the generator does not evaluate expressions) of
@@ -199,6 +205,10 @@ class MorphixPage {
   /// A constructor parameter of a provided type is filled with the fake; for
   /// anything else, read it in a [MorphixHarness] with `morphixMock<T>(context)`.
   final List<String> provides;
+
+  /// Maps provided type names to public top-level wrapper functions in this
+  /// library. Each function takes the fake and a child and returns a widget.
+  final Map<String, String> inject;
 
   final String? id;
   final String? title;
