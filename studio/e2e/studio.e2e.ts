@@ -271,3 +271,48 @@ test('Impact analytics and graph expose localized headings and graph labels', as
     await page.locator('#toggle-lang-btn').click();
   }
 });
+
+test('review actions fit narrow screens in both themes', async ({ page, isMobile }) => {
+  if (!isMobile) return;
+  await page.setViewportSize({ width: 320, height: 800 });
+  for (const theme of ['light', 'dark']) {
+    await page.goto(`/?compare=1&component=ds_button&theme=${theme}`);
+    const bar = page.locator('.review-bar');
+    await expect(bar).toBeVisible();
+    for (const button of await bar.getByRole('button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      expect(await button.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+  }
+  await page.locator('#toggle-lang-btn').tap();
+  await page.locator('#toggle-inspector-btn').tap();
+  await expect(page.getByRole('button', { name: 'Close inspector', exact: true })).toBeVisible();
+});
+
+test('desktop inspector does not duplicate the existing toggle', async ({ page, isMobile }) => {
+  if (isMobile) return;
+  await expect(page.locator('#toggle-inspector-btn')).toBeVisible();
+  await expect(page.locator('.inspector-close')).toBeHidden();
+});
+
+test('overlay inspector closes by touch and Escape', async ({ page, isMobile }) => {
+  if (!isMobile) return;
+  for (const [width, height, compare] of [[320, 800, 0], [768, 1024, 1], [1024, 768, 1]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?compare=${compare}&component=ds_button`);
+    const inspector = page.getByRole('complementary', { name: 'Inspetor' });
+    const toggle = page.locator('#toggle-inspector-btn');
+    if (!await inspector.isVisible()) await toggle.tap();
+    const close = inspector.getByRole('button', { name: 'Fechar inspetor' });
+    await expect(close).toBeVisible();
+    await close.tap();
+    await expect(inspector).toHaveCount(0);
+    await toggle.tap();
+    await expect(inspector).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(inspector).toHaveCount(0);
+  }
+});

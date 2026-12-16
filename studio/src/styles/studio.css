@@ -2670,8 +2670,10 @@ a.pr-context:hover {
 }
 
 .inspector-close {
+  display: none;
   margin-left: auto;
   align-self: center;
+  flex: none;
 }
 
 .inspector-body {
@@ -3014,6 +3016,10 @@ a.pr-context:hover {
 
 /* Responsive */
 @media (max-width: 1180px) {
+  .inspector-close {
+    display: inline-flex;
+  }
+
   .inspector {
     position: absolute;
     top: 0;
@@ -3654,6 +3660,24 @@ select:focus:not(:focus-visible) {
 .review-request-list p { margin: 6px 0 0; white-space: pre-wrap; line-height: 1.5; }
 
 @media (max-width: 600px) {
+  .review-bar {
+    height: auto;
+    padding-block: 6px;
+  }
+
+  .review-bar-actions {
+    min-width: 0;
+  }
+
+  .review-bar-actions > .action-btn {
+    min-width: 0;
+    white-space: normal;
+    height: auto;
+    min-height: 34px;
+    padding: 4px;
+    line-height: 1.2;
+  }
+
   .review-bar:has(#review-invite-btn) {
     height: auto;
     padding-block: 6px;
