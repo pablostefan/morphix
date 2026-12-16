@@ -33,3 +33,5 @@ Quando uma área não puder ser validada localmente, indique o motivo e o aceite
 ## Acessibilidade da demo
 
 Em `studio/`, rode `npm run qa` e confira o anexo `axe.json`. A [suíte](../../studio/e2e/studio.e2e.ts) verifica o catálogo, o contraste dos botões na comparação escura e a troca de idioma EN → PT → EN. Para o reteste manual, confira o texto de Continue nos dois temas e ouça o nome do seletor nos dois idiomas. Veja QA-A11Y-01 e QA-A11Y-02 no [registro](regressions.md). A demo HTML não valida o componente Flutter.
+
+A navegação dentro de páginas com viewport, incluindo tema e troca de variação, tem regressão em `packages/morphix/test/morphix_stage_navigation_test.dart`.

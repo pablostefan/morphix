@@ -186,3 +186,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — O gerador importava diretamente o arquivo que declara o enum, mesmo sendo `part`; o Dart rejeita esse import com `import_of_non_library`. Testes com `part of` por URI e por nome falharam antes da correção.
 - **Depois e prevenção** — O gerador resolve o enum pela biblioteca proprietária e mantém as variantes e o seletor. `cd packages/morphix && flutter test test/morphix_generator_test.dart` cobre as duas formas e a falha explícita quando uma biblioteca nomeada não é localizada.
 - **Limite** — Para `part of` por nome, a biblioteca proprietária deve estar entre os diretórios analisados; caso contrário a geração informa o problema. Em cópia do playground `aad65d2` com a variante de DsNotice em `.dart`, a geração dos 14 componentes e o build web passaram. O seletor foi conferido no código gerado. A análise apontou apenas um import desnecessário no teste de acessibilidade gerado.
+
+### Navegação de página sai da prévia e ignora o tema
+
+- **Estado** — Aprovada pelo Tester em cópia do playground com SDK local sobre `ac4f348`.
+- **Antes e causa** — Ao abrir Journey, o `Navigator` do aplicativo recebia a rota fora da área e do tema da prévia. O cabeçalho ocupava 1000 px em vez de 390 px no teste e a página navegada permanecia clara após trocar para escuro. O recorte do iframe escondia parte do cabeçalho.
+- **Depois** — Páginas com viewport têm navegação dentro da própria área e do tema. A troca de tema preserva a rota; trocar a variação reinicia a navegação. Componentes sem viewport mantêm o comportamento anterior.
+- **Prevenção** — `cd packages/morphix && flutter test test/morphix_stage_navigation_test.dart test/morphix_app_test.dart` cobre enquadramento, tema, retorno e troca de variação. No Chromium em 1440×900 e 390×900 emulado, o Tester confirmou título e seta completos, troca de tema mantendo a rota e retorno. No desktop, trocar a variação reiniciou a navegação e Ds Button continuou renderizando.
