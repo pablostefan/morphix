@@ -5,6 +5,7 @@ import type { KnobDescriptor, KnobValue, KnobValues } from '../types/morphix';
 
 interface KnobsPanelProps {
   knobs: KnobDescriptor[];
+  comparing?: boolean;
   /** Knob ids exposed by the Base frame; null/undefined = unknown. */
   baseKnobIds?: string[] | null;
   values: KnobValues;
@@ -14,6 +15,7 @@ interface KnobsPanelProps {
 
 export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   knobs,
+  comparing = false,
   baseKnobIds,
   values,
   onChange,
@@ -154,7 +156,7 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
       )}
 
       <div className="knobs-footer">
-        {t('Changes apply live to both Base and Head.')}
+        {comparing ? t('Changes apply live to both Base and Head.') : t('Changes appear in the preview.')}
       </div>
     </div>
   );

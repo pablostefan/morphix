@@ -12,6 +12,25 @@ import 'ci_runtime.dart';
 /// Callback that mutates `_morphix/impact/` on the published site root.
 typedef ImpactStoreUpdate = Future<void> Function(StaticImpactStore store);
 
+const playgroundSnapshotSlug = 'morphix-playground-static';
+const _playgroundEntry = 'playground.html';
+
+/// Copies a completed default-branch build to the isolated Playground path.
+void writePlaygroundSnapshot(Directory root, Directory site, String baseHref) {
+  final index = File('${site.path}/index.html').readAsStringSync();
+  final base = RegExp(r'<base\s+href="[^"]*"\s*/?>');
+  if (base.allMatches(index).length != 1) {
+    throw MorphixCiError.of(MorphixCiCode.publishFailed,
+        detail: 'The catalog must contain exactly one base href.');
+  }
+  final dest = Directory('${root.path}/$playgroundSnapshotSlug');
+  deleteIfExists(dest.path);
+  copyDirectory(site, dest);
+  File('${dest.path}/index.html').writeAsStringSync(
+    index.replaceFirst(base, '<base href="$baseHref">'),
+  );
+}
+
 /// Where previews are published: the Studio at the root, one folder per
 /// branch slug and `morphix-branches.json` listing them.
 abstract class PreviewTarget {
@@ -91,7 +110,11 @@ void writeBranchesIndex(Directory siteRoot, String defaultBranch) {
       ..sort((a, b) => a.path.compareTo(b.path));
     for (final dir in dirs) {
       final slug = dir.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
-      if (slug.startsWith('.') || slug == 'assets') continue;
+      if (slug.startsWith('.') ||
+          slug == 'assets' ||
+          slug == playgroundSnapshotSlug) {
+        continue;
+      }
       final file = File('${dir.path}/morphix_manifest.json');
       if (!file.existsSync()) continue;
       try {
@@ -244,16 +267,32 @@ class GhPagesTarget implements PreviewTarget {
     required Directory? studio,
     ImpactStoreUpdate? impactUpdate,
   }) async {
+    if (slug == playgroundSnapshotSlug || slug == _playgroundEntry) {
+      throw MorphixCiError.of(MorphixCiCode.publishFailed,
+          detail: 'The Playground snapshot slug is reserved.');
+    }
+    final defaultPush = ctx.event == CiEvent.push &&
+        ctx.refType != 'tag' &&
+        ctx.branch == config.defaultBranch &&
+        slug == slugify(config.defaultBranch);
     await _commitWith('deploy $slug (${ctx.shortSha})', (root) async {
-      _placeSite(root, site: site, slug: slug, studio: studio);
+      // A first PR still needs a working Studio before the first main build.
+      final keepRoot =
+          !defaultPush && File('${root.path}/index.html').existsSync();
+      _placeSite(root,
+          site: site, slug: slug, studio: keepRoot ? null : studio);
+      if (defaultPush) {
+        writePlaygroundSnapshot(root, site, baseHref(playgroundSnapshotSlug));
+      }
       if (impactUpdate != null) {
         await impactUpdate(StaticImpactStore(root));
       }
-    });
+    }, verifyDefaultPush: defaultPush);
   }
 
   @override
   Future<void> remove(String slug, {ImpactStoreUpdate? impactUpdate}) async {
+    if (slug == playgroundSnapshotSlug || slug == _playgroundEntry) return;
     await _commitWith('remove $slug', (root) async {
       deleteIfExists('${root.path}/$slug');
       if (impactUpdate != null) {
@@ -274,7 +313,9 @@ class GhPagesTarget implements PreviewTarget {
     Iterable<String> slugs, {
     ImpactStoreUpdate? impactUpdate,
   }) async {
-    final list = slugs.toList();
+    final list = slugs
+        .where((s) => s != playgroundSnapshotSlug && s != _playgroundEntry)
+        .toList();
     if (list.isEmpty && impactUpdate == null) return;
     final msg = list.isEmpty
         ? 'update impact center'
@@ -303,6 +344,7 @@ class GhPagesTarget implements PreviewTarget {
     String message,
     FutureOr<void> Function(Directory root) change, {
     bool createIfMissing = true,
+    bool verifyDefaultPush = false,
   }) async {
     final dest = '$workDir/pages-write';
     for (var attempt = 1; attempt <= 3; attempt++) {
@@ -317,6 +359,16 @@ class GhPagesTarget implements PreviewTarget {
           '--orphan',
           _branch,
         ], workingDirectory: dest);
+      }
+      if (verifyDefaultPush) {
+        final ref = 'refs/heads/${config.defaultBranch}';
+        final remote =
+            runCapture('git', ['ls-remote', '--exit-code', _remote, ref]);
+        if (ctx.sha.isEmpty || remote?.split(RegExp(r'\s+')).first != ctx.sha) {
+          throw MorphixCiError.of(MorphixCiCode.publishFailed,
+              detail:
+                  'Cannot verify that this is the current default-branch commit.');
+        }
       }
       await change(root);
       if (config.previews.shareRuntime) {
@@ -810,7 +862,10 @@ bool _isBranchSlug(String slug) =>
 
 /// Folders of [root] that hold a published branch build.
 List<String> _slugsIn(Directory root) => [
-  for (final e in root.listSync())
-    if (e is Directory && File('${e.path}/index.html').existsSync())
-      e.uri.pathSegments.where((s) => s.isNotEmpty).last,
-]..sort();
+      for (final e in root.listSync())
+        if (e is Directory &&
+            e.uri.pathSegments.where((s) => s.isNotEmpty).last !=
+                playgroundSnapshotSlug &&
+            File('${e.path}/index.html').existsSync())
+          e.uri.pathSegments.where((s) => s.isNotEmpty).last,
+    ]..sort();

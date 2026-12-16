@@ -15,6 +15,30 @@ import 'package:morphix/src/ci/ci_targets.dart';
 import 'package:morphix/src/ci/ci_yaml.dart';
 
 void main() {
+  test('Playground snapshot is isolated and excluded from branches', () {
+    final root = Directory.systemTemp.createTempSync('morphix-playground-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final site = Directory('${root.path}/source')..createSync();
+    File('${site.path}/index.html')
+        .writeAsStringSync('<base href="/repo/main/">');
+    File('${site.path}/morphix_manifest.json')
+        .writeAsStringSync('{"components":[]}');
+    final published = Directory('${root.path}/published')..createSync();
+    writePlaygroundSnapshot(published, site, '/repo/$playgroundSnapshotSlug/');
+    final snapshot = Directory('${published.path}/$playgroundSnapshotSlug');
+    expect(File('${snapshot.path}/index.html').readAsStringSync(),
+        '<base href="/repo/$playgroundSnapshotSlug/">');
+    writeBranchesIndex(published, 'main');
+    final index = jsonDecode(
+        File('${published.path}/morphix-branches.json').readAsStringSync());
+    expect(index['branches'], isEmpty);
+    File('${site.path}/index.html').writeAsStringSync('invalid');
+    expect(() => writePlaygroundSnapshot(published, site, '/bad/'),
+        throwsA(isA<MorphixCiError>()));
+    expect(File('${snapshot.path}/index.html').readAsStringSync(),
+        '<base href="/repo/$playgroundSnapshotSlug/">');
+  });
+
   group('parseYamlSubset', () {
     test('reads nested maps, lists, inline values and comments', () {
       final map = parseYamlSubset('''

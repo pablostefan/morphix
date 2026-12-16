@@ -1,0 +1,66 @@
+.pg {
+  display: grid;
+  grid-template: 60px minmax(0, 1fr) / var(--sidebar-width) minmax(0, 1fr);
+  height: 100dvh;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pg header, .pg nav, .pg-stage, .pg-docs section { background: var(--bg-surface); }
+.pg header, .pg-button, .pg-search, .pg-example, .pg-example > label, .pg h2, .pg nav a, .pg-version {
+  display: flex; align-items: center; gap: 9px;
+}
+.pg header { grid-column: 1 / -1; padding: 0 20px; border-bottom: 1px solid var(--border-strong); }
+.pg header strong { font-size: 19px; letter-spacing: -.5px; margin-right: auto; }
+.pg-version, .pg code, .pg pre { font: 13px/1.6 var(--font-mono); overflow-wrap: anywhere; }
+.pg-version { margin-right: 14px; color: var(--text-secondary); }
+.pg nav { border-right: 1px solid var(--border-strong); padding: 16px; display: flex; flex-direction: column; min-height: 0; }
+.pg-list { overflow: auto; padding: 4px; margin: 0 -4px; }
+.pg nav h2 { font-size: 12px; color: var(--text-muted); margin: 20px 10px 6px; }
+.pg nav a { color: var(--text-secondary); text-decoration: none; padding: 8px 10px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.pg nav a:hover, .pg-button:hover, .pg-example > label select:hover { background: var(--bg-hover); }
+.pg nav a[aria-current] { background: var(--bg-hover); color: var(--text-primary); font-weight: 600; }
+.pg nav a[aria-current] svg { color: var(--accent-primary); }
+.pg svg { flex: none; }
+.pg-button, .pg-search, .pg-example > label select {
+  background: var(--bg-elevated); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  padding: 7px 11px; min-height: 36px; font-size: 13px;
+}
+.pg-button { cursor: pointer; display: inline-flex; justify-content: center; }
+.pg-search input { width: 100%; min-width: 0; background: transparent; border: 0; outline: none; }
+.pg-search:focus-within, .pg :is(select, button, a):focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.pg main { overflow-y: auto; padding: clamp(16px, 3vw, 48px); }
+.pg h1 { margin: 0; font-size: clamp(26px, 3vw, 38px); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.pg p { color: var(--text-secondary); margin: 8px 0; }
+.pg-example { margin-top: 22px; flex-wrap: wrap; gap: 12px; }
+.pg-example > label { position: relative; font-size: 13px; color: var(--text-secondary); max-width: 100%; }
+.pg-example > label select { appearance: none; padding-right: 30px; min-width: 0; color: var(--text-primary); cursor: pointer; }
+.pg-example > label select::picker-icon { display: none; }
+.pg-example > label svg { position: absolute; right: 9px; pointer-events: none; }
+.pg-example > button { margin-left: auto; }
+.pg-stage, .pg-docs section { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); min-width: 0; }
+.pg-example > div, .pg-example > p { width: 100%; min-width: 0; }
+.pg-stage { display: flex; overflow: hidden; }
+.pg-frame { flex: 1; min-width: 0; height: clamp(330px, 42vh, 540px); }
+.pg .knobs-panel { position: static; box-shadow: none; max-height: clamp(330px, 42vh, 540px); }
+.pg-docs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 4px; }
+.pg-docs section { padding: 20px; font-size: 13px; }
+.pg-docs h2 { font-size: 17px; margin: 0 0 14px; }
+.pg-docs code { display: block; color: var(--accent-base); }
+.pg-docs pre { background: var(--bg-app); padding: 16px; border-radius: var(--radius-md); white-space: pre-wrap; }
+.pg-docs .a11y-panel { padding: 0; }
+@media (max-width: 960px) {
+  .pg-docs { grid-template-columns: 1fr; }
+  .pg-stage { flex-direction: column; }
+  .pg-frame { flex: none; }
+  .pg .knobs-panel { width: 100%; min-width: 0; border-left: 0; max-height: none; }
+}
+@media (max-width: 720px) {
+  .pg { display: block; height: auto; }
+  .pg header { padding: 10px 14px; flex-wrap: wrap; }
+  .pg-version { order: 1; width: 100%; }
+  .pg nav { border-right: 0; border-bottom: 1px solid var(--border-strong); }
+  .pg-list { display: flex; gap: 8px; margin-top: 8px; }
+  .pg-list > div { display: flex; white-space: nowrap; align-items: center; }
+  .pg nav h2 { margin: 0 8px; }
+  .pg-example > button { margin-left: 0; }
+}

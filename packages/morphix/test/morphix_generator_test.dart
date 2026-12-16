@@ -629,6 +629,68 @@ class DsChip extends StatelessWidget {
       expect(stories['playground']!['kind'], 'playground');
     });
 
+    test(
+        'exposes safe initial constructor examples without generator internals',
+        () {
+      File('${tempDir.path}/lib/src/widgets/actions/ds_chip.dart')
+          .writeAsStringSync(r'''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+enum Tone { primary, secondary }
+@Morphix(args: {'label': 'Pay'})
+class DsChip extends StatelessWidget {
+  const DsChip({required this.label, this.tone = Tone.primary, this.onTap});
+  final String label;
+  final Tone tone;
+  final VoidCallback? onTap;
+  Widget build(BuildContext context) => const SizedBox();
+}
+@Story(DsChip)
+Widget custom(BuildContext context) => const SizedBox();
+''');
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final manifest = jsonDecode(result.manifestJsonContent) as Map;
+      final entries =
+          ((manifest['components'] as List).single as Map)['stories'] as List;
+      final stories = {
+        for (final entry in entries) (entry as Map)['id']: entry
+      };
+      expect(stories['primary']!['code'],
+          "DsChip(label: 'Pay', tone: Tone.primary, onTap: () {})");
+      expect(stories['secondary']!['code'], contains('tone: Tone.secondary'));
+      expect(stories['disabled']!['code'], contains('onTap: null'));
+      expect(stories['playground']!['code'], contains('DsChip('));
+      expect(stories['custom'], isNot(contains('code')));
+      expect(stories['playground']!['code'], isNot(contains('knobs.')));
+    });
+
+    test('omits examples containing arbitrary expressions', () {
+      File('${tempDir.path}/lib/src/widgets/actions/ds_chip.dart')
+          .writeAsStringSync(r'''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+@Morphix(args: {'label': privateValue})
+class DsChip extends StatelessWidget {
+  const DsChip({required this.label});
+  final String label;
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final manifest = jsonDecode(result.manifestJsonContent) as Map;
+      final entries =
+          ((manifest['components'] as List).single as Map)['stories'] as List;
+      for (final entry in entries) {
+        expect(entry, isNot(contains('code')));
+      }
+    });
+
     test('omits args from @Story stories', () {
       File(
         '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',

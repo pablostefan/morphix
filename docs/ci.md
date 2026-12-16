@@ -10,6 +10,32 @@ Toda a pipeline do Morphix está na CLI: `dart run morphix ci`. Ela roda em qual
 | PR fechada | Remove o preview da branch. |
 | Label de aprovação ou `/morphix approve` | Reavalia o status com o resultado guardado no comentário, sem recompilar. |
 
+Abra `/playground.html` na raiz do site publicado para explorar os componentes.
+Uma URL como `playground.html#component=ds_button&story=primary` abre uma
+variação específica. O Studio continua na raiz para revisão e comparação de PRs.
+
+No destino `gh-pages`, um push bem-sucedido da branch padrão também publica
+`morphix-playground-static/`, snapshot exclusivo do Playground. PRs não alteram
+esse snapshot e preservam o Studio já instalado na raiz. Os nomes
+`morphix-playground-static` e `playground.html` são reservados e não devem ser
+usados por branches. A publicação confere o commit atual da
+branch padrão antes de cada tentativa; se a consulta ou o build falhar, o
+último snapshot publicado permanece disponível. Ele pode ficar desatualizado
+até a próxima execução bem-sucedida. Bucket e artifact não publicam esse
+snapshot. Antes do primeiro push bem-sucedido, o Playground fica indisponível.
+
+No repositório consumidor, mantenha o gatilho `push` da branch padrão sem
+filtros de caminhos. Assim, correções em dependências, temas e tokens também
+reconstroem o catálogo. Use SDK e Studio com suporte ao Playground e habilite
+`a11y.enabled` para publicar a leitura simulada. Recarregue a página depois do
+deploy e confira o SHA no cabeçalho.
+
+As descrições vêm do catálogo. O campo opcional `stories[].code` do manifesto
+v1 mostra o construtor inicial quando o gerador consegue representá-lo com
+segurança. Os callbacks de exemplo são vazios. As propriedades interativas
+alteram apenas a prévia. A leitura e os achados correspondem à captura da
+story original na escala indicada e não substituem um teste em aparelho.
+
 Quando não há prévia publicada da Base, o Morphix tenta reconstruí-la em uma
 worktree do commit histórico. O catálogo usa o `morphix.yaml` dessa versão,
 quando presente, e o SDK dessa versão, quando disponível. Repositórios externos

@@ -51,6 +51,7 @@ export interface KnobDescriptor {
 }
 
 export interface ManifestStory {
+  code?: string;
   id: string;
   name: string;
   kind?: 'variant' | 'example' | 'playground';

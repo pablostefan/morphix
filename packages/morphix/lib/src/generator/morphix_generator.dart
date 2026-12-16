@@ -202,6 +202,7 @@ class GeneratedStory {
     required this.defaultDark,
     this.builderExpression,
     this.knobsBuilderExpression,
+    this.code,
     this.args = const {},
     this.scenario,
     this.kind = 'example',
@@ -221,6 +222,9 @@ class GeneratedStory {
   /// Literal scalar arguments of the story, for the manifest (Figma variant,
   /// AI props).
   final Map<String, Object?> args;
+
+  /// Public constructor example for the initial story state, when safe.
+  final String? code;
 
   /// Body of `builder: (context) => ...`.
   final String? builderExpression;
@@ -1411,6 +1415,47 @@ String _constructorCall(
   return '$classAlias.${c.className}(${[...positional, ...named].join(', ')})';
 }
 
+String? _exampleCall(
+  DiscoveredMorphixClass c,
+  Map<String, String?> values,
+  String Function(String) qualifiedEnum,
+  Map<String, _EnumInfo> enums,
+) {
+  if (c.className.startsWith('_')) return null;
+  final publicValues = <String, String?>{};
+  for (final p in c.params) {
+    final value = values[p.name];
+    if (value == null) continue;
+    final text = value.trim();
+    if (p.kind == MorphixParamKind.enumeration && p.enumName != null) {
+      final name = p.enumName!;
+      final qualifiedPrefix = '${qualifiedEnum(name)}.';
+      final prefix =
+          text.startsWith(qualifiedPrefix) ? qualifiedPrefix : '$name.';
+      if (!name.startsWith('_') && text.startsWith(prefix)) {
+        final member = text.substring(prefix.length);
+        if (!member.startsWith('_') && enums[name]!.values.contains(member)) {
+          publicValues[p.name] = '$name.$member';
+          continue;
+        }
+      }
+    }
+    if (text == '() {}' ||
+        text == '(_) {}' ||
+        !identical(_scalarArg(p, text), _omitArg) &&
+            p.kind != MorphixParamKind.enumeration) {
+      publicValues[p.name] = text;
+      continue;
+    }
+    if (text == 'null') {
+      publicValues[p.name] = text;
+      continue;
+    }
+    return null;
+  }
+  return _constructorCall(c, '', publicValues).substring(1);
+}
+
 List<GeneratedStory> _autoStories(
   DiscoveredMorphixClass c,
   String classAlias,
@@ -1451,6 +1496,7 @@ List<GeneratedStory> _autoStories(
           editable == null ? _constructorCall(c, classAlias, values) : null,
       knobsBuilderExpression: editable?.knobsBuilderExpression,
       args: args,
+      code: editable?.code ?? _exampleCall(c, values, qualifiedEnum, enums),
       kind: 'variant',
     );
   }
@@ -1557,6 +1603,7 @@ GeneratedStory? _playgroundStory(
   Map<String, String?> initialValues = const {},
 }) {
   final values = <String, String?>{};
+  final initialExampleValues = <String, String?>{};
   var knobCount = 0;
   for (final p in c.params) {
     final initial = p.kind == MorphixParamKind.key
@@ -1564,6 +1611,7 @@ GeneratedStory? _playgroundStory(
         : initialValues.containsKey(p.name)
             ? initialValues[p.name]
             : _baseValue(p, c, qualifiedEnum, enums);
+    if (p.kind != MorphixParamKind.key) initialExampleValues[p.name] = initial;
     final label = _dartString(humanizeIdentifier(p.name));
     final id = _dartString(p.name);
     String? knob;
@@ -1647,6 +1695,7 @@ GeneratedStory? _playgroundStory(
     name: name,
     defaultDark: c.annotation.defaultDark,
     kind: id == 'playground' ? 'playground' : 'variant',
+    code: _exampleCall(c, initialExampleValues, qualifiedEnum, enums),
     knobsBuilderExpression: _constructorCall(c, classAlias, values),
   );
 }
@@ -1813,6 +1862,7 @@ String _renderManifestJson(List<GeneratedComponent> components) {
                 'defaultDark': story.defaultDark,
                 'kind': story.kind,
                 if (story.args.isNotEmpty) 'args': story.args,
+                if (story.code != null) 'code': story.code,
               },
           ],
         },

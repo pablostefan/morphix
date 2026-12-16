@@ -1,5 +1,16 @@
 /** English → Brazilian Portuguese. Missing keys fall back to the English text. */
 export const PT: Record<string, string> = {
+  'Changes appear in the preview.': 'As mudanças aparecem na prévia.',
+  'Switch interface theme': 'Alternar tema da interface',
+  'No published Playground yet.': 'O Playground ainda não está disponível. Confira a publicação da branch padrão.',
+  'No examples available.': 'Nenhum exemplo disponível.',
+  Implementation: 'Implementação',
+  'Initial example. Editing properties only changes the preview.': 'Exemplo inicial. Alterar as propriedades só muda a prévia.',
+  'Code copied': 'Código copiado',
+  'Select and copy the example manually.': 'Selecione e copie o exemplo manualmente.',
+  'No code example published for this story.': 'Esta story ainda não tem exemplo de código publicado.',
+  'Captured with the original properties at {scale}×.': 'Captura com as propriedades originais e texto em {scale}×.',
+  'No accessibility report for this story.': 'Esta story ainda não tem relatório de acessibilidade.',
   'Visual limits comparison available': 'Comparação de limites visuais disponível',
   'Visual limits comparison is partial': 'Comparação de limites visuais parcial',
   'Visual limits comparison is unavailable': 'Comparação de limites visuais indisponível',

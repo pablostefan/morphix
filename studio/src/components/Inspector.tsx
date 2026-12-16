@@ -267,6 +267,7 @@ export const Inspector: React.FC<InspectorProps> = ({
             </div>
           ) : knobs.length > 0 ? (
             <KnobsPanel
+              comparing={view === 'compare'}
               knobs={knobs}
               baseKnobIds={baseKnobIds}
               values={knobValues}

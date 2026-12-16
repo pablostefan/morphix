@@ -125,7 +125,7 @@ export async function fetchJsonSafe<T>(url: string): Promise<T | null> {
   }
 }
 
-async function fetchManifest(
+export async function fetchManifest(
   branchSlug: string,
   version: string,
   overrideUrl?: string,
