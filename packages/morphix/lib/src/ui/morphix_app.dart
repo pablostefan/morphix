@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -36,6 +38,15 @@ class MorphixApp extends StatelessWidget {
   /// Optional bridge override primarily useful in automated widget tests.
   final MorphixBridge? bridge;
 
+  /// Entry point for the generated catalog, including Flutter web multi-view.
+  void run() {
+    if (Uri.base.queryParameters['gallery'] == '1') {
+      runWidget(_GalleryViews(this));
+    } else {
+      runApp(this);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final uri = initialUri ?? Uri.base;
@@ -70,15 +81,21 @@ class MorphixApp extends StatelessWidget {
         brandId: initialState.brandId,
       ),
       home: isEmbed
-          ? MorphixEmbedStage(
-              components: components,
-              componentById: componentById,
-              initialState: initialState,
-              lightTheme: lightTheme,
-              darkTheme: darkTheme,
-              themePresets: themePresets,
-              bridge: bridge,
-              captureMode: uri.queryParameters['morphixCapture'] == '1',
+          ? TickerMode(
+              enabled: uri.queryParameters['pauseMotion'] != '1',
+              child: uri.queryParameters['thumbnail'] == '1'
+                  ? _thumbnail(
+                      componentById[initialState.componentId], initialState)
+                  : MorphixEmbedStage(
+                      components: components,
+                      componentById: componentById,
+                      initialState: initialState,
+                      lightTheme: lightTheme,
+                      darkTheme: darkTheme,
+                      themePresets: themePresets,
+                      bridge: bridge,
+                      captureMode: uri.queryParameters['morphixCapture'] == '1',
+                    ),
             )
           : MorphixLocalCatalog(
               title: title,
@@ -93,6 +110,42 @@ class MorphixApp extends StatelessWidget {
     );
   }
 
+  // Scale inside Flutter so a phone-sized page never needs a phone-sized
+  // backing canvas in a small card. Keep the story's logical layout intact.
+  Widget _thumbnail(MorphixComponent? component, MorphixStageState state) {
+    final viewport = component?.viewport ??
+        (component?.isPage == true ||
+                component?.tags.contains('morphix:flow') == true
+            ? const Size(390, 844)
+            : null);
+    final bounds = viewport == null
+        ? const Size(390, 240)
+        : Size(viewport.width + 48, viewport.height + 48);
+    return LayoutBuilder(builder: (context, constraints) {
+      final size = constraints.biggest;
+      if (size.isEmpty) return const SizedBox.shrink();
+      final scale =
+          math.min(size.width / bounds.width, size.height / bounds.height);
+      final logical = size / scale;
+      return FittedBox(
+        child: SizedBox.fromSize(
+          size: logical,
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(size: logical),
+            child: MorphixStageCanvas(
+              component: component,
+              story: component?.storyById(state.storyId),
+              stageState: state,
+              lightTheme: lightTheme,
+              darkTheme: darkTheme,
+              themePresets: themePresets,
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
   static MorphixStageState _resolveInitialState({
     required Uri uri,
     required List<MorphixComponent> components,
@@ -105,8 +158,8 @@ class MorphixApp extends StatelessWidget {
     final pathSegments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
     final fromPath =
         pathSegments.isNotEmpty && componentById.containsKey(pathSegments.last)
-        ? pathSegments.last
-        : null;
+            ? pathSegments.last
+            : null;
 
     final String componentId;
     if (fromQuery != null && fromQuery.isNotEmpty) {
@@ -158,5 +211,58 @@ class MorphixApp extends StatelessWidget {
       zoom: zoom,
       brandId: brandId,
     );
+  }
+}
+
+class _GalleryViews extends StatefulWidget {
+  const _GalleryViews(this.catalog);
+  final MorphixApp catalog;
+
+  @override
+  State<_GalleryViews> createState() => _GalleryViewsState();
+}
+
+class _GalleryViewsState extends State<_GalleryViews>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // A resize or a newly visible card must not rebuild unrelated stories.
+  final _views = <int, Widget>{};
+
+  @override
+  void didChangeMetrics() => setState(() {});
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = widget.catalog;
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    final ids = views.map((view) => view.viewId).toSet();
+    _views.removeWhere((id, _) => !ids.contains(id));
+    return ViewCollection(views: [
+      for (final view in views)
+        _views.putIfAbsent(
+            view.viewId,
+            () => View(
+                  key: ValueKey(view.viewId),
+                  view: view,
+                  child: MorphixApp(
+                    components: catalog.components,
+                    lightTheme: catalog.lightTheme,
+                    darkTheme: catalog.darkTheme,
+                    themePresets: catalog.themePresets,
+                    initialUri: galleryViewUri(view.viewId),
+                  ),
+                )),
+    ]);
   }
 }

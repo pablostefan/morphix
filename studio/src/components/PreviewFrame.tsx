@@ -32,7 +32,9 @@ interface PreviewFrameProps {
   textScale: number;
   background: StageBackground;
   zoom: number;
-  pageFrame?: { width: number; height: number; scale: number };
+  overlay?: React.ReactNode;
+  overlayInteractive?: boolean;
+  pageFrame?: { width: number; height: number; scale: number; keepPadding?: boolean };
   brand?: string;
   knobValues: KnobValues;
   loadInfo: FrameLoadInfo;
@@ -71,6 +73,8 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
   textScale,
   background,
   zoom,
+  overlay,
+  overlayInteractive,
   pageFrame,
   brand,
   knobValues,
@@ -304,6 +308,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     );
   }
 
+  const crop = pageFrame?.keepPadding ? 0 : 24;
   return (
     <div className={`preview-frame-root${pageFrame ? ' page-preview' : ''}`} data-frame-role={role}>
       {loadInfo.status === 'loading' && (
@@ -332,12 +337,13 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
           <iframe
             ref={iframeRef}
             className="preview-iframe"
+            inert={!!overlay && overlayInteractive}
             style={pageFrame ? {
-              // Keep Flutter's 24px stage padding outside the visible screen.
-              width: pageFrame.width + 48,
-              height: pageFrame.height + 48,
+              // Crop the stage around fixed pages. Standalone widgets need the inset.
+              width: pageFrame.width + 2 * crop,
+              height: pageFrame.height + 2 * crop,
               transformOrigin: 'top left',
-              transform: `scale(${pageFrame.scale}) translate(-24px, -24px)`,
+              transform: `scale(${pageFrame.scale}) translate(-${crop}px, -${crop}px)`,
             } : undefined}
             aria-label={t('Morphix {role} preview ({branch})', { role, branch: branchSlug })}
             src={iframeSrc}
@@ -347,6 +353,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
               postPingToIframe(iframeRef.current);
             }}
           />
+          {overlay}
         </div>
       )}
     </div>

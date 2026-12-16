@@ -28,12 +28,68 @@ No repositório consumidor, mantenha o gatilho `push` da branch padrão sem
 filtros de caminhos. Assim, correções em dependências, temas e tokens também
 reconstroem o catálogo. Use SDK e Studio com suporte ao Playground e habilite
 `a11y.enabled` para publicar a leitura simulada. Recarregue a página depois do
-deploy e confira o SHA no cabeçalho.
+deploy e confira a branch no cabeçalho.
 
-As descrições vêm do catálogo. O campo opcional `stories[].code` do manifesto
-v1 mostra o construtor inicial quando o gerador consegue representá-lo com
-segurança. Os callbacks de exemplo são vazios. As propriedades interativas
-alteram apenas a prévia. A leitura e os achados correspondem à captura da
+A **Galeria** abre em `playground.html`. Cada cartão visível carrega a primeira
+story do componente no build Flutter publicado. As miniaturas compartilham
+um único motor Flutter e são desmontadas ao sair da área visível. Ao voltar,
+a story é criada novamente com sua animação de entrada, sem repetição forçada.
+Regenere o catálogo e publique o build Flutter junto com o Studio para que
+ambos usem o mesmo modo de prévia. Selecione o cartão para abrir
+os detalhes e use **Galeria** para voltar à busca e à posição anteriores.
+Links diretos como `playground.html#component=ds_button&story=primary` continuam
+abrindo a story. Em catálogos grandes, mantenha a primeira story leve e sem
+efeitos externos, pois várias prévias podem ser executadas ao mesmo tempo.
+A opção de pausar animações desativa os tickers Flutter nas miniaturas e começa
+ativada quando o navegador indica preferência por movimento reduzido.
+
+Para encontrar `DsButton` também por “Botão de ação”, declare
+`@Morphix(figmaName: 'Botão de ação')` na classe. O gerador inclui o nome da
+classe e o nome de design no manifesto. A busca ignora acentos, espaços,
+pontuação e diferenças de caixa. O nome é opcional e mantido no código,
+sem consulta à API do Figma. Catálogos anteriores continuam usando título e ID.
+
+O Playground organiza o catálogo em quatro grupos recolhíveis, na ordem Fundamentos,
+Componentes, Páginas e Fluxos. Fundamentos mostra uma entrada por tipo de token
+publicado (Cores, Espaçamento, Raio dos cantos e Duração). A busca aceita o nome
+da categoria ou a referência do token e expande os grupos com resultados.
+O painel de detalhes tem as abas Propriedades, Implementação e Acessibilidade.
+
+Em **Solicitar evolução**, clique na prévia para marcar um ponto ou arraste
+para selecionar uma área. Pelo teclado, pressione Enter na prévia e mova o
+ponto com as setas. Informe o problema e o resultado esperado. **Enviar ao Teams**
+encaminha a solicitação ao fluxo do canal configurado, sem sair do Playground.
+O aceite do fluxo não confirma a publicação no canal nem cria PBI.
+
+O envio exige a [API autenticada do Playground](../tools/review-worker/README.md#solicitações-do-playground-para-teams)
+na mesma origem. GitHub Pages sozinho só serve a interface. Configure a sessão
+autenticada e o canal antes de disponibilizar o envio para a equipe.
+
+O link aponta para a story e inclui versão, tema, escala, marca quando definida
+e coordenadas proporcionais. A marcação é sobre a prévia ao vivo, sem captura
+de imagem. Se a versão publicada mudar, o Playground avisa e omite a marcação.
+As propriedades editadas só entram no link quando você seleciona essa opção.
+Elas podem incluir textos. Revise o conteúdo antes de compartilhar. Use uma
+URL acessível à equipe e mantenha webhooks e tokens fora do site estático.
+
+O campo opcional `tokens` publica referência, categoria e valor de constantes
+públicas reconhecidas nos arquivos ou pastas com `token` ou `tokens` no nome,
+dentro de `lib/` nas pastas verificadas. Veja os valores em
+`playground.html#view=tokens` ou filtre por tipo, por exemplo em
+`playground.html#view=tokens&category=spacing`. Temas dinâmicos podem não aparecer.
+O campo `importUri` indica o arquivo de definição no pacote. Ao usar o exemplo
+fora dele, prefira a biblioteca pública que exporta o componente.
+
+A aba Implementação mostra e copia somente a chamada do widget. O manifesto
+v1 traz o exemplo inicial em `stories[].code` quando o gerador consegue
+representá-lo com segurança. O campo opcional `stories[].codeBindings` indica
+o tipo e o intervalo de cada valor editável na chamada original (índices UTF-16,
+fim exclusivo). Assim, as alterações em Propriedades atualizam o exemplo.
+Callbacks habilitados são exemplos vazios, que você deve preencher com a ação
+do app. Se faltar o mapeamento de uma propriedade alterada, o Playground
+oculta o exemplo até que você restaure os valores originais.
+
+A leitura e os achados correspondem à captura da
 story original na escala indicada e não substituem um teste em aparelho.
 
 Quando não há prévia publicada da Base, o Morphix tenta reconstruí-la em uma

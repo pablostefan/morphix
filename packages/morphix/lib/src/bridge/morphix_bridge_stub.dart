@@ -10,3 +10,5 @@ class MorphixBridge {
 
   void dispose() {}
 }
+
+Uri galleryViewUri(int viewId) => Uri.base;

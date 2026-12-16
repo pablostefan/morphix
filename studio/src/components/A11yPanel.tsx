@@ -19,7 +19,7 @@ interface A11yPanelProps {
   model: A11yPanelModel;
   comparing?: boolean;
   onChangeStory?: (story: string) => void;
-  onChangeScale: (scale: number) => void;
+  onChangeScale?: (scale: number) => void;
 }
 
 function useReading(lines: string[], language: string) {
@@ -114,7 +114,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, comparing = true, o
         {t('Browser speech simulates the reading order. The actual VoiceOver may sound different.')}
       </p>
 
-      <div className="a11y-controls">
+      {(onChangeStory || onChangeScale) && <div className="a11y-controls">
         {onChangeStory && model.stories.length > 1 && (
           <select
             className="a11y-select"
@@ -129,7 +129,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, comparing = true, o
             ))}
           </select>
         )}
-        {model.scales.length > 1 && (
+        {onChangeScale && model.scales.length > 1 && (
           <div className="a11y-scales" role="group" aria-label={t('Text size')}>
             {model.scales.map((s) => (
               <button
@@ -144,7 +144,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, comparing = true, o
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {onRequest && (
         <button type="button" className="action-btn a11y-request" aria-haspopup="dialog" onClick={() => request()}>

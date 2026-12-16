@@ -1,0 +1,9 @@
+{
+  "name": "morphix-playground-requests",
+  "private": true,
+  "type": "module",
+  "main": "functions.mjs",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test *.test.mjs" },
+  "dependencies": { "@azure/functions": "^4.17.1" }
+}

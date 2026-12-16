@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+import '../ci/ci_tokens.dart';
+
 part 'agent_source_evidence.dart';
 
 /// Thrown when `@Morphix` / `@Story` annotations are invalid or out of sync.
@@ -52,6 +54,7 @@ class ParsedMorphixAnnotation {
     this.category,
     this.tags = const <String>[],
     this.figmaUrl,
+    this.figmaName,
     this.args = const <String, String>{},
     this.auto = true,
     this.playground = true,
@@ -77,6 +80,7 @@ class ParsedMorphixAnnotation {
   final String? category;
   final List<String> tags;
   final String? figmaUrl;
+  final String? figmaName;
 
   /// `component` (default) or `page`. `@MorphixPage` implies `page`.
   final String kind;
@@ -203,6 +207,7 @@ class GeneratedStory {
     this.builderExpression,
     this.knobsBuilderExpression,
     this.code,
+    this.codeBindings = const [],
     this.args = const {},
     this.scenario,
     this.kind = 'example',
@@ -225,6 +230,7 @@ class GeneratedStory {
 
   /// Public constructor example for the initial story state, when safe.
   final String? code;
+  final List<Map<String, Object>> codeBindings;
 
   /// Body of `builder: (context) => ...`.
   final String? builderExpression;
@@ -610,6 +616,7 @@ MorphixGenerationResult runMorphixGenerator({
     }
   }
   final sortedPaths = filesByPath.keys.toList()..sort();
+  final tokenSources = <String, String>{};
 
   final packageCache = <String, _PackageInfo?>{};
 
@@ -627,6 +634,14 @@ MorphixGenerationResult runMorphixGenerator({
 
   for (final path in sortedPaths) {
     final content = filesByPath[path]!.readAsStringSync();
+    final repoPath = _relativeTo(path, root);
+    // shortcut: token-named files only, expand discovery when metadata opts in.
+    if (RegExp(r'(^|/)lib/').hasMatch(repoPath) &&
+        RegExp(r'(^|/|_)(tokens?)(/|_|\.)', caseSensitive: false)
+            .hasMatch(repoPath) &&
+        !RegExp(r'(^|/)_[^/]*$').hasMatch(repoPath)) {
+      tokenSources[repoPath] = content;
+    }
     final directives = _readPartDirectives(content);
     if (directives.isPart) partFiles.add(path);
     for (final uri in directives.parts) {
@@ -788,7 +803,13 @@ MorphixGenerationResult runMorphixGenerator({
     enumFile: enumFile,
   );
   final catalogDart = _renderCatalogDart(build);
-  final manifestJson = _renderManifestJson(build.components);
+  final tokens = parseTokenSources(tokenSources)
+      .tokens
+      .where(
+        (token) => token.ref.split('.').every((part) => !part.startsWith('_')),
+      )
+      .toList();
+  final manifestJson = _renderManifestJson(build.components, tokens);
 
   if (outputDir != null) {
     File('${outputDir.path}/lib/morphix_catalog.g.dart')
@@ -1400,27 +1421,52 @@ String? _baseValue(
 String _constructorCall(
   DiscoveredMorphixClass c,
   String classAlias,
-  Map<String, String?> values,
-) {
-  final positional = <String>[];
-  final named = <String>[];
+  Map<String, String?> values, {
+  bool multiline = false,
+  Set<String> editable = const {},
+  List<Map<String, Object>>? bindings,
+}) {
+  final positional = <(MorphixConstructorParam, String)>[];
+  final named = <(MorphixConstructorParam, String)>[];
   for (final p in c.params) {
     final v = values[p.name];
     if (p.isNamed) {
-      if (v != null) named.add('${p.name}: $v');
+      if (v != null) named.add((p, v));
     } else {
-      positional.add(v ?? 'null');
+      positional.add((p, v ?? 'null'));
     }
   }
-  return '$classAlias.${c.className}(${[...positional, ...named].join(', ')})';
+  final args = [...positional, ...named];
+  final multi = multiline && args.length > 1;
+  final buffer = StringBuffer('$classAlias.${c.className}(');
+  if (multi) buffer.write('\n  ');
+  for (var i = 0; i < args.length; i++) {
+    if (i > 0) buffer.write(multi ? ',\n  ' : ', ');
+    final (p, value) = args[i];
+    if (p.isNamed) buffer.write('${p.name}: ');
+    final start = buffer.length;
+    buffer.write(value);
+    if (bindings != null && editable.contains(p.name)) {
+      bindings.add({
+        'id': p.name,
+        'start': start +
+            (p.kind == MorphixParamKind.enumeration
+                ? value.lastIndexOf('.') + 1
+                : 0) -
+            1,
+        'end': buffer.length - 1,
+        'kind': p.kind.name,
+      });
+    }
+  }
+  if (multi) buffer.write(',\n');
+  buffer.write(')');
+  return buffer.toString();
 }
 
-String? _exampleCall(
-  DiscoveredMorphixClass c,
-  Map<String, String?> values,
-  String Function(String) qualifiedEnum,
-  Map<String, _EnumInfo> enums,
-) {
+String? _exampleCall(DiscoveredMorphixClass c, Map<String, String?> values,
+    String Function(String) qualifiedEnum, Map<String, _EnumInfo> enums,
+    {Set<String> editable = const {}, List<Map<String, Object>>? bindings}) {
   if (c.className.startsWith('_')) return null;
   final publicValues = <String, String?>{};
   for (final p in c.params) {
@@ -1453,7 +1499,9 @@ String? _exampleCall(
     }
     return null;
   }
-  return _constructorCall(c, '', publicValues).substring(1);
+  return _constructorCall(c, '', publicValues,
+          multiline: true, editable: editable, bindings: bindings)
+      .substring(1);
 }
 
 List<GeneratedStory> _autoStories(
@@ -1497,6 +1545,7 @@ List<GeneratedStory> _autoStories(
       knobsBuilderExpression: editable?.knobsBuilderExpression,
       args: args,
       code: editable?.code ?? _exampleCall(c, values, qualifiedEnum, enums),
+      codeBindings: editable?.codeBindings ?? const [],
       kind: 'variant',
     );
   }
@@ -1605,6 +1654,7 @@ GeneratedStory? _playgroundStory(
   final values = <String, String?>{};
   final initialExampleValues = <String, String?>{};
   var knobCount = 0;
+  final editable = <String>{};
   for (final p in c.params) {
     final initial = p.kind == MorphixParamKind.key
         ? null
@@ -1683,6 +1733,7 @@ GeneratedStory? _playgroundStory(
     if (knob != null) {
       values[p.name] = knob;
       knobCount++;
+      editable.add(p.name);
     } else if (!values.containsKey(p.name) && !p.isNamed) {
       values[p.name] = p.defaultValue ?? 'null';
     }
@@ -1690,12 +1741,16 @@ GeneratedStory? _playgroundStory(
   if (knobCount == 0) {
     return null;
   }
+  final bindings = <Map<String, Object>>[];
+  final code = _exampleCall(c, initialExampleValues, qualifiedEnum, enums,
+      editable: editable, bindings: bindings);
   return GeneratedStory(
     id: id,
     name: name,
     defaultDark: c.annotation.defaultDark,
     kind: id == 'playground' ? 'playground' : 'variant',
-    code: _exampleCall(c, initialExampleValues, qualifiedEnum, enums),
+    code: code,
+    codeBindings: bindings,
     knobsBuilderExpression: _constructorCall(c, classAlias, values),
   );
 }
@@ -1830,9 +1885,19 @@ String _renderCatalogDart(_BuildOutput build) {
   return buffer.toString();
 }
 
-String _renderManifestJson(List<GeneratedComponent> components) {
+String _renderManifestJson(
+    List<GeneratedComponent> components, List<DsToken> tokens) {
   final payload = <String, dynamic>{
     'schemaVersion': 1,
+    if (tokens.isNotEmpty)
+      'tokens': [
+        for (final token in tokens)
+          {
+            'ref': token.ref,
+            'category': token.category,
+            'value': token.valueText
+          },
+      ],
     'components': [
       for (final component in components)
         <String, dynamic>{
@@ -1843,6 +1908,14 @@ String _renderManifestJson(List<GeneratedComponent> components) {
           'tags': component.tags,
           'sourcePaths': component.sourcePaths,
           'previewFiles': component.previewFiles,
+          if (component.declaration != null)
+            'className': component.declaration!.className,
+          if (component.declaration?.annotation.figmaName case final name?
+              when name.isNotEmpty)
+            'figmaName': name,
+          if (component.declaration != null &&
+              !component.declaration!.className.startsWith('_'))
+            'importUri': component.declaration!.file.importUri,
           if (component.previewTarget?.raw.kind == RawPreviewKind.function)
             'previewSymbol':
                 '${component.previewTarget!.file.importUri}#${component.previewTarget!.raw.name}',
@@ -1863,6 +1936,8 @@ String _renderManifestJson(List<GeneratedComponent> components) {
                 'kind': story.kind,
                 if (story.args.isNotEmpty) 'args': story.args,
                 if (story.code != null) 'code': story.code,
+                if (story.codeBindings.isNotEmpty)
+                  'codeBindings': story.codeBindings,
               },
           ],
         },
@@ -2474,6 +2549,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
   String? category;
   var tags = const <String>[];
   String? figmaUrl;
+  String? figmaName;
   var args = const <String, String>{};
   var auto = true;
   var playground = true;
@@ -2523,6 +2599,8 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
         tags = _parseStringListExpression(value);
       case 'figmaUrl':
         figmaUrl = _parseSingleStringExpression(value);
+      case 'figmaName':
+        figmaName = _parseSingleStringExpression(value);
       case 'args':
         args = _parseMapExpression(value);
       case 'auto':
@@ -2545,6 +2623,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
     category: category,
     tags: tags,
     figmaUrl: figmaUrl,
+    figmaName: figmaName,
     args: args,
     auto: auto,
     playground: playground,

@@ -1,4 +1,5 @@
 import { useT } from '../lib/i18n';
+import { PlaygroundChoice } from './PlaygroundChoice';
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { KnobDescriptor, KnobValue, KnobValues } from '../types/morphix';
@@ -6,6 +7,7 @@ import type { KnobDescriptor, KnobValue, KnobValues } from '../types/morphix';
 interface KnobsPanelProps {
   knobs: KnobDescriptor[];
   comparing?: boolean;
+  playground?: boolean;
   /** Knob ids exposed by the Base frame; null/undefined = unknown. */
   baseKnobIds?: string[] | null;
   values: KnobValues;
@@ -16,6 +18,7 @@ interface KnobsPanelProps {
 export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   knobs,
   comparing = false,
+  playground = false,
   baseKnobIds,
   values,
   onChange,
@@ -128,7 +131,9 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
                 <span>{knob.label}</span>
                 {showIdTag(knob) && <span className="knob-id-tag">{knob.id}</span>}
               </label>
-              <select
+              {playground ? <PlaygroundChoice id={`knob-select-${knob.id}`} label={knob.label}
+                value={String(current)} options={(knob.options ?? []).map(value => ({ value, label: value }))}
+                onChange={value => onChange(knob.id, value)}/> : <select
                 id={`knob-select-${knob.id}`}
                 className="knob-select"
                 value={String(current)}
@@ -139,7 +144,7 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
                     {opt}
                   </option>
                 ))}
-              </select>
+              </select>}
             </div>
           );
         })}

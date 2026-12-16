@@ -1,3 +1,4 @@
+import { InspectorTabs } from './InspectorTabs';
 import type { FuzzReport } from '../lib/fuzzReport';
 import { FuzzPanel } from './FuzzPanel';
 import { captureViewport } from '../lib/captureViewport';
@@ -177,10 +178,8 @@ export const Inspector: React.FC<InspectorProps> = ({
   return (
     <aside className="inspector" aria-label={t('Inspector')}>
       <div className="inspector-tabs">
-        <div className="inspector-tab-list" role="tablist">
-          {tabs.map(({ id, label }, index) => {
-            const Icon = tabIcons[id];
-            const active = activeTab === id;
+        <InspectorTabs activeTab={activeTab} onChangeTab={onChangeTab}
+          tabs={tabs.map(({ id, label }) => {
             const count = id === 'props' && !showingSnapshots ? knobs.length : id === 'a11y' ? a11yCount : id === 'fuzz' ? fuzzCount : 0;
             const title =
               id === 'a11y' && count > 0
@@ -188,36 +187,8 @@ export const Inspector: React.FC<InspectorProps> = ({
                 : count
                   ? `${label} (${count})`
                   : label;
-            return (
-              <button
-                key={id}
-                id={`inspector-tab-${id}`}
-                type="button"
-                role="tab"
-                title={title}
-                aria-label={title}
-                aria-selected={active}
-                tabIndex={active ? 0 : -1}
-                className={`inspector-tab ${active ? 'active' : ''}`}
-                onClick={() => onChangeTab(id)}
-                onKeyDown={(event) => {
-                  const next = event.key === 'ArrowRight' ? index + 1
-                    : event.key === 'ArrowLeft' ? index - 1
-                    : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
-                  if (next === null) return;
-                  event.preventDefault();
-                  const target = tabs[(next + tabs.length) % tabs.length].id;
-                  onChangeTab(target);
-                  document.getElementById(`inspector-tab-${target}`)?.focus();
-                }}
-              >
-                <Icon size={16} aria-hidden="true" />
-                {active && <span>{label}</span>}
-                {(id === 'a11y' || id === 'fuzz') && count > 0 && <span className="tab-alert" aria-hidden="true" />}
-              </button>
-            );
-          })}
-        </div>
+            return { id, label, title, icon: tabIcons[id], alert: (id === 'a11y' || id === 'fuzz') && count > 0 };
+          })} />
         <button type="button" className="icon-btn inspector-close" aria-label={t('Close inspector')} title={t('Close inspector')} onClick={onClose}>
           <X size={16} aria-hidden="true" />
         </button>

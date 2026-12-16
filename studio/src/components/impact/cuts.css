@@ -46,7 +46,7 @@
   background: var(--bg-app);
 }
 .cuts-search:focus-within {
-  border-color: var(--accent-primary);
+  border-color: var(--focus-ring);
 }
 .cuts-search input {
   min-width: 0;

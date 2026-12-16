@@ -20,13 +20,16 @@ Guia prático de consistência visual e usabilidade para qualquer alteração na
 
 ## 2. Disciplina da Cor de Acento (`--accent-primary`)
 
+**Foco e seleção.** Use `--focus-ring` (cinza de alto contraste em ambos os temas) para foco de teclado, buscas e campos. Nunca use laranja na borda, sombra ou contorno de foco. Preserve o anel inteiro mesmo em grupos recortados. A seleção usa fundo neutro `--bg-hover` e texto primário.
+
+No Playground, abra a lista abaixo do controle com 6 px de distância, superfície `--bg-elevated`, borda neutra e marca de seleção. Mantenha o valor atual visível. Uma única opção vira texto fixo. Ofereça navegação por setas, confirmação por Enter e fechamento por Escape. A escala de texto tem um único controle no topo, separado do zoom da tela.
+
 A cor de acento (`--accent-primary`, laranja) deve chamar atenção apenas para o que é primário ou indica alteração:
 
 - **Permitido:**
   - CTA primário (`.action-btn.primary`, ex.: `Aprovar mudanças`).
   - Linha divisória da `Cortina` e preset ativo da cortina (`0%`, `50%`, `100%`).
-  - Anel de foco acessível (`:focus-visible`) e foco em inputs (`.knob-text-input:focus`, `.search-input:focus`).
-  - Marcação de alteração/revisão (ponto de mudança semântica no `VoiceOver`, nó alterado no grafo, foco ativo).
+  - Marcação de alteração/revisão (ponto de mudança semântica no `VoiceOver`, nó alterado no grafo).
 - **Proibido:**
   - Usar sublinhado laranja (`border-bottom` ou `box-shadow: inset 0 -2px var(--accent-primary)`) dentro de segmented controls, pills arredondados ou abas (`TopBar`, `CompareToolbar`, `Inspector`, `PixelDiffView`). Isso cria duas linguagens visuais concorrentes.
   - Deixar estado `active` visualmente preso em botão de popover (`Exibição`) depois que o menu fecha por clique fora (`Popover` deve limpar o foco residual via `blur()`).

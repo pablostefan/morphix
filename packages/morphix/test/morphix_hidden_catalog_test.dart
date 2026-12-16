@@ -68,6 +68,7 @@ void main() {
         'lib/main.dart',
         'lib/morphix_catalog.g.dart',
         'web/index.html',
+        'web/flutter_bootstrap.js',
         'web/manifest.json',
         'web/morphix_manifest.json',
       ]) {
@@ -82,6 +83,12 @@ void main() {
 
       final main = File('${catalog.dir.path}/lib/main.dart').readAsStringSync();
       expect(main, contains('My DS'));
+      expect(main, contains('.run();'));
+      final bootstrap = File(
+        '${catalog.dir.path}/web/flutter_bootstrap.js',
+      ).readAsStringSync();
+      expect(bootstrap, contains('multiViewEnabled: true'));
+      expect(bootstrap, contains('morphix-gallery-ready'));
       expect(main, contains('lightTheme()'));
       expect(main, contains('darkTheme()'));
       expect(main, contains('Brand'));
