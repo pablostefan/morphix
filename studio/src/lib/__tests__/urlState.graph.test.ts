@@ -32,8 +32,7 @@ describe('urlState graph view', () => {
 
   it('writes symbol only on the graph view', () => {
     const state = parseUrlState('?view=graph&symbol=DsSpacing');
-    const catalog = serializeUrlState({ ...state, view: 'catalog' });
-    expect(catalog).not.toContain('symbol');
+    expect(serializeUrlState({ ...state, view: 'compare' })).not.toContain('symbol');
   });
 
   it('leaves symbol undefined when absent', () => {

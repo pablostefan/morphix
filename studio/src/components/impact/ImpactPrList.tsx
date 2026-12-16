@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useT } from '../../lib/i18n';
 import type { ImpactPrIndexEntry } from '../../types/morphix';
+import { ImpactPrIdentity } from './ImpactPrIdentity';
 
 interface Props {
   prs: ImpactPrIndexEntry[];
@@ -60,17 +61,8 @@ export function ImpactPrList({
             aria-current={selected === pr.number ? 'page' : undefined}
             onClick={() => onSelectPr(pr.number)}
           >
-            {pr.title || pr.branch}
-            <small>
-              #{pr.number} ·{' '}
-              {t(
-                pr.state === 'open'
-                  ? 'Open change'
-                  : pr.state === 'merged'
-                    ? 'Merged PR'
-                    : 'Closed PR',
-              )}
-            </small>
+            <ImpactPrIdentity number={pr.number} state={pr.state} />
+            <span className="impact-pr-title">{pr.title || pr.branch}</span>
           </button>
         ))}
         {!prs.length && (

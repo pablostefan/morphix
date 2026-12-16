@@ -13,7 +13,7 @@ test('speech follows the Head script locale across UI changes, with legacy fallb
     ? route.continue() : route.abort());
   await page.route('**/morphix_manifest.json*', route => route.fulfill({ json: {
     schemaVersion: 1, build: { branch: 'test', branchSlug: 'test', shortSha: 'abc123' },
-    components: [{ id: 'button', title: 'Button', category: 'UI', sourcePaths: [], previewFiles: [],
+    components: [{ id: 'button', title: 'Button', description: route.request().url().includes('/main/') ? 'Base' : 'Updated', category: 'UI', sourcePaths: [], previewFiles: [],
       stories: [{ id: 'primary', name: 'Primary' }] }],
   } }));
   await page.route('**/morphix-a11y/a11y.json*', route => route.fulfill({ json: {

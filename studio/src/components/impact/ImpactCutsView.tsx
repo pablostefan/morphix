@@ -1,3 +1,4 @@
+import { PlaygroundChoice } from '../PlaygroundChoice';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -6,6 +7,7 @@ import {
   GitPullRequest,
   Network,
   Search,
+  Tag,
 } from 'lucide-react';
 import { useT } from '../../lib/i18n';
 import { exportCutDiffCsv, exportCutDiffMarkdown, exportJson } from '../../lib/impactExport';
@@ -16,6 +18,10 @@ import { ImpactTestPlan } from './ImpactTestPlan';
 import type { SupportSource } from './useSupportSource';
 import { ExportReportMenu } from './ExportReportMenu';
 import './cuts.css';
+import './cuts-versions.css';
+
+const isReleaseCandidate = (cut: ImpactCutIndexEntry) =>
+  [cut.label, cut.ref].some((value) => /(?:^|[.\-_/])rc(?:[.\-_\d]|$)/i.test(value));
 
 export interface ImpactCutsViewProps {
   support: SupportSource;
@@ -151,6 +157,7 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
             <h2>{t('Versions')}</h2>
             <span>{t('{count} releases', { count: cuts.length })}</span>
           </div>
+          <p>{t('Select a version to compare its changes with a base.')}</p>
         </div>
         <label className="cuts-search">
           <Search size={14} />
@@ -171,10 +178,16 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                 onClick={() => onChangeCuts(undefined, cut.id)}
               >
                 <span className="cuts-list-top">
-                  <strong>{cut.label}</strong>
+                  <span className="cuts-version-identity">
+                    <span className="cuts-version-icon"><Tag size={15} aria-hidden="true" /></span>
+                    <span className="cuts-version-name">
+                      <span className="cuts-version-type">{t(isReleaseCandidate(cut) ? 'Release candidate' : 'Version')}</span>
+                      <strong>{cut.label}</strong>
+                    </span>
+                  </span>
                   {cut.summary && (
                     <span className={`ic-pill ${riskTone(cut.summary.risk)}`}>
-                      {t(riskLabelKey(cut.summary.risk))}
+                      {t(riskLabelKey(cut.summary.risk))} {t('risk')}
                     </span>
                   )}
                 </span>
@@ -182,7 +195,7 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                 <span className="cuts-list-meta">
                   <span>
                     {cut.summary && cut.historyAvailable !== false
-                      ? t('{count} PRs', { count: cut.summary.prsCount })
+                      ? t(cut.summary.prsCount === 1 ? '{count} PR' : '{count} PRs', { count: cut.summary.prsCount })
                       : t('PR data unavailable')}
                   </span>
                   <span>{formatRelativeDate(cut.createdAt)}</span>
@@ -209,8 +222,9 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
           <>
             <header className="cuts-report-head">
               <div className="cuts-report-title">
-                <span className="cuts-eyebrow">{t('Release report')}</span>
+                <span className="cuts-eyebrow cuts-report-type"><Tag size={14} aria-hidden="true" /> {t(isReleaseCandidate(resolvedTo) ? 'Release candidate' : 'Release report')}</span>
                 <h2>{resolvedTo.label}</h2>
+                {isReleaseCandidate(resolvedTo) && <div className="cuts-report-description">{t('A candidate version to validate before release.')}</div>}
                 <p>
                   {resolvedTo.ref !== resolvedTo.label && (
                     <>
@@ -254,39 +268,26 @@ export const ImpactCutsView: React.FC<ImpactCutsViewProps> = ({
                 <span className="cuts-range-label">{t('Target')}</span>
                 <strong>{resolvedTo.label}</strong>
               </div>
-              {cuts.some((cut) => cut.id !== resolvedTo.id) && (
-                <label className="cuts-base-picker">
-                  <span>{t('Change base')}</span>
-                  <select
-                    value={resolvedFrom?.id ?? ''}
-                    onChange={(event) => onChangeCuts(event.target.value, resolvedTo.id)}
-                    aria-label={t('Change base')}
-                  >
-                    {!resolvedFrom && (
-                      <option disabled value="">
-                        {t('Change base')}
-                      </option>
-                    )}
-                    {cuts
-                      .filter((cut) => cut.id !== resolvedTo.id)
-                      .map((cut) => (
-                        <option value={cut.id} key={cut.id}>
-                          {cut.label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
-              <button
-                type="button"
-                className="cuts-swap"
-                disabled={!resolvedFrom}
-                onClick={() => resolvedFrom && onChangeCuts(resolvedTo.id, resolvedFrom.id)}
-                title={t('Swap base and target')}
-                aria-label={t('Swap base and target')}
-              >
-                <ArrowLeftRight size={15} />
-              </button>
+              <div className="cuts-base-picker">
+                {cuts.some((cut) => cut.id !== resolvedTo.id) && (
+                  <>
+                    <span>{t('Change base')}</span>
+                    <PlaygroundChoice label={t('Change base')} value={resolvedFrom?.id ?? ''}
+                      options={cuts.filter(cut => cut.id !== resolvedTo.id).map(cut => ({ value: cut.id, label: cut.label }))}
+                      onChange={value => onChangeCuts(value, resolvedTo.id)} />
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="icon-btn ghost cuts-swap"
+                  disabled={!resolvedFrom}
+                  onClick={() => resolvedFrom && onChangeCuts(resolvedTo.id, resolvedFrom.id)}
+                  title={t('Swap base and target')}
+                  aria-label={t('Swap base and target')}
+                >
+                  <ArrowLeftRight size={15} />
+                </button>
+              </div>
             </section>
 
             {!resolvedFrom ? (

@@ -200,7 +200,7 @@ describe('layoutImpact', () => {
     expect(focus.x - (directDependency.x + directDependency.width)).toBe(70);
     expect(impact.x - (focus.x + focus.width)).toBe(70);
     expect(new Set(layout.nodes.map((n) => `${n.x},${n.y}`)).size).toBe(layout.nodes.length);
-    expect(layout.nodes.every((n) => n.width === 212 && n.height === 68)).toBe(true);
+    expect(layout.nodes.every((n) => n.width === 194 && n.height === 52)).toBe(true);
 
     // All indirect dependencies are hidden by default; direct technical nodes remain.
     expect(layout.byId.has(id('DeepToken'))).toBe(false);

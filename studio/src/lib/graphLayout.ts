@@ -252,10 +252,10 @@ export interface GraphLayout {
   height: number;
 }
 
-export const GRAPH_NODE_WIDTH = 212;
-export const GRAPH_NODE_HEIGHT = 68;
+export const GRAPH_NODE_WIDTH = 194;
+export const GRAPH_NODE_HEIGHT = 52;
 export const GRAPH_LAYER_GAP = 70;
-export const GRAPH_ROW_GAP = 20;
+export const GRAPH_ROW_GAP = 16;
 
 const DEFAULTS = {
   nodeWidth: GRAPH_NODE_WIDTH,

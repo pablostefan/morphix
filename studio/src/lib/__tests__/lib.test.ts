@@ -105,9 +105,9 @@ describe('computeFitZoom', () => {
 });
 
 describe('url state', () => {
-  it('parses an empty url as the catalog with defaults', () => {
+  it('parses an empty url as compare with defaults', () => {
     const s = parseUrlState('');
-    expect(s.view).toBe('catalog');
+    expect(s.view).toBe('compare');
     expect(s.mode).toBe('side-by-side');
     expect(s.viewport).toBe('mobile');
     expect(s.stageTheme).toBe('light');
@@ -115,10 +115,14 @@ describe('url state', () => {
     expect(s.baseBranch).toBe('main');
   });
 
-  it('enters compare mode from compare context', () => {
+  it('opens compare for current and legacy URLs', () => {
     expect(parseUrlState('?compare=1').view).toBe('compare');
     expect(parseUrlState('?base=main&head=feat').view).toBe('compare');
-    expect(parseUrlState('?compare=0&base=main').view).toBe('catalog');
+    expect(parseUrlState('?compare=0').view).toBe('compare');
+    expect(parseUrlState('?compare=0&base=main').view).toBe('compare');
+    expect(parseUrlState('?view=impact&compare=0').view).toBe('impact');
+    expect(parseUrlState('?view=graph&compare=0').view).toBe('graph');
+    expect(serializeUrlState(parseUrlState('?compare=0'))).toContain('compare=1');
   });
 
   it('rejects invalid values and clamps numbers', () => {
@@ -169,10 +173,10 @@ describe('url state', () => {
 
   it('resolves viewport sizes, honoring rotation', () => {
     const mobile = resolveViewportDimensions(parseUrlState('?vp=mobile'));
-    expect(mobile.width).toBe(375);
-    expect(mobile.height).toBe(667);
+    expect(mobile.width).toBe(390);
+    expect(mobile.height).toBe(844);
     const rotated = resolveViewportDimensions(parseUrlState('?vp=mobile&rot=1'));
-    expect(rotated.width).toBe(667);
+    expect(rotated.width).toBe(844);
     expect(resolveViewportDimensions(parseUrlState('?compare=1'))).toEqual(mobile);
     const auto = serializeUrlState(parseUrlState('?vp=auto'));
     expect(resolveViewportDimensions(parseUrlState(auto)).width).toBeNull();

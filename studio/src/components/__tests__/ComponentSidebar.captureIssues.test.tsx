@@ -39,7 +39,6 @@ describe('ComponentSidebar capture diagnostics', () => {
     const markup = renderToStaticMarkup(
       <ComponentSidebar
         open
-        view="compare"
         items={[item]}
         selectedComponentId="button"
         selectedStoryId="default"

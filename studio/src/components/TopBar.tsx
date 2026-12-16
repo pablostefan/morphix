@@ -13,6 +13,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
+import { PlaygroundChoice } from './PlaygroundChoice';
 import { TeamScopeBadge } from './TeamScopeBadge';
 import type {
   BranchEntry,
@@ -70,22 +71,12 @@ const BranchPicker: React.FC<{
   const meta = branches.find((b) => b.slug === value);
   const sha = shortVersion(version, meta);
   return (
-    <label className={`ref-pill ${role}`} title={sha ? `${label} · ${sha}` : label}>
+    <div className={`ref-pill ${role}`} title={sha ? `${label} · ${sha}` : label}>
       <span className="ref-dot" aria-hidden="true" />
-      <select
-        id={id}
-        className="ref-select"
-        aria-label={t('{label} branch', { label })}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {branches.map((b) => (
-          <option key={`${role}-${b.slug}`} value={b.slug}>
-            {b.branch}
-          </option>
-        ))}
-      </select>
-    </label>
+      <PlaygroundChoice id={id} label={t('{label} branch', { label })} value={value}
+        options={branches.map(branch => ({ value: branch.slug, label: branch.branch }))}
+        onChange={onChange} />
+    </div>
   );
 };
 
@@ -135,7 +126,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   return (
     <header className="topbar">
       <div className="topbar-left">
-        {view !== 'impact' && view !== 'graph' && <button
+        {view === 'compare' && totalTargetsCount > 0 && <button
           id="toggle-sidebar-btn"
           type="button"
           className="icon-btn ghost"
@@ -154,15 +145,6 @@ export const TopBar: React.FC<TopBarProps> = ({
         <span className="topbar-sep" aria-hidden="true" />
 
         <nav className="view-tabs" aria-label={t('Studio view')}>
-          <button
-            id="view-tab-catalog"
-            type="button"
-            className={`view-tab ${view === 'catalog' ? 'active' : ''}`}
-            title={t('Catalog')}
-            onClick={() => onChangeView('catalog')}
-          >
-            {t('Catalog')}
-          </button>
           <button
             id="view-tab-compare"
             type="button"
@@ -214,7 +196,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         )}
 
-        {(view === 'catalog' || view === 'compare') && (
+        {view === 'compare' && (
           <TeamScopeBadge scope={teamScope} teamSites={teamSites} />
         )}
       </div>
@@ -254,9 +236,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         ) : (
           <div className="ref-group">
             <BranchPicker
-              id="select-catalog-branch"
+              id="select-impact-branch"
               role="head"
-              label={view === 'graph' || view === 'impact' ? t('Impact') : t('Catalog')}
+              label={t('Impact')}
               value={headBranch}
               version={headVersion}
               branches={branches}

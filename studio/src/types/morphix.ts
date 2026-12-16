@@ -1,4 +1,4 @@
-export type StudioView = 'compare' | 'catalog' | 'graph' | 'impact';
+export type StudioView = 'compare' | 'graph' | 'impact';
 
 export type ImpactSection = 'graph' | 'prs' | 'cuts' | 'analytics' | 'governance' | 'support';
 
@@ -170,7 +170,7 @@ export const VIEWPORT_PRESETS: Record<
   { label: string; width: number | null; height: number | null }
 > = {
   auto: { label: 'Auto', width: null, height: null },
-  mobile: { label: 'Mobile', width: 375, height: 667 },
+  mobile: { label: 'Mobile', width: 390, height: 844 },
   tablet: { label: 'Tablet', width: 768, height: 1024 },
   desktop: { label: 'Desktop', width: 1280, height: 800 },
 };

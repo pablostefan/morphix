@@ -46,7 +46,7 @@ export interface ImpactCenterViewProps {
   onChangeCuts: (fromId?: string, toId?: string) => void;
   onFocusGraph: (componentId?: string, symbol?: string) => void;
   onOpenCompareFromPr: (pr: ImpactPrDetailType, componentId?: string) => void;
-  onOpenComponentFromGraph: (componentId: string, view: 'catalog' | 'compare') => void;
+  onOpenComponentFromGraph: (componentId: string, view: 'compare') => void;
   onNotify: (message: string) => void;
 }
 

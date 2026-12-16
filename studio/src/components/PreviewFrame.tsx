@@ -290,20 +290,26 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
     knobValues,
   ]);
 
+  const screenStyle = pageFrame ? {
+    width: pageFrame.width * pageFrame.scale,
+    height: pageFrame.height * pageFrame.scale,
+  } : undefined;
   if (isStandaloneDemo) {
     return (
       <div className={`preview-frame-root${pageFrame ? ' page-preview' : ''}`} data-frame-role={role}>
-        <StandaloneDemoRenderer
-          role={role}
-          componentId={componentId}
-          storyId={storyId}
-          stageTheme={stageTheme}
-          textScale={textScale}
-          background={background}
-          zoom={zoom}
-          knobValues={knobValues}
-          onContentSize={(w, h) => onContentSizeRef.current?.(w, h)}
-        />
+        <div className="preview-screen" style={screenStyle}>
+          <StandaloneDemoRenderer
+            role={role}
+            componentId={componentId}
+            storyId={storyId}
+            stageTheme={stageTheme}
+            textScale={textScale}
+            background={background}
+            zoom={pageFrame?.scale ?? zoom}
+            knobValues={knobValues}
+            onContentSize={(w, h) => onContentSizeRef.current?.(w, h)}
+          />
+        </div>
       </div>
     );
   }
@@ -330,10 +336,7 @@ const PreviewFrameInner: React.FC<PreviewFrameProps> = ({
       )}
 
       {iframeSrc && (
-        <div className="preview-screen" style={pageFrame ? {
-          width: pageFrame.width * pageFrame.scale,
-          height: pageFrame.height * pageFrame.scale,
-        } : undefined}>
+        <div className="preview-screen" style={screenStyle}>
           <iframe
             ref={iframeRef}
             className="preview-iframe"

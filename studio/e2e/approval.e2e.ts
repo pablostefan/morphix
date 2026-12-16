@@ -15,7 +15,7 @@ test('shared invite shows approval for this version and confirms another review'
     const base = route.request().url().includes('/main/');
     return route.fulfill({ json: {
       schemaVersion: 1, build: { sha: base ? baseSha : headSha, branch: base ? 'main' : 'test' },
-      components: [{ id: 'button', title: 'Button', category: 'UI', sourcePaths: [], previewFiles: [],
+      components: [{ id: 'button', title: 'Button', description: base ? 'Base' : 'Updated', category: 'UI', sourcePaths: [], previewFiles: [],
         stories: [{ id: 'primary', name: 'Primary' }] }],
     } });
   });

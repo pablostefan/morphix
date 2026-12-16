@@ -10,7 +10,6 @@ import React, {
   useState,
 } from 'react';
 import { Check } from 'lucide-react';
-import { CatalogStage } from './components/CatalogStage';
 import { CompareStage } from './components/CompareStage';
 import { CompareToolbar } from './components/CompareToolbar';
 import { ComponentSidebar } from './components/ComponentSidebar';
@@ -174,22 +173,14 @@ export const App: React.FC = () => {
       if (!active) return;
       setStudioData(result);
       setUrlState((prev) => {
-        const nextView =
-          !window.location.search.includes('compare=') &&
-          !window.location.search.includes('view=') &&
-          result.isStandaloneDemo
-            ? 'compare'
-            : prev.view;
         if (
           prev.baseBranch === result.resolvedBaseBranch &&
-          prev.headBranch === result.resolvedHeadBranch &&
-          prev.view === nextView
+          prev.headBranch === result.resolvedHeadBranch
         ) {
           return prev;
         }
         return {
           ...prev,
-          view: nextView,
           baseBranch: result.resolvedBaseBranch,
           headBranch: result.resolvedHeadBranch,
         };
@@ -207,12 +198,6 @@ export const App: React.FC = () => {
     headUrlOverride,
     localUrlOverride,
   ]);
-
-  // Persist URL query parameters whenever urlState changes (once initialized)
-  useEffect(() => {
-    if (!studioData) return;
-    writeUrlState(urlState);
-  }, [urlState, studioData]);
 
   const [reviewDialog, setReviewDialog] = useState<ReviewDialog>(null);
   const [invite, updateInvite] = useState<ReviewInvite | null>(null);
@@ -288,12 +273,21 @@ export const App: React.FC = () => {
   }, [reviewedByKey, reviewStorageKey]);
 
   const diffItems = useMemo(() => {
+    if (!studioData?.headManifest) return [];
+    const { review, baseManifest, headManifest } = studioData;
+    const changedIds = [...urlState.changedIds];
+    if (review && (!review.sha || review.sha === headManifest.build?.sha) &&
+        (!review.baseSha || review.baseSha === baseManifest?.build?.sha)) {
+      for (const [id, entry] of Object.entries(review.components)) {
+        if (entry?.impact?.role === 'changed') changedIds.push(id);
+      }
+    }
     return mergeAndDiffComponents(
       studioData?.baseManifest ?? null,
       studioData?.headManifest ?? null,
-      urlState.changedIds,
+      changedIds,
       studioData?.diffReport ?? null,
-    );
+    ).filter(item => item.status !== 'unchanged');
   }, [studioData, urlState.changedIds]);
 
   const componentTitles = useMemo(
@@ -313,6 +307,14 @@ export const App: React.FC = () => {
   }, [diffItems, urlState.componentId]);
 
   const selectedComponent = selectedEntry?.component ?? null;
+  useEffect(() => {
+    if (!studioData) return;
+    if (urlState.view === 'compare' && urlState.componentId && urlState.componentId !== selectedComponent?.id) {
+      writeUrlState({ ...urlState, componentId: selectedComponent?.id ?? '', storyId: '' });
+    } else {
+      writeUrlState(urlState);
+    }
+  }, [studioData, urlState, selectedComponent]);
   const flow = useMemo(() => flowSteps(
     selectedComponent,
     urlState.view === 'compare' && selectedEntry?.inHead
@@ -430,16 +432,9 @@ export const App: React.FC = () => {
   }, [stageKey]);
 
 
-  const reviewTargets = useMemo(() => {
-    const changed = diffItems.filter(
-      (item) => item.status !== 'unchanged' || (item.captureIssues?.length ?? 0) > 0,
-    );
-    return changed.length > 0 ? changed : diffItems;
-  }, [diffItems]);
-
   const progress = useMemo(() => reviewProgress(
-    reviewTargets.map(item => item.component.id), manualIds, contextError ? null : invite,
-  ), [reviewTargets, manualIds, contextError, invite]);
+    diffItems.map(item => item.component.id), manualIds, contextError ? null : invite,
+  ), [diffItems, manualIds, contextError, invite]);
   const { reviewedCount, reviewedIds, requested, pending } = progress;
 
   const toggleReviewed = useCallback(
@@ -479,7 +474,7 @@ export const App: React.FC = () => {
         ? urlState
         : {
             ...urlState,
-            componentId: selectedComponent?.id ?? urlState.componentId,
+            componentId: selectedComponent?.id ?? '',
             storyId: selectedStoryId || urlState.storyId,
           },
     );
@@ -530,11 +525,10 @@ export const App: React.FC = () => {
   }, []);
 
   const selectedComponentId = selectedComponent?.id;
-  const captureMatchesReport = Boolean(
-    studioData?.diffReport?.headSha && studioData?.diffReport?.baseSha &&
-    studioData.diffReport.headSha === studioData.headManifest?.build?.sha &&
-    studioData.diffReport.baseSha === studioData.baseManifest?.build?.sha,
-  );
+  const report = studioData?.diffReport;
+  const matchesHead = Boolean(report?.headSha && report.headSha === studioData?.headManifest?.build?.sha);
+  const matchesBase = Boolean(report?.baseSha && report.baseSha === studioData?.baseManifest?.build?.sha);
+  const captureMatchesReport = matchesHead && matchesBase;
   const reviewCapturePath = (
     componentId: string | undefined, story: string, theme: UrlState['stageTheme'], side: 'head' | 'base',
   ) => {
@@ -571,7 +565,7 @@ export const App: React.FC = () => {
     linkedOpened.current = true;
     setReviewDialog('linkedRequest');
   }, [linkedRequest, invite]);
-  const viewBeforeGraphRef = useRef<StudioView>('catalog');
+  const viewBeforeGraphRef = useRef<StudioView>('compare');
   useEffect(() => {
     if (urlState.view !== 'graph' && urlState.view !== 'impact') {
       viewBeforeGraphRef.current = urlState.view;
@@ -754,7 +748,7 @@ export const App: React.FC = () => {
         baseVersion={urlState.baseVersion}
         headVersion={urlState.headVersion}
         reviewedCount={reviewedCount}
-        totalTargetsCount={reviewTargets.length}
+        totalTargetsCount={diffItems.length}
         prNumber={urlState.prNumber}
         repoSlug={urlState.repoSlug}
         prUrl={prUrl}
@@ -885,24 +879,35 @@ export const App: React.FC = () => {
                     prUrl: pr.prUrl || undefined,
                   }));
                 }}
-                onOpenComponentFromGraph={(componentId, view) =>
+                onOpenComponentFromGraph={(componentId, view) => {
+                  if (!diffItems.some(item => item.component.id === componentId)) {
+                    showToast('This component has no changes in this comparison.');
+                    return;
+                  }
                   setUrlState((prev) => ({
                     ...prev,
                     view,
                     componentId,
                     storyId: '',
                     symbol: undefined,
-                  }))
-                }
+                  }));
+                }}
                 onNotify={showToast}
               />
             </Suspense>
           </>
+        ) : !selectedEntry ? (
+          <main className="graph-loading" role="status">
+            {!studioData ? t('Loading…')
+              : !studioData.headManifest || !studioData.baseManifest ? t('Both builds are required to compare changes.')
+              : studioData.diffReport?.captureIssues?.length ? t('No confirmed changes. Some captures failed.')
+              : !studioData.diffReport ? t('No changes detected in the manifests. Visual report unavailable.')
+              : t('No changes found in this comparison.')}
+          </main>
         ) : (
           <>
             <ComponentSidebar
               open={sidebarOpen}
-              view={urlState.view}
               items={diffItems}
               selectedComponentId={selectedComponent?.id ?? ''}
               selectedStoryId={selectedStoryId}
@@ -970,7 +975,6 @@ export const App: React.FC = () => {
                 />
               )}
               <div className="stage-with-knobs">
-                {isCompare ? (
                   <CompareStage
                     component={selectedComponent}
                     storyId={selectedStoryId}
@@ -1001,32 +1005,13 @@ export const App: React.FC = () => {
                     onCopyText={copyText}
                     onRetryFrames={() => setReloadKey((k) => k + 1)}
                   />
-                ) : (
-                  <CatalogStage
-                    component={selectedComponent}
-                    storyId={selectedStoryId}
-                    urlState={urlState}
-                    reloadKey={reloadKey}
-                    isStandaloneDemo={studioData?.isStandaloneDemo ?? false}
-                    restrictTopNavigation={Boolean(reviewInviteToken)}
-                    knobValues={activeKnobValues}
-                    onKnobsDiscovered={handleKnobsDiscovered}
-                    onBrandsDiscovered={handleBrandsDiscovered}
-                    onInvalidKnobs={handleInvalidKnobs}
-                    onEffectiveZoomChange={handleEffectiveZoomChange}
-                    onCompareWithOtherBranch={() =>
-                      setUrlState((prev) => ({ ...prev, view: 'compare' }))
-                    }
-                    onCopyText={copyText}
-                    onRetryFrames={() => setReloadKey((k) => k + 1)}
-                  />
-                )}
               </div>
 
               {isCompare && studioData?.baseManifest && (
                 <ReviewBar
-                  inviteControl={reviewInviteToken && <ReviewInviteControl
-                    key={JSON.stringify([selectedComponentId, selectedStoryId, typeof reviewDialog === 'object' ? reviewDialog : null])}
+                  hasInvite={Boolean(reviewInviteToken)}
+                  inviteControl={<ReviewInviteControl
+                    key={JSON.stringify([reviewStorageKey, selectedComponentId, selectedStoryId, typeof reviewDialog === 'object' ? reviewDialog : null])}
                     dialog={reviewDialog}
                     setDialog={setReviewDialog}
                     token={reviewInviteToken}
@@ -1043,7 +1028,7 @@ export const App: React.FC = () => {
                     threadCapture={threadCaptureUrl}
                     titles={threadTitles}
                     linkedRequest={linkedRequest}
-                    captureMatchesReport={captureMatchesReport}
+                    captureMatchesReport={reviewInviteToken ? { head: captureMatchesReport, base: captureMatchesReport } : { head: matchesHead, base: matchesBase }}
                     onNotify={showToast}
                   />}
                   onShowRequests={() => setReviewDialog('componentRequests')}
@@ -1054,7 +1039,7 @@ export const App: React.FC = () => {
                     selectedComponent ? reviewedIds.has(selectedComponent.id) : false
                   }
                   reviewedCount={reviewedCount}
-                  totalTargetsCount={reviewTargets.length}
+                  totalTargetsCount={diffItems.length}
                   onToggleReviewed={() => {
                     if (selectedComponent) toggleReviewed(selectedComponent.id);
                   }}

@@ -1,7 +1,8 @@
-import { useCaptureSelection } from '../lib/useCaptureSelection';
+import { ALL_STORIES_ID } from '../types/morphix';
+import { PlaygroundChoice } from './PlaygroundChoice';
 import React, { useEffect, useState } from 'react';
 import { CircleCheck, MessageSquarePlus, MessagesSquare, Send, X } from 'lucide-react';
-import { CaptureMark } from './ReviewCaptureMark';
+import { RequestMark } from './ReviewCaptureMark';
 import { ReviewThreadsPanel } from './ReviewThreadsPanel';
 import type { ReadingRequest } from './A11yPanel';
 import { formatScale } from '../lib/a11yView';
@@ -36,7 +37,7 @@ interface ReviewInviteControlProps {
   threadCapture: (thread: ReviewThread, side: 'head' | 'base') => string | undefined;
   titles: Record<string, string>;
   linkedRequest: string | null;
-  captureMatchesReport: boolean;
+  captureMatchesReport: Record<'head' | 'base', boolean>;
   onNotify: (message: string) => void;
 }
 
@@ -78,7 +79,10 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     setImageUnavailable(false);
   };
 
-  const captureKey = JSON.stringify([component?.id, storyId, urlState.stageTheme]);
+  const [story, setStory] = useState(storyId === ALL_STORIES_ID ? component?.stories[0]?.id ?? '' : storyId);
+  const selectedCapture = captureUrl(story, urlState.stageTheme, side);
+  const matches = captureMatchesReport[side];
+  const captureKey = JSON.stringify([component?.id, story, urlState.stageTheme, selectedCapture, matches]);
   const [previousCapture, setPreviousCapture] = useState(captureKey);
   if (previousCapture !== captureKey) {
     setPreviousCapture(captureKey);
@@ -90,20 +94,19 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     const element = dialogRef.current;
     if (dialog && element) {
       element.showModal();
+      element.querySelector('h2')?.focus({ preventScroll: true });
       return () => element.close();
     }
   }, [dialog]);
 
-  const selectedCapture = captureUrl(storyId, urlState.stageTheme, side);
   const canMarkCapture = Boolean(
-    selectedCapture && captureMatchesReport && !imageUnavailable && !contextError,
+    selectedCapture && matches && !imageUnavailable && !contextError,
   );
   const events = invite?.events ?? [];
   const visuallyApproved = invite && events.some(event =>
     event.kind === 'approve' && event.headSha === invite.headSha && event.baseSha === invite.baseSha,
   );
 
-  const captureHandlers = useCaptureSelection(canMarkCapture, region, setRegion);
 
   const send = async (kind: 'request' | 'approve') => {
     if (!token || !invite || !component || contextError || submitting) return;
@@ -118,12 +121,12 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
       kind,
       text: kind === 'approve' ? t('Visually approved the pull request.') : prefix + text,
       component: component.id,
-      story: reading?.story || storyId || 'default',
+      story: reading?.story || story || 'default',
       side: reading || kind === 'approve' ? 'head' : side,
-      ...(kind === 'request' && !reading && region ? { region } : {}),
+      ...(kind === 'request' && !reading && canMarkCapture && region ? { region } : {}),
       ...(kind === 'request' && reading ? { topic: 'a11y' as const } : {}),
-      ...(kind === 'request' && !reading && selectedCapture && captureMatchesReport && !imageUnavailable
-        ? { capture: capturePath(storyId, urlState.stageTheme, side) } : {}),
+      ...(kind === 'request' && !reading && canMarkCapture
+        ? { capture: capturePath(story, urlState.stageTheme, side) } : {}),
       headSha: invite.headSha,
       baseSha: invite.baseSha,
       theme: urlState.stageTheme,
@@ -159,7 +162,28 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     }
   };
 
-  if (!token) return null;
+  const copyRequest = async () => {
+    if (!component || !text.trim()) return;
+    const details = [
+      `${t('Component')}: ${component.title} (${component.id})`,
+      `${t('Story')}: ${story || 'default'}`,
+      `${t('Base')}: ${urlState.baseBranch} · ${t('Head')}: ${urlState.headBranch}`,
+      `${t('Capture side')}: ${side === 'head' ? t('After') : t('Before')} · ${t('Theme')}: ${urlState.stageTheme}`,
+      ...(canMarkCapture && region ? [`${t('Marked region')}: x=${region.x}, y=${region.y}, width=${region.width}, height=${region.height}`] : []),
+      '',
+      prefix + text.trim(),
+    ].join('\n');
+    try {
+      await navigator.clipboard.writeText(details);
+      onNotify('Request copied. Paste it as a comment on the pull request.');
+      setDialog(null);
+      setText('');
+      setRegion(undefined);
+    } catch {
+      setSendError(t('Could not copy to the clipboard'));
+    }
+  };
+
   const { reviewedCount, total, requestedCount, manualCount, pendingCount, unreviewedCount } = progress;
   const action = invite?.allowComments === false ? t('Review invite') : t('Request changes');
   const openCount = invite?.threads?.filter(thread => thread.status !== 'resolved').length ?? 0;
@@ -198,14 +222,14 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
       }}>
         <header className="review-invite-header">
           <div>
-            <h2 id="review-invite-title">{history ? t('Requests') : `${action} · ${component?.title ?? ''}`}</h2>
+            <h2 id="review-invite-title" tabIndex={-1}>{history ? t('Requests') : `${action} · ${component?.title ?? ''}`}</h2>
             {invite && <p>{invite.repo} · #{invite.pr}</p>}
           </div>
           <button type="button" className="icon-btn ghost" aria-label={t('Close')} onClick={() => setDialog(null)}><X size={15} /></button>
         </header>
 
         {(loadError || contextError) && <p className="review-invite-error" role="alert">{loadError ? t(loadError) : t(contextError || '')}</p>}
-        {!invite && !loadError && <p className="review-invite-status">{t('Loading review invitation…')}</p>}
+        {token && !invite && !loadError && <p className="review-invite-status">{t('Loading review invitation…')}</p>}
         {invite && !contextError && history && token && <ReviewThreadsPanel
           token={token}
           invite={invite}
@@ -217,8 +241,9 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
           sameVersionCapture={thread => threadCapture(thread, thread.side)}
           onNotify={onNotify}
         />}
-        {invite && !contextError && !history && <>
-          {reading ? <p className="review-reading-context">{prefix}</p> : <div className="review-invite-progress">
+        {(invite || !token) && !contextError && !history && <>
+          {!token && <p className="review-invite-note">{t('Copy this request to comment on the pull request. Direct sending requires a review invitation.')}</p>}
+          {reading ? <p className="review-reading-context">{prefix}</p> : invite && <div className="review-invite-progress">
             <strong role="status">{t('{done} of {total} reviewed', { done: reviewedCount, total })} ({total ? Math.round(reviewedCount / total * 100) : 0}%)</strong>
             <small>{[
               manualCount && t('{count} without changes', { count: manualCount }),
@@ -233,17 +258,10 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
               </li>)}
             </ul>
           </div>}
-          {invite.allowComments && <>
-            <label className="review-invite-label" htmlFor="review-invite-message">{t('Your feedback')}</label>
-            <textarea
-              id="review-invite-message"
-              value={text}
-              maxLength={2000 - prefix.length}
-              rows={4}
-              placeholder={t('Describe a question or requested change…')}
-              onChange={(event) => { setText(event.target.value); setSendError(''); }}
-            />
+          {(!token || invite?.allowComments) && <>
             {!reading && <>
+            {storyId === ALL_STORIES_ID && component && <PlaygroundChoice label={t('Story')} value={story}
+              options={component.stories.map(item => ({ value: item.id, label: item.name }))} onChange={setStory} />}
             <div className="review-invite-side" role="group" aria-label={t('Capture side')}>
               {(['head', 'base'] as const).map((captureSide) => <button
                 key={captureSide}
@@ -254,29 +272,35 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
               >{captureSide === 'head' ? t('After') : t('Before')}</button>)}
             </div>
             {canMarkCapture && <div className="review-capture-help">
-              <span>{t('Click to drop a pin or drag to mark an area.')}</span>
+              <span id="mark-guide">{t('Click to drop a pin or drag to mark an area.')}</span>
               <button type="button" className="action-btn" disabled={!region} onClick={() => setRegion(undefined)}>
                 {t('Clear mark')}
               </button>
             </div>}
-            {selectedCapture && captureMatchesReport && !imageUnavailable && <div
-              className={`review-capture ${canMarkCapture ? 'markable' : ''}`}
-              {...captureHandlers}
-            >
-              <img src={selectedCapture} alt={t('{side} preview capture', { side: side === 'head' ? t('After') : t('Before') })} onError={() => setImageUnavailable(true)} />
-              {region && <CaptureMark region={region} />}
+            {canMarkCapture && <div className="review-capture markable">
+              <img key={selectedCapture} src={selectedCapture} alt={t('{side} preview capture', { side: side === 'head' ? t('After') : t('Before') })} onError={() => setImageUnavailable(true)} />
+              <RequestMark region={region} setRegion={setRegion} locked={submitting} />
             </div>}
-            {!captureMatchesReport && <p className="review-invite-note">{t('Capture marking is unavailable because the report revisions do not match this invitation.')}</p>}
-            {captureMatchesReport && !selectedCapture && <p className="review-invite-note">{t('No saved capture is available for this story. You can still send a general request.')}</p>}
+            {!matches && <p className="review-invite-note">{t(token ? 'Capture marking is unavailable because the report revisions do not match this invitation.' : 'The saved capture is from another version. Choose the other side or leave a general comment.')}</p>}
+            {matches && (!selectedCapture || imageUnavailable) && <p className="review-invite-note">{t('No saved capture is available for this story. You can still send a general request.')}</p>}
             </>}
+            <label className="review-invite-label" htmlFor="review-invite-message">{t('Your feedback')}</label>
+            <textarea
+              id="review-invite-message"
+              value={text}
+              maxLength={2000 - prefix.length}
+              rows={4}
+              placeholder={t('Describe a question or requested change…')}
+              onChange={(event) => { setText(event.target.value); setSendError(''); }}
+            />
           </>}
           {sendError && <p className="review-invite-error" role="alert">{sendError}</p>}
           <div className="review-invite-actions">
-            {invite.allowComments && <button type="button" className="action-btn primary" disabled={submitting || !text.trim()} onClick={() => void send('request')}><Send size={14} />{t('Send request')}</button>}
+            {token ? invite?.allowComments && <button type="button" className="action-btn primary" disabled={submitting || !text.trim()} onClick={() => void send('request')}><Send size={14} />{t('Send request')}</button> : <button type="button" className="action-btn primary" disabled={!component || !text.trim()} onClick={() => void copyRequest()}>{t('Copy request')}</button>}
           </div>
-          <p className="review-invite-expiry">{invite.expiresAt
+          {invite && <p className="review-invite-expiry">{invite.expiresAt
             ? t('Valid until {date} or until the pull request closes, whichever comes first.', { date: new Date(invite.expiresAt).toLocaleString() })
-            : t('Valid while the pull request remains open.')}</p>
+            : t('Valid while the pull request remains open.')}</p>}
         </>}
     </dialog>}
   </>;

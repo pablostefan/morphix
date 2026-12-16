@@ -18,7 +18,6 @@ interface KnobsPanelProps {
 export const KnobsPanel: React.FC<KnobsPanelProps> = ({
   knobs,
   comparing = false,
-  playground = false,
   baseKnobIds,
   values,
   onChange,
@@ -131,20 +130,9 @@ export const KnobsPanel: React.FC<KnobsPanelProps> = ({
                 <span>{knob.label}</span>
                 {showIdTag(knob) && <span className="knob-id-tag">{knob.id}</span>}
               </label>
-              {playground ? <PlaygroundChoice id={`knob-select-${knob.id}`} label={knob.label}
+              <PlaygroundChoice id={`knob-select-${knob.id}`} label={knob.label}
                 value={String(current)} options={(knob.options ?? []).map(value => ({ value, label: value }))}
-                onChange={value => onChange(knob.id, value)}/> : <select
-                id={`knob-select-${knob.id}`}
-                className="knob-select"
-                value={String(current)}
-                onChange={(e) => onChange(knob.id, e.target.value)}
-              >
-                {(knob.options ?? []).map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                ))}
-              </select>}
+                onChange={value => onChange(knob.id, value)}/>
             </div>
           );
         })}

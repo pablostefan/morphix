@@ -93,7 +93,9 @@ export const DEMO_HEAD_MANIFEST: MorphixManifest = {
     branchSlug: 'feat-button-refresh',
     shortSha: 'c8718b3f9a12',
   },
-  components: DEMO_BASE_MANIFEST.components,
+  components: DEMO_BASE_MANIFEST.components.map(component => component.id === 'ds_button'
+    ? { ...component, description: 'Updated primary action button with variants and states.' }
+    : component),
 };
 
 export function previewFileUrl(

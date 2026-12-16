@@ -19,9 +19,20 @@ export function PlaygroundChoice({ id, label, options, value, onChange }: {
         menu.current?.hidePopover();
       }
     };
+    // Flutter may take focus as a preview finishes loading under the open menu.
+    const restoreMenuFocus = () => {
+      const item = menu.current?.querySelector<HTMLButtonElement>(':focus, [aria-checked=true]');
+      window.setTimeout(() => {
+        if (menu.current?.matches(':popover-open') && document.activeElement?.matches('.preview-iframe')) {
+          item?.focus({ preventScroll: true });
+        }
+      }, 0);
+    };
+    window.addEventListener('blur', restoreMenuFocus);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
+      window.removeEventListener('blur', restoreMenuFocus);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
     };

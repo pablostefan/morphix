@@ -92,7 +92,7 @@ describe('Inspector impact tab', () => {
     expect(html).toContain('Primary');
     expect(html).toContain('Playground');
     expect(html).toContain('scenario-select-0');
-    expect(html).toContain('value="primary" selected');
+    expect(html).toContain('aria-label="Variações e exemplos Primary"');
   });
 
   it('separates identified variations from examples while keeping legacy stories visible', () => {

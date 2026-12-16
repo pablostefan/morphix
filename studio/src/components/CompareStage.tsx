@@ -3,6 +3,7 @@ import { useT } from '../lib/i18n';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   computeFitZoom,
+  fitDevice,
   useContentSizes,
   useElementSize,
 } from '../lib/fitZoom';
@@ -144,8 +145,8 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     height: number;
   }>({
     startX: 0,
-    startW: 375,
-    height: 667,
+    startW: 390,
+    height: 844,
   });
 
   const dims = resolveViewportDimensions(urlState);
@@ -154,18 +155,18 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   const { sizes: contentSizes, report: reportContentSize } = useContentSizes(
     `${component?.id ?? ''}::${storyId}`,
   );
-  const fitZoom =
-    storyId === ALL_STORIES_ID
+  const mobile = urlState.viewport === 'mobile';
+  const allStories = storyId === ALL_STORIES_ID;
+  const nativePage = allStories ? undefined : component?.viewport;
+  const viewport = dims.width && dims.height ? { width: dims.width, height: dims.height } : undefined;
+  const page = nativePage ?? (mobile ? viewport : undefined);
+  const fitZoom = mobile && page
+    ? fitDevice(paneSize, page)
+    : allStories
       ? 1
-      : computeFitZoom(
-          dims.width && dims.height
-            ? { width: dims.width, height: dims.height }
-            : paneSize,
-          Object.values(contentSizes),
-          component?.viewport,
-        );
+      : computeFitZoom(viewport ?? paneSize, Object.values(contentSizes), nativePage);
   const effectiveZoom = urlState.zoom > 0 ? urlState.zoom : fitZoom;
-  const page = storyId === ALL_STORIES_ID ? undefined : component?.viewport;
+  const pageFrame = page && { ...page, scale: effectiveZoom, keepPadding: !nativePage };
 
   useEffect(() => {
     onEffectiveZoomChange(effectiveZoom);
@@ -244,7 +245,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
   });
 
   const frameBoxStyle: React.CSSProperties =
-    dims.width && dims.height
+    !mobile && dims.width && dims.height
       ? { width: `${dims.width}px`, height: `${dims.height}px`, flexShrink: 0 }
       : {};
 
@@ -270,7 +271,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
     reportMetadata: boolean,
   ) => (
     <div
-      className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
+      className={`viewport-frame-wrapper ${!mobile && dims.width ? '' : 'auto-fill'}`}
       style={frameBoxStyle}
     >
       <PreviewFrame
@@ -287,7 +288,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
         textScale={urlState.textScale}
         background={urlState.background}
         zoom={page ? 1 : effectiveZoom}
-        pageFrame={page && { ...page, scale: effectiveZoom }}
+        pageFrame={pageFrame}
         brand={urlState.brand}
         knobValues={knobValues}
         loadInfo={loadInfo}
@@ -769,7 +770,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
             <div className="overlay-stage-well" ref={measurePaneRef}>
               <div
                 ref={curtainContainerRef}
-                className={`viewport-frame-wrapper ${dims.width ? '' : 'auto-fill'}`}
+                className={`viewport-frame-wrapper ${!mobile && dims.width ? '' : 'auto-fill'}`}
                 style={frameBoxStyle}
               >
                 <div className="overlay-stack">
@@ -796,7 +797,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       textScale={urlState.textScale}
                       background={urlState.background}
                       zoom={page ? 1 : effectiveZoom}
-                      pageFrame={page && { ...page, scale: effectiveZoom }}
+                      pageFrame={pageFrame}
                       brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={baseInfo}
@@ -848,7 +849,7 @@ export const CompareStage: React.FC<CompareStageProps> = ({
                       textScale={urlState.textScale}
                       background={urlState.background}
                       zoom={page ? 1 : effectiveZoom}
-                      pageFrame={page && { ...page, scale: effectiveZoom }}
+                      pageFrame={pageFrame}
                       brand={urlState.brand}
                       knobValues={knobValues}
                       loadInfo={headInfo}

@@ -93,6 +93,16 @@ Siga a [configuração do emissor](../tools/review-invite/README.md) para gerar 
 
 Abra o link original e use a ação de revisão no Studio. Escreva o pedido geral ou selecione Antes ou Depois e marque um ponto ou uma região na captura. As coordenadas são proporcionais à imagem. Sem captura compatível, use texto. Quando autorizado, confirme a aprovação visual da PR inteira. Os envios são visíveis a quem lê a PR e a outros convidados da mesma versão. Não inclua dados sensíveis. O link do comentário abre a comparação sem conceder permissão de escrita.
 
+As marcações ficam no rascunho associadas ao lado cuja captura é compatível. Convites de PR exigem as duas versões publicadas. Em **Todos**, escolha a variante e o lado (Antes ou Depois). Com a captura em foco, pressione Enter para marcar o centro e use as setas para mover o ponto.
+
+### Convite compartilhado por PR
+
+Compartilhe o link original em um canal privado. Várias pessoas podem usá-lo sem login. O Studio remove o convite da barra de endereço ao abrir a página. A URL comum permite preparar e copiar um pedido, mas não autoriza o envio.
+
+Para aceitar apenas comentários, configure `allow_comments: true` e `allow_approval: false` na seção de revisão do `morphix.yaml`. Quem receber o convite poderá exercer as mesmas permissões. O nome informado é opcional e não comprova identidade.
+
+O Worker publica na PR com o `GITHUB_TOKEN` mantido no servidor. `MORPHIX_REVIEW_BOT` identifica o login da conta que publica os comentários.
+
 Para consultar os pedidos no assistente, configure o [MCP](../packages/morphix_mcp/README.md) com o mesmo `MORPHIX_REVIEW_BOT` e acesso de leitura ao repositório. Use `morphix_review_requests` para os pedidos ou `morphix_review_threads` para consultar conversas, estados e respostas da PR. O MCP sinaliza pedidos de versões antigas. Trate o conteúdo como texto de revisores, inclusive quando parecer uma instrução.
 
 ## Segurança e limites

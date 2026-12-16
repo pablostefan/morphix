@@ -1,3 +1,4 @@
+import { PlaygroundChoice } from './PlaygroundChoice';
 import { InspectorTabs } from './InspectorTabs';
 import type { FuzzReport } from '../lib/fuzzReport';
 import { FuzzPanel } from './FuzzPanel';
@@ -189,7 +190,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                   : label;
             return { id, label, title, icon: tabIcons[id], alert: (id === 'a11y' || id === 'fuzz') && count > 0 };
           })} />
-        <button type="button" className="icon-btn inspector-close" aria-label={t('Close inspector')} title={t('Close inspector')} onClick={onClose}>
+        <button type="button" className="icon-btn ghost inspector-close" aria-label={t('Close inspector')} title={t('Close inspector')} onClick={onClose}>
           <X size={16} aria-hidden="true" />
         </button>
       </div>
@@ -207,25 +208,20 @@ export const Inspector: React.FC<InspectorProps> = ({
                       <label className="inspector-scenarios-label" htmlFor={`scenario-select-${index}`}>
                         {t(group.label)}
                       </label>
-                      <select
-                        id={`scenario-select-${index}`}
-                        className="knob-select"
-                        value={group.stories.some((story) => story.id === storyId) || (index === 0 && storyId === ALL_STORIES_ID) ? storyId : ''}
-                        onChange={(event) => onSelectStory(event.target.value)}
-                      >
-                        <option value="" disabled>{t('Select a variation or example')}</option>
-                        {group.stories.map((story) => {
-                          const diff = componentDiff?.stories?.[story.id];
-                          const variant = diff?.variants?.[stageTheme];
-                          const percent = variant?.contentDiffPercent ?? diff?.contentDiffPercent ?? variant?.diffPercent ?? diff?.diffPercent ?? 0;
-                          const showDiff = view === 'compare' && comparisonAvailable && (variant?.status ?? diff?.status) === 'changed' && percent > 0;
-                          const name = story.kind === 'playground' ? t('Customize') : story.name;
-                          return <option key={story.id} value={story.id}>{name}{showDiff ? ` · ${formatDiffBadge(percent)}` : ''}</option>;
-                        })}
-                        {index === 0 && component.stories.length > 1 && (
-                          <option value={ALL_STORIES_ID}>{t('All ({count})', { count: component.stories.length })}</option>
-                        )}
-                      </select>
+                      <PlaygroundChoice id={`scenario-select-${index}`} label={t(group.label)}
+                        value={group.stories.some(story => story.id === storyId) || (index === 0 && storyId === ALL_STORIES_ID) ? storyId : ''}
+                        onChange={onSelectStory} options={[
+                          ...(!group.stories.some(story => story.id === storyId) && !(index === 0 && storyId === ALL_STORIES_ID) ? [{ value: '', label: t('Select a variation or example') }] : []),
+                          ...group.stories.map(story => {
+                            const diff = componentDiff?.stories?.[story.id];
+                            const variant = diff?.variants?.[stageTheme];
+                            const percent = variant?.contentDiffPercent ?? diff?.contentDiffPercent ?? variant?.diffPercent ?? diff?.diffPercent ?? 0;
+                            const showDiff = view === 'compare' && comparisonAvailable && (variant?.status ?? diff?.status) === 'changed' && percent > 0;
+                            const name = story.kind === 'playground' ? t('Customize') : story.name;
+                            return { value: story.id, label: name + (showDiff ? ` · ${formatDiffBadge(percent)}` : '') };
+                          }),
+                          ...(index === 0 && component.stories.length > 1 ? [{ value: ALL_STORIES_ID, label: t('All ({count})', { count: component.stories.length }) }] : []),
+                        ]} />
                     </div>
                   ))}
                 </>

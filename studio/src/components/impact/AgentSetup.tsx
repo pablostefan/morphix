@@ -1,3 +1,4 @@
+import { PlaygroundChoice } from '../PlaygroundChoice';
 import { useRef, useState } from 'react';
 import { Copy, Plug, X } from 'lucide-react';
 import { useT } from '../../lib/i18n';
@@ -45,17 +46,14 @@ export function AgentSetup() {
         onClose={() => setStatus('')}>
         <header>
           <h2 id="agent-title">{t('Connect agent')}</h2>
-          <button type="button" className="action-btn" aria-label={t('Close guide')}
+          <button type="button" className="icon-btn ghost" aria-label={t('Close guide')}
             onClick={() => dialog.current?.close()}><X size={16} /></button>
         </header>
-        <label>{t('Client')}
-          <select className="impact-select" value={client} onChange={event => {
-            setClient(event.target.value as keyof typeof clients);
-            setStatus('');
-          }}>
-            {Object.entries(clients).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-          </select>
-        </label>
+        <div>{t('Client')}
+          <PlaygroundChoice label={t('Client')} value={client}
+            options={Object.entries(clients).map(([value, label]) => ({ value, label }))}
+            onChange={value => { setClient(value as keyof typeof clients); setStatus(''); }} />
+        </div>
         <p>{client === 'claude'
           ? t('Run dart run morphix catalog build in your project terminal. Enter each command below separately in Claude Code.')
           : t('Run these commands in the folder containing morphix.yaml. Requires the full Morphix SDK, a POSIX shell and Python 3.')}</p>

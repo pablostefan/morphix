@@ -1,0 +1,104 @@
+/* Version identity and comparison hierarchy. */
+.cuts-sidebar-head p {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.cuts-list-item {
+  gap: 8px;
+  padding: 12px 10px;
+}
+.cuts-list-top {
+  align-items: flex-start;
+}
+.cuts-version-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.cuts-version-icon {
+  display: grid;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  background: var(--bg-elevated);
+}
+.cuts-version-name {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.cuts-version-type {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+.cuts-list-ref,
+.cuts-list-meta {
+  margin-left: 39px;
+}
+.cuts-list-meta {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  font-size: 11px;
+}
+.cuts-report-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cuts-report-description {
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.cuts-range {
+  gap: 20px;
+  padding: 16px;
+}
+.cuts-range > div:not(.cuts-base-picker) {
+  flex: 1 1 150px;
+}
+.cuts-range-label {
+  font-size: 10px;
+}
+.cuts-range strong {
+  overflow-wrap: anywhere;
+}
+.cuts-limits {
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.cuts-limits > p:not(.cuts-note) {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.cuts-limits details {
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.cuts-limits summary {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.cuts-fuzz-findings {
+  gap: 10px;
+  color: var(--text-secondary);
+}
+.cuts-section-heading {
+  gap: 12px;
+}
+@media (max-width: 760px) {
+  .cuts-range { gap: 12px; }
+  .cuts-range > div:not(.cuts-base-picker) { flex-basis: calc(50% - 30px); }
+}
