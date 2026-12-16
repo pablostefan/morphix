@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T11:06:32Z",
+  "generatedAt": "2026-12-16T11:10:39Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "9021abc0f467",
       "builtAt": "2026-12-16T10:37:19Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-morphix-pptx",
-      "branch": "codex/morphix-pptx",
-      "shortSha": "303acd365b67",
-      "builtAt": "2026-12-16T11:04:18Z",
       "componentCount": 12
     }
   ]
