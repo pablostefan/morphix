@@ -9,17 +9,18 @@ Para adoção inicial, siga o [roteiro do design system](references/adocao.md). 
 
 ## Configuração local
 
-Preserve dependências, escopos e pipelines existentes. Se o pacote já tiver `morphix.yaml`, pule o `init` e ajuste apenas as opções solicitadas. Nesse caso `--guided` apenas diagnostica. Não publique prévias, registre serviços externos ou envie mensagens como parte do setup local.
+Preserve as referências de dependências e os pipelines existentes. Se o pacote já tiver `morphix.yaml`, pule o `init` e ajuste apenas as opções solicitadas. Nesse caso `--guided` apenas diagnostica. Não publique prévias, registre serviços externos ou envie mensagens como parte do setup local.
 
 1. Confirme a pasta do pacote Flutter do DS (ou do app) e a CI do time (GitHub Actions, Azure Pipelines, GitLab).
-2. Confira as dependências do pacote e adicione apenas as ausentes, usando a mesma referência do time para ambas. Exemplo para um projeto novo
+2. Se o código em `lib/` importa as anotações, declare `morphix_annotations` em `dependencies`. Se estiver em `dev_dependencies`, mova a entrada sem duplicá-la e preserve a referência do time. O CLI `morphix` é uma dependência de desenvolvimento. Exemplo para um projeto novo
 
    ```yaml
+   dependencies:
+     morphix_annotations:
+       git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix_annotations, ref: main }
    dev_dependencies:
      morphix:
        git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix, ref: main }
-     morphix_annotations:
-       git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix_annotations, ref: main }
    ```
 
 3. Rode `flutter pub get`. Para um projeto novo com widgets existentes, use `dart run morphix init --ci none`. Se o time quiser um piloto com exemplo, use `dart run morphix init --guided --ci none` no lugar desse comando. Evite `--force`, que sobrescreve arquivos.

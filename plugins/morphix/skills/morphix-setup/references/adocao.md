@@ -26,9 +26,11 @@ dart run morphix generate
 dart run morphix serve
 ```
 
-Para usar somente widgets existentes, prefira `init --ci none` sem exemplo. Se já houver YAML, pule o init. O modo guiado apenas diagnostica projetos já configurados. Não use `--force` para acrescentar opções.
+Para usar somente widgets existentes, prefira `init --ci none` sem exemplo. Se já houver YAML, pule o init nesta etapa local. O modo guiado apenas diagnostica projetos já configurados. Não use `--force` para acrescentar opções.
 
 Escolha um componente real com `@Morphix` e uma variação representativa. Use `@MorphixPage` para uma tela que depende do espaço completo. Confira o grupo, a prévia e uma propriedade editável. Em um fluxo confira uma transição e o retorno. Se faltarem dependências, configure uma prévia com repositório falso e dados estáveis antes de comparar imagens. Não versione `.dart_tool`.
+
+Em um pacote compartilhado, compile também um app de exemplo que importe um widget anotado. O `doctor` executado no DS pode passar mesmo quando o app consumidor não consegue resolver `morphix_annotations`. Não adicione a dependência diretamente ao exemplo para mascarar o erro.
 
 ## Primeira revisão
 

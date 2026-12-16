@@ -14,7 +14,7 @@ Aplique os limites de leitura, isolamento e anonimização da skill em todas as 
 
 ## 2. Configuração e catálogo
 
-- [ ] Dependências e anotações estão no pacote correto.
+- [ ] Se o DS importa anotações em `lib/`, `morphix_annotations` está em `dependencies`. Confira a compilação de um app consumidor em ambiente isolado ou registre a verificação como pendente.
 - [ ] `dart run morphix doctor --json` executa ou a falha foi registrada.
 - [ ] Catálogo foi gerado em cópia temporária ou sua origem foi conferida.
 - [ ] Há componentes com propriedades editáveis.

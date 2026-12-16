@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import tomllib
+from textwrap import dedent
 
 repo = Path(__file__).resolve().parents[1]
 plugin = repo / "plugins/morphix"
@@ -12,6 +13,12 @@ scripts = plugin / "scripts"
 for path in [repo / ".github/plugin/marketplace.json", repo / ".agents/plugins/marketplace.json",
              repo / ".claude-plugin/marketplace.json", *plugin.rglob("*.json")]:
     json.loads(path.read_text())
+
+# A consumer cannot resolve annotations imported from lib/ via dev_dependencies.
+setup = (plugin / "skills/morphix-setup/SKILL.md").read_text()
+example = dedent(setup.split("```yaml\n", 1)[1].split("```", 1)[0])
+assert "dependencies:\n  morphix_annotations:" in example.split("dev_dependencies:")[0]
+assert "dev_dependencies:\n  morphix:" in example
 
 config = json.loads((plugin / ".claude-plugin/plugin.json").read_text())["userConfig"]
 bindings = json.loads((plugin / ".mcp.json").read_text())["mcpServers"]["morphix"]["env"]
