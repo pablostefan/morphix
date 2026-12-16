@@ -1,0 +1,4 @@
+interface:
+  display_name: "Morphix no Teams"
+  short_description: "Simule e configure avisos de PR e RC no Teams"
+  default_prompt: "Use $morphix-teams para preparar avisos de PR e RC no meu design system em simulação, sem enviar mensagens."

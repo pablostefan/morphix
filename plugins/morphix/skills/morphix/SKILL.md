@@ -27,6 +27,7 @@ O dev descreve a intenção; você escolhe o comando ou a ferramenta. Não peça
 | Relatar um problema do DS | skill `morphix-support` | rascunho de issue ou PBI com confirmação |
 | Criar teste de regressão para um chamado | skill `morphix-regression` | contexto do chamado confirmado |
 | Instalar ou consertar o Morphix no projeto | skill `morphix-setup` | `init`, `doctor`, CI, MCP |
+| Preparar ou diagnosticar avisos de PR e RC no Teams | skill `morphix-teams` | cartões locais, simulação na CI e Workflows |
 | Ver o catálogo rodando | `dart run morphix serve` | abre o app de catálogo (Flutter) |
 | Ler as telas como o VoiceOver | `dart run morphix a11y --component <id>` | simulação, não substitui o aparelho |
 

@@ -1,5 +1,7 @@
 # Notificações de PR e RC
 
+Para ver cartões fictícios sem conta corporativa ou configurar um canal, use a skill `morphix-teams` e o [guia do Teams](../plugins/morphix/skills/morphix-teams/references/teams.md).
+
 O Morphix envia resumos após publicar a prévia de uma PR ou um corte de release. Teams usa um fluxo Workflows com gatilho de webhook e ação que publica Adaptive Card 1.4; Slack usa Incoming Webhooks. Cada URL determina seu canal. Para RC, também existe um webhook JSON genérico (`morphix.release_cut.published`).
 
 ```yaml

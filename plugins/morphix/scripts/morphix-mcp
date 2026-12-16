@@ -35,6 +35,16 @@ CHECK=0
 UPDATE=0
 # Project installations must match the current workspace, even when copied.
 expected=""
+plugin=0
+if [ "${1:-}" = --plugin ]; then
+  # Copilot launches stdio in the installation directory, not in the DS.
+  case "${COPILOT_SESSION_CWD:-}" in
+    /*) MORPHIX_ROOT=$COPILOT_SESSION_CWD ;;
+    *) log "Sessao sem pasta do Copilot. Abra o Copilot CLI atualizado no projeto."; exit 65 ;;
+  esac
+  plugin=1
+  shift
+fi
 if [ "${1:-}" = --project ]; then
   [ -n "${2:-}" ] || exit 64
   expected=$(CDPATH= cd -P "$2" && pwd -P) || exit 65
@@ -61,6 +71,19 @@ fi
 if [ -n "$expected" ] && [ "$ROOT" != "$expected" ]; then
   log "projeto ativo ($ROOT) difere do configurado ($expected)."
   exit 65
+fi
+if [ "$plugin" = 1 ]; then
+  . "$(dirname "$0")/copilot-settings.sh"
+  settings=$(copilot_settings "$ROOT")
+  if [ -f "$settings" ]; then
+    {
+      IFS= read -r profile
+      IFS= read -r bot
+    } < "$settings"
+    MORPHIX_PROFILE=${profile:-${MORPHIX_PROFILE:-all}}
+    export MORPHIX_REVIEW_BOT=${bot:-${MORPHIX_REVIEW_BOT:-}}
+  fi
+  cd "$ROOT"
 fi
 mkdir -p "$DATA"
 

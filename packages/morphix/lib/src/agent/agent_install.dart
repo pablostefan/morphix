@@ -7,7 +7,8 @@ const agentsUsage = '''
       Perfis MCP: dev, review, release, support ou all (padrao).
       Use --review-bot apenas com o login confiavel que publica os pedidos.
       Instala no projeto atual ou na pasta indicada (shell POSIX).
-      OpenCode: skills e MCP. Copilot CLI e Codex: MCP. agents: apenas skills.
+      Copilot CLI: plugin do usuario com skills, MCP e preferencias por projeto.
+      OpenCode: skills e MCP. Codex: MCP. agents: apenas skills.
       --force substitui apenas as skills do Morphix. Configuracoes existentes
       sao preservadas e a entrada para mesclar e impressa.''';
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teams local · Morphix</title>
+<link rel="stylesheet" href="/adaptivecards.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f9;color:#222338;font:15px/1.5 system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:32px 18px}header,nav,.meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}header strong{font-size:19px}header span{background:#dff5ee;color:#14634c;padding:4px 12px;border-radius:24px;font-size:13px}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.04em;margin:30px 0 4px}p{margin:0 0 20px;color:#56586b}
+button{cursor:pointer;padding:9px 14px;background:white;color:#383958;border:1px solid #cecedc;font:inherit;font-weight:550;border-radius:7px}button:hover{border-color:#5154a4}
+nav button:nth-child(-n+2){background:#5154a4;color:white;border-color:#5154a4}
+#status{margin:16px 0;color:#45466b;min-height:24px}article{border:1px solid #ddddea;background:white;padding:18px;border-radius:14px;margin-bottom:16px;overflow-wrap:anywhere}
+.meta{color:#626375;font-size:13px;margin-bottom:12px}.meta strong{color:#343562;font-size:15px}time{margin-left:auto}
+summary{cursor:pointer;color:#5154a4;font-weight:550;margin-top:12px;font-size:14px}pre{background:#f6f6fa;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.ac-adaptiveCard{max-width:100%} .ac-adaptiveCard table{table-layout:auto;width:100%}
+@media(max-width:500px){main{padding:18px 12px}article{padding:12px}nav button{flex:1 1 44%;padding:8px 4px} .ac-adaptiveCard{padding:0!important}}
+</style>
+<main>
+<header><strong>Morphix</strong><span>● Somente neste computador</span></header>
+<h1>Simulador do Teams</h1>
+<p>Dados fictícios. Os cartões ficam nesta aba e nenhuma mensagem sai do computador.</p>
+<nav aria-label="Simular eventos">
+<button data-event="pr">PR de alto risco</button><button data-event="rc">Nova RC</button>
+<button data-event="low">PR de baixo risco</button><button data-event="pr?fail=1">Simular falha</button>
+<button id="clear">Limpar</button>
+</nav>
+<div id="status" role="status"></div>
+<section id="feed" aria-label="Mensagens recebidas"></section>
+</main>
+<script src="/adaptivecards.js"></script><script src="/app.js"></script>
+</html>

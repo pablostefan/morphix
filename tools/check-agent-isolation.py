@@ -102,7 +102,7 @@ class ReviewFixture(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(result).encode())
 
 
-def mcp_catalog_search(project: Path, data_dir: Path, query: str, *, local=False) -> dict:
+def mcp_catalog_search(project: Path, data_dir: Path, query: str, *, local=False, plugin=False) -> dict:
     env = {
         "PATH": os.environ["PATH"],
         "HOME": str(data_dir / "home"),
@@ -151,8 +151,12 @@ def mcp_catalog_search(project: Path, data_dir: Path, query: str, *, local=False
     ], 3):
         requests.append({"jsonrpc": "2.0", "id": i, "method": "tools/call",
                          "params": {"name": name, "arguments": arguments}})
+    args = ["--project", str(project)]
+    if plugin:
+        env.update(COPILOT_SESSION_CWD=str(project), MORPHIX_ROOT=str(data_dir))
+        args = ["--plugin"]
     with subprocess.Popen(
-        ["sh", str(LAUNCHER), "--project", str(project)], cwd=project,
+        ["sh", str(LAUNCHER), *args], cwd=LAUNCHER.parent.parent if plugin else project,
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env,
     ) as process, ThreadPoolExecutor(max_workers=1) as pool:
         by_id = {}
@@ -227,6 +231,8 @@ with HTTPServer(("127.0.0.1", 0), ReviewFixture) as api, tempfile.TemporaryDirec
     assert from_b["status"] == "partial" and "BetaCatalogWidget" in json.dumps(from_b)
     assert "AlphaCatalogWidget" not in json.dumps(from_b), from_b
 
+    assert mcp_catalog_search(project_a, base / "plugin", "AlphaCatalogWidget", plugin=True) == from_a
+    assert mcp_catalog_search(project_b, base / "plugin", "BetaCatalogWidget", plugin=True) == from_b
     api.shutdown()
     offline = mcp_catalog_search(project_a, base / "data-a", "AlphaCatalogWidget", local=True)
     assert offline == from_a, offline
