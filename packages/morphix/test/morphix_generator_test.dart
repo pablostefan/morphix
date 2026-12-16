@@ -53,6 +53,60 @@ void main() {
       }
     });
 
+    for (final partOf in ["'ds_button.dart'", 'button_library']) {
+      test('imports enum through its owning library: $partOf', () {
+        final dir = '${tempDir.path}/lib/src/widgets/actions';
+        File('$dir/ds_button.dart').writeAsStringSync('''
+library button_library;
+part 'ds_button_variant.dart';
+@Morphix()
+class DsButton extends StatelessWidget {
+  const DsButton({this.variant = DsButtonVariant.primary});
+  final DsButtonVariant variant;
+}
+''');
+        File('$dir/ds_button_variant.dart').writeAsStringSync('''
+part of $partOf;
+enum DsButtonVariant { primary, secondary }
+''');
+        final result = runMorphixGenerator(
+          repoRoot: tempDir.path,
+          widgetsDirs: const ['lib'],
+        );
+        expect(
+            result.catalogDartContent,
+            isNot(contains(
+                "import 'package:ds/src/widgets/actions/ds_button_variant.dart'")));
+        expect(result.catalogDartContent,
+            contains("knobs.options<_m0.DsButtonVariant>"));
+        expect(result.components.single.stories.map((s) => s.id),
+            containsAll(['primary', 'secondary', 'playground']));
+      });
+    }
+
+    test('reports an unresolved named part rather than importing it', () {
+      final dir = '${tempDir.path}/lib/src/widgets/actions';
+      File('$dir/ds_button.dart').writeAsStringSync('''
+@Morphix()
+class DsButton extends StatelessWidget {
+  const DsButton({this.variant = DsButtonVariant.primary});
+  final DsButtonVariant variant;
+}
+''');
+      File('$dir/variant.dart').writeAsStringSync('''
+part of unknown_library;
+enum DsButtonVariant { primary, secondary }
+''');
+      expect(
+        () => runMorphixGenerator(repoRoot: tempDir.path, widgetsDirs: ['lib']),
+        throwsA(isA<MorphixGeneratorException>().having(
+          (e) => e.message,
+          'message',
+          contains('biblioteca proprietaria'),
+        )),
+      );
+    });
+
     test('generates stories and playground from the constructor', () {
       File(
         '${tempDir.path}/lib/src/widgets/actions/ds_button.dart',
