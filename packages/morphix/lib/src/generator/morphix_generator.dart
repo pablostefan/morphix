@@ -62,10 +62,14 @@ class ParsedMorphixAnnotation {
     this.viewport,
     this.harness,
     this.provides = const <String>[],
+    this.inject = const <String, String>{},
   });
 
   /// Class names the page gets generated fakes for.
   final List<String> provides;
+
+  /// Provided type to wrapper function name.
+  final Map<String, String> inject;
 
   final String? id;
   final String? title;
@@ -242,10 +246,14 @@ class GeneratedComponent {
     this.viewport,
     this.harnessCall,
     this.provides = const <String>[],
+    this.inject = const <String, String>{},
   });
 
   /// Types the stories get generated fakes of (`provides`).
   final List<String> provides;
+
+  /// Provided type to wrapper function name.
+  final Map<String, String> inject;
 
   final String id;
   final String title;
@@ -1013,6 +1021,15 @@ _BuildOutput _buildComponents({
     seenIds[id] = c.className;
 
     final classAlias = aliases[c.file.importUri]!;
+    for (final entry in ann.inject.entries) {
+      if (!ann.provides.contains(entry.key) ||
+          !RegExp(r'^[A-Za-z][A-Za-z0-9_]*$').hasMatch(entry.value)) {
+        throw MorphixGeneratorException(
+          'inject em ${c.className} exige um tipo em provides e uma funcao '
+          'publica top-level da mesma biblioteca: ${entry.key}: ${entry.value}.',
+        );
+      }
+    }
     String qualifiedEnum(String enumName) =>
         '${aliases[enumFile(enumName).importUri]!}.$enumName';
 
@@ -1130,6 +1147,9 @@ _BuildOutput _buildComponents({
         declaration: c,
         kind: ann.kind,
         provides: ann.provides,
+        inject: {
+          for (final e in ann.inject.entries) e.key: '$classAlias.${e.value}'
+        },
         viewport: viewport,
         harnessCall: harness == null
             ? null
@@ -1722,9 +1742,14 @@ String _renderCatalogDart(_BuildOutput build) {
             (m) => '_mocks.morphixMock${m.group(1)}(MorphixScenario.$scenario)',
           );
       String wrap(String expr) {
-        final inner = harnessCall == null
+        var inner = harnessCall == null
             ? mocks(expr)
             : '$harnessCall(context, ${mocks(expr)})';
+        for (final entry in component.inject.entries.toList().reversed) {
+          inner = '${entry.value}(_mocks.morphixMock${entry.key}'
+              '(MorphixScenario.$scenario), '
+              'Builder(builder: (context) => $inner))';
+        }
         if (component.provides.isEmpty) return inner;
         return 'MorphixScenarioScope(scenario: MorphixScenario.$scenario, '
             'factories: _mocks.morphixMockFactories, '
@@ -2409,6 +2434,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
   String? viewport;
   String? harness;
   var provides = const <String>[];
+  var inject = const <String, String>{};
 
   for (final arg in _splitTopLevel(rawArgs)) {
     final colon = _findTopLevelColon(arg);
@@ -2424,6 +2450,17 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
         harness = _parseSingleStringExpression(value);
       case 'provides':
         provides = _parseStringListExpression(value);
+      case 'inject':
+        final raw = _parseMapExpression(value);
+        inject = {};
+        for (final entry in raw.entries) {
+          final function = _parseSingleStringExpression(entry.value);
+          if (function == null) {
+            throw MorphixGeneratorException(
+                'inject exige nomes de funcoes em strings.');
+          }
+          inject[entry.key] = function;
+        }
       case 'id':
         id = _parseSingleStringExpression(value);
       case 'title':
@@ -2468,6 +2505,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
     viewport: viewport,
     harness: harness,
     provides: provides,
+    inject: inject,
   );
 }
 

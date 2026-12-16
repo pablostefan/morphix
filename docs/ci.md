@@ -334,6 +334,10 @@ O Morphix usa a CLI do provedor que já estiver logada no job: `aws` (S3 e R2), 
 
 O bucket precisa servir arquivos estáticos em `public_url`. O Studio fica na raiz e cada branch em `<prefix>/<branch>/`.
 
+## Avisos de PR
+
+Veja [Notificações de PR e RC](notifications.md) para escolher canais de Teams e Slack, filtrar por risco e testar em simulação. O envio de PR exige também `MORPHIX_SEND_PR_NOTIFICATIONS=true` em um ambiente confiável.
+
 ## Relatórios e avisos de RC
 
 Configure o CI para disparar em pushes de tags como `v1.4.0-rc.3`, fazer checkout do histórico completo (no GitHub Actions, `fetch-depth: 0`) e executar `dart run morphix ci run`. Use tags distintas e publique em ordem, com um único job de publicação por vez. Ative o grafo para incluir dependentes e acessibilidade para incluir os achados da versão alvo.

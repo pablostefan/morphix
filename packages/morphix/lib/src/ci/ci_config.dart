@@ -442,6 +442,8 @@ class ImpactCenterConfig {
     this.cuts = const ImpactCutsConfig(),
     this.teams = const TeamsNotificationConfig(),
     this.releaseDestinations = const {},
+    this.prDestinations = const {},
+    this.prModes = const {},
     this.notificationsDryRun = true,
   });
 
@@ -454,6 +456,8 @@ class ImpactCenterConfig {
   final ImpactCutsConfig cuts;
   final TeamsNotificationConfig teams;
   final Map<String, List<String>> releaseDestinations;
+  final Map<String, List<String>> prDestinations;
+  final Map<String, String> prModes;
   final bool notificationsDryRun;
 }
 
@@ -1045,8 +1049,7 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
   if (!ImpactCenterStorage.values.contains(storage)) {
     throw MorphixCiError.of(
       MorphixCiCode.configInvalid,
-      detail:
-          'impact_center.storage "$storage" must be '
+      detail: 'impact_center.storage "$storage" must be '
           '${ImpactCenterStorage.values.join(' or ')}.',
     );
   }
@@ -1063,8 +1066,7 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
       !apiUrl.startsWith('http://')) {
     throw MorphixCiError.of(
       MorphixCiCode.configInvalid,
-      detail:
-          'impact_center.api_url "$apiUrl" must start with https:// or '
+      detail: 'impact_center.api_url "$apiUrl" must start with https:// or '
           'http://.',
     );
   }
@@ -1090,8 +1092,7 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
   if (highImpacted < mediumImpacted) {
     throw MorphixCiError.of(
       MorphixCiCode.configInvalid,
-      detail:
-          'impact_center.risk.high_impacted ($highImpacted) must be >= '
+      detail: 'impact_center.risk.high_impacted ($highImpacted) must be >= '
           'medium_impacted ($mediumImpacted).',
     );
   }
@@ -1126,8 +1127,7 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
   if (!TeamsPrNotifyMode.values.contains(onPr)) {
     throw MorphixCiError.of(
       MorphixCiCode.configInvalid,
-      detail:
-          'impact_center.notifications.teams.on_pr "$onPr" must be '
+      detail: 'impact_center.notifications.teams.on_pr "$onPr" must be '
           '${TeamsPrNotifyMode.values.join(' or ')}.',
     );
   }
@@ -1144,11 +1144,12 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
   );
 
   final destinations = <String, List<String>>{};
+  final prDestinations = <String, List<String>>{};
+  final prModes = <String, String>{};
   for (final provider in ['teams', 'slack', 'webhook']) {
     final key = 'impact_center.notifications.$provider';
     final settings = nestedMap(notificationsMap[provider], key);
-    if (!_flag(_str(settings['enabled'], 'false'), '$key.enabled') ||
-        !_flag(_str(settings['on_cut'], 'true'), '$key.on_cut')) {
+    if (!_flag(_str(settings['enabled'], 'false'), '$key.enabled')) {
       continue;
     }
     final names = settings.containsKey('webhook_envs')
@@ -1160,7 +1161,22 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
                     ? 'MORPHIX_RELEASE_WEBHOOK'
                     : 'MORPHIX_${provider.toUpperCase()}_WEBHOOK')
           ];
-    destinations[provider] = names.toSet().toList();
+    if (_flag(_str(settings['on_cut'], 'true'), '$key.on_cut')) {
+      destinations[provider] = names.toSet().toList();
+    }
+    if (provider != 'webhook') {
+      final mode =
+          _str(settings['on_pr'], TeamsPrNotifyMode.always).toLowerCase();
+      if (!TeamsPrNotifyMode.values.contains(mode)) {
+        throw MorphixCiError.of(MorphixCiCode.configInvalid,
+            detail:
+                '$key.on_pr must be ${TeamsPrNotifyMode.values.join(' or ')}.');
+      }
+      if (mode != TeamsPrNotifyMode.never) {
+        prDestinations[provider] = names.toSet().toList();
+        prModes[provider] = mode;
+      }
+    }
   }
 
   return ImpactCenterConfig(
@@ -1179,6 +1195,8 @@ ImpactCenterConfig _impactCenterConfig(Object? block) {
       maxCuts: maxCuts,
     ),
     releaseDestinations: destinations,
+    prDestinations: prDestinations,
+    prModes: prModes,
     notificationsDryRun: _flag(
       _str(notificationsMap['dry_run'], 'true'),
       'impact_center.notifications.dry_run',

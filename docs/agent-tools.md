@@ -48,7 +48,7 @@ O plugin do DS pode distribuir a pasta `morphix-support` inteira. Com a skill di
 
 O agente pergunta pelo que faltar. Figma, captura e código são opcionais. O gerador local consulta `.dart_tool/package_config.json` e `.dart_tool/package_graph.json` para identificar as versões de Flutter, Dart e do pacote indicado. Não instala dependências nem publica dados. Sem Dart, o agente prepara o texto manualmente.
 
-A busca de duplicatas e a criação em GitHub Issues ou Azure Boards usam as ferramentas autorizadas do cliente. Revise conteúdo, destino e visibilidade antes de confirmar. Sem integração, copie o rascunho. O MCP Morphix continua somente leitura. Para acompanhar a triagem e as entregas, consulte [Suporte no Impact Center](support.md) e a [sincronização agendada](support.md#sincronização-agendada).
+A busca de duplicatas usa as ferramentas autorizadas do cliente. Para criação, use essas ferramentas ou o [comando interativo de suporte](support-connectors.md#abertura-interativa-de-chamado). Revise conteúdo, destino e visibilidade antes de confirmar. Sem integração, copie o rascunho. O MCP Morphix continua somente leitura. Para acompanhar a triagem e as entregas, consulte [Suporte no Impact Center](support.md) e a [sincronização agendada](support.md#sincronização-agendada).
 
 ### Compatibilidade
 

@@ -2,6 +2,8 @@
 
 Uma **página** é um componente do tipo `page`: tela inteira, desenhada num aparelho de tamanho fixo, com as stories sendo os **estados** da tela (carregando, vazio, erro, preenchido). Plano: [pages-flows-a11y.md](plans/pages-flows-a11y.md), fase P2.
 
+Para usar serviços simulados no construtor ou na árvore de widgets, consulte [Dependências nas prévias](preview-dependencies.md).
+
 ## `@MorphixPage`
 
 ```dart

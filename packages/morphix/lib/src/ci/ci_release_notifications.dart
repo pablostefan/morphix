@@ -15,19 +15,21 @@ Future<void> sendGovernanceNotifications({
   required Map<String, List<String>> destinations,
   required bool dryRun,
   required void Function(String) log,
+  String event = 'morphix.governance.alert',
+  String logLabel = 'Governance',
   Map<String, String>? environment,
   Future<void> Function(Uri, Map<String, Object?>) post = _postNotification,
 }) async {
   final targets = <({String provider, String environmentName})>[];
   for (final entry in destinations.entries) {
     if (!_supportedProviders.contains(entry.key)) {
-      _logSafely(log, 'Governance notification skipped: unsupported provider.');
+      _logSafely(log, '$logLabel notification skipped: unsupported provider.');
       continue;
     }
     for (final name in entry.value) {
       if (!_validEnvironmentName(name)) {
         _logSafely(log,
-            'Governance notification skipped for ${entry.key}: invalid environment name.');
+            '$logLabel notification skipped for ${entry.key}: invalid environment name.');
         continue;
       }
       targets.add((provider: entry.key, environmentName: name));
@@ -35,37 +37,39 @@ Future<void> sendGovernanceNotifications({
   }
   if (dryRun) {
     _logSafely(log,
-        'Governance notification dry run: ${targets.length} destination(s).');
+        '$logLabel notification dry run: ${targets.length} destination(s).');
     return;
   }
 
   final env = environment ?? Platform.environment;
   final studioUri = _httpsUri(studioUrl);
   if (studioUrl != null && studioUri == null) {
-    _logSafely(log, 'Governance notification: invalid Studio link omitted.');
+    _logSafely(log, '$logLabel notification: invalid Studio link omitted.');
   }
   var sent = 0;
   for (final target in targets) {
     final uri = _httpsUri(env[target.environmentName]);
     if (uri == null) {
       _logSafely(log,
-          'Governance notification skipped for ${target.provider}: invalid endpoint.');
+          '$logLabel notification skipped for ${target.provider}: invalid endpoint.');
       continue;
     }
     try {
       await post(
-          uri, _governancePayload(target.provider, title, summary, studioUri));
+          uri,
+          _governancePayload(
+              target.provider, title, summary, studioUri, event));
       sent++;
     } catch (_) {
       // Exception text may contain a webhook URL or other secret.
-      _logSafely(log, 'Governance notification failed for ${target.provider}.');
+      _logSafely(log, '$logLabel notification failed for ${target.provider}.');
     }
   }
-  _logSafely(log, 'Governance notifications sent: $sent/${targets.length}.');
+  _logSafely(log, '$logLabel notifications sent: $sent/${targets.length}.');
 }
 
-Map<String, Object?> _governancePayload(
-    String provider, String title, String summary, Uri? studioUri) {
+Map<String, Object?> _governancePayload(String provider, String title,
+    String summary, Uri? studioUri, String event) {
   // Avoid Slack mentions and markup in user-controlled labels.
   String safeText(String value) => value
       .replaceAll(RegExp(r'[\x00-\x1f\x7f<>@]'), ' ')
@@ -110,12 +114,51 @@ Map<String, Object?> _governancePayload(
         'unfurl_links': false,
       },
     _ => {
-        'event': 'morphix.governance.alert',
+        'event': event,
         'title': safeTitle,
         'summary': safeSummary,
         if (studioUri != null) 'studioUrl': studioUri.toString(),
       },
   };
+}
+
+/// Sends a PR summary after publication. A missing impact report is unknown,
+/// not low risk; high-risk-only destinations must not receive it.
+Future<void> sendPrNotifications({
+  required String number,
+  required int changedComponents,
+  required String? risk,
+  required String? studioUrl,
+  required Map<String, List<String>> destinations,
+  required Map<String, String> modes,
+  required bool dryRun,
+  required void Function(String) log,
+  Map<String, String>? environment,
+  Future<void> Function(Uri, Map<String, Object?>) post = _postNotification,
+}) async {
+  final selected = <String, List<String>>{};
+  for (final entry in destinations.entries) {
+    final mode = modes[entry.key];
+    if (mode == 'always' ||
+        (mode == 'changed_only' && changedComponents > 0) ||
+        (mode == 'high_risk' && risk == ImpactRiskLevels.high)) {
+      selected[entry.key] = entry.value;
+    }
+  }
+  if (selected.isEmpty) return;
+  await sendGovernanceNotifications(
+    title: 'Morphix · PR #${_safeLabel(number)}',
+    summary:
+        '$changedComponents componentes alterados · risco ${risk == null ? 'indisponível' : _riskLabel(_safeRisk(risk))}',
+    studioUrl: studioUrl,
+    destinations: selected,
+    dryRun: dryRun,
+    log: log,
+    event: 'morphix.pull_request.published',
+    logLabel: 'PR',
+    environment: environment,
+    post: post,
+  );
 }
 
 /// Sends the safe summary of a published release cut to configured webhooks.

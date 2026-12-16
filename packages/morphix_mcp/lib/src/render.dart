@@ -744,6 +744,62 @@ String renderArchivedImpact(
   return out.toString();
 }
 
+// Keep the CI's chosen path and policy. Only join file names from the
+// matching Head graph, by declaration id (names can repeat across packages).
+void _writeUncataloguedConsumers(
+  StringBuffer out,
+  PrSnapshot s,
+  GraphIndex? graph,
+) {
+  final consumers = _list(s.impact?['dependents'])
+      .map(_map)
+      .where(
+        (d) =>
+            (d['component'] == null || d['component'] == '') &&
+            d['kind'] != 'file' &&
+            d['depth'] is int &&
+            _strings(d['path']).length >= 2 &&
+            d['depth'] == _strings(d['path']).length - 1,
+      )
+      .toList();
+  if (consumers.isEmpty) return;
+  out.writeln('\n## Consumidores sem componente associado');
+  final sha = s.publishedSha;
+  if (s.gaps.contains(Gap.stale) ||
+      sha.length < 12 ||
+      !s.pr.headSha.startsWith(sha)) {
+    out.writeln(
+      'Versão da análise não confirmada para o Head. Regenere a prévia.',
+    );
+    return;
+  }
+  final matched =
+      graph != null &&
+      graph.sha.length >= 12 &&
+      s.pr.headSha.startsWith(graph.sha);
+  out.writeln(
+    'Confira o comportamento nos pontos de uso. O caminho indica dependência, sem comprovar regressão visual.',
+  );
+  if (!matched) {
+    out.writeln('Arquivos omitidos por falta de grafo confirmado para o Head.');
+  }
+  for (final d in consumers.take(10)) {
+    final file = matched ? graph.nodes[d['id']]?.file : null;
+    final path = _strings(d['path']);
+    final relation = path.length == 2 ? 'direta' : 'indireta';
+    out.writeln(
+      '- Dependência $relation${d['uncertain'] == true ? ' (incerta)' : ''}: '
+      '${path.take(11).map(_quote).join(' → ')}${path.length > 11 ? ' …' : ''}'
+      '${file == null || file.isEmpty ? '' : ' em ${mdCode(file)}'}',
+    );
+  }
+  if (consumers.length > 10) {
+    out.writeln(
+      'Mais ${consumers.length - 10} consumidor(es) em `impact.json`.',
+    );
+  }
+}
+
 /// `morphix_impact_report`, the `morphix://pr/<n>/impact-report` resource
 /// and `morphix_mcp report`.
 String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
@@ -829,6 +885,8 @@ String renderImpactReport(PrSnapshot s, {GraphIndex? graph}) {
       out.writeln('\n${sorted.length - maxRows} componente(s) a mais.');
     }
   }
+
+  _writeUncataloguedConsumers(out, s, graph);
 
   // Global changes.
   final globals = [for (final g in _list(impact?['globals'])) _map(g)];
@@ -1125,7 +1183,14 @@ void _writeExplanation(StringBuffer out, PrSnapshot s, String id) {
   out.writeln();
 }
 
-/// `morphix_dependents`.
+String _reachSummary(DependentsResult r, GraphIndex graph) {
+  final partial =
+      (graph.errors ?? 0) > 0 || (graph.skippedPackages?.isNotEmpty ?? false);
+  return 'Caminhos selecionados: ${r.directCount} direto(s), ${r.indirectCount} indireto(s).'
+      '${r.truncated ? ' Há dependências além do limite de profundidade.' : ''}'
+      '${partial ? ' Cobertura parcial por erros ou pacotes ignorados.' : ''}';
+}
+
 String renderDependents(
   DependentsResult r,
   GraphIndex graph, {
@@ -1143,6 +1208,7 @@ String renderDependents(
       '- Grafo: $source${graph.sha.isEmpty ? '' : ' (${mdCode(graph.sha)})'}',
     )
     ..writeln('- Profundidade máxima: ${r.maxDepth}')
+    ..writeln('- ${_reachSummary(r, graph)}')
     ..writeln(
       '- Granularidade: declaração (um membro como `DsSpacing.lg` conta '
       'como `DsSpacing`).',

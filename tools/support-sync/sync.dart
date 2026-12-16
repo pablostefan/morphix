@@ -27,6 +27,10 @@ TrackerRequest authenticatedRequest(
     request.followRedirects = false;
     request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    request.headers.set(HttpHeaders.userAgentHeader, 'Morphix-support-sync');
+    if (host == 'api.github.com') {
+      request.headers.set('X-GitHub-Api-Version', '2022-11-28');
+    }
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.add(utf8.encode(jsonEncode(body)));
@@ -35,7 +39,16 @@ TrackerRequest authenticatedRequest(
     if (response.statusCode != 200) {
       throw HttpException('Tracker HTTP ${response.statusCode}');
     }
-    return jsonDecode(await response.transform(utf8.decoder).join());
+    // Bound memory use even when the server does not provide Content-Length.
+    const maxBytes = 10 * 1024 * 1024;
+    final bytes = <int>[];
+    await for (final chunk in response) {
+      if (bytes.length + chunk.length > maxBytes) {
+        throw const FormatException('Tracker response too large');
+      }
+      bytes.addAll(chunk);
+    }
+    return jsonDecode(utf8.decode(bytes));
   };
 }
 
