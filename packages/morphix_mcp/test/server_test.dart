@@ -1247,6 +1247,156 @@ void main() {
     );
   });
 
+  test(
+    'merged PR uses only its own archived revision without a preview',
+    () async {
+      final pull =
+          jsonDecode(File('test/fixtures/pr12/pull.json').readAsStringSync())
+              as Map;
+      pull['merged_at'] = '2026-12-10T01:00:00Z';
+      for (final override in <Map<String, Object?>>[
+        {},
+        {'sha': 'abcdef1'},
+        {'baseSha': '222222222222'},
+        {'number': '13'},
+        {'schemaVersion': 2},
+        {'changedComponents': null},
+      ]) {
+        final fixture = FixtureHttp(
+          missing: {
+            'morphix_manifest.json',
+            'morphix-review.json',
+            'report.json',
+            'impact.json',
+          },
+          overrides: {
+            'pull.json': jsonEncode(pull),
+            '12.json': jsonEncode({
+              'number': '12',
+              'sha': 'abcdef123456',
+              'baseSha': '111111111111',
+              'schemaVersion': 1,
+              'changedComponents': [
+                {'id': 'archived_button', 'visualStatus': 'changed'},
+              ],
+              'impacted': [
+                {'id': 'archived_checkout'},
+              ],
+              ...override,
+            }),
+          },
+        );
+        final result = await fixture.service().impactReport('12');
+        expect(result.isError, isFalse);
+        expect(result.text.contains('archived_button'), override.isEmpty);
+        expect(result.text.contains('archived_checkout'), override.isEmpty);
+        expect(result.text, contains('Prévia indisponível após a integração'));
+      }
+    },
+  );
+
+  for (final history in [true, null]) {
+    test('release audiences share evidence with history=$history', () async {
+      const base = {'id': 'rc2', 'sha': '1111111'};
+      const target = {
+        'id': 'rc3',
+        'sha': '2222222',
+        'previousCutId': 'rc2',
+        'diffFile': 'rc2__rc3.json',
+      };
+      final evidence = {
+        'historyAvailable': ?history,
+        'summary': {'prsCount': 0, 'commitsCount': 1},
+      };
+      http = FixtureHttp(
+        overrides: {
+          'index.json': jsonEncode({
+            'schemaVersion': 1,
+            'cuts': [
+              base,
+              {...target, ...evidence},
+            ],
+          }),
+          'rc2__rc3.json': jsonEncode({
+            'schemaVersion': 1,
+            'from': base,
+            'to': target,
+            ...evidence,
+            'components': [
+              {'id': 'button'},
+            ],
+            'impacted': [
+              {'id': 'checkout'},
+            ],
+            'tokens': [
+              {'id': 'spacing'},
+            ],
+            'prs': [],
+            'a11y': {'issues': 2},
+          }),
+          'rc2.json': jsonEncode({
+            'schemaVersion': 1,
+            'from': null,
+            'to': base,
+            'components': [
+              {'id': 'initial'},
+            ],
+            ...evidence,
+          }),
+        },
+      );
+      server = await connect(http.service());
+      final index = textOf(await call(server, 'morphix_list_cuts', {}));
+      expect(index.contains('"prsCount":0'), history == true);
+      for (final audience in ['product', 'design', 'engineering', 'qa']) {
+        final result = await call(server, 'morphix_cut_report', {
+          'to': 'rc3',
+          'audience': audience,
+        });
+        expect(result.isError, isNot(true));
+        final body = textOf(result);
+        expect(body, contains('Base: `rc2`'));
+        expect(body, contains('"button"'));
+        expect(body, contains('"checkout"'));
+        expect(body, contains('impacto potencial'));
+        expect(
+          body.contains('"spacing"'),
+          ['engineering', 'design'].contains(audience),
+        );
+        expect(body.contains('"issues":2'), audience != 'product');
+        expect(
+          body.contains('## prs'),
+          audience == 'engineering' && history == true,
+        );
+        expect(body.contains('"prsCount":0'), history == true);
+        expect(body.contains('sem confirmação'), history == null);
+      }
+      final first = textOf(
+        await call(server, 'morphix_cut_report', {
+          'to': 'rc2',
+          'audience': 'product',
+        }),
+      );
+      expect(first, contains('Primeira versão'));
+      expect(first, isNot(contains('initial')));
+      for (final args in [
+        {'audience': 'unknown'},
+        {
+          'audience': 'qa',
+          'sections': ['prs'],
+        },
+      ]) {
+        expect(
+          (await call(server, 'morphix_cut_report', {
+            'to': 'rc3',
+            ...args,
+          })).isError,
+          isTrue,
+        );
+      }
+    });
+  }
+
   test('cut tools read the root index and exact published report', () async {
     const baseId = 'v1-0-0-rc-1';
     const targetId = 'v1-0-0-rc-2';

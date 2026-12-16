@@ -260,6 +260,7 @@ base class MorphixMcpServer extends MCPServer
       (r) => _run(
         service.cutReport(
           _s(r, 'to'),
+          audience: r.arguments?['audience'] == null ? null : _s(r, 'audience'),
           from: r.arguments?['from'] == null ? null : _s(r, 'from'),
           sections: switch (r.arguments?['sections']) {
             final List<Object?> items => [
@@ -658,7 +659,8 @@ base class MorphixMcpServer extends MCPServer
     description:
         'Lê o relatório JSON estático de uma versão. `to` aceita id ou rótulo; '
         '`from` opcional aceita id ou rótulo e, sem ele, usa previousCutId. '
-        'Sem sections, retorna resumo, risco e limites visuais quando publicados; com sections, retorna somente '
+        'Por padrão, retorna resumo, risco e limites visuais quando disponíveis. '
+        'Use audience para orientar o resumo ou sections para selecionar '
         'as chaves pedidas no JSON real. Não calcula pares ausentes.',
     annotations: _readOnly,
     inputSchema: Schema.object(
@@ -666,6 +668,10 @@ base class MorphixMcpServer extends MCPServer
         'to': Schema.string(description: 'Id ou rótulo da versão destino.'),
         'from': Schema.string(
           description: 'Id ou rótulo da base (padrão: previousCutId).',
+        ),
+        'audience': Schema.string(
+          description:
+              'Público do resumo: engineering, product, design ou qa. Incompatível com sections.',
         ),
         'sections': Schema.list(
           items: Schema.string(

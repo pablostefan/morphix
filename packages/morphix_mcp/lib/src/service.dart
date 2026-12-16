@@ -172,7 +172,7 @@ class MorphixService {
       }
       out.writeln();
       final summary = cut['summary'];
-      if (cut['historyAvailable'] == false) {
+      if (cut['historyAvailable'] != true) {
         out.writeln('  Histórico Git indisponível.');
       } else if (summary is Map<String, Object?>) {
         out.writeln('  Resumo publicado: ${jsonEncode(summary)}');
@@ -184,22 +184,51 @@ class MorphixService {
     return ToolOutput(out.toString());
   });
 
+  static const _cutAudiences = {
+    'engineering': (
+      'Engenharia',
+      ['prs', 'components', 'tokens', 'globals', 'impacted', 'a11y'],
+    ),
+    'product': ('Produto', ['components', 'impacted']),
+    'design': (
+      'Design',
+      ['components', 'tokens', 'globals', 'impacted', 'a11y'],
+    ),
+    'qa': ('QA', ['components', 'impacted', 'a11y']),
+  };
+
   Future<ToolOutput> cutReport(
     String to, {
     String? from,
     List<String> sections = const [],
+    String? audience,
   }) => _guard(() async {
+    final profile = _cutAudiences[audience];
+    if (audience != null && (profile == null || sections.isNotEmpty)) {
+      return ToolOutput.error(
+        'Use audience (${_cutAudiences.keys.join(', ')}) ou sections separadamente.',
+      );
+    }
     final loaded = await _loadCutDiff(to, from: from);
     final index = loaded.index;
     final target = loaded.target;
     final source = loaded.source;
     final diff = loaded.diff;
     final expectedFrom = source?['id'] ?? target['previousCutId'];
-    final selected = sections.isEmpty
-        ? diff['historyAvailable'] == false
-              ? const ['historyAvailable', 'risk']
-              : const ['historyAvailable', 'summary', 'risk']
-        : sections;
+    final hasHistory = expectedFrom != null && diff['historyAvailable'] == true;
+    final selected = sections.isNotEmpty
+        ? sections
+        : [
+            'historyAvailable',
+            if (hasHistory) 'summary',
+            'risk',
+            if (profile != null && expectedFrom != null)
+              for (final section in profile.$2)
+                if (section != 'prs' || hasHistory) section,
+            if (diff.containsKey('fuzz') ||
+                profile != null && expectedFrom != null)
+              'fuzz',
+          ];
     final unknown = selected
         .where((section) => !_cutSections.contains(section))
         .toSet();
@@ -233,9 +262,29 @@ class MorphixService {
       ..writeln(
         'Os campos abaixo reproduzem seções presentes no JSON publicado; ausência não é interpretada como zero.',
       );
-    if (diff['historyAvailable'] == false) {
+    if (profile != null) {
+      out.writeln('\n## ${profile.$1}\n');
+      if (expectedFrom == null) {
+        out.writeln(
+          'Primeira versão. O conteúdo inicial não representa mudanças.',
+        );
+      } else {
+        out.writeln(
+          'Componentes alterados são evidências do corte. Dependentes indicam impacto potencial, sem confirmar regressão.',
+        );
+        if (selected.contains('a11y')) {
+          out.writeln('A acessibilidade descreve apenas a versão de destino.');
+        }
+      }
+    }
+    if (!hasHistory) {
       out.writeln(
-        '\nO relatório marca `historyAvailable: false`: o histórico Git está incompleto. O resumo numérico foi omitido porque seus zeros não confirmam ausência de atividade; peça `sections: ["summary"]` para inspecionar os valores JSON publicados.',
+        diff['historyAvailable'] == false
+            ? '\nO relatório marca `historyAvailable: false`: o histórico Git está incompleto.'
+            : '\nHistórico Git sem confirmação para este intervalo.',
+      );
+      out.writeln(
+        'Os zeros não confirmam ausência de atividade. Para inspecionar o resumo bruto, use sections: ["summary"].',
       );
     }
     for (final section in selected) {
@@ -252,9 +301,6 @@ class MorphixService {
         ..writeln(
           fencedBlock(jsonEncode(diff[section]), lang: 'json', max: 8000),
         );
-    }
-    if (sections.isEmpty && diff.containsKey('fuzz')) {
-      out.writeln('\n${renderCutFuzz(diff)}');
     }
     return ToolOutput(out.toString());
   });
@@ -761,6 +807,29 @@ class MorphixService {
 
   Future<ToolOutput> impactReport(String pr) => _guard(() async {
     final s = await loader.load(pr);
+    if (s.pr.state == 'merged' &&
+        s.gaps.contains(Gap.noPreview) &&
+        s.impact == null &&
+        !s.hasVisual) {
+      final pr = s.pr;
+      final path = '_morphix/impact/prs/${pr.number}.json';
+      try {
+        final detail = await store.rootJson(path);
+        bool matches(Object? published, String sha) =>
+            sha.length >= 12 &&
+            (published == sha || published == sha.substring(0, 12));
+        if (detail != null &&
+            detail['schemaVersion'] == 1 &&
+            '${detail['number']}' == '${pr.number}' &&
+            matches(detail['sha'], pr.headSha) &&
+            matches(detail['baseSha'], pr.baseSha) &&
+            detail['changedComponents'] is List) {
+          return ToolOutput(renderArchivedImpact(s, detail, path));
+        }
+      } on MorphixMcpException {
+        // The optional archive must not hide the GitHub report.
+      }
+    }
     return ToolOutput(renderImpactReport(s, graph: await _graph(s)));
   });
 

@@ -261,11 +261,25 @@ Todas são somente leitura. Os nomes e os argumentos vêm do `inputSchema` em `p
 | `morphix_test_plan` | `pr` ou `cut`, com `from` opcional para versões | Sugere verificações em ordem de prioridade e explica o risco potencial. | "O que testar na PR 12 e por quê?" |
 | `morphix_regression_context` | `issueId` (obrigatório) | Contexto mínimo de um chamado confirmado no `support.json`, com componente e cenário anonimizado após validar o escopo. Não retorna links nem consulta o rastreador. | "Consulte o contexto seguro do chamado #107" |
 | `morphix_list_cuts` | sem argumentos | Versões do `_morphix/impact/index.json`, com id, rótulo, SHA e resumo publicado. Lista até 50 itens. | "Quais versões do DS estão publicadas?" |
-| `morphix_cut_report` | `to` (id ou rótulo, obrigatório), `from` (id ou rótulo, opcional), `sections` (opcional) | Resumo e risco do relatório JSON estático. Sem `from`, usa `previousCutId`. `sections` pede chaves do JSON: `from`, `to`, `historyAvailable`, `risk`, `summary`, `prs`, `components`, `tokens`, `impacted`, `globals`, `a11y`, `nonComponentFilesCount`. | "O que mudou da RC 2 para a RC 3 e onde conferir?" |
+| `morphix_cut_report` | `to` (id ou rótulo, obrigatório), `from` (id ou rótulo, opcional), `audience` ou `sections` (opcionais) | Resumo e risco do relatório JSON estático. Sem `from`, usa `previousCutId`. `sections` pede chaves do JSON: `from`, `to`, `historyAvailable`, `risk`, `summary`, `prs`, `components`, `tokens`, `impacted`, `globals`, `a11y`, `fuzz`, `nonComponentFilesCount`. | "O que mudou da RC 2 para a RC 3 e onde conferir?" |
 
 As duas consultas de versões são somente leitura. Elas usam o índice estático publicado na raiz do site em `_morphix/impact/index.json` e o arquivo indicado por `diffFile` em `_morphix/impact/cuts/diffs/`. Para um par explícito, o MCP procura o arquivo nomeado `<from-id>__<to-id>.json`; para o primeiro corte, aceita `<to-id>.json` com `from: null`. Os ids devem conter apenas letras, números, ponto, sublinhado ou hífen; os SHAs do índice e do relatório são conferidos. Rótulos duplicados são ambíguos: use o id ou escolha pela opção com SHA.
 
-`morphix_cut_report` não calcula um diff a partir dos snapshots, commits ou PRs. Se o arquivo exato não estiver publicado, ele explica que o relatório está ausente. As seções são copiadas do JSON real; campos ausentes são indicados como ausentes, sem converter a ausência em zero. Se o relatório trouxer `from: null`, não há base para comparação. `historyAvailable` é incluído no resumo padrão quando publicado. Quando for `false`, o resumo numérico é omitido para que zeros não sugiram ausência de atividade; peça explicitamente `sections: ["summary"]` para inspecionar os valores publicados, com o aviso de cobertura incompleta.
+`morphix_cut_report` não calcula um diff a partir dos snapshots, commits ou PRs. Se o arquivo exato não estiver publicado, ele explica que o relatório está ausente. As seções são copiadas do JSON real; campos ausentes são indicados como ausentes, sem converter a ausência em zero. Se o relatório trouxer `from: null`, não há base para comparação. `historyAvailable` é incluído no resumo padrão quando publicado. Quando for `false`, estiver ausente ou não houver base, o resumo numérico é omitido para que zeros não sugiram ausência de atividade; peça explicitamente `sections: ["summary"]` para inspecionar os valores publicados, com o aviso de cobertura incompleta.
+
+Para pedir um resumo ao agente, use por exemplo “Resuma a RC3 para Design, separe mudanças de impacto potencial e cite as evidências”. O agente pode chamar `morphix_cut_report` com `{"to":"v1.0.0-rc.3","audience":"design"}`. O MCP seleciona evidências do mesmo relatório e a LLM redige o resumo. A consulta não exige uma chave de IA no CI.
+
+| Público | Evidências selecionadas além do risco e dos limites visuais |
+| --- | --- |
+| `product` | Componentes alterados e dependentes potenciais |
+| `qa` | Os mesmos itens e a acessibilidade da versão alvo |
+| `design` | Os itens de QA, tokens e mudanças globais |
+| `engineering` | Os itens de Design e as PRs quando o histórico é confirmado |
+
+Use `sections` separadamente para inspecionar campos específicos. A primeira RC não comprova mudanças. Em índices antigos sem confirmação do histórico, `morphix_list_cuts` também omite os totais. Uma lista vazia de PRs com histórico confirmado ainda pode incluir commits diretos no intervalo.
+
+Para uma PR integrada cuja prévia expirou, `morphix_impact_report` e o recurso de impacto consultam `_morphix/impact/prs/<n>.json`. O registro deve corresponder ao número, à Base e ao Head da PR (SHA completo ou os 12 caracteres publicados pelo CI). O relatório identifica a fonte arquivada. A consulta não recupera capturas excluídas e continua com os dados do GitHub se o registro estiver ausente ou incompatível.
+
 
 ### Como interpretar os resultados
 
