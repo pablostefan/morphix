@@ -114,7 +114,7 @@ export const CatalogStage: React.FC<CatalogStageProps> = ({
   return (
     <div className="stage-canvas-area">
       <section className="compare-pane" style={{ flex: 1 }}>
-        <div className="pane-header">
+        <div className="pane-header catalog-pane-header">
           <div className="pane-header-left">
             <span className="pane-role-tag head">{t('Preview')}</span>
             <span className="pane-branch-name">{urlState.headBranch}</span>

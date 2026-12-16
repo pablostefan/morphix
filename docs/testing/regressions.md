@@ -1,5 +1,13 @@
 # Registro de regressões
 
+### QA — Cabeçalho da prévia do catálogo em telas estreitas
+
+- **Estado:** correção aprovada em reteste independente no Studio local.
+- **Causa:** o cabeçalho tinha altura fixa e mantinha identificação, estado e ações na mesma linha, sem espaço suficiente no celular.
+- **Prova antes:** no Chromium da demo, o teste de regressão a 320 px detectou ação ultrapassando o limite da tela; QA observou sobreposição a 390 px no playground.
+- **Correção:** no catálogo até 600 px, identificação e ações podem ocupar linhas adicionais, sem alterar os cabeçalhos da comparação.
+- **Prevenção e prova depois:** Playwright passou na demo local. Com os artefatos publicados do playground (`41beb2f`, main `aad65d2`), o Tester confirmou a separação dos grupos em 320, 390, 600 e 841 px e abriu a revisão pelo botão Comparar em Ds Button e Parcel Tracking Page.
+
 Use uma entrada por regressão. Registre evidências sanitizadas, sem tokens, dados pessoais ou URLs privadas.
 
 ## Modelo de entrada
