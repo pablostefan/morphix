@@ -45,6 +45,56 @@ Future<PrSnapshot> withLayout({bool base = true}) => FixtureHttp(
 
 void main() {
   group('morphix_what_changed', () {
+    test('explains the indirect chain and preserves uncertainty', () async {
+      final impact = fixtureJson('impact.json');
+      final card = (impact['components'] as Map)['ds_card'] as Map;
+      card['path'] = ['DsCard', 'DsButton', 'DsRadius'];
+      card['depth'] = 2;
+      card['uncertain'] = true;
+      final s = await FixtureHttp(
+        overrides: {'impact.json': jsonEncode(impact)},
+      ).snapshot();
+      final text = renderWhatChanged(s, id: 'ds_card');
+      expect(
+        text,
+        contains('indireta (incerta): `DsCard` → `DsButton` → `DsRadius`'),
+      );
+      expect(text, contains('Valide o comportamento de `DsCard`'));
+    });
+
+    test(
+      'links uncatalogued consumers only to files from the correct graph',
+      () async {
+        final impact = fixtureJson('impact.json');
+        final graph = fixtureJson('graph.json');
+        (impact['dependents'] as List).add({
+          'id': 'consumer',
+          'depth': 2,
+          'path': ['Checkout', 'DsCard', 'DsButton'],
+          'uncertain': true,
+        });
+        (graph['nodes'] as List).add({
+          'id': 'consumer',
+          'file': 'lib/checkout.dart',
+          'name': 'Checkout',
+        });
+        final s = await FixtureHttp(
+          overrides: {'impact.json': jsonEncode(impact)},
+        ).snapshot();
+        String report() =>
+            renderImpactReport(s, graph: GraphIndex.fromJson(graph));
+        expect(
+          report(),
+          contains(
+            'indireta (incerta): `Checkout` → `DsCard` → `DsButton` em `lib/checkout.dart`',
+          ),
+        );
+        graph['sha'] = '111111111111';
+        expect(report(), isNot(contains('lib/checkout.dart')));
+        expect(report(), contains('Arquivos omitidos'));
+      },
+    );
+
     test('describes pixels, layout, code and the next call', () async {
       final text = renderWhatChanged(await withLayout(), id: 'ds_button');
       expect(text, contains('## '));

@@ -91,6 +91,7 @@ class DependentsResult {
     required this.dependents,
     required this.globals,
     required this.maxDepth,
+    this.truncated = false,
   });
 
   final GraphNode target;
@@ -100,6 +101,10 @@ class DependentsResult {
   /// change reaches every component that reads it.
   final List<GraphNode> globals;
   final int maxDepth;
+  final bool truncated;
+
+  int get directCount => dependents.where((d) => d.depth == 1).length;
+  int get indirectCount => dependents.length - directCount;
 
   /// Component ids among the dependents (and the target), sorted.
   List<String> get components => {
@@ -270,11 +275,27 @@ class GraphIndex {
             ? a.depth.compareTo(b.depth)
             : a.node.name.compareTo(b.node.name),
       );
+    // Check the final frontier only after both walks. Cycles, file nodes
+    // and nodes already reached by another route do not extend coverage.
+    final truncated = list
+        .where((d) => d.depth == maxDepth)
+        .any(
+          (d) =>
+              _reverse[d.node.id]?.any((edge) {
+                final id = edge.$1;
+                return id != target.id &&
+                    !found.containsKey(id) &&
+                    !globals.containsKey(id) &&
+                    nodes[id]!.kind != 'file';
+              }) ??
+              false,
+        );
     return DependentsResult(
       target: target,
       dependents: list,
       globals: globals.values.toList(),
       maxDepth: maxDepth,
+      truncated: truncated,
     );
   }
 

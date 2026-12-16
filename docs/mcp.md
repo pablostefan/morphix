@@ -278,6 +278,10 @@ Para pedir um resumo ao agente, use por exemplo “Resuma a RC3 para Design, sep
 
 Use `sections` separadamente para inspecionar campos específicos. A primeira RC não comprova mudanças. Em índices antigos sem confirmação do histórico, `morphix_list_cuts` também omite os totais. Uma lista vazia de PRs com histórico confirmado ainda pode incluir commits diretos no intervalo.
 
+Para investigar uma alteração, comece por `morphix_what_changed`. Quando há uma cadeia de impacto disponível, a resposta identifica o caminho e sugere o que validar. Uma dependência indica onde investigar, sem comprovar uma regressão. O relatório de impacto também destaca até dez consumidores sem componente associado. Os arquivos só aparecem quando o grafo corresponde ao Head.
+
+Em `morphix_dependents` e `morphix_change_risk`, a contagem distingue caminhos diretos e indiretos. Se houver dependências além da profundidade consultada, aumente `max_depth` até 10. Erros de análise ou pacotes ignorados exigem conferir a cobertura do grafo antes de concluir que nenhum outro consumidor foi afetado.
+
 Para uma PR integrada cuja prévia expirou, `morphix_impact_report` e o recurso de impacto consultam `_morphix/impact/prs/<n>.json`. O registro deve corresponder ao número, à Base e ao Head da PR (SHA completo ou os 12 caracteres publicados pelo CI). O relatório identifica a fonte arquivada. A consulta não recupera capturas excluídas e continua com os dados do GitHub se o registro estiver ausente ou incompatível.
 
 

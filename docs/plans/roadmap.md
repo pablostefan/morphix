@@ -19,6 +19,18 @@ A primeira entrega termina quando uma equipe consegue publicar uma mudança, rev
 
 **Depois do piloto.** Retomar cobrança, planos e licenças somente após decisão explícita. A integração opcional com Figma aguarda acesso. Nenhum desses itens condiciona esta entrega.
 
+## Integrações prioritárias do piloto
+
+| Frente | Disponível | Validação que falta no piloto |
+| --- | --- | --- |
+| [Notificações](../notifications.md) | Teams e Slack para PRs e RCs, com simulação e filtros por destino. | Confirmar recebimento em canais de teste autorizados. |
+| [Suporte](../support-connectors.md) | Sincronização de GitHub Issues e Azure Boards, abertura com confirmação interativa e credencial separada. | Criar e sincronizar um chamado autorizado em cada provedor. |
+| [Contexto de IA](../mcp.md) | O MCP explica caminhos de impacto, incertezas e pontos para validar. | Conferir as recomendações em uma PR do piloto. |
+| [Dependências das prévias](../preview-dependencies.md) | Fakes de construtor e injeção na árvore com adaptadores do projeto. | Exercitar o adaptador da aplicação consumidora. |
+| [Grafo](../mcp.md) | Dependências diretas e indiretas, consumidores fora do catálogo e avisos de cobertura. | Conferir os caminhos contra os usos de um pacote consumidor. |
+
+Na [PR de teste #1](https://github.com/pablostefan/morphix-ds-playground/pull/1) (`8a940ec`), o MCP via stdio identificou o caminho indireto `DsNotice → DsTokens → DsSpacing` e o uso direto de `DsCard` por `_JourneyPage` em `lib/src/pages/parcel_tracking_page.dart`, mesmo sem entrada própria no catálogo.
+
 ## Direção comercial
 
 Oferecer o Morphix a equipes que mantêm bibliotecas e aplicações Flutter. A primeira hipótese comercial é que equipes pagariam para descobrir o impacto de uma alteração e coordenar sua validação entre Engenharia, Produto e Design.

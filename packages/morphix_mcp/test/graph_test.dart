@@ -81,6 +81,23 @@ void main() {
       final r = graph.dependents(graph.find('DsRadius')!, maxDepth: 1);
       expect([for (final d in r.dependents) d.node.name], ['DsButton']);
       expect(r.maxDepth, 1);
+      expect(r.truncated, isTrue);
+      expect(r.directCount, 1);
+      expect(r.indirectCount, 0);
+    });
+
+    test('a cycle at the limit does not imply deeper consumers', () {
+      final g = tinyGraph(
+        ['X', 'Y', 'Z'],
+        [('Y', 'X', false), ('Z', 'Y', false), ('X', 'Z', false)],
+      );
+      final r = g.dependents(g.find('X')!, maxDepth: 2);
+      expect(r.truncated, isFalse);
+      expect(r.indirectCount, 1);
+      expect(
+        renderDependents(r, g, source: 'test'),
+        contains('1 direto(s), 1 indireto(s)'),
+      );
     });
 
     test('does not cross a global node and reports it', () {

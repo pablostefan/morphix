@@ -137,11 +137,26 @@ void _writeWhatChanged(StringBuffer out, PrSnapshot s, String id) {
   }
   final role = '${s.impactOf(id)['role'] ?? ''}';
   if (role == 'dependent') {
-    final via = _strings(s.impactOf(id)['via']);
-    out.writeln(
-      '- Não foi editado: depende de '
-      '${via.isEmpty ? 'algo alterado' : via.map(mdCode).join(', ')}.',
-    );
+    final impact = s.impactOf(id);
+    final path = _strings(impact['path']);
+    final via = _strings(impact['via']);
+    if (s.gaps.contains(Gap.stale)) {
+      out.writeln(
+        '- Caminho indisponível para o Head atual. Atualize a prévia.',
+      );
+    } else {
+      out.writeln(
+        '- Não foi editado: depende de '
+        '${via.isEmpty ? 'algo alterado' : via.map(mdCode).join(', ')}.',
+      );
+      if (path.length >= 2 && path.length <= 11) {
+        out.writeln(
+          '- Dependência ${path.length == 2 ? 'direta' : 'indireta'}'
+          '${impact['uncertain'] == true ? ' (incerta)' : ''}: ${path.map(_quote).join(' → ')}.'
+          ' Valide o comportamento de ${_quote(path.first)} ao alterar ${_quote(path.last)}.',
+        );
+      }
+    }
   } else if (role == 'global') {
     out.writeln('- Atingido por uma mudança global (tema).');
   }
@@ -605,6 +620,7 @@ String renderChangeRisk(
       '${components.length} componente(s)'
       '${stories > 0 ? ', $stories story(ies) para conferir' : ''}.',
     );
+  out.writeln('- ${_reachSummary(r, graph)}');
   if (reasons.isNotEmpty) out.writeln('- Por quê: ${reasons.join('; ')}.');
   if (components.isNotEmpty) {
     out
