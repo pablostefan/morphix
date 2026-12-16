@@ -1904,6 +1904,14 @@ a.pr-context:hover {
   border-color: var(--border-strong);
 }
 
+.ref-pill:has(.ref-select:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--accent-primary);
+}
+
+.ref-select:focus-visible {
+  outline: none;
+}
+
 .ref-dot {
   width: 7px;
   height: 7px;

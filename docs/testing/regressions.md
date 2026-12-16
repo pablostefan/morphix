@@ -201,3 +201,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Depois** — Em até 600 px, os botões podem reduzir e quebrar o texto, com altura adaptável. Em até 1180 px, o painel mostra um botão de fechar localizado e também fecha com Escape; no desktop o controle existente permanece único. Não foi acionada aprovação.
 - **Prevenção** — `studio/e2e/studio.e2e.ts` verifica os limites do rodapé em 320 px nos dois temas, fechamento por toque e Escape em 320, 768 e 1024 px e ausência de controle duplicado no desktop. Antes da correção os dois testes falharam; depois passaram. A demo não substitui o reteste visual do fluxo real e dos convites.
 - **Reteste independente** — Com dados do playground, QA visual conferiu o fluxo em 320 px nos dois temas, o inspetor em 320, 768 e 1024 px e o controle integrado em desktop. O Tester confirmou os controles e executou oito testes focados, incluindo convite simulado. Convite real e aparência completa da prévia Head não foram validados nesse reteste; nenhuma aprovação real foi enviada.
+
+### Contorno de foco recortado no seletor de branch
+
+- **Estado** — Correção local aguardando reteste independente.
+- **Antes e causa** — O foco por teclado aplicava o contorno global ao `select`, mas o `overflow: hidden` do controle recortava suas bordas. O teste focado falhou em desktop e celular, nos temas claro e escuro.
+- **Depois** — O indicador de foco é desenhado dentro da borda do controle, mantendo o foco visível por teclado sem ser recortado. Os seletores de catálogo, Base e Head usam a mesma regra.
+- **Prevenção** — `cd studio && npm run qa -- --grep 'branch selectors'` verifica o foco e o indicador nos três seletores, nos dois temas e nas duas larguras da suíte. Antes da correção, os quatro cenários falharam; depois, passaram. A aparência com dados reais ainda requer reteste visual independente.
