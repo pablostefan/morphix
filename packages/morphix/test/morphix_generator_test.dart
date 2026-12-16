@@ -15,6 +15,7 @@ enum DsButtonVariant { primary, secondary, danger }
   args: {'label': 'Continuar'},
   tags: ['cta', 'button'],
   figmaUrl: 'https://www.figma.com/design/abc/DS-Button',
+  figmaName: 'Button / Primary',
 )
 class DsButton extends StatelessWidget {
   const DsButton({
@@ -79,6 +80,10 @@ enum DsButtonVariant { primary, secondary }
                 "import 'package:ds/src/widgets/actions/ds_button_variant.dart'")));
         expect(result.catalogDartContent,
             contains("knobs.options<_m0.DsButtonVariant>"));
+        final manifest = jsonDecode(result.manifestJsonContent) as Map;
+        final component = (manifest['components'] as List).single as Map;
+        expect(component['className'], 'DsButton');
+        expect(component.containsKey('figmaName'), isFalse);
         expect(result.components.single.stories.map((s) => s.id),
             containsAll(['primary', 'secondary', 'playground']));
       });
@@ -163,6 +168,10 @@ enum DsButtonVariant { primary, secondary }
       final component =
           (manifest['components'] as List).single as Map<String, dynamic>;
       expect(component['previewFiles'], isEmpty);
+      expect(component['className'], 'DsButton');
+      expect(component['figmaName'], 'Button / Primary');
+      expect(component['importUri'],
+          'package:ds/src/widgets/actions/ds_button.dart');
       expect((component['stories'] as List), hasLength(6));
 
       final second = runMorphixGenerator(
@@ -171,6 +180,28 @@ enum DsButtonVariant { primary, secondary }
       );
       expect(second.catalogDartContent, dart);
       expect(second.manifestJsonContent, result.manifestJsonContent);
+    });
+
+    test('publishes public tokens from token sources only', () {
+      final tokenDir = Directory('${tempDir.path}/lib/src/tokens')
+        ..createSync(recursive: true);
+      File('${tokenDir.path}/spacing.dart').writeAsStringSync("""
+abstract final class DsSpacing {
+  static const double md = 16;
+  static const double _hidden = 42;
+}
+""");
+      File('${tempDir.path}/lib/private.dart').writeAsStringSync("""
+abstract final class OtherSpacing {
+  static const double secret = 999;
+}
+""");
+      final result =
+          runMorphixGenerator(repoRoot: tempDir.path, widgetsDirs: ['lib']);
+      final manifest = jsonDecode(result.manifestJsonContent) as Map;
+      expect(manifest['tokens'], [
+        {'ref': 'DsSpacing.md', 'category': 'spacing', 'value': '16'},
+      ]);
     });
 
     test('suggests page annotations for page-like widgets without viewport',
@@ -627,6 +658,125 @@ class DsChip extends StatelessWidget {
       ]);
       expect(stories['secondary']!['kind'], 'variant');
       expect(stories['playground']!['kind'], 'playground');
+    });
+
+    test(
+        'exposes safe initial constructor examples without generator internals',
+        () {
+      File('${tempDir.path}/lib/src/widgets/actions/ds_chip.dart')
+          .writeAsStringSync(r'''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+enum Tone { primary, secondary }
+@Morphix(args: {'label': 'Pay'})
+class DsChip extends StatelessWidget {
+  const DsChip({required this.label, this.tone = Tone.primary, this.onTap});
+  final String label;
+  final Tone tone;
+  final VoidCallback? onTap;
+  Widget build(BuildContext context) => const SizedBox();
+}
+@Story(DsChip)
+Widget custom(BuildContext context) => const SizedBox();
+''');
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final manifest = jsonDecode(result.manifestJsonContent) as Map;
+      final entries =
+          ((manifest['components'] as List).single as Map)['stories'] as List;
+      final stories = {
+        for (final entry in entries) (entry as Map)['id']: entry
+      };
+      expect(stories['primary']!['code'],
+          "DsChip(\n  label: 'Pay',\n  tone: Tone.primary,\n  onTap: () {},\n)");
+      expect(stories['secondary']!['code'], contains('tone: Tone.secondary'));
+      expect(stories['disabled']!['code'], contains('onTap: null'));
+      expect(stories['playground']!['code'], contains('DsChip('));
+      expect(stories['custom'], isNot(contains('code')));
+      expect(stories['playground']!['code'], isNot(contains('knobs.')));
+      for (final id in ['primary', 'secondary', 'disabled', 'playground']) {
+        final story = stories[id]!;
+        final code = story['code'] as String;
+        final bindings = {
+          for (final binding in story['codeBindings'] as List)
+            binding['id']: binding
+        };
+        String literal(String name) {
+          final binding = bindings[name] as Map;
+          return code.substring(binding['start'] as int, binding['end'] as int);
+        }
+
+        expect(literal('label'), "'Pay'");
+        expect(literal('tone'), id == 'secondary' ? 'secondary' : 'primary');
+        expect(literal('onTap'), id == 'disabled' ? 'null' : '() {}');
+        expect(bindings['tone']['kind'], 'enumeration');
+        expect(bindings['onTap']['kind'], 'callback0');
+      }
+    });
+
+    test('binds positional literals using UTF-16 offsets', () {
+      File('${tempDir.path}/lib/src/widgets/actions/ds_chip.dart')
+          .writeAsStringSync('''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+@Morphix(args: {'label': '😀'})
+class DsChip extends StatelessWidget {
+  const DsChip(this.label, {this.count = 3, this.ratio = 1.5, this.enabled = true, this.onChange});
+  final String label;
+  final int count;
+  final double ratio;
+  final bool enabled;
+  final ValueChanged<String>? onChange;
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+      final result =
+          runMorphixGenerator(repoRoot: tempDir.path, widgetsDirs: ['lib']);
+      final manifest = jsonDecode(result.manifestJsonContent) as Map;
+      final stories =
+          ((manifest['components'] as List).single as Map)['stories'] as List;
+      final story = stories.firstWhere((s) => s['id'] == 'playground') as Map;
+      final code = story['code'] as String;
+      final literals = {
+        for (final b in story['codeBindings'] as List)
+          b['id']: [
+            b['kind'],
+            code.substring(b['start'] as int, b['end'] as int)
+          ]
+      };
+      expect(literals, {
+        'label': ['string', "'😀'"],
+        'count': ['integer', '3'],
+        'ratio': ['decimal', '1.5'],
+        'enabled': ['boolean', 'true'],
+        'onChange': ['callback1', '(_) {}'],
+      });
+    });
+
+    test('omits examples containing arbitrary expressions', () {
+      File('${tempDir.path}/lib/src/widgets/actions/ds_chip.dart')
+          .writeAsStringSync(r'''
+import 'package:flutter/material.dart';
+import 'package:morphix/morphix.dart';
+@Morphix(args: {'label': privateValue})
+class DsChip extends StatelessWidget {
+  const DsChip({required this.label});
+  final String label;
+  Widget build(BuildContext context) => const SizedBox();
+}
+''');
+      final result = runMorphixGenerator(
+        repoRoot: tempDir.path,
+        widgetsDirs: const ['lib'],
+      );
+      final manifest = jsonDecode(result.manifestJsonContent) as Map;
+      final entries =
+          ((manifest['components'] as List).single as Map)['stories'] as List;
+      for (final entry in entries) {
+        expect(entry, isNot(contains('code')));
+      }
     });
 
     test('omits args from @Story stories', () {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:js_interop';
+import 'dart:ui_web' as ui_web;
 
 import 'package:web/web.dart' as web;
 
@@ -74,3 +75,6 @@ class MorphixBridge {
     }
   }
 }
+
+Uri galleryViewUri(int viewId) =>
+    Uri.parse((ui_web.views.getInitialData(viewId) as JSString).toDart);

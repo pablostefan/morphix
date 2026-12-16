@@ -104,3 +104,19 @@ O mesmo código roda localmente com `wrangler dev` (testado). Exemplo com o DS d
 Os comentários são reais, na PR escolhida. Para limpar, apague os comentários do bot na PR. Pelo MCP, aponte `MORPHIX_REVIEW_BOT` para o mesmo login e use `morphix_review_threads`.
 
 Alternativa: `npx wrangler@4 deploy` publica na sua conta Cloudflare (segredos com `wrangler secret put`), como descrito em [docs/review.md](../../docs/review.md).
+
+## Solicitações do Playground para Teams
+
+`playground/` é uma Function App **separada** da revisão por convite. Seu único endpoint é `POST /api/playground/requests`; não altera a autorização nem os endpoints de PR. Publique essa aplicação separadamente e configure um proxy same-origin que encaminhe somente esse caminho, preserve o host público e proteja o acesso direto à Function App. O Playground e o endpoint devem compartilhar a origem HTTPS.
+
+Habilite Azure App Service Authentication (Easy Auth) nessa Function App, configure o provedor de identidade e exija autenticação para todas as requisições, rejeitando acesso anônimo com HTTP 401. Confirme que a plataforma remove cabeçalhos de identidade fornecidos pelo cliente e injeta `X-MS-CLIENT-PRINCIPAL-ID` somente após autenticar. Não encaminhe esse cabeçalho do cliente pelo proxy. Restrinja também o acesso direto ao backend para impedir bypass do proxy; o controle de origem sozinho não autentica usuários. `WEBSITE_AUTH_ENABLED` deve ser `True` e ser controlado pela plataforma, nunca usado como substituto dessas configurações. Não habilite CORS. O host/proxy deve limitar corpos a 16 KiB antes de encaminhá-los.
+
+Configure nas definições protegidas da aplicação ou Key Vault:
+
+- `PLAYGROUND_ORIGIN`: origem pública exata, por exemplo `https://play.example`, sem barra final.
+- `PLAYGROUND_BASE_URL`: URL pública exata da página do Playground, por exemplo `https://play.example/playground.html`, sem query ou fragmento.
+- `TEAMS_WORKFLOW_WEBHOOK`: URL HTTPS secreta do gatilho de webhook de um Teams Workflow configurado para publicar o Adaptive Card no destino desejado. Não registre nem exponha a URL.
+
+Instale as dependências em `playground/` com `npm ci`, rode `npm test` e publique o conteúdo dessa pasta como Function App Node.js 22. O proxy deve preservar o host público para validação. A configuração de autenticação, proxy e Workflow precisa ser validada no ambiente real antes do uso.
+
+O corpo JSON aceita exatamente `{ "problem": "...", "expected": "...", "link": "..." }`: cada resposta tem 1–1000 caracteres e não pode ser só espaço; o link absoluto tem até 2000 caracteres, deve usar a página configurada e conter o contexto e uma marca válida no fragmento. O card inclui o contexto e a ação para abrir a marcação. O retorno `{ "accepted": true }` indica somente que o Workflow aceitou a requisição HTTP, não que o Teams publicou a mensagem. Erros de configuração retornam 503, ausência de identidade 401, origem inválida 403, validação 400, limite 429 e falha do Workflow 502. Há limite de dez requisições por minuto por identidade **por processo**; reinícios e múltiplas instâncias têm cotas independentes. O envio ao Workflow tem timeout de cinco segundos e não segue redirecionamentos.

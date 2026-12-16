@@ -179,7 +179,7 @@
 
 .impact-search-input:focus {
   outline: none;
-  border-color: var(--accent-primary);
+  border-color: var(--focus-ring);
 }
 
 .impact-chip-group {

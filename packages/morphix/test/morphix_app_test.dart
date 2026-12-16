@@ -89,6 +89,21 @@ List<MorphixComponent> _sampleComponents() {
 }
 
 void main() {
+  testWidgets('gallery can pause Flutter tickers without hiding the story',
+      (tester) async {
+    for (final paused in [true, false]) {
+      await tester.pumpWidget(MorphixApp(
+        components: _sampleComponents(),
+        initialUri: Uri.parse(
+            'http://localhost/?embed=1&component=ds_button&story=primary&thumbnail=1&pauseMotion=${paused ? 1 : 0}'),
+        bridge: _FakeBridge(),
+      ));
+      await tester.pump();
+      expect(
+          TickerMode.of(tester.element(find.text('Button Primary'))), !paused);
+    }
+  });
+
   testWidgets(
     'local catalog supports navigation, story switching, gallery (__all__), figma chip, and live knobs',
     (tester) async {

@@ -30,6 +30,7 @@ class Morphix {
     this.category,
     this.tags = const <String>[],
     this.figmaUrl,
+    this.figmaName,
     this.args = const <String, Object?>{},
     this.auto = true,
     this.playground = true,
@@ -79,6 +80,9 @@ class Morphix {
 
   /// Optional Figma frame or file URL shown in Morphix Studio.
   final String? figmaUrl;
+
+  /// Optional component name in Figma.
+  final String? figmaName;
 
   /// Values for constructor parameters, keyed by parameter name.
   ///

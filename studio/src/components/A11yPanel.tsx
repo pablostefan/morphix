@@ -17,8 +17,9 @@ export interface ReadingRequest {
 interface A11yPanelProps {
   onRequest?: (request: ReadingRequest) => void;
   model: A11yPanelModel;
+  comparing?: boolean;
   onChangeStory?: (story: string) => void;
-  onChangeScale: (scale: number) => void;
+  onChangeScale?: (scale: number) => void;
 }
 
 function useReading(lines: string[], language: string) {
@@ -79,7 +80,7 @@ function formatStoryOptionLabel(raw: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onChangeScale, onRequest }) => {
+export const A11yPanel: React.FC<A11yPanelProps> = ({ model, comparing = true, onChangeStory, onChangeScale, onRequest }) => {
   const { t, lang } = useI18n();
   const lines = model.lines.map(({ position, text }) => {
     const prefix = `${position}. `;
@@ -113,7 +114,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
         {t('Browser speech simulates the reading order. The actual VoiceOver may sound different.')}
       </p>
 
-      <div className="a11y-controls">
+      {(onChangeStory || onChangeScale) && <div className="a11y-controls">
         {onChangeStory && model.stories.length > 1 && (
           <select
             className="a11y-select"
@@ -128,7 +129,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
             ))}
           </select>
         )}
-        {model.scales.length > 1 && (
+        {onChangeScale && model.scales.length > 1 && (
           <div className="a11y-scales" role="group" aria-label={t('Text size')}>
             {model.scales.map((s) => (
               <button
@@ -143,7 +144,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {onRequest && (
         <button type="button" className="action-btn a11y-request" aria-haspopup="dialog" onClick={() => request()}>
@@ -157,7 +158,7 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, onChangeStory, onCh
         </div>
       ) : (
         <>
-          {!model.hasBase && (
+          {comparing && !model.hasBase && (
             <p className="impact-note">
               {t('No previous reading to compare yet.')}
             </p>

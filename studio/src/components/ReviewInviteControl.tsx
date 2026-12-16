@@ -1,3 +1,4 @@
+import { useCaptureSelection } from '../lib/useCaptureSelection';
 import React, { useEffect, useState } from 'react';
 import { CircleCheck, MessageSquarePlus, MessagesSquare, Send, X } from 'lucide-react';
 import { CaptureMark } from './ReviewCaptureMark';
@@ -39,8 +40,6 @@ interface ReviewInviteControlProps {
   onNotify: (message: string) => void;
 }
 
-type Region = NonNullable<ReviewInvitePayload['region']>;
-
 const initialSide = 'head' as const;
 
 export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
@@ -68,7 +67,6 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
   const [text, setText] = useState('');
   const [side, setSide] = useState<'head' | 'base'>(initialSide);
   const [region, setRegion] = useState<ReviewInvitePayload['region']>();
-  const drag = React.useRef<{ x: number; y: number; previous?: Region } | null>(null);
   const [sendError, setSendError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [imageUnavailable, setImageUnavailable] = useState(false);
@@ -105,26 +103,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     event.kind === 'approve' && event.headSha === invite.headSha && event.baseSha === invite.baseSha,
   );
 
-  const handleCapturePointer = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!canMarkCapture || !event.isPrimary || event.button > 0) return;
-    const target = event.currentTarget;
-    const rect = target.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    if (event.type === 'pointerdown') {
-      target.setPointerCapture(event.pointerId);
-      drag.current = { x, y, previous: region };
-    }
-    const start = drag.current;
-    if (!start || !target.hasPointerCapture(event.pointerId)) return;
-    const width = Math.abs(x - start.x);
-    const height = Math.abs(y - start.y);
-    setRegion(width * rect.width < 4 || height * rect.height < 4
-      ? { x: start.x, y: start.y, width: 0, height: 0 }
-      : { x: Math.min(start.x, x), y: Math.min(start.y, y), width, height });
-    if (event.type === 'pointerup') drag.current = null;
-  };
+  const captureHandlers = useCaptureSelection(canMarkCapture, region, setRegion);
 
   const send = async (kind: 'request' | 'approve') => {
     if (!token || !invite || !component || contextError || submitting) return;
@@ -282,13 +261,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
             </div>}
             {selectedCapture && captureMatchesReport && !imageUnavailable && <div
               className={`review-capture ${canMarkCapture ? 'markable' : ''}`}
-              onPointerDown={handleCapturePointer}
-              onPointerMove={handleCapturePointer}
-              onPointerUp={handleCapturePointer}
-              onPointerCancel={() => {
-                if (drag.current) setRegion(drag.current.previous);
-                drag.current = null;
-              }}
+              {...captureHandlers}
             >
               <img src={selectedCapture} alt={t('{side} preview capture', { side: side === 'head' ? t('After') : t('Before') })} onError={() => setImageUnavailable(true)} />
               {region && <CaptureMark region={region} />}

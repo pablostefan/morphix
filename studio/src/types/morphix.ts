@@ -50,7 +50,16 @@ export interface KnobDescriptor {
   options?: string[];
 }
 
+export interface CodeBinding {
+  id: string;
+  start: number;
+  end: number;
+  kind: 'string' | 'boolean' | 'integer' | 'decimal' | 'enumeration' | 'callback0' | 'callback1';
+}
+
 export interface ManifestStory {
+  code?: string;
+  codeBindings?: CodeBinding[];
   id: string;
   name: string;
   kind?: 'variant' | 'example' | 'playground';
@@ -59,6 +68,9 @@ export interface ManifestStory {
 }
 
 export interface ManifestComponent {
+  className?: string;
+  figmaName?: string;
+  importUri?: string;
   id: string;
   title: string;
   description: string;
@@ -85,6 +97,7 @@ export interface ManifestBuildInfo {
 }
 
 export interface MorphixManifest {
+  tokens?: { ref: string; category: string; value: string }[];
   schemaVersion: number;
   build?: ManifestBuildInfo;
   components: ManifestComponent[];

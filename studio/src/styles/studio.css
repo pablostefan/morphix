@@ -1007,7 +1007,7 @@ button {
 
 .knob-text-input:focus,
 .knob-select:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--focus-ring);
 }
 
 .knob-select option {
@@ -1409,7 +1409,7 @@ button {
   color: var(--text-primary);
   font: inherit;
 }
-.review-invite-dialog textarea:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+.review-invite-dialog textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .review-invite-label { display: block; margin: 10px 0 6px; font-size: 12px; font-weight: 600; }
 .review-invite-error { padding: 10px; border-radius: var(--radius-md); background: var(--bg-elevated); color: var(--text-primary); font-size: 13px; }
 .review-invite-progress { margin: 8px 0 14px; padding: 11px; border-radius: var(--radius-md); background: var(--bg-elevated); }
@@ -1905,7 +1905,7 @@ a.pr-context:hover {
 }
 
 .ref-pill:has(.ref-select:focus-visible) {
-  box-shadow: inset 0 0 0 2px var(--accent-primary);
+  box-shadow: inset 0 0 0 2px var(--focus-ring);
 }
 
 .ref-select:focus-visible {
@@ -2042,7 +2042,7 @@ a.pr-context:hover {
 }
 
 .search-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--focus-ring);
 }
 
 .search-kbd {
@@ -2419,7 +2419,7 @@ a.pr-context:hover {
 /* O anel de foco do chip fica rente à borda, sem contorno duplo de cantos diferentes. */
 .story-chip-btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--bg-app), 0 0 0 4px var(--focus-ring);
 }
 
 .story-chip-btn.active .story-diff-chip-pct {
@@ -3209,7 +3209,7 @@ select:focus:not(:focus-visible) {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
@@ -3772,7 +3772,7 @@ select:focus:not(:focus-visible) {
 .rt-msg p { margin: 3px 0 0; font-size: 13px; line-height: 1.5; white-space: pre-wrap; }
 .rt-msg p.rt-event { color: var(--text-secondary); font-size: 12px; }
 .rt-name { width: 100%; margin-top: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-app); color: var(--text-primary); font: inherit; font-size: 12.5px; }
-.rt-name:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 1px; }
+.rt-name:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 .rt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
 .action-btn.rt-resolve { background: var(--accent-success); border-color: var(--accent-success); color: var(--on-accent); font-weight: 600; }
 .action-btn.rt-resolve:disabled { opacity: .55; }
@@ -3784,7 +3784,7 @@ select:focus:not(:focus-visible) {
 
 .team-scope-trigger { background: transparent; cursor: pointer; }
 .team-scope-trigger:hover { color: var(--text-primary); border-color: var(--text-muted); }
-.team-scope-trigger:focus-visible, .team-directory a:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.team-scope-trigger:focus-visible, .team-directory a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .team-directory { width: min(420px, calc(100vw - 32px)); max-height: 80dvh; padding: 20px; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); color: var(--text-primary); background: var(--bg-elevated); }
 .team-directory::backdrop { background: rgb(0 0 0 / 55%); }
 .team-directory header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -3803,11 +3803,11 @@ select:focus:not(:focus-visible) {
   font: inherit; font-size: 12px; font-weight: 600; text-align: left; cursor: pointer;
 }
 .catalog-kind-toggle:hover { background: var(--bg-hover); }
-.catalog-kind-toggle:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.catalog-kind-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .catalog-kind-count { margin-left: auto; color: var(--text-secondary); font-weight: 500; }
 
 .catalog-kind-content { max-height: clamp(180px, calc(100dvh - 400px), 75dvh); overflow-y: auto; }
-.catalog-kind-content:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: -2px; }
+.catalog-kind-content:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 
 .product-guide {
   margin: auto;
