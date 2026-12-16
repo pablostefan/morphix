@@ -589,6 +589,10 @@ export const App: React.FC = () => {
           setShortcutsOpen(false);
           return;
         }
+        if (inspectorOpen && window.matchMedia('(max-width: 1180px)').matches && urlState.view !== 'graph' && urlState.view !== 'impact') {
+          setInspectorOpen(false);
+          return;
+        }
       }
       if (isInputFocused(e.target)) return;
       if (e.metaKey || e.ctrlKey) return;
@@ -682,6 +686,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     shortcutsOpen,
+    inspectorOpen,
     urlState.view,
     urlState.mode,
     handleCopyShareLink,

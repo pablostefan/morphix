@@ -4,7 +4,7 @@ import { captureViewport } from '../lib/captureViewport';
 import { isFlow } from '../lib/flowSteps';
 import { useI18n } from '../lib/i18n';
 import React from 'react';
-import { AudioLines, GitCompare, Network, PenTool, ScanLine, SlidersHorizontal } from 'lucide-react';
+import { AudioLines, GitCompare, Network, PenTool, ScanLine, SlidersHorizontal, X } from 'lucide-react';
 import { isSafeFigmaUrl } from '../lib/figma';
 import { hasSnapshotImages, type ComponentWithDiff } from '../lib/manifestLoader';
 import {
@@ -108,7 +108,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   onSelectStory,
   onKnobChange,
   onKnobsReset,
-  onClose: _onClose,
+  onClose,
 }) => {
   const { t, lang } = useI18n();
   const [a11yScale, setA11yScale] = React.useState<number | undefined>(undefined);
@@ -218,6 +218,9 @@ export const Inspector: React.FC<InspectorProps> = ({
             );
           })}
         </div>
+        <button type="button" className="icon-btn inspector-close" aria-label={t('Close inspector')} title={t('Close inspector')} onClick={onClose}>
+          <X size={16} aria-hidden="true" />
+        </button>
       </div>
 
       <div className="inspector-body">
