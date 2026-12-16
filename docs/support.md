@@ -49,6 +49,8 @@ A visibilidade do site se aplica a **todo o arquivo**, inclusive campos que o St
 
 Use um rastreador por site de equipe. O job consulta chamados abertos e fechados e substitui a lista a cada execução bem-sucedida. Ele não altera os chamados. O app consumidor dispensa instalação do Morphix.
 
+Para configuração, testes locais e limites dos conectores, consulte [Conectores de suporte](support-connectors.md).
+
 **Antes de habilitar**, confira quem pode ler o site, o histórico da publicação e o rastreador. O título vira o cenário e futuras edições também serão publicadas. O arquivo revela o repositório ou projeto, número, URL do chamado, componente, triagem e vínculos. Corpo, comentários e anexos ficam de fora. Use apenas destinos com visibilidade compatível e restrinja quem pode aplicar etiquetas. Para publicar resumos anonimizados de chamados privados, mantenha a lista manual.
 
 ### Marcação no rastreador
