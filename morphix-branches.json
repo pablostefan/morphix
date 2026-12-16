@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-16T04:11:46Z",
+  "generatedAt": "2026-12-16T04:43:52Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,6 +7,13 @@
       "branch": "main",
       "shortSha": "db61fd18a439",
       "builtAt": "2026-12-16T04:11:17Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "codex-teams-local",
+      "branch": "codex/teams-local",
+      "shortSha": "47614b548f60",
+      "builtAt": "2026-12-16T04:40:11Z",
       "componentCount": 12
     }
   ]
