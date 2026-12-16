@@ -49,6 +49,12 @@ O CI (`.github/workflows/ds-preview.yml`, job `checks`) roda todos eles; o job `
 - Subagentes do Claude Code para os planos: `.claude/agents/` (architect e reviewer em Opus, implementer em Sonnet, scout em Haiku).
 - Antigravity: regra em `.agents/rules/`, skills em `.agents/skills/` (implementar tarefa, revisar fase, batedor). Este `AGENTS.md` já é carregado sempre.
 
+## Coordenação proativa
+
+- Conduza cada entrega autorizada até a publicação. Ao iniciar ou retomar, confira PRs abertas, pendências do Tester e o [roadmap](docs/plans/roadmap.md). Não espere que o usuário avise que os checks terminaram ou peça a próxima etapa.
+- Após o OK do Tester para a versão de uma funcionalidade, publique a PR, acompanhe o CI e investigue falhas. Coordene correções com o Fixer e retestes com o Tester. Com os checks verdes, sem bloqueios e dentro da autorização do usuário, integre o commit validado, confira a main e verifique o resultado publicado. Preserve PRs de teste e rascunhos que devam ficar abertos.
+- Enquanto aguarda, avance em trabalho independente. Escolha a próxima tarefa pelo impacto, pelas dependências e pelas prioridades acordadas. Informe o que foi entregue, a evidência e o que vem a seguir. Peça uma decisão apenas quando faltar autorização, houver risco relevante ou o escopo estiver ambíguo. Respeite itens adiados e o trabalho de outros chats.
+
 ## QA e correções
 
 - Siga [o fluxo de qualidade](docs/testing/README.md). Para testar ou retestar, use `morphix-qa`. Para corrigir defeitos, use `morphix-fix`. As duas skills estão em `.agents/skills/`.
