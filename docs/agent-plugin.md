@@ -1,6 +1,6 @@
 # Plugin do Morphix para agentes de código
 
-O [pacote](../plugins/morphix/) oferece nove skills. Para preparar um chamado basta a skill de suporte. Para consultar dados do projeto, conecte também o MCP de leitura. Para rodar `verify` e `tokens check`, o app precisa do SDK Morphix com esses comandos.
+O [pacote](../plugins/morphix/) oferece dez skills. Para preparar um chamado basta a skill de suporte. No Copilot CLI e no Claude Code, o plugin já inclui o MCP de leitura para consultar dados do projeto. Para rodar `verify` e `tokens check`, o app precisa do SDK Morphix com esses comandos.
 
 ## Instalação pelo Studio
 
@@ -18,13 +18,13 @@ dart run morphix agents install --client opencode --profile dev,review --review-
 dart run morphix agents install --client copilot --profile dev,review --review-bot bot-de-revisao
 ```
 
-OpenCode recebe as nove skills e o MCP. Para Copilot CLI, abra `copilot --additional-mcp-config @.copilot/morphix-mcp.json` e instale as skills pelo marketplace abaixo. O cliente `codex` registra o MCP local. O cliente `agents` copia somente skills e dispensa Python e opções do MCP.
+OpenCode recebe as dez skills e o MCP. No Copilot CLI, o instalador registra o marketplace se necessário e instala o plugin completo. Depois, basta abrir `copilot` no projeto. O cliente `codex` registra o MCP local. O cliente `agents` copia somente skills e dispensa Python e opções do MCP.
 
 Para instalar durante a inicialização, use `dart run morphix init --agents agents` (ou `opencode`, `copilot`, `codex`). Sem a opção, a primeira execução não instala integrações. Nas execuções seguintes, `init` atualiza as skills locais já instaladas de `agents` e `opencode`.
 
-O instalador usa a versão do script que acompanha o SDK. Aceita `--project <pasta>` e preserva configurações existentes, imprimindo o trecho para mesclar. `--force` substitui apenas as pastas das skills do Morphix. O perfil padrão é `all`. Use `dev,review` para consultar catálogo e PR na mesma sessão. O login e o perfil explícitos ficam na configuração local. Forneça credenciais apenas pelo ambiente ou pelo GitHub CLI.
+O instalador usa o script que acompanha o SDK e aceita `--project <pasta>`. No OpenCode e no Codex, preserva configurações existentes e imprime o trecho para mesclar. `--force` substitui apenas as pastas das skills do Morphix. O perfil padrão é `all`. Use `dev,review` para consultar catálogo e PR na mesma sessão. O login e o perfil explícitos ficam na configuração local. Forneça credenciais apenas pelo ambiente ou pelo GitHub CLI.
 
-Os caminhos gravados são absolutos. Após trocar de SDK ou limpar o cache do Pub, repita o comando e atualize a entrada se o caminho mudar. Sem o SDK completo, use o script em um checkout estável conforme abaixo.
+No OpenCode e no Codex, os caminhos gravados são absolutos. Após trocar de SDK ou limpar o cache do Pub, repita o comando e atualize a entrada se o caminho mudar. Sem o SDK completo, use o script em um checkout estável conforme abaixo.
 
 ## Responder a um pedido com ajuda da IA
 
@@ -47,10 +47,10 @@ O Studio verifica projeto, PR, commits, pedido, última mensagem e validade de 3
 | Cliente | Instalação | Como conferir |
 | --- | --- | --- |
 | OpenCode | Instalador do projeto | `opencode debug skill` e `opencode mcp list` |
-| GitHub Copilot CLI | Marketplace + registro do MCP | `copilot plugin list` e `/mcp` na sessão |
+| GitHub Copilot CLI | Plugin com skills e MCP | `copilot plugin list` e `/mcp` na sessão |
 | Copilot no VS Code | Skills do projeto e configuração do editor | Lista de servidores MCP e ferramentas do chat |
 | Claude Code | Marketplace com MCP e hook opcional | `/plugin` e `/mcp` |
-| Codex | Marketplace + registro do MCP | `codex plugin list` e `codex mcp get morphix` |
+| Codex | Plugin com skills e MCP | `codex plugin list` e `codex mcp get morphix` |
 | ChatGPT desktop | Marketplace local para skills | Diretório de plugins em uma conversa local |
 
 ### Preparação comum
@@ -72,7 +72,7 @@ sh "$LAUNCHER" --check
 
 Sem a variável, o launcher ativa a referência Git `main`. Para fixar a versão, configure `MORPHIX_MCP_REF` com o SHA no ambiente do servidor e retire `MORPHIX_MCP_SOURCE`. O acesso Git ao repositório é independente do token da API.
 
-O instalador requer Python 3 e grava caminhos absolutos locais, inclusive a fonte se exportada. Mantenha essas entradas fora do controle de versão. Se o arquivo já existir, mescle a entrada impressa. Mesmo com `--force`, as configurações são preservadas. O launcher usa `--project` para conferir o diretório de trabalho contra a raiz esperada. Se o primeiro `morphix.yaml` encontrado ao subir a árvore pertencer a outro projeto, a inicialização termina com código 65.
+No OpenCode e no Codex, o instalador requer Python 3 e grava caminhos absolutos locais, inclusive a fonte se exportada. Mantenha essas entradas fora do controle de versão. Se o arquivo já existir, mescle a entrada impressa. Mesmo com `--force`, as configurações são preservadas. O launcher usa `--project` para conferir o diretório de trabalho contra a raiz esperada. Se o primeiro `morphix.yaml` encontrado ao subir a árvore pertencer a outro projeto, a inicialização termina com código 65.
 
 **Migrando de um registro global?** Confira `copilot mcp get morphix` ou `codex mcp get morphix`. Guarde as opções necessárias e remova apenas o registro antigo que você reconhece com `copilot mcp remove morphix` ou `codex mcp remove morphix`. Evite dois servidores homônimos.
 
@@ -84,20 +84,26 @@ opencode debug skill
 opencode mcp list
 ```
 
-Requer Python 3. Copia as skills para `.opencode/skills/` e cria `opencode.json`. Se já existir JSON ou JSONC, mescle a entrada impressa no mapa de servidores existente, sem duplicar a chave. Inicie o OpenCode no mesmo ambiente da preparação ou defina a fonte local no campo `environment` do servidor. Espere nove skills com prefixo `morphix` e o servidor conectado. Os caminhos são locais e absolutos. Evite versioná-los.
+Requer Python 3. Copia as skills para `.opencode/skills/` e cria `opencode.json`. Se já existir JSON ou JSONC, mescle a entrada impressa no mapa de servidores existente, sem duplicar a chave. Inicie o OpenCode no mesmo ambiente da preparação ou defina a fonte local no campo `environment` do servidor. Espere dez skills com prefixo `morphix` e o servidor conectado. Os caminhos são locais e absolutos. Evite versioná-los.
 
 Para instalar apenas skills em clientes compatíveis, use `--client agents` em vez de `--client opencode`. A cópia vai para `.agents/skills/`.
 
 ### GitHub Copilot CLI
 
+**Com o SDK**, o comando de instalação rápida acima configura o plugin com o perfil e o bot de revisão escolhidos. **Pelo marketplace**, para usar os padrões sem o instalador do SDK, execute uma vez em um shell POSIX com o Copilot CLI instalado.
+
 ```sh
-copilot plugin marketplace add "$MORPHIX"
+copilot plugin marketplace add pablostefan/morphix
 copilot plugin install morphix@morphix
-sh "$MORPHIX/plugins/morphix/scripts/install.sh" --client copilot --project "$PWD"
-copilot --additional-mcp-config @.copilot/morphix-mcp.json
 ```
 
-O marketplace fornece as skills. Repita a última linha ao abrir uma sessão no projeto. Confira `/mcp` dentro dela. O comando externo `copilot mcp list` não mostra a configuração adicional dessa sessão.
+Se o marketplace já estiver registrado, pule o primeiro comando. Para testar um checkout local, substitua `pablostefan/morphix` por `"$MORPHIX"`. Confira a origem com `copilot plugin marketplace list` antes de trocar de checkout.
+
+Abra `copilot` na pasta do pacote e consulte `/mcp`. O [plugin](../plugins/morphix/plugin.json) entrega dez skills e o [servidor MCP](../plugins/morphix/mcp.json) conforme o [padrão do GitHub](https://docs.github.com/pt/copilot/concepts/customizations/plugins). O launcher parte da pasta da sessão (`COPILOT_SESSION_CWD`, testada no CLI 1.0.106) e usa o primeiro `morphix.yaml` ao subir na árvore. Sem essa pasta ou arquivo, o servidor não inicia. As skills continuam disponíveis. Para pesquisar componentes, gere o catálogo com `dart run morphix catalog build`.
+
+**Preferências por projeto.** A instalação é do usuário. Para trocar o perfil ou o bot de um pacote, repita `dart run morphix agents install --client copilot --profile dev,review`, acrescentando `--review-bot` com o login confiável quando necessário. O instalador mantém as opções omitidas e imprime o caminho das preferências em `${XDG_CONFIG_HOME:-$HOME/.config}/morphix/copilot/`, identificado pelo hash do caminho físico do pacote. Ali ficam somente perfil e login do bot. Para restaurar os padrões, remova apenas esse arquivo e reabra o Copilot. Tokens ficam no ambiente ou no GitHub CLI.
+
+**Migração.** Abra o Copilot sem `--additional-mcp-config`. O instalador preserva o antigo `.copilot/morphix-mcp.json`. Se houver um registro manual global, confira a orientação de migração acima para evitar duplicidade.
 
 ### Copilot no VS Code
 
@@ -155,7 +161,7 @@ O ChatGPT desktop pode descobrir o marketplace do checkout em `.agents/plugins/m
 - `MORPHIX_PROFILE` aceita `all` (padrão), `dev`, `review`, `release` e `support`. O último oferece contexto de regressão. A skill de suporte prepara o chamado mesmo sem o MCP.
 - `--check` pode baixar o Dart e ativar o pacote. No POSIX, mostra o HEAD da fonte local ou a revisão do cache quando disponível. Não testa chamadas MCP. Sem `morphix.yaml`, sai com código 65 antes do download. Para atualizar o cache Git, rode `sh "$LAUNCHER" --update --check` com a mesma configuração do servidor.
 - Após atualizar o checkout, reinstale o plugin para atualizar cópias em cache. No OpenCode, execute o instalador novamente. Ele atualiza automaticamente skills que continuam iguais à referência salva em `.morphix-baseline` ao lado da pasta de skills. Skills editadas ou sem referência são preservadas; instalações antigas idênticas à versão atual passam a ser acompanhadas. Links simbólicos nas skills são preservados. Compare antes de usar `--force`, que substitui as pastas homônimas sem links.
-- Para remover as skills, use `copilot plugin uninstall morphix@morphix`, `codex plugin remove morphix@morphix` ou `/plugin uninstall morphix@morphix` no Claude. Remova apenas as entradas e pastas locais criadas pelo Morphix. No Copilot CLI, deixe de passar o arquivo adicional.
+- Para remover o plugin, use `copilot plugin uninstall morphix@morphix`, `codex plugin remove morphix@morphix` ou `/plugin uninstall morphix@morphix` no Claude. Remova apenas as entradas e pastas locais criadas pelo Morphix. No Copilot CLI, remova também as preferências do pacote se quiser descartá-las.
 
 ## O que vem no plugin
 
@@ -169,7 +175,8 @@ O ChatGPT desktop pode descobrir o marketplace do checkout em `.agents/plugins/m
 | `morphix-release-notes` | Notas de versão e plano de testes de uma RC |
 | `morphix-support` | Relatar um problema do DS como issue ou PBI |
 | `morphix-regression` | Teste de regressão a partir de um chamado confirmado |
-| `morphix-setup` | Instalar, diagnosticar e ligar recursos do Morphix |
+| `morphix-setup` | [Diagnosticar e configurar o design system](../plugins/morphix/skills/morphix-setup/references/adocao.md) |
+| `morphix-teams` | [Simular cartões e configurar avisos de PRs e RCs](../plugins/morphix/skills/morphix-teams/references/teams.md) |
 
 O [launcher POSIX](../plugins/morphix/scripts/morphix-mcp) usa um Dart compatível do ambiente ou baixa o SDK oficial com SHA-256 fixado. O cache de ativação é separado do app. No Windows há um [launcher PowerShell](../plugins/morphix/scripts/morphix-mcp.ps1) para configuração manual. Os exemplos com `sh` exigem shell POSIX.
 

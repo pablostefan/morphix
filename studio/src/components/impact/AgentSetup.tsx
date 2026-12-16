@@ -21,7 +21,7 @@ export function AgentSetup() {
         `dart run morphix agents install --client ${client} --profile dev,review`,
         {
           opencode: 'opencode mcp list',
-          copilot: 'copilot --additional-mcp-config @.copilot/morphix-mcp.json',
+          copilot: 'copilot',
           codex: 'codex mcp get morphix',
         }[client],
       ].join('\n');
@@ -66,7 +66,9 @@ export function AgentSetup() {
           </button>
           <span role="status">{status && t(status)}</span>
         </div>
-        <p>{client === 'copilot' || client === 'codex'
+        <p>{client === 'copilot'
+          ? t('The plugin includes skills and MCP. Open /mcp in Copilot to check the connection.')
+          : client === 'codex'
           ? t('These commands connect the MCP server. Install skills separately from the marketplace.')
           : t('Once connected, ask the agent to find a button in the catalog.')}</p>
         <a href="https://github.com/pablostefan/morphix/blob/main/docs/agent-plugin.md"

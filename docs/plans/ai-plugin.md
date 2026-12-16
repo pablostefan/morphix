@@ -51,7 +51,7 @@ O Storybook resolveu o mesmo problema para React ([AI › connect](https://story
 
 ## Arquitetura da revisão
 
-O [pacote](../../plugins/morphix/) compartilha nove skills. OpenCode usa as skills e o MCP locais do projeto. Copilot CLI e Codex usam o manifesto portátil com registro separado do servidor. VS Code aceita configuração de workspace. Claude Code usa seu manifesto próprio, `.mcp.json` e um hook opcional. O marketplace local do ChatGPT desktop distribui skills.
+O [pacote](../../plugins/morphix/) compartilha dez skills. OpenCode usa as skills e o MCP locais do projeto. Copilot CLI carrega skills e MCP pelo plugin com `mcp.json`. Codex usa o manifesto portátil com registro separado do servidor. VS Code aceita configuração de workspace. Claude Code usa seu manifesto próprio, `.mcp.json` e um hook opcional. O marketplace local do ChatGPT desktop distribui skills.
 
 O launcher exige um projeto com `morphix.yaml` e aceita uma fonte local ou uma referência Git. O perfil padrão é `all`. A skill de suporte funciona sem o launcher. As correções IA-1 a IA-3 estão implementadas localmente. OpenCode e Copilot CLI consultaram o catálogo do playground. A [auditoria](ai-plugin-audit.md) explica essas escolhas e quais clientes foram testados.
 

@@ -9,7 +9,7 @@ import tomllib
 repo = Path(__file__).resolve().parents[1]
 plugin = repo / "plugins/morphix"
 scripts = plugin / "scripts"
-for path in [repo / ".agents/plugins/marketplace.json",
+for path in [repo / ".github/plugin/marketplace.json", repo / ".agents/plugins/marketplace.json",
              repo / ".claude-plugin/marketplace.json", *plugin.rglob("*.json")]:
     json.loads(path.read_text())
 
@@ -31,6 +31,7 @@ case "$1" in
          [ -z "$GITHUB_TOKEN" ] || exit 1
          echo "$REPORT"
        else
+         echo "bot=$MORPHIX_REVIEW_BOT"
          printf '%s\\n' "$@"
        fi ;;
   *) exit 1 ;;
@@ -59,7 +60,12 @@ esac
                 "MORPHIX_MCP_SOURCE": str(project)}
     assert server["environment"] == expected
     assert server["command"] == ["sh", str(scripts / "morphix-mcp"), "--project", str(project)]
-    assert len(list(project.glob(".opencode/skills/*/SKILL.md"))) == 9
+    installed = project / ".opencode/skills"
+    expected_skills = {p.parent.name for p in (plugin / "skills").glob("*/SKILL.md")}
+    assert len(expected_skills) >= 10
+    assert {p.parent.name for p in installed.glob("*/SKILL.md")} == expected_skills
+    for guide in ("morphix-setup/references/adocao.md", "morphix-teams/references/teams.md"):
+        assert (installed / guide).read_bytes() == (plugin / "skills" / guide).read_bytes()
     config.unlink()
     existing = project / "opencode.jsonc"
     existing.write_text("// keep")
@@ -89,20 +95,42 @@ esac
     other = project.parent / "outro projeto"
     other.mkdir()
     (other / "morphix.yaml").touch()
-    for client, filename in [("copilot", ".copilot/morphix-mcp.json"),
-                             ("codex", ".codex/config.toml")]:
-        for target in (project, other):
-            run("install.sh", "--client", client, "--project", target, *review)
-            path = target / filename
-            data = path.read_text()
-            assert "fixture" not in data
-            entry = (tomllib.loads(data)["mcp_servers"] if client == "codex" else
-                     json.loads(data)["mcpServers"])["morphix"]
-            assert entry["args"] == [str(scripts / "morphix-mcp"), "--project", str(target)]
-            assert entry["env"] == expected
-            path.write_text("# preserve")
-            run("install.sh", "--client", client, "--project", target, "--force")
-            assert path.read_text() == "# preserve"
+    native = json.loads((plugin / "mcp.json").read_text())["mcpServers"]["morphix"]
+    assert native == {"type": "stdio", "command": "sh",
+                      "args": ["${PLUGIN_ROOT}/scripts/morphix-mcp", "--plugin"]}
+    copilot = project / "copilot"
+    copilot.write_text("""#!/bin/sh
+case "$*" in
+  "plugin marketplace list --json") echo "${MARKETS:-[]}" ;;
+  *) echo "$*" ;;
+esac
+""")
+    copilot.chmod(0o700)
+    install = ("install.sh", "--client", "copilot")
+    output = run(*install, *review)
+    assert "plugin marketplace add pablostefan/morphix" in output
+    assert "plugin install morphix@morphix" in output
+    run(*install, MARKETS='[{"name":"morphix","source":"Local: /other"}]', code=65)
+    run(*install, "--project", external, "--profile", "dev,review")
+    assert not (project / ".copilot").exists()
+    run("morphix-mcp", "--plugin", "--check", code=65)
+    for target, profile in [(external, "dev,review"), (other, "all")]:
+        session = dict(COPILOT_SESSION_CWD=str(target), MORPHIX_ROOT=str(other))
+        check = run("morphix-mcp", "--plugin", "--check", **session)
+        assert f"Perfil: {profile}" in check and str(project if target == external else other) in check
+        result = run("morphix-mcp", "--plugin", **session)
+        assert ("bot=reviewer[bot]" in result) == (target == external)
+    for target in (project, other):
+        run("install.sh", "--client", "codex", "--project", target, *review)
+        path = target / ".codex/config.toml"
+        data = path.read_text()
+        assert "fixture" not in data
+        entry = tomllib.loads(data)["mcp_servers"]["morphix"]
+        assert entry["args"] == [str(scripts / "morphix-mcp"), "--project", str(target)]
+        assert entry["env"] == expected
+        path.write_text("# preserve")
+        run("install.sh", "--client", "codex", "--project", target, "--force")
+        assert path.read_text() == "# preserve"
     run("morphix-mcp", "--project", other, "--check", code=65)
     assert str(project) in run("morphix-mcp", "--project", project, "--check",
                                MORPHIX_ROOT=str(other))

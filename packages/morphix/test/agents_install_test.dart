@@ -78,16 +78,34 @@ void main() {
     final project = Directory(p.join(parent.path, 'sample app'))..createSync();
     final config = File(p.join(project.path, '.copilot/morphix-mcp.json'));
     final args = ['install', '--client', 'copilot', '--project', project.path];
-    final created = await cli(args);
+    final stub = File(p.join(parent.path, 'copilot'))
+      ..writeAsStringSync(r'''#!/bin/sh
+case "$*" in
+  "plugin marketplace list --json") echo '[{"name":"morphix","source":"GitHub: pablostefan/morphix"}]' ;;
+  "plugin install morphix@morphix") echo "$*" ;;
+  *) exit 1 ;;
+esac
+''');
+    await Process.run('chmod', ['+x', stub.path]);
+    Future<ProcessResult> install() => Process.run(
+          'dart',
+          ['run', 'bin/morphix.dart', 'agents', ...args],
+          environment: {
+            'PATH': '${parent.path}:${Platform.environment['PATH']}',
+            'HOME': parent.path,
+          },
+        );
+    final created = await install();
     expect(created.exitCode, 0, reason: '${created.stderr}');
-    expect(config.readAsStringSync(),
-        contains(project.resolveSymbolicLinksSync()));
+    expect(created.stdout, contains('plugin install morphix@morphix'));
+    expect(config.existsSync(), isFalse);
+    config.parent.createSync();
     config.writeAsStringSync('{"custom":{"enabled":true}}\n');
     final configBefore = config.readAsBytesSync();
 
-    final result = await cli(args);
+    final result = await install();
     expect(result.exitCode, 0, reason: '${result.stderr}');
-    expect(result.stdout, contains('preservada'));
+    expect(result.stdout, contains('plugin install morphix@morphix'));
     expect(config.readAsBytesSync(), configBefore);
   });
   test('init installs agents only when opted in and refreshes managed skills',
@@ -114,8 +132,8 @@ void main() {
     final installed = await init(['--agents', 'agents']);
     expect(installed.exitCode, 0, reason: '${installed.stderr}');
     final skill = File(p.join(project.path, '.agents/skills/morphix/SKILL.md'));
-    final baseline = File(p.join(
-        project.path, '.agents/.morphix-baseline/morphix/SKILL.md'));
+    final baseline = File(
+        p.join(project.path, '.agents/.morphix-baseline/morphix/SKILL.md'));
     final current = skill.readAsStringSync();
     skill.writeAsStringSync('old version');
     baseline.writeAsStringSync('old version');

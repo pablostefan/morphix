@@ -41,6 +41,8 @@ export const PT: Record<string, string> = {
     'No terminal do projeto, execute dart run morphix catalog build. Depois, insira um comando por vez no Claude Code.',
   'Run these commands in the folder containing morphix.yaml. Requires the full Morphix SDK, a POSIX shell and Python 3.':
     'Execute na pasta do morphix.yaml. Você precisa do SDK completo do Morphix, de um shell POSIX e do Python 3.',
+  'The plugin includes skills and MCP. Open /mcp in Copilot to check the connection.':
+    'O plugin inclui as skills e o MCP. Use /mcp no Copilot para conferir a conexão.',
   'These commands connect the MCP server. Install skills separately from the marketplace.':
     'Os comandos conectam o servidor MCP. Instale as skills separadamente pelo marketplace.',
   'Once connected, ask the agent to find a button in the catalog.':

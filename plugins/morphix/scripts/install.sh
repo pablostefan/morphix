@@ -1,5 +1,5 @@
 #!/bin/sh
-# Project-local configuration. Copilot and Codex get skills via marketplace.
+# Install the Copilot plugin or configure a project-local client.
 # Usage: install.sh --client opencode|copilot|codex|agents [--project <dir>] [--profile <list>] [--review-bot <login>] [--force]
 set -eu
 
@@ -56,6 +56,50 @@ if [ -n "$BOT" ]; then
 fi
 if [ "$CLIENT" != agents ] && [ "$SKILLS_ONLY" -eq 0 ]; then
   command -v python3 >/dev/null 2>&1 || { echo "Python 3 necessario." >&2; exit 69; }
+fi
+
+if [ "$CLIENT" = copilot ]; then
+  [ "$SKILLS_ONLY" -eq 0 ] || exit 0
+  command -v copilot >/dev/null 2>&1 || { echo "Instale o GitHub Copilot CLI." >&2; exit 69; }
+  if [ -n "$PROFILE$BOT" ]; then
+    while [ "$PROJECT" != "/" ] && [ ! -f "$PROJECT/morphix.yaml" ]; do
+      PROJECT=$(dirname "$PROJECT")
+    done
+    if [ ! -f "$PROJECT/morphix.yaml" ]; then
+      echo "Abra a pasta com morphix.yaml para definir preferencias do plugin." >&2
+      exit 65
+    fi
+  fi
+  markets=$(copilot plugin marketplace list --json)
+  source=$(printf '%s' "$markets" | python3 -c '
+import json, sys
+print(next((m["source"] for m in json.load(sys.stdin) if m["name"] == "morphix"), ""))')
+  case "$source" in
+    "") copilot plugin marketplace add pablostefan/morphix ;;
+    "GitHub: pablostefan/morphix"|"Local: $(cd "$PLUGIN/../.." && pwd -P)") ;;
+    *) echo "Marketplace morphix de outra origem. Confira copilot plugin marketplace list." >&2; exit 65 ;;
+  esac
+  copilot plugin install morphix@morphix
+  if [ -n "$PROFILE$BOT" ]; then
+    . "$HERE/copilot-settings.sh"
+    settings=$(copilot_settings "$PROJECT")
+    umask 077
+    mkdir -p "$(dirname "$settings")"
+    if [ -f "$settings" ]; then
+      {
+        IFS= read -r old_profile
+        IFS= read -r old_bot
+      } < "$settings"
+      PROFILE=${PROFILE:-$old_profile}
+      BOT=${BOT:-$old_bot}
+    fi
+    tmp=$(mktemp "$settings.XXXXXXXX")
+    printf '%s\n%s\n' "$PROFILE" "$BOT" > "$tmp"
+    mv "$tmp" "$settings"
+    echo "Preferencias do plugin: $settings"
+  fi
+  echo "Abra copilot no projeto e confira /mcp."
+  exit 0
 fi
 
 if [ -n "$DEST" ]; then
@@ -121,11 +165,6 @@ if client == "codex":
     content = section + '\ncommand = "sh"\nargs = ' + json.dumps(args, ensure_ascii=False)
     if env:
         content += '\nenv = { ' + ", ".join(f"{key} = {json.dumps(value, ensure_ascii=False)}" for key, value in env.items()) + " }"
-elif client == "copilot":
-    path = project / ".copilot/morphix-mcp.json"
-    section = "mcpServers"
-    entry = dict(type="local", command="sh", args=args, tools=["*"], env=env)
-    content = json.dumps({section: {"morphix": entry}}, indent=2)
 else:
     path = project / "opencode.json"
     section = "mcp.servers"

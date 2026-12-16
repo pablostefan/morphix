@@ -25,6 +25,10 @@ for (const theme of ['dark', 'light'] as const) {
       await expect(dialog.locator('pre')).toContainText(value === 'claude'
         ? '/plugin install morphix@morphix'
         : `agents install --client ${value} --profile dev,review`);
+      if (value === 'copilot') {
+        await expect(dialog.locator('pre')).toHaveText(/dev,review\ncopilot$/);
+        await expect(dialog).toContainText('/mcp');
+      }
       expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     }
 

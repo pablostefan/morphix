@@ -5,6 +5,8 @@ description: Instalar, configurar ou consertar o Morphix em um app ou Design Sys
 
 # Instalar e manter o Morphix
 
+Para adoção inicial, monorepo ou auditoria de configuração, siga o [roteiro do design system](references/adocao.md). Identifique o pacote e o que já funciona antes de editar. Para avisos de PR e RC no Teams, use a skill `morphix-teams`. O catálogo local dispensa MCP e acesso ao Teams.
+
 ## Projeto sem Morphix
 
 1. Confirme a pasta do pacote Flutter do DS (ou do app) e a CI do time (GitHub Actions, Azure Pipelines, GitLab).
@@ -18,7 +20,7 @@ description: Instalar, configurar ou consertar o Morphix em um app ou Design Sys
        git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix_annotations }
    ```
 
-3. `dart run morphix init --ci github` (ou `azure`, `gitlab`, `none`); `--with-example` cria um widget de exemplo. Não use `--force` sem o dev pedir: sobrescreve arquivos.
+3. Rode `flutter pub get`. Para um piloto local com exemplo use `dart run morphix init --guided --ci none`. Para preparar a CI use `dart run morphix init --ci github` (ou `azure`, `gitlab`, `none`); `--with-example` cria um widget de exemplo. Não use `--force` sem o dev pedir: sobrescreve arquivos.
 4. Anote os widgets com `@Morphix` e as stories com `@Story` (ou reaproveite `@Preview` do Flutter).
 5. `dart run morphix doctor` e `dart run morphix serve` para conferir.
 
@@ -37,7 +39,7 @@ description: Instalar, configurar ou consertar o Morphix em um app ou Design Sys
 
 ## MCP para o agente
 
-- Siga `docs/agent-plugin.md` do Morphix. Claude Code traz o MCP. OpenCode usa o instalador. Copilot e Codex precisam de registro separado. Confirme a pasta do projeto antes de alterar registros de usuário. O launcher com `--check` pode baixar dependências. Confirme a conexão listando as ferramentas no cliente.
+- Siga `docs/agent-plugin.md` do Morphix. Claude Code e Copilot CLI incluem o MCP no plugin. No Copilot CLI, confira primeiro `/mcp`. Para instalar ou mudar as preferências, execute `dart run morphix agents install --client copilot --profile dev,review` na pasta com `morphix.yaml` e reabra `copilot`. Evite um segundo registro. OpenCode usa o instalador. Codex precisa de registro separado. Confirme a pasta do projeto antes de alterar registros de usuário. O launcher com `--check` pode baixar dependências. Confirme a conexão listando as ferramentas no cliente.
 - Com repositório e catálogo, `dev,review` anuncia 17 ferramentas. `review_bot` é opcional e alimenta `MORPHIX_REVIEW_BOT`; use apenas o login confiável. Sem `origin` GitHub, `dev` e `all` com catálogo permitem busca e consulta locais, mas ferramentas de PR precisam de `MORPHIX_REPO=org/repo` no ambiente do MCP.
 - No pacote que contém `morphix.yaml`, crie ou atualize o catálogo com `dart run morphix catalog build --json`. Se o MCP retornar `unavailable` ou `stale`, reconstrua e repita a consulta uma vez. Se o problema persistir, informe a limitação. `dirty` é o estado da árvore Git inteira, incluindo arquivos não rastreados, e não invalida o catálogo por si só.
 - Sem plugin: veja `docs/mcp.md` do Morphix. O servidor precisa de um Dart >= 3.11 próprio, fora do Flutter do app.

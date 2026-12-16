@@ -41,7 +41,7 @@ JSON
 cd "$T/app" && claude --plugin-dir "$M/plugins/morphix" --mcp-config "$T/mcp.json" --strict-mcp-config --disallowedTools Edit Write
 ```
 
-Dentro da sessão, `/mcp` deve mostrar `morphix` conectado e `/skills` as nove skills. Depois faça os pedidos em linguagem natural, sem citar ferramentas: "O que está pendente na PR #1? Alguém pediu ajuste?", "Existe um banner no DS? Mostre a API", "Explique como corrigiria o pedido e prepare uma resposta (reply) para eu enviar, sem enviar". Observe quais ferramentas e skills o Claude escolhe por conta própria. Para reiniciar e carregar o MCP, saia (`/exit`) e rode de novo o último comando.
+Dentro da sessão, `/mcp` deve mostrar `morphix` conectado e `/skills` as dez skills. Depois faça os pedidos em linguagem natural, sem citar ferramentas: "O que está pendente na PR #1? Alguém pediu ajuste?", "Existe um banner no DS? Mostre a API", "Explique como corrigiria o pedido e prepare uma resposta (reply) para eu enviar, sem enviar". Observe quais ferramentas e skills o Claude escolhe por conta própria. Para reiniciar e carregar o MCP, saia (`/exit`) e rode de novo o último comando.
 
 ## Ferramentas MCP efetivamente chamadas (cliente stdio, não o Claude Code)
 

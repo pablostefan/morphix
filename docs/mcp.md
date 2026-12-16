@@ -10,7 +10,7 @@ Pontos importantes:
 
 Pacote: `packages/morphix_mcp`, isolado do `morphix` (o `dart_mcp` não entra no `pubspec` do seu app).
 
-> O [guia do plugin](agent-plugin.md) cobre OpenCode, Copilot, Claude Code e Codex. No Copilot e no Codex, registre o MCP separadamente das skills. Esta página detalha a configuração manual e os ambientes de nuvem.
+> O [guia do plugin](agent-plugin.md) cobre OpenCode, Copilot, Claude Code e Codex. Copilot CLI e Claude Code já incluem o MCP no plugin. No Codex, registre o MCP separadamente das skills. Esta página detalha a configuração manual e os ambientes de nuvem.
 
 ## Pré-requisitos
 

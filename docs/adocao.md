@@ -1,5 +1,7 @@
 # Da instalação à primeira revisão
 
+O [roteiro de adoção do plugin](../plugins/morphix/skills/morphix-setup/references/adocao.md) orienta o diagnóstico com `morphix-setup`, inclusive em monorepos e projetos já configurados.
+
 ## 1. Abra o catálogo no seu computador
 
 Use Flutter 3.24 ou superior e Dart 3.5 ou superior. Adicione [as dependências no pubspec do pacote](../README.md#1-adicionar-as-dependências) e execute na raiz de um projeto Flutter simples.
