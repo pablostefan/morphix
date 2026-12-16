@@ -236,7 +236,13 @@ class MorphixStageCanvas extends StatelessWidget {
           height: viewport.height,
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(size: viewport),
-            child: child,
+            // Keep routes pushed by a page inside the preview and its theme.
+            // Changing stories resets navigation; theme and knob updates do not.
+            child: Navigator(
+              key: ValueKey((stageState.componentId, stageState.storyId)),
+              pages: [MaterialPage<void>(child: child)],
+              onPopPage: (route, result) => route.didPop(result),
+            ),
           ),
         ),
       ),
