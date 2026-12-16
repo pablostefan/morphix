@@ -1,6 +1,6 @@
 # Plugin do Morphix para agentes de código
 
-O [pacote](../plugins/morphix/) oferece dez skills. Para preparar um chamado basta a skill de suporte. No Copilot CLI e no Claude Code, o plugin já inclui o MCP de leitura para consultar dados do projeto. Para rodar `verify` e `tokens check`, o app precisa do SDK Morphix com esses comandos.
+O [pacote](../plugins/morphix/) oferece onze skills. Para preparar um chamado basta a skill de suporte. No Copilot CLI e no Claude Code, o plugin já inclui o MCP de leitura para consultar dados do projeto. Para rodar `verify` e `tokens check`, o app precisa do SDK Morphix com esses comandos.
 
 ## Instalação pelo Studio
 
@@ -18,7 +18,7 @@ dart run morphix agents install --client opencode --profile dev,review --review-
 dart run morphix agents install --client copilot --profile dev,review --review-bot bot-de-revisao
 ```
 
-OpenCode recebe as dez skills e o MCP. No Copilot CLI, o instalador registra o marketplace se necessário e instala o plugin completo. Depois, basta abrir `copilot` no projeto. O cliente `codex` registra o MCP local. O cliente `agents` copia somente skills e dispensa Python e opções do MCP.
+OpenCode recebe as skills e o MCP. No Copilot CLI, o instalador registra o marketplace se necessário e instala o plugin completo. Depois, basta abrir `copilot` no projeto. O cliente `codex` registra o MCP local. O cliente `agents` copia somente skills e dispensa Python e opções do MCP.
 
 Para instalar durante a inicialização, use `dart run morphix init --agents agents` (ou `opencode`, `copilot`, `codex`). Sem a opção, a primeira execução não instala integrações. Nas execuções seguintes, `init` atualiza as skills locais já instaladas de `agents` e `opencode`.
 
@@ -84,7 +84,7 @@ opencode debug skill
 opencode mcp list
 ```
 
-Requer Python 3. Copia as skills para `.opencode/skills/` e cria `opencode.json`. Se já existir JSON ou JSONC, mescle a entrada impressa no mapa de servidores existente, sem duplicar a chave. Inicie o OpenCode no mesmo ambiente da preparação ou defina a fonte local no campo `environment` do servidor. Espere dez skills com prefixo `morphix` e o servidor conectado. Os caminhos são locais e absolutos. Evite versioná-los.
+Requer Python 3. Copia as skills para `.opencode/skills/` e cria `opencode.json`. Se já existir JSON ou JSONC, mescle a entrada impressa no mapa de servidores existente, sem duplicar a chave. Inicie o OpenCode no mesmo ambiente da preparação ou defina a fonte local no campo `environment` do servidor. Espere as skills com prefixo `morphix` e o servidor conectado. Os caminhos são locais e absolutos. Evite versioná-los.
 
 Para instalar apenas skills em clientes compatíveis, use `--client agents` em vez de `--client opencode`. A cópia vai para `.agents/skills/`.
 
@@ -99,7 +99,7 @@ copilot plugin install morphix@morphix
 
 Se o marketplace já estiver registrado, pule o primeiro comando. Para testar um checkout local, substitua `pablostefan/morphix` por `"$MORPHIX"`. Confira a origem com `copilot plugin marketplace list` antes de trocar de checkout.
 
-Abra `copilot` na pasta do pacote e consulte `/mcp`. O [plugin](../plugins/morphix/plugin.json) entrega dez skills e o [servidor MCP](../plugins/morphix/mcp.json) conforme o [padrão do GitHub](https://docs.github.com/pt/copilot/concepts/customizations/plugins). O launcher parte da pasta da sessão (`COPILOT_SESSION_CWD`, testada no CLI 1.0.106) e usa o primeiro `morphix.yaml` ao subir na árvore. Sem essa pasta ou arquivo, o servidor não inicia. As skills continuam disponíveis. Para pesquisar componentes, gere o catálogo com `dart run morphix catalog build`.
+Abra `copilot` na pasta do pacote e consulte `/mcp`. O [plugin](../plugins/morphix/plugin.json) entrega as skills e o [servidor MCP](../plugins/morphix/mcp.json) conforme o [padrão do GitHub](https://docs.github.com/pt/copilot/concepts/customizations/plugins). O launcher parte da pasta da sessão (`COPILOT_SESSION_CWD`, testada no CLI 1.0.106) e usa o primeiro `morphix.yaml` ao subir na árvore. Sem essa pasta ou arquivo, o servidor não inicia. As skills continuam disponíveis. Para pesquisar componentes, gere o catálogo com `dart run morphix catalog build`.
 
 **Preferências por projeto.** A instalação é do usuário. Para trocar o perfil ou o bot de um pacote, repita `dart run morphix agents install --client copilot --profile dev,review`, acrescentando `--review-bot` com o login confiável quando necessário. O instalador mantém as opções omitidas e imprime o caminho das preferências em `${XDG_CONFIG_HOME:-$HOME/.config}/morphix/copilot/`, identificado pelo hash do caminho físico do pacote. Ali ficam somente perfil e login do bot. Para restaurar os padrões, remova apenas esse arquivo e reabra o Copilot. Tokens ficam no ambiente ou no GitHub CLI.
 
@@ -175,6 +175,7 @@ O ChatGPT desktop pode descobrir o marketplace do checkout em `.agents/plugins/m
 | `morphix-release-notes` | Notas de versão e plano de testes de uma RC |
 | `morphix-support` | Relatar um problema do DS como issue ou PBI |
 | `morphix-regression` | Teste de regressão a partir de um chamado confirmado |
+| `morphix-integration-audit` | [Auditar sem editar e preparar um relatório anonimizado](../plugins/morphix/skills/morphix-integration-audit/SKILL.md) |
 | `morphix-setup` | [Diagnosticar e configurar o design system](../plugins/morphix/skills/morphix-setup/references/adocao.md) |
 | `morphix-teams` | [Simular cartões e configurar avisos de PRs e RCs](../plugins/morphix/skills/morphix-teams/references/teams.md) |
 

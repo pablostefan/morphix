@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import tomllib
+from textwrap import dedent
 
 repo = Path(__file__).resolve().parents[1]
 plugin = repo / "plugins/morphix"
@@ -12,6 +13,12 @@ scripts = plugin / "scripts"
 for path in [repo / ".github/plugin/marketplace.json", repo / ".agents/plugins/marketplace.json",
              repo / ".claude-plugin/marketplace.json", *plugin.rglob("*.json")]:
     json.loads(path.read_text())
+
+# A consumer cannot resolve annotations imported from lib/ via dev_dependencies.
+setup = (plugin / "skills/morphix-setup/SKILL.md").read_text()
+example = dedent(setup.split("```yaml\n", 1)[1].split("```", 1)[0])
+assert "dependencies:\n  morphix_annotations:" in example.split("dev_dependencies:")[0]
+assert "dev_dependencies:\n  morphix:" in example
 
 config = json.loads((plugin / ".claude-plugin/plugin.json").read_text())["userConfig"]
 bindings = json.loads((plugin / ".mcp.json").read_text())["mcpServers"]["morphix"]["env"]
@@ -62,9 +69,15 @@ esac
     assert server["command"] == ["sh", str(scripts / "morphix-mcp"), "--project", str(project)]
     installed = project / ".opencode/skills"
     expected_skills = {p.parent.name for p in (plugin / "skills").glob("*/SKILL.md")}
-    assert len(expected_skills) >= 10
+    assert len(expected_skills) >= 11 and "morphix-integration-audit" in expected_skills
     assert {p.parent.name for p in installed.glob("*/SKILL.md")} == expected_skills
-    for guide in ("morphix-setup/references/adocao.md", "morphix-teams/references/teams.md"):
+    for guide in (
+        "morphix-setup/references/adocao.md",
+        "morphix-teams/references/teams.md",
+        "morphix-integration-audit/SKILL.md",
+        "morphix-integration-audit/references/checklist.md",
+        "morphix-integration-audit/references/report-template.md",
+    ):
         assert (installed / guide).read_bytes() == (plugin / "skills" / guide).read_bytes()
     config.unlink()
     existing = project / "opencode.jsonc"

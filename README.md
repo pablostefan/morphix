@@ -4,7 +4,7 @@
 
 <h1>Morphix</h1>
 
-<p><strong>Visual PR Compare, Pixel Diff Automático e Design System Studio para Flutter.</strong></p>
+<p><strong>Revisão visual, análise de impacto e contexto para agentes de IA em projetos Flutter.</strong></p>
 
 <p>
   <a href="https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml"><img src="https://github.com/pablostefan/morphix/actions/workflows/ds-preview.yml/badge.svg" alt="DS Preview" /></a>
@@ -13,11 +13,11 @@
 </p>
 
 <p>
-  <a href="https://pablostefan.github.io/morphix/">
+  <a href="https://pablostefan.github.io/morphix-ds-playground/">
     <img src="https://img.shields.io/badge/Morphix_Studio-main-FF5A1F?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Abrir Morphix Studio ao vivo (main)" />
   </a>
-  <a href="https://pablostefan.github.io/morphix/?compare=1&component=ds_button&story=primary&base=main&head=feat-demo-ds-button-refresh&pr=5&repo=pablostefan/morphix">
-    <img src="https://img.shields.io/badge/Demo_Interativa-PR_%235-0D9488?style=for-the-badge&logo=github&logoColor=white" alt="Abrir demo interativa de PR (Base main vs Head PR #5)" />
+  <a href="https://pablostefan.github.io/morphix-ds-playground/?compare=1&component=ds_button&story=primary&base=main&head=codex-test-latest-morphix&pr=1&repo=pablostefan%2Fmorphix-ds-playground">
+    <img src="https://img.shields.io/badge/Demo_Interativa-PR_%231-0D9488?style=for-the-badge&logo=github&logoColor=white" alt="Abrir demo interativa de PR (Base main vs Head PR #1)" />
   </a>
 </p>
 
@@ -35,7 +35,7 @@
 
 </div>
 
-O **Morphix** une um SDK Flutter leve ([`packages/morphix`](packages/morphix)) com as anotações [`@Morphix`](packages/morphix_annotations) (você anota o widget e as stories saem direto do construtor), um **Compare Studio em React** ([`studio/`](studio)) e uma pipeline de PR (`dart run morphix ci`, via [GitHub Action](action.yml) ou [templates de Azure / GitLab](templates)) para que times de engenharia e design inspecionem mudanças visuais em componentes Flutter pixel a pixel antes do merge — sem `build_runner` e sem infraestrutura paga (veja [docs/ci.md](docs/ci.md)).
+O **Morphix** gera um catálogo a partir dos widgets Flutter e publica uma prévia de cada alteração. Produto e Design podem navegar por componentes, páginas e fluxos no navegador. Engenharia pode comparar as capturas, investigar dependências e perguntar ao agente de IA quais telas precisam de teste.
 
 <p align="center">
   <img src="docs/assets/studio-hero-side-by-side.png" alt="Morphix Studio comparando o DsButton na Base main vs Head feat/button-refresh (PR #7) no modo Side by side, com o botão Continuar em azul (Base) e verde (Head)" width="100%" />
@@ -47,16 +47,18 @@ O **Morphix** une um SDK Flutter leve ([`packages/morphix`](packages/morphix)) c
 
 ## Por que Morphix?
 
-Revisar mudanças de UI em Flutter costuma exigir rodar duas branches localmente, lidar com golden files frágeis ou depender de serviços externos caros. O Morphix resolve isso direto no seu repositório e no GitHub Pages:
+Imagine que o raio dos cartões mudou. O que precisa ser revisado antes da próxima versão?
 
-- **Foco real no componente**: calcula o percentual de alteração usando a **bounding-box do widget** (`contentDiffPercent`), evitando que uma mudança visual crítica pareça "0,5%" só porque o resto da tela é fundo vazio.
-- **Zero `build_runner`**: o CLI puro em Dart gera o app de catálogo em `.dart_tool/morphix/catalog`, fora do Git, a partir das anotações.
-- **Pouca manutenção na CI do time**: um passo (`uses: pablostefan/morphix@main` ou o template do Azure/GitLab) compila Base e Head, captura Claro + Escuro, publica os previews, comenta na PR e marca o status de revisão visual.
+1. **Explore a mudança.** No [catálogo de demonstração](https://pablostefan.github.io/morphix-ds-playground/?compare=0&component=ds_notice&head=main), altere propriedades e temas. Para prévias com dados, injete dependências de teste.
+2. **Compare as versões.** Em Revisar, escolha uma variação ou etapa de fluxo. Confira Antes e Depois, diferenças de pixels, acessibilidade e limites visuais quando disponíveis. Com o serviço de revisão configurado, convidados podem marcar uma região e pedir ajustes. A aprovação visual é independente da aprovação técnica.
+3. **Investigue o impacto.** A Central de Impacto reúne o grafo de dependências, mudanças por PR e comparações entre versões candidatas (RCs). Use o plano de testes e os dados de governança para priorizar a verificação por time. Uma dependência indica onde investigar, sem comprovar uma regressão.
+4. **Consulte a IA.** Com o [plugin](docs/agent-plugin.md) e o [MCP](docs/mcp.md), pergunte “Quais telas usam esse componente?” ou “O que mudou entre as duas últimas RCs?”. O agente consulta o catálogo e os relatórios disponíveis. Comece com [morphix-setup](plugins/morphix/skills/morphix-setup/SKILL.md) ou [audite uma integração existente](plugins/morphix/skills/morphix-integration-audit/SKILL.md).
+5. **Acompanhe a entrega.** Configure [avisos de PR e RC](docs/ci.md) para Teams ou Slack e sincronize [chamados de suporte](docs/support.md) com GitHub Issues ou Azure Boards conforme o ambiente.
 
 | Pilar | Onde vive | Responsabilidade principal |
 | :--- | :--- | :--- |
 | **SDK Flutter (`morphix`)** | [`packages/morphix/`](packages/morphix) · [`morphix_annotations/`](packages/morphix_annotations) | Anotações `@Morphix`, `@Story` e `@MorphixTheme`, `MorphixKnobs`, `MorphixThemePreset` (multi-brand), `MorphixApp` (local + `?embed=1`) e CLI (`generate`, `serve`, `init`, `doctor`, `ci`). |
-| **Morphix Studio** | [`studio/`](studio) | Interface React + TypeScript publicada na raiz dos previews com 6 modos de comparação, Diff CI Light/Dark, painel Figma, Guia rápido e barra de revisão. |
+| **Morphix Studio** | [`studio/`](studio) | Catálogo, revisão visual e Central de Impacto no navegador. |
 | **Pipeline de PR** | [`lib/src/ci/`](packages/morphix/lib/src/ci) · [`action.yml`](action.yml) · [`templates/`](templates) · [`visual-diff/`](tools/visual-diff) | Build Flutter Web de Base e Head, Pixel Diff headless, publicação (gh-pages, bucket ou artifact), comentário na PR, status `Morphix Visual Review` e aprovação por label ou `/morphix approve`. |
 
 ---

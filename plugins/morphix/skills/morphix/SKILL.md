@@ -9,7 +9,7 @@ O dev descreve a intenção; você escolhe o comando ou a ferramenta. Não peça
 
 ## 1. Reconhecer o projeto
 
-- Procure `morphix.yaml` subindo a partir da pasta atual. Sem ele, o projeto ainda não usa o Morphix: ofereça a skill `morphix-setup`.
+- Procure `morphix.yaml` na pasta atual, nos diretórios superiores e nos pacotes do workspace. Para diagnosticar a integração sem editar arquivos, use `morphix-integration-audit` mesmo se faltar o YAML. Para configurar o projeto, use `morphix-setup`.
 - Os comandos `dart run morphix ...` rodam no pacote que tem `morphix` em `dev_dependencies` (o `package_dir` do `morphix.yaml`, ou a raiz).
 - O servidor MCP `morphix` (se anunciado) é só leitura e responde sobre PRs já publicadas pela CI. Não substitui os comandos locais, que leem o working tree.
 
@@ -26,6 +26,7 @@ O dev descreve a intenção; você escolhe o comando ou a ferramenta. Não peça
 | Notas de versão ou o que testar numa RC | skill `morphix-release-notes` | cortes publicados, diferenças entre versões, plano de testes |
 | Relatar um problema do DS | skill `morphix-support` | rascunho de issue ou PBI com confirmação |
 | Criar teste de regressão para um chamado | skill `morphix-regression` | contexto do chamado confirmado |
+| Auditar a integração sem alterar o projeto | skill `morphix-integration-audit` | checklist e relatório anonimizado |
 | Instalar ou consertar o Morphix no projeto | skill `morphix-setup` | `init`, `doctor`, CI, MCP |
 | Preparar ou diagnosticar avisos de PR e RC no Teams | skill `morphix-teams` | cartões locais, simulação na CI e Workflows |
 | Ver o catálogo rodando | `dart run morphix serve` | abre o app de catálogo (Flutter) |

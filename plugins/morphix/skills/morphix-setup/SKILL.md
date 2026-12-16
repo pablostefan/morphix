@@ -1,28 +1,31 @@
 ---
 name: morphix-setup
-description: Instalar, configurar ou consertar o Morphix em um app ou Design System Flutter - morphix.yaml, dependências, anotações, pipeline da CI e o servidor MCP para o agente. Usar quando o projeto ainda não tem Morphix, quando algo do Morphix falha ou quando pedirem para ligar um recurso (acessibilidade, grafo, IA, suporte).
+description: Instalar, configurar ou consertar o Morphix em um app ou Design System Flutter - morphix.yaml, dependências, anotações, pipeline da CI e o servidor MCP para o agente. Usar quando pedirem instalação, correção ou ativação de um recurso (acessibilidade, grafo, IA, suporte).
 ---
 
 # Instalar e manter o Morphix
 
-Para adoção inicial, monorepo ou auditoria de configuração, siga o [roteiro do design system](references/adocao.md). Identifique o pacote e o que já funciona antes de editar. Para avisos de PR e RC no Teams, use a skill `morphix-teams`. O catálogo local dispensa MCP e acesso ao Teams.
+Para adoção inicial, siga o [roteiro do design system](references/adocao.md). Para uma auditoria completa em um Design System consumidor, use `morphix-integration-audit`, que registra evidências sem editar o projeto. Identifique o pacote e o que já funciona antes de editar. Para avisos de PR e RC no Teams, use a skill `morphix-teams`. O catálogo local dispensa MCP e acesso ao Teams.
 
-## Projeto sem Morphix
+## Configuração local
+
+Preserve as referências de dependências e os pipelines existentes. Se o pacote já tiver `morphix.yaml`, pule o `init` e ajuste apenas as opções solicitadas. Nesse caso `--guided` apenas diagnostica. Não publique prévias, registre serviços externos ou envie mensagens como parte do setup local.
 
 1. Confirme a pasta do pacote Flutter do DS (ou do app) e a CI do time (GitHub Actions, Azure Pipelines, GitLab).
-2. Adicione em `dev_dependencies` do pacote, com a referência que o time usa (git, `ref: main` enquanto a ferramenta não é publicada):
+2. Se o código em `lib/` importa as anotações, declare `morphix_annotations` em `dependencies`. Se estiver em `dev_dependencies`, mova a entrada sem duplicá-la e preserve a referência do time. O CLI `morphix` é uma dependência de desenvolvimento. Exemplo para um projeto novo
 
    ```yaml
+   dependencies:
+     morphix_annotations:
+       git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix_annotations, ref: main }
    dev_dependencies:
      morphix:
-       git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix }
-     morphix_annotations:
-       git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix_annotations }
+       git: { url: https://github.com/pablostefan/morphix.git, path: packages/morphix, ref: main }
    ```
 
-3. Rode `flutter pub get`. Para um piloto local com exemplo use `dart run morphix init --guided --ci none`. Para preparar a CI use `dart run morphix init --ci github` (ou `azure`, `gitlab`, `none`); `--with-example` cria um widget de exemplo. Não use `--force` sem o dev pedir: sobrescreve arquivos.
-4. Anote os widgets com `@Morphix` e as stories com `@Story` (ou reaproveite `@Preview` do Flutter).
-5. `dart run morphix doctor` e `dart run morphix serve` para conferir.
+3. Rode `flutter pub get`. Para um projeto novo com widgets existentes, use `dart run morphix init --ci none`. Se o time quiser um piloto com exemplo, use `dart run morphix init --guided --ci none` no lugar desse comando. Evite `--force`, que sobrescreve arquivos.
+4. Reaproveite anotações existentes, inclusive `@Preview` quando disponível. Use `@Morphix` em componentes, `@MorphixPage` em telas inteiras e `@Story` para variações.
+5. Execute `dart run morphix doctor --json`, depois `dart run morphix generate` e `dart run morphix serve`. Confira a prévia e uma propriedade editável. Informe o que mudou, o que foi validado e o que falta. Para configurar a primeira PR, siga o roteiro de adoção do provedor escolhido.
 
 ## Algo falhando
 
