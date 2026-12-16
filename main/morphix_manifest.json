@@ -1,5 +1,47 @@
 {
   "schemaVersion": 1,
+  "tokens": [
+    {
+      "ref": "DsSpacing.xs",
+      "category": "spacing",
+      "value": "4"
+    },
+    {
+      "ref": "DsSpacing.sm",
+      "category": "spacing",
+      "value": "8"
+    },
+    {
+      "ref": "DsSpacing.md",
+      "category": "spacing",
+      "value": "16"
+    },
+    {
+      "ref": "DsSpacing.lg",
+      "category": "spacing",
+      "value": "24"
+    },
+    {
+      "ref": "DsSpacing.xl",
+      "category": "spacing",
+      "value": "32"
+    },
+    {
+      "ref": "DsRadius.sm",
+      "category": "radius",
+      "value": "6"
+    },
+    {
+      "ref": "DsRadius.md",
+      "category": "radius",
+      "value": "10"
+    },
+    {
+      "ref": "DsRadius.pill",
+      "category": "radius",
+      "value": "999"
+    }
+  ],
   "components": [
     {
       "id": "banner",
@@ -83,6 +125,8 @@
         "playground/lib/src/widgets/display/ds_avatar.dart"
       ],
       "previewFiles": [],
+      "className": "DsAvatar",
+      "importUri": "package:morphix_ds_playground/src/widgets/display/ds_avatar.dart",
       "stories": [
         {
           "id": "small",
@@ -92,7 +136,22 @@
           "args": {
             "name": "Ana Souza",
             "size": "small"
-          }
+          },
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.small,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 57,
+              "kind": "enumeration"
+            }
+          ]
         },
         {
           "id": "medium",
@@ -102,7 +161,22 @@
           "args": {
             "name": "Ana Souza",
             "size": "medium"
-          }
+          },
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.medium,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 58,
+              "kind": "enumeration"
+            }
+          ]
         },
         {
           "id": "large",
@@ -112,13 +186,43 @@
           "args": {
             "name": "Ana Souza",
             "size": "large"
-          }
+          },
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.large,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 57,
+              "kind": "enumeration"
+            }
+          ]
         },
         {
           "id": "playground",
           "name": "Playground",
           "defaultDark": false,
-          "kind": "playground"
+          "kind": "playground",
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.medium,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 58,
+              "kind": "enumeration"
+            }
+          ]
         }
       ]
     },
@@ -132,6 +236,8 @@
         "playground/lib/src/widgets/display/ds_badge.dart"
       ],
       "previewFiles": [],
+      "className": "DsBadge",
+      "importUri": "package:morphix_ds_playground/src/widgets/display/ds_badge.dart",
       "stories": [
         {
           "id": "neutral",
@@ -142,7 +248,28 @@
             "label": "Novo",
             "tone": "neutral",
             "dense": false
-          }
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.neutral,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "success",
@@ -153,7 +280,28 @@
             "label": "Novo",
             "tone": "success",
             "dense": false
-          }
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.success,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "warning",
@@ -164,7 +312,28 @@
             "label": "Novo",
             "tone": "warning",
             "dense": false
-          }
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.warning,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "error",
@@ -175,7 +344,28 @@
             "label": "Novo",
             "tone": "error",
             "dense": false
-          }
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.error,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 51,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 62,
+              "end": 67,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "dense",
@@ -186,13 +376,55 @@
             "label": "Novo",
             "tone": "neutral",
             "dense": true
-          }
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.neutral,\n  dense: true,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 68,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "playground",
           "name": "Playground",
           "defaultDark": false,
-          "kind": "playground"
+          "kind": "playground",
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.neutral,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
         }
       ]
     },
@@ -206,6 +438,8 @@
         "playground/lib/src/widgets/feedback/ds_banner.dart"
       ],
       "previewFiles": [],
+      "className": "DsBanner",
+      "importUri": "package:morphix_ds_playground/src/widgets/feedback/ds_banner.dart",
       "stories": [
         {
           "id": "info",
@@ -268,6 +502,8 @@
       "previewFiles": [
         "playground/lib/src/morphix/stories.dart"
       ],
+      "className": "DsButton",
+      "importUri": "package:morphix_ds_playground/src/widgets/actions/ds_button.dart",
       "stories": [
         {
           "id": "primary",
@@ -278,7 +514,34 @@
             "label": "Continuar",
             "variant": "primary",
             "loading": false
-          }
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.primary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 86,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 99,
+              "end": 104,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "secondary",
@@ -289,7 +552,34 @@
             "label": "Continuar",
             "variant": "secondary",
             "loading": false
-          }
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.secondary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 88,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 101,
+              "end": 106,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "danger",
@@ -300,7 +590,34 @@
             "label": "Continuar",
             "variant": "danger",
             "loading": false
-          }
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.danger,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 85,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 98,
+              "end": 103,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "loading",
@@ -311,7 +628,34 @@
             "label": "Continuar",
             "variant": "primary",
             "loading": true
-          }
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.primary,\n  loading: true,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 86,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 99,
+              "end": 103,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "disabled",
@@ -323,7 +667,34 @@
             "onPressed": null,
             "variant": "primary",
             "loading": false
-          }
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: null,\n  variant: DsButtonVariant.primary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 49,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 78,
+              "end": 85,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 98,
+              "end": 103,
+              "kind": "boolean"
+            }
+          ]
         },
         {
           "id": "icone",
@@ -341,7 +712,34 @@
           "id": "playground",
           "name": "Playground",
           "defaultDark": false,
-          "kind": "playground"
+          "kind": "playground",
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.primary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 86,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 99,
+              "end": 104,
+              "kind": "boolean"
+            }
+          ]
         }
       ]
     },
@@ -355,6 +753,8 @@
         "playground/lib/src/widgets/display/ds_card.dart"
       ],
       "previewFiles": [],
+      "className": "DsCard",
+      "importUri": "package:morphix_ds_playground/src/widgets/display/ds_card.dart",
       "stories": [
         {
           "id": "default",
@@ -383,6 +783,8 @@
         "playground/lib/src/widgets/inputs/ds_text_field.dart"
       ],
       "previewFiles": [],
+      "className": "DsTextField",
+      "importUri": "package:morphix_ds_playground/src/widgets/inputs/ds_text_field.dart",
       "stories": [
         {
           "id": "default",
@@ -393,7 +795,34 @@
             "label": "E-mail",
             "obscure": false,
             "enabled": true
-          }
+          },
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: false,\n  enabled: true,\n  onChanged: (_) {},\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 48,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 61,
+              "end": 65,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 80,
+              "end": 86,
+              "kind": "callback1"
+            }
+          ]
         },
         {
           "id": "obscure",
@@ -404,7 +833,34 @@
             "label": "E-mail",
             "obscure": true,
             "enabled": true
-          }
+          },
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: true,\n  enabled: true,\n  onChanged: (_) {},\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 47,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 60,
+              "end": 64,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 79,
+              "end": 85,
+              "kind": "callback1"
+            }
+          ]
         },
         {
           "id": "disabled",
@@ -416,13 +872,67 @@
             "obscure": false,
             "enabled": true,
             "onChanged": null
-          }
+          },
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: false,\n  enabled: true,\n  onChanged: null,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 48,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 61,
+              "end": 65,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 80,
+              "end": 84,
+              "kind": "callback1"
+            }
+          ]
         },
         {
           "id": "playground",
           "name": "Playground",
           "defaultDark": false,
-          "kind": "playground"
+          "kind": "playground",
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: false,\n  enabled: true,\n  onChanged: (_) {},\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 48,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 61,
+              "end": 65,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 80,
+              "end": 86,
+              "kind": "callback1"
+            }
+          ]
         }
       ]
     },
@@ -458,6 +968,8 @@
         "playground/lib/src/pages/order_history_page.dart"
       ],
       "previewFiles": [],
+      "className": "OrderHistoryPage",
+      "importUri": "package:morphix_ds_playground/src/pages/order_history_page.dart",
       "kind": "page",
       "viewport": {
         "width": 390.0,
@@ -468,7 +980,8 @@
           "id": "default",
           "name": "Default",
           "defaultDark": false,
-          "kind": "variant"
+          "kind": "variant",
+          "code": "OrderHistoryPage()"
         }
       ]
     },
@@ -484,6 +997,8 @@
         "playground/lib/src/pages/signup_flow.dart"
       ],
       "previewFiles": [],
+      "className": "SignupFlow",
+      "importUri": "package:morphix_ds_playground/src/pages/signup_flow.dart",
       "kind": "page",
       "viewport": {
         "width": 390.0,
@@ -494,7 +1009,8 @@
           "id": "default",
           "name": "Default",
           "defaultDark": false,
-          "kind": "variant"
+          "kind": "variant",
+          "code": "SignupFlow()"
         }
       ]
     }
@@ -502,8 +1018,8 @@
   "build": {
     "branch": "main",
     "branchSlug": "main",
-    "sha": "70f7bf8a56eabb2737742867164d1ea36a19688d",
-    "shortSha": "70f7bf8a56ea",
-    "builtAt": "2026-12-16T20:57:51Z"
+    "sha": "c0645ee78efc7db6de5a775e0aefbf34b23cdbf2",
+    "shortSha": "c0645ee78efc",
+    "builtAt": "2026-12-16T22:59:37Z"
   }
 }
