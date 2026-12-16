@@ -19,11 +19,13 @@ Oferecer o Morphix a equipes que mantêm bibliotecas e aplicações Flutter. A p
 PRs [#51](https://github.com/pablostefan/morphix/pull/51) e [#57](https://github.com/pablostefan/morphix/pull/57) integradas. [Plano](ai-plugin.md) · [Auditoria](ai-plugin-audit.md) · [Instalação e respostas assistidas](../agent-plugin.md). Cada consumidor mantém seu plugin de DS.
 
 - [x] Preparar nove skills, perfis de leitura, comandos locais e instruções por cliente na proposta.
-- [x] IA-1 a IA-3 · CLI e MCP sinalizam evidências incompletas. Implementação local com reteste independente pendente.
+- [x] IA-1 a IA-3 · CLI e MCP sinalizam evidências incompletas. Reteste em cópia isolada de `9698d5c` com dependências resolvidas. Passaram 53 testes do SDK (`morphix_agent_verify`, `morphix_agent_tokens` e `morphix_ci_tokens`) e 66 do MCP (`answers` e `server`). A validação dos clientes permanece em IA-5.
 - [ ] IA-4 · Instalação e atualização via SDK e isolamento de projetos, catálogos e credenciais fictícias validados em POSIX. Pendentes Windows e CI remoto desta rodada.
 - [ ] IA-5 · OpenCode e Copilot CLI exercitados com pedido aberto simulado. [Claude Code e Codex CLI](../testing/agent-clients.md) instalados em isolamento. Codex CLI consultou a PR real e gerou um rascunho. Faltam sessão MCP no Claude Code, descoberta no ChatGPT desktop e envio humano em pedido real.
 
 ## Base disponível
+
+[Validação do playground publicado, limites visuais e RCs](../testing/playground-publicado.md).
 
 - Catálogo de componentes, páginas e fluxos, com suporte ao `@Preview` do Flutter e edição interativa de propriedades e variantes.
 - Revisão visual de Antes e Depois, capturas e diferenças de pixels. Para componentes novos, a primeira prévia serve de referência.
