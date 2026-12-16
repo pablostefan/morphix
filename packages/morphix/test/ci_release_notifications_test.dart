@@ -1,9 +1,117 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/src/ci/ci_cuts.dart';
 import 'package:morphix/src/ci/ci_impact_center.dart';
 import 'package:morphix/src/ci/ci_release_notifications.dart';
 
 void main() {
+  test('PR modes filter destinations and preserve unknown risk', () async {
+    final messages = <Map<String, Object?>>[];
+    Future<void> send(int changed, String? risk) => sendPrNotifications(
+          number: '42',
+          changedComponents: changed,
+          risk: risk,
+          studioUrl: 'https://studio.example/pr',
+          destinations: const {
+            'teams': ['TEAM'],
+            'slack': ['SLACK']
+          },
+          modes: const {'teams': 'changed_only', 'slack': 'high_risk'},
+          dryRun: false,
+          log: (_) {},
+          environment: const {
+            'TEAM': 'https://example.test/team',
+            'SLACK': 'https://example.test/slack'
+          },
+          post: (_, body) async => messages.add(body),
+        );
+    await send(0, null);
+    expect(messages, isEmpty);
+    await send(1, null);
+    expect(messages, hasLength(1));
+    expect(jsonEncode(messages.single), contains('indisponível'));
+    await send(1, 'high');
+    expect(messages, hasLength(3));
+    expect(messages.last['text'], contains('risco alto'));
+  });
+
+  test('real HTTPS transport posts PR and RC payloads and isolates errors',
+      () async {
+    final temp = await Directory.systemTemp.createTemp('morphix-notify-');
+    final key = '${temp.path}/key.pem';
+    final cert = '${temp.path}/cert.pem';
+    final generated = await Process.run('openssl', [
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      key,
+      '-out',
+      cert,
+      '-days',
+      '1',
+      '-subj',
+      '/CN=localhost'
+    ]);
+    expect(generated.exitCode, 0);
+    final context = SecurityContext()
+      ..useCertificateChain(cert)
+      ..usePrivateKey(key);
+    final server =
+        await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, context);
+    final bodies = <Map<String, dynamic>>[];
+    server.listen((request) async {
+      bodies.add(jsonDecode(await utf8.decoder.bind(request).join())
+          as Map<String, dynamic>);
+      request.response.statusCode = request.uri.path == '/fail' ? 500 : 200;
+      await request.response.close();
+    });
+    addTearDown(() async {
+      await server.close(force: true);
+      await temp.delete(recursive: true);
+    });
+    final base = 'https://localhost:${server.port}';
+    final logs = <String>[];
+    await HttpOverrides.runZoned(() async {
+      await sendPrNotifications(
+          number: '42',
+          changedComponents: 1,
+          risk: 'high',
+          studioUrl: 'https://studio.example/pr',
+          destinations: const {
+            'teams': ['TEAM'],
+            'slack': ['SLACK']
+          },
+          modes: const {'teams': 'always', 'slack': 'always'},
+          dryRun: false,
+          log: logs.add,
+          environment: {'TEAM': '$base/fail', 'SLACK': '$base/slack'});
+      await sendImpactCutDiffReleaseNotifications(
+          diff: _diff(),
+          destinations: const {
+            'teams': ['TEAM'],
+            'slack': ['SLACK']
+          },
+          studioUrl: 'https://studio.example/cut',
+          dryRun: false,
+          log: logs.add,
+          environment: {'TEAM': '$base/teams', 'SLACK': '$base/slack'});
+    },
+        createHttpClient: (context) =>
+            _TestHttpOverrides().createHttpClient(context));
+    expect(bodies, hasLength(4));
+    expect(bodies[0]['attachments'], isNotNull);
+    expect(bodies[1]['text'], contains('PR #42'));
+    expect(bodies[2]['attachments'], isNotNull);
+    expect(bodies[3]['text'], contains('RC 0 → RC 1'));
+    expect(logs.join(), isNot(contains(base)));
+    expect(logs, contains(contains('1/2')));
+    expect(logs, contains(contains('2/2')));
+  });
   group('sendImpactCutDiffReleaseNotifications', () {
     test('posts provider payloads and isolates failures without logging URLs',
         () async {
@@ -148,6 +256,13 @@ void main() {
       expect(logs.single, isNot(contains('hidden')));
     });
   });
+}
+
+class _TestHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      super.createHttpClient(context)
+        ..badCertificateCallback = (_, __, ___) => true;
 }
 
 ImpactCutDiff _diff({

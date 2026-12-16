@@ -150,7 +150,10 @@ Future<int> runCiCommand(List<String> args) async {
     return 1;
   }
   final routes = governanceRoutes(Platform.environment);
-  for (final names in config.impactCenter.releaseDestinations.values) {
+  for (final names in [
+    ...config.impactCenter.releaseDestinations.values,
+    ...config.impactCenter.prDestinations.values,
+  ]) {
     for (final name in names) {
       if (RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name)) {
         hideFromChildProcesses(name);
@@ -1639,6 +1642,17 @@ class CiRunner {
       pagesUnavailable: baseUrl.isNotEmpty && previewUrl.isEmpty,
       ctx: ctx,
       changedIds: changes.keys.toList()..sort(),
+    );
+    await sendPrNotifications(
+      number: ctx.prNumber,
+      changedComponents: changes.length,
+      risk: impactPr?.risk.level,
+      studioUrl: links.hasSite ? links.compare(diff: true) : null,
+      destinations: config.impactCenter.prDestinations,
+      modes: config.impactCenter.prModes,
+      dryRun: config.impactCenter.notificationsDryRun ||
+          Platform.environment['MORPHIX_SEND_PR_NOTIFICATIONS'] != 'true',
+      log: logInfo,
     );
     final titles = {
       for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',

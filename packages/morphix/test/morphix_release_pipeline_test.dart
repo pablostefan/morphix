@@ -37,6 +37,33 @@ impact_center:
       'teams': ['GROUP_A', 'GROUP_B'],
       'webhook': ['MORPHIX_RELEASE_WEBHOOK'],
     });
+    expect(configured.prDestinations, {
+      'teams': ['GROUP_A', 'GROUP_B'],
+      'slack': ['MORPHIX_SLACK_WEBHOOK'],
+    });
+    expect(configured.prModes, {'teams': 'always', 'slack': 'always'});
+    final prOnly = MorphixCiConfig.fromYaml('''
+impact_center:
+  notifications:
+    teams:
+      enabled: true
+      on_cut: false
+      on_pr: never
+    slack:
+      enabled: true
+      on_cut: false
+      on_pr: high_risk
+''', rootDir: '.').impactCenter;
+    expect(prOnly.releaseDestinations, isEmpty);
+    expect(prOnly.prDestinations, {'slack': ['MORPHIX_SLACK_WEBHOOK']});
+    expect(prOnly.prModes, {'slack': 'high_risk'});
+    expect(() => MorphixCiConfig.fromYaml('''
+impact_center:
+  notifications:
+    slack:
+      enabled: true
+      on_pr: invalid
+''', rootDir: '.'), throwsA(isA<Exception>()));
   });
 
   test('three cuts publish consecutive reports and replay keeps order',
