@@ -111,6 +111,7 @@ e Content-MD5 por caminho na branch e registra bytes enviados e reaproveitados.
 A limpeza confere marcadores e identidade do manifesto. O fechamento verifica
 também o SHA. [Operação e limites](../azure-pipelines-github.md#publicação-incremental-e-limpeza-no-azure-blob).
 O Azure compartilha o CanvasKit por hash de conteúdo e valida a Base baixada.
+A simulação inventaria runtimes sem referência observada, sem removê-los.
 A validação usa uma CLI simulada. Faltam medições reais, coleta de runtimes
 sem referências, remoção de arquivos obsoletos em prévias
 ativas e automação de limpeza no ambiente de destino.

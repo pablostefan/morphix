@@ -149,7 +149,10 @@ padrões de nome.
 A cada publicação do catálogo, o Morphix consulta os blobs da branch com
 `az storage blob list --num-results '*'`. Mantém arquivos com o mesmo caminho,
 tamanho e Content-MD5 e envia os demais em lote, inclusive os sem checksum.
-O log mostra arquivos e bytes enviados e reutilizados. Esses números excluem
+O log mostra arquivos e bytes enviados e reutilizados. Se sobrarem blobs
+na pasta da prévia ausentes do build atual, o log informa a quantidade e
+o tamanho (`remote-only`) usando a mesma listagem. Eles são preservados,
+pois a ausência no build não comprova que podem ser apagados. As métricas excluem
 o Studio, o índice e os relatórios de impacto. A comparação reduz transferências
 na mesma branch. A listagem consome operações no Storage e a CLI precisa de
 espaço temporário para os arquivos alterados.
@@ -167,6 +170,13 @@ para remover as prévias elegíveis. No Azure Blob a simulação confere o manif
 total, a quantidade de blobs ativos e os bytes elegíveis. Se faltar o tamanho
 de algum blob, o total em bytes aparece como indisponível. Versões anteriores,
 exclusão reversível e custos de operação ficam fora da estimativa.
+
+Mesmo sem prévias vencidas, a simulação inventaria o CanvasKit compartilhado.
+Se houver runtimes, lê um `flutter_bootstrap.js` por publicação, inclusive
+a branch principal e o Playground. O resumo separa as versões sem referência
+observada e seus bytes da estimativa de remoção. Marcadores inválidos ou
+tamanhos desconhecidos tornam o inventário incompleto. Uma publicação em
+andamento pode ainda criar referências. Nenhum runtime é excluído.
 
 Para ensaiar a limpeza diária, passe `pruneDryRun: true` ao template. Apenas
 execuções com `Build.Reason=Schedule` simulam a poda. Push e PR continuam
