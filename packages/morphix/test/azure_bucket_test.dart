@@ -68,6 +68,10 @@ elif args[:3] == ['storage', 'blob', 'download-batch']:
                     out = os.path.join(dest, key)
                     os.makedirs(os.path.dirname(out), exist_ok=True)
                     shutil.copyfile(path, out)
+    if os.environ.get('AZ_NEW_REFERENCE') and pattern.startswith('team/_morphix/canvaskit/'):
+        ref = os.path.join(remote, 'team/late/flutter_bootstrap.js')
+        os.makedirs(os.path.dirname(ref), exist_ok=True)
+        with open(ref, 'w') as f: f.write('/* morphix:shared-runtime rev=' + pattern.split('/')[3] + ' */')
     pattern = pattern.rstrip('*')
     if not remote and pattern.endswith('morphix_manifest.json'):
         slug = pattern.split('/')[-2]
@@ -86,15 +90,19 @@ Future<void> main(List<String> args) async {
   final dir = args[1];
   final branch = args[2];
   final target = BucketTarget(
-    context: CiContext(provider: CiProvider.github, event: args[0].startsWith('cleanup') ? CiEvent.pullRequest : CiEvent.pullRequestClosed,
+    context: CiContext(provider: CiProvider.github, event: (args[0].startsWith('cleanup') || args[0].startsWith('assets')) ? CiEvent.pullRequest : CiEvent.pullRequestClosed,
         branch: branch, isFork: args[3] == 'fork', sha: args[0] == 'stale' ? 'previous' : 'current'),
     config: MorphixCiConfig(rootDir: dir,
     previews: PreviewsConfig(target: PreviewTargetKind.bucket,
       shareRuntime: args[0] != 'disabled',
       pruneDuplicateCanvasKit: args[0] == 'cleanup',
+      pruneUnusedRuntimes: args[0] == 'collect',
+      pruneStaleAssets: args[0] == 'assets',
       bucket: const BucketConfig(provider: BucketProvider.azure, name: 'web',
         account: 'account', prefix: 'team'))), workDir: dir);
   switch (args[0]) {
+    case 'assets':
+    case 'assets-off':
     case 'cleanup-off':
     case 'cleanup':
     case 'publish':
@@ -105,6 +113,9 @@ Future<void> main(List<String> args) async {
       print('FETCH:${await target.fetchBranch('foo', Directory('$dir/fetched'))}');
     case 'list':
       print('SLUGS:${(await target.listSlugs()).join(',')}');
+    case 'collect':
+    case 'collect-off':
+      print('COLLECT:${await target.pruneAzureRuntimes()}');
     case 'runtime-summary':
       print(await target.azureRuntimeSummary());
     case 'stale':
@@ -118,7 +129,7 @@ Future<void> main(List<String> args) async {
   tearDown(() => temp.deleteSync(recursive: true));
   Future<ProcessResult> run(String action,
           {String branch = 'foo', bool fork = false, bool failList = false, bool remote = false,
-          bool invalidEtag = false, bool changed = false, bool failDelete = false}) =>
+          bool lateReference = false, bool invalidEtag = false, bool changed = false, bool failDelete = false}) =>
       Process.run('dart', [
         '--packages=${File('.dart_tool/package_config.json').absolute.path}',
         '${temp.path}/runner.dart',
@@ -132,6 +143,7 @@ Future<void> main(List<String> args) async {
         'AZ_INVENTORY': inventory.path,
         if (remote) 'AZ_REMOTE': '${temp.path}/remote',
         if (failList) 'AZ_FAIL_LIST': '1',
+        if (lateReference) 'AZ_NEW_REFERENCE': '1',
         if (invalidEtag) 'AZ_INVALID_ETAG': '1',
         if (changed) 'AZ_CHANGE_BEFORE_DELETE': '1',
         if (failDelete) 'AZ_DELETE_FAIL': '1',
@@ -414,6 +426,97 @@ previews:
     log.writeAsStringSync('');
   }
 
+  Future<void> publishManagedAssets() async {
+    runtimeSite();
+    File('${temp.path}/site/morphix_manifest.json').writeAsStringSync(jsonEncode({
+      'build': {'branch': 'foo', 'branchSlug': 'foo', 'sha': 'current'},
+      'components': [],
+    }));
+    for (final name in ['assets/image.png', 'morphix-diff/old.png']) {
+      final file = File('${temp.path}/site/$name');
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(name);
+    }
+    final result = await run('assets', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(calls().any((c) => c.contains('delete')), isFalse);
+    log.writeAsStringSync('');
+  }
+
+  test('stale managed assets are removed and unknown files are preserved', () async {
+    await publishManagedAssets();
+    final remote = Directory('${temp.path}/remote/team/foo');
+    final extra = File('${remote.path}/assets/unknown.png')..writeAsStringSync('unknown');
+    for (final name in ['assets/image.png', 'morphix-diff/old.png']) {
+      File('${temp.path}/site/$name').deleteSync();
+    }
+    final result = await run('assets', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(File('${remote.path}/assets/image.png').existsSync(), isFalse);
+    expect(File('${remote.path}/morphix-diff/old.png').existsSync(), isFalse);
+    expect(extra.readAsStringSync(), 'unknown');
+    final deletes = calls().where((c) => c.take(3).join(' ') == 'storage blob delete');
+    expect(deletes.length, 2);
+    expect(deletes.every((c) => c.contains('--if-match')), isTrue);
+  });
+
+  test('changed managed assets remain when contents no longer match', () async {
+    await publishManagedAssets();
+    File('${temp.path}/site/assets/image.png').deleteSync();
+    final remote = File('${temp.path}/remote/team/foo/assets/image.png')
+      ..writeAsStringSync('external-change');
+    final result = await run('assets', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(remote.readAsStringSync(), 'external-change');
+    expect(calls().any((c) => c.contains('delete')), isFalse);
+  });
+
+  test('conditional delete failure preserves file and retries later', () async {
+    await publishManagedAssets();
+    File('${temp.path}/site/assets/image.png').deleteSync();
+    final remote = File('${temp.path}/remote/team/foo/assets/image.png');
+    final failed = await run('assets', remote: true, failDelete: true);
+    expect(failed.exitCode, 0, reason: '${failed.stderr}');
+    expect(remote.existsSync(), isTrue);
+    expect('${failed.stdout} ${failed.stderr}', contains('conditional delete failed'));
+    final retry = await run('assets', remote: true);
+    expect(retry.exitCode, 0, reason: '${retry.stderr}');
+    expect(remote.existsSync(), isFalse);
+  });
+
+  test('tampered inventory paths disable cleanup', () async {
+    await publishManagedAssets();
+    File('${temp.path}/site/assets/image.png').deleteSync();
+    final sidecar = File('${temp.path}/remote/team/foo/.morphix-managed-assets.json');
+    final data = jsonDecode(sidecar.readAsStringSync()) as Map<String, dynamic>;
+    (data['files'] as Map<String, dynamic>)['assets/../../main/index.html'] = [0, 'AAAAAAAAAAAAAAAAAAAAAA=='];
+    sidecar.writeAsStringSync(jsonEncode(data));
+    final result = await run('assets', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(File('${temp.path}/remote/team/foo/assets/image.png').existsSync(), isTrue);
+    expect(calls().any((c) => c.contains('delete')), isFalse);
+  });
+
+  for (final branch in ['main', 'morphix-playground-static', 'fork']) {
+    test('managed asset cleanup protects $branch', () async {
+      runtimeSite();
+      final image = File('${temp.path}/site/assets/image.png');
+      image.parent.createSync(recursive: true);
+      image.writeAsStringSync('image');
+      File('${temp.path}/site/morphix_manifest.json').writeAsStringSync(jsonEncode({
+        'build': {'branch': branch, 'branchSlug': branch, 'sha': 'current'},
+        'components': [],
+      }));
+      for (final action in ['assets', 'assets']) {
+        final result = await run(action, remote: true, branch: branch, fork: branch == 'fork');
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        if (image.existsSync()) image.deleteSync();
+      }
+      expect(File('${temp.path}/remote/team/$branch/assets/image.png').existsSync(), isTrue);
+      expect(calls().any((c) => c.contains('delete')), isFalse);
+    });
+  }
+
   for (final branch in ['main', 'morphix-playground-static', 'fork']) {
     test('cleanup protects $branch even when the manifest matches', () async {
       runtimeSite();
@@ -625,6 +728,66 @@ previews:
         File('${temp.path}/fetched/canvaskit/canvaskit.wasm')
             .readAsStringSync(),
         'runtime-wasm');
+  });
+
+  Future<Directory> obsoleteRuntime() async {
+    runtimeSite();
+    final site = Directory('${temp.path}/site');
+    File('${site.path}/morphix_manifest.json').writeAsStringSync(jsonEncode({
+      'build': {'branch': 'main', 'branchSlug': 'main', 'sha': 'current'},
+      'components': [],
+    }));
+    for (final value in ['old', 'current']) {
+      File('${site.path}/canvaskit/canvaskit.js').writeAsStringSync(value);
+      final publish = await run('publish', branch: 'main', remote: true);
+      expect(publish.exitCode, 0, reason: '${publish.stderr}');
+    }
+    log.writeAsStringSync('');
+    final shared = Directory('${temp.path}/remote/team/_morphix/canvaskit');
+    return shared.listSync().whereType<Directory>().singleWhere((dir) =>
+        File('${dir.path}/canvaskit.js').readAsStringSync() == 'old');
+  }
+
+  test('runtime collection protects Playground, defaults off and is idempotent', () async {
+    final old = await obsoleteRuntime();
+    final digest = old.uri.pathSegments.reversed.elementAt(1);
+    final file = File('${temp.path}/remote/team/morphix-playground-static/flutter_bootstrap.js');
+    file.parent.createSync();
+    file.writeAsStringSync(pointToSharedRuntime('_flutter.loader.load({});',
+        revision: digest, baseUrl: '../_morphix/canvaskit/$digest/')!);
+    expect((await run('collect', remote: true)).stdout, contains('COLLECT:0'));
+    file.deleteSync();
+    expect((await run('collect-off', remote: true)).stdout, contains('COLLECT:0'));
+    expect((await run('collect', remote: true, fork: true)).stdout, contains('COLLECT:0'));
+    expect(old.listSync(), hasLength(2));
+    final result = await run('collect', remote: true);
+    expect(result.stdout, contains('COLLECT:1'), reason: '${result.stderr}');
+    expect(old.listSync(), isEmpty);
+    expect((await run('collect', remote: true)).stdout, contains('COLLECT:0'));
+    final deletes = calls().where((c) => c.contains('delete'));
+    expect(deletes, hasLength(2));
+    expect(deletes.every((c) => c.contains('--if-match') &&
+        c.join(' ').contains('/$digest/')), isTrue);
+  });
+
+  test('runtime collection rechecks the snapshot before deleting', () async {
+    final old = await obsoleteRuntime();
+    final result = await run('collect', remote: true, lateReference: true);
+    expect(result.stdout, contains('COLLECT:0'));
+    expect(old.listSync(), hasLength(2));
+    expect(calls().any((c) => c.contains('delete')), isFalse);
+  });
+
+  test('runtime collection stops on incomplete preview and invalid runtime', () async {
+    final old = await obsoleteRuntime();
+    final partial = File('${temp.path}/remote/team/partial/index.html');
+    partial.parent.createSync();
+    partial.writeAsStringSync('loading');
+    expect((await run('collect', remote: true)).stdout, contains('COLLECT:0'));
+    partial.deleteSync();
+    File('${old.path}/canvaskit.js').writeAsStringSync('changed');
+    expect((await run('collect', remote: true)).stdout, contains('COLLECT:0'));
+    expect(calls().any((c) => c.contains('delete')), isFalse);
   });
 
   test('migrated Base reuses only a matching verified CanvasKit copy', () async {

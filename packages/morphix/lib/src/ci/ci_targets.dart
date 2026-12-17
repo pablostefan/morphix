@@ -602,7 +602,7 @@ class BucketTarget implements PreviewTarget {
     final prefix = _uri(key);
     // Index/prune only need root markers, not every asset of every build.
     final projection = runtimes
-        ? "[?ends_with(name, '/flutter_bootstrap.js') || contains(name, '$sharedRuntimeDir/')].{name:name,size:properties.contentLength}"
+        ? "[?ends_with(name, '/flutter_bootstrap.js') || ends_with(name, '/index.html') || ends_with(name, '/morphix_manifest.json') || contains(name, '$sharedRuntimeDir/')].{name:name,size:properties.contentLength,etag:properties.etag}"
         : key.isEmpty
         ? "[?ends_with(name, '/index.html') || ends_with(name, '/morphix_manifest.json')].{name:name}"
         : '[].{name:name,size:properties.contentLength,md5:properties.contentSettings.contentMd5,etag:properties.etag}';
@@ -694,17 +694,24 @@ class BucketTarget implements PreviewTarget {
   Future<void> _uploadAzureChanges(Directory site, String slug,
       {String? sharedBootstrap}) async {
     final remote = _azureInventory('$slug/');
+    final assetInventory = await _previousManagedAssets(slug, remote);
     final cleanup = sharedBootstrap != null &&
         await _canPruneDuplicates(slug, remote);
     final delta = (Directory(workDir)..createSync(recursive: true))
         .createTempSync('azure-delta-');
     var sent = 0, reused = 0, bytes = 0, saved = 0;
+    final currentAssets = <String, (int, String)>{};
     try {
       await for (final file in site.list(recursive: true, followLinks: false)) {
         if (file is! File) continue;
         final relative = path.relative(file.path, from: site.path);
         final name = path.split(relative).join('/');
+        if (config.previews.pruneStaleAssets && name == _managedAssetFile) continue;
         if (sharedBootstrap != null && name.startsWith('canvaskit/')) continue;
+        if (assetInventory != null && _safeManagedAsset(name)) {
+          currentAssets[name] = (await file.length(),
+              base64Encode((await md5.bind(file.openRead()).single).bytes));
+        }
         final previous = remote.remove(name);
         final replacement = name == 'flutter_bootstrap.js' && sharedBootstrap != null
             ? utf8.encode(sharedBootstrap)
@@ -740,6 +747,15 @@ class BucketTarget implements PreviewTarget {
           logWarn('Azure CanvasKit cleanup stopped. Could not verify the published files.');
         }
       }
+      if (assetInventory != null) {
+        try {
+          await _publishManagedAssets(slug, assetInventory, currentAssets, remote);
+        } on MorphixCiError {
+          logWarn('Azure asset cleanup stopped. Check permissions and blob versions.');
+        } on FileSystemException {
+          logWarn('Azure asset cleanup stopped. Could not verify published files.');
+        }
+      }
       logInfo('Azure preview $slug: uploaded $sent file(s), $bytes bytes; '
           'reused $reused file(s), $saved bytes.');
       if (remote.isNotEmpty && !slug.startsWith('$sharedRuntimeDir/')) {
@@ -752,6 +768,120 @@ class BucketTarget implements PreviewTarget {
       }
     } finally {
       deleteIfExists(delta.path);
+    }
+  }
+
+  static const _managedAssetFile = '.morphix-managed-assets.json';
+
+  bool _safeManagedAsset(String name) {
+    if (!(name.startsWith('assets/') || name.startsWith('morphix-diff/')) ||
+        name.contains(RegExp(r'[\\*?\[\]%\x00-\x1f]'))) {
+      return false;
+    }
+    return name.split('/').every((part) =>
+        part.isNotEmpty && part != '.' && part != '..' && !part.startsWith('.'));
+  }
+
+  // Null means cleanup is disabled or the existing inventory is not trusted.
+  Future<Map<String, (int, String)>?> _previousManagedAssets(
+      String slug, Map<String, _AzureBlob> remote) async {
+    final ctx = context;
+    if (!config.previews.pruneStaleAssets || ctx == null ||
+        ctx.event != CiEvent.pullRequest || ctx.isFork || ctx.sha.isEmpty ||
+        slug != ctx.branchSlug || !_isBranchSlug(slug) ||
+        slug == slugify(config.defaultBranch) || slug == playgroundSnapshotSlug) {
+      return null;
+    }
+    if (!remote.containsKey(_managedAssetFile)) return {};
+    if (!remote.containsKey('index.html') ||
+        !remote.containsKey('morphix_manifest.json')) {
+      return null;
+    }
+    final scratch = await (Directory(workDir)..createSync(recursive: true))
+        .createTemp('azure-assets-');
+    try {
+      await _download('$slug/$_managedAssetFile', scratch.path);
+      final file = File('${scratch.path}/$_prefix$slug/$_managedAssetFile');
+      if (!await file.exists()) return null;
+      final doc = jsonDecode(await file.readAsString());
+      if (doc is! Map || doc['version'] != 1 || doc['branch'] != ctx.branch ||
+          doc['sha'] is! String || (doc['sha'] as String).isEmpty ||
+          doc['files'] is! Map ||
+          !await _verifiedAzurePreview(slug, expectedBranch: ctx.branch,
+              expectedSha: doc['sha'] as String)) {
+        return null;
+      }
+      final result = <String, (int, String)>{};
+      for (final entry in (doc['files'] as Map).entries) {
+        final value = entry.value;
+        if (entry.key is! String || !_safeManagedAsset(entry.key as String) ||
+            value is! List || value.length != 2 || value[0] is! int ||
+            (value[0] as int) < 0 || value[1] is! String ||
+            !RegExp(r'^[A-Za-z0-9+/]{22}==$').hasMatch(value[1] as String)) {
+          return null;
+        }
+        result[entry.key as String] = (value[0] as int, value[1] as String);
+      }
+      return result;
+    } on FormatException {
+      return null;
+    } on MorphixCiError {
+      logWarn('Azure asset cleanup skipped. Previous inventory unavailable.');
+      return null;
+    } on FileSystemException {
+      return null;
+    } finally {
+      await scratch.delete(recursive: true);
+    }
+  }
+
+  Future<void> _publishManagedAssets(String slug,
+      Map<String, (int, String)> previous, Map<String, (int, String)> current,
+      Map<String, _AzureBlob> remote) async {
+    final ctx = context!;
+    if (!await _verifiedAzurePreview(slug,
+        expectedBranch: ctx.branch, expectedSha: ctx.sha)) {
+      return;
+    }
+    var removed = 0;
+    for (final entry in previous.entries) {
+      if (current.containsKey(entry.key)) continue;
+      final blob = remote[entry.key];
+      if (blob == null) continue;
+      final etag = blob.etag;
+      if (!_validAzureEtag(etag) ||
+          blob.size != entry.value.$1 || blob.checksum != entry.value.$2) {
+        current[entry.key] = entry.value;
+        continue;
+      }
+      try {
+        await _deleteAzureBlob('$slug/${entry.key}', etag!);
+        remote.remove(entry.key);
+        removed++;
+      } on MorphixCiError {
+        // Keep the remaining historical files eligible for a later attempt.
+        for (final item in previous.entries) {
+          if (!current.containsKey(item.key) && remote.containsKey(item.key)) {
+            current[item.key] = item.value;
+          }
+        }
+        logWarn('Azure asset cleanup stopped. A conditional delete failed.');
+        break;
+      }
+    }
+    final scratch = await (Directory(workDir)..createSync(recursive: true))
+        .createTemp('azure-assets-write-');
+    try {
+      await File('${scratch.path}/$_managedAssetFile').writeAsString(jsonEncode({
+        'version': 1, 'branch': ctx.branch, 'sha': ctx.sha,
+        'files': {for (final entry in current.entries)
+          entry.key: [entry.value.$1, entry.value.$2]},
+      }));
+      await _upload(scratch.path, '$slug/');
+      remote.remove(_managedAssetFile);
+      logInfo('Azure assets: removed $removed stale blob(s).');
+    } finally {
+      await scratch.delete(recursive: true);
     }
   }
 
@@ -782,6 +912,19 @@ class BucketTarget implements PreviewTarget {
     }
   }
 
+  bool _validAzureEtag(String? etag) =>
+      etag != null && RegExp(r'^(0x[0-9a-fA-F]+|"0x[0-9a-fA-F]+")$').hasMatch(etag);
+
+  Future<void> _deleteAzureBlob(String key, String etag) async {
+    if (!_validAzureEtag(etag)) throw ArgumentError('Invalid Azure ETag');
+    await _run([
+      'storage', 'blob', 'delete',
+      '--account-name', _b.account, '--auth-mode', 'login',
+      '--container-name', _b.name, '--name', _uri(key),
+      '--if-match', etag, '--only-show-errors',
+    ]);
+  }
+
   Future<void> _pruneDuplicates(Directory site, String slug, String bootstrap,
       Map<String, _AzureBlob> remote) async {
     final digest = sharedRevisionOf(bootstrap);
@@ -799,7 +942,6 @@ class BucketTarget implements PreviewTarget {
         await published.readAsString() != bootstrap) {
       return;
     }
-    final validEtag = RegExp(r'^(0x[0-9a-fA-F]+|"0x[0-9a-fA-F]+")$');
     var removed = 0;
     await for (final file
         in runtime.list(recursive: true, followLinks: false)) {
@@ -809,26 +951,11 @@ class BucketTarget implements PreviewTarget {
       final blob = remote[name];
       final etag = blob?.etag;
       if (etag == null ||
-          !validEtag.hasMatch(etag) ||
+          !_validAzureEtag(etag) ||
           !await _matchesAzureBlob(file, blob)) {
         continue;
       }
-      await _run([
-        'storage',
-        'blob',
-        'delete',
-        '--account-name',
-        _b.account,
-        '--auth-mode',
-        'login',
-        '--container-name',
-        _b.name,
-        '--name',
-        _uri('$slug/$name'),
-        '--if-match',
-        etag,
-        '--only-show-errors',
-      ]);
+      await _deleteAzureBlob('$slug/$name', etag);
       remote.remove(name);
       removed++;
     }
@@ -1039,23 +1166,21 @@ class BucketTarget implements PreviewTarget {
     return true;
   }
 
-  /// Snapshot only. A publisher may still be uploading a new runtime.
-  Future<String> azureRuntimeSummary() async {
-    const incomplete = 'Azure CanvasKit: incomplete inventory.';
-    final blobs = _azureInventory('', runtimes: true);
+  Future<({int total, Map<String, int> unused})?> _runtimeReferences(
+      Map<String, _AzureBlob> blobs) async {
     final runtime = RegExp(r'^_morphix/canvaskit/([a-f0-9]{64})/.+');
     final sizes = <String, int>{};
     for (final entry in blobs.entries) {
       if (!entry.key.startsWith('$sharedRuntimeDir/')) continue;
       final digest = runtime.firstMatch(entry.key)?.group(1);
       final size = entry.value.size;
-      if (digest == null || size == null || size < 0) return incomplete;
+      if (digest == null || size == null || size < 0) return null;
       sizes[digest] = (sizes[digest] ?? 0) + size;
     }
-    if (sizes.isEmpty) return 'Azure CanvasKit: 0 runtime(s).';
+    if (sizes.isEmpty) return (total: 0, unused: sizes);
 
     final total = sizes.length;
-    final scratch = await Directory(workDir).createTemp('runtime-audit-');
+    final scratch = await (Directory(workDir)..createSync(recursive: true)).createTemp('runtime-audit-');
     try {
       final file = File('${scratch.path}/bootstrap.js');
       for (final key in blobs.keys) {
@@ -1063,7 +1188,7 @@ class BucketTarget implements PreviewTarget {
         final slug = key.split('/').first;
         if (slug.isEmpty || slugify(slug) != slug ||
             key != '$slug/flutter_bootstrap.js') {
-          return incomplete;
+          return null;
         }
         await _run([
           'storage', 'blob', 'download',
@@ -1077,21 +1202,93 @@ class BucketTarget implements PreviewTarget {
         if (digest != null) {
           if (!script.contains('../$sharedRuntimeDir/$digest/') ||
               removeSharedRuntime(script).contains(sharedRuntimeDir)) {
-            return incomplete;
+            return null;
           }
           sizes.remove(digest);
         } else if (script.trim().isEmpty || script.contains('morphix:shared-runtime') ||
             script.contains(sharedRuntimeDir)) {
-          return incomplete;
+          return null;
         }
       }
     } on FileSystemException {
-      return incomplete;
+      return null;
     } finally {
       await scratch.delete(recursive: true);
     }
+    return (total: total, unused: sizes);
+  }
+
+  Future<String> azureRuntimeSummary() async {
+    final audit = await _runtimeReferences(_azureInventory('', runtimes: true));
+    if (audit == null) return 'Azure CanvasKit: incomplete inventory.';
+    if (audit.total == 0) return 'Azure CanvasKit: 0 runtime(s).';
+    final sizes = audit.unused;
     final bytes = sizes.values.fold<int>(0, (sum, value) => sum + value);
-    return 'Azure CanvasKit: $total runtime(s), ${sizes.length} without observed references ($bytes bytes).';
+    return 'Azure CanvasKit: ${audit.total} runtime(s), ${sizes.length} without observed references ($bytes bytes).';
+  }
+
+  /// Run only in a serialized maintenance job on a dedicated project prefix.
+  Future<int> pruneAzureRuntimes() async {
+    if (_b.provider != BucketProvider.azure ||
+        !config.previews.pruneUnusedRuntimes || context?.isFork == true) {
+      return 0;
+    }
+    final blobs = _azureInventory('', runtimes: true);
+    final main = slugify(config.defaultBranch);
+    if (!blobs.containsKey('$main/flutter_bootstrap.js') ||
+        !blobs.containsKey('$main/index.html') ||
+        !blobs.containsKey('$main/morphix_manifest.json') ||
+        !await _verifiedAzurePreview(main, expectedBranch: config.defaultBranch)) {
+      return 0;
+    }
+    // An interrupted publication may have no readable reference yet.
+    for (final key in blobs.keys) {
+      final parts = key.split('/');
+      if (parts.length == 2 &&
+          !blobs.containsKey('${parts.first}/flutter_bootstrap.js')) {
+        return 0;
+      }
+    }
+    final audit = await _runtimeReferences(blobs);
+    if (audit == null || audit.unused.isEmpty) return 0;
+    final candidates = <String, List<String>>{};
+    for (final digest in audit.unused.keys) {
+      final prefix = '$sharedRuntimeDir/$digest/';
+      final keys = blobs.keys.where((key) => key.startsWith(prefix)).toList();
+      if (!keys.contains('${prefix}canvaskit.js') ||
+          !keys.contains('${prefix}canvaskit.wasm') ||
+          keys.any((key) => !_validAzureEtag(blobs[key]?.etag) ||
+              !RegExp(r'^[a-zA-Z0-9_./-]+$').hasMatch(key) ||
+              key.split('/').any((part) => part.isEmpty || part.startsWith('.')))) {
+        continue;
+      }
+      final scratch = await Directory(workDir).createTemp('runtime-check-');
+      try {
+        await _download(prefix, scratch.path);
+        final dir = Directory('${scratch.path}/$_prefix$prefix');
+        if (dir.existsSync() && await _runtimeDigest(dir) == digest) {
+          candidates[digest] = keys;
+        }
+      } finally {
+        await scratch.delete(recursive: true);
+      }
+    }
+    if (candidates.isEmpty) return 0;
+    // A new reference or a replaced blob invalidates the entire snapshot.
+    final latest = _azureInventory('', runtimes: true);
+    if (latest.length != blobs.length ||
+        blobs.entries.any((e) => !_validAzureEtag(e.value.etag) ||
+            latest[e.key] != e.value)) {
+      logWarn('Azure CanvasKit inventory changed or lacks ETags. Cleanup skipped.');
+      return 0;
+    }
+    for (final keys in candidates.values) {
+      for (final key in keys) {
+        await _deleteAzureBlob(key, blobs[key]!.etag!);
+      }
+    }
+    logInfo('Azure CanvasKit: removed ${candidates.length} unused runtime(s).');
+    return candidates.length;
   }
 
   /// Read-only estimate of live blobs. Soft-deleted versions may remain billed.
