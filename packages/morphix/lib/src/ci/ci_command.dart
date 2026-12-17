@@ -1640,6 +1640,7 @@ class CiRunner {
     final links = StudioLinks(
       siteUrl: previewUrl,
       pagesUnavailable: baseUrl.isNotEmpty && previewUrl.isEmpty,
+      reviewOrigin: Platform.environment['MORPHIX_REVIEW_ORIGIN'] ?? '',
       ctx: ctx,
       changedIds: changes.keys.toList()..sort(),
     );

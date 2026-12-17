@@ -289,12 +289,14 @@ class StudioLinks {
   StudioLinks({
     required this.siteUrl,
     this.pagesUnavailable = false,
+    this.reviewOrigin = '',
     required this.ctx,
     required this.changedIds,
   });
 
   final String siteUrl;
   final bool pagesUnavailable;
+  final String reviewOrigin;
   final CiContext ctx;
   final List<String> changedIds;
 
@@ -312,12 +314,24 @@ class StudioLinks {
 
   String compare({String? component, String? story, bool diff = false}) {
     final id = component ?? (changedIds.isEmpty ? '' : changedIds.first);
-    return '$siteUrl/?compare=1&component=$id'
+    final origin = _cleanReviewOrigin(reviewOrigin);
+    final root = origin.isEmpty ? siteUrl : origin;
+    final previews = origin.isEmpty || siteUrl.isEmpty
+        ? ''
+        : '&baseUrl=${Uri.encodeQueryComponent(_branchPreview(ctx.baseSlug))}'
+            '&headUrl=${Uri.encodeQueryComponent(_branchPreview(ctx.branchSlug))}';
+    return '$root/?compare=1&component=$id'
         '${story == null ? '' : '&story=$story'}'
         '&base=${ctx.baseSlug}&head=${ctx.branchSlug}'
         '&vbase=${ctx.baseShortSha}&vhead=${ctx.shortSha}'
         '&changed=${changedIds.join(',')}$_pr'
+        '$previews'
         '${diff ? '&mode=diff' : ''}';
+  }
+
+  String _branchPreview(String slug) {
+    final root = siteUrl.endsWith('/') ? siteUrl : '$siteUrl/';
+    return Uri.parse(root).resolve('$slug/').toString();
   }
 
   String direct(String slug, String id, String version) =>
@@ -325,6 +339,20 @@ class StudioLinks {
 
   String asset(String path) =>
       '$siteUrl/${ctx.branchSlug}/$path?v=${ctx.shortSha}';
+}
+
+String _cleanReviewOrigin(String value) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      (uri.path.isNotEmpty && uri.path != '/') ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    return '';
+  }
+  return uri.replace(path: '', query: null, fragment: null).toString();
 }
 
 /// Components and stories listed before the rest is folded or left to Studio.

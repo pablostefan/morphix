@@ -526,6 +526,10 @@ export const App: React.FC = () => {
 
   const selectedComponentId = selectedComponent?.id;
   const report = studioData?.diffReport;
+  const baseSha = studioData?.baseManifest?.build?.sha;
+  const headSha = studioData?.headManifest?.build?.sha;
+  const directReview = !reviewInviteToken && urlState.repoSlug && urlState.prNumber && baseSha && headSha
+    ? { repo: urlState.repoSlug, pr: urlState.prNumber, baseSha, headSha } : null;
   const matchesHead = Boolean(report?.headSha && report.headSha === studioData?.headManifest?.build?.sha);
   const matchesBase = Boolean(report?.baseSha && report.baseSha === studioData?.baseManifest?.build?.sha);
   const captureMatchesReport = matchesHead && matchesBase;
@@ -1015,6 +1019,7 @@ export const App: React.FC = () => {
                     dialog={reviewDialog}
                     setDialog={setReviewDialog}
                     token={reviewInviteToken}
+                    directReview={directReview}
                     invite={invite}
                     setInvite={setInvite}
                     loadError={loadError}
@@ -1068,7 +1073,7 @@ export const App: React.FC = () => {
               baseKnobIds={baseKnobIds}
               knobValues={activeKnobValues}
               review={studioData?.review ?? null}
-              onRequestReading={isCompare && invite?.allowComments && invite.role !== 'developer' && !contextError && headOnlyReason !== 'removed-step'
+              onRequestReading={isCompare && (directReview || (invite?.allowComments && invite.role !== 'developer')) && !contextError && headOnlyReason !== 'removed-step'
                 ? setReviewDialog : undefined}
               fuzz={studioData?.fuzz ?? null}
               a11yHead={(headOnlyReason === 'removed-step' ? studioData?.a11yBase : studioData?.a11yHead) ?? null}

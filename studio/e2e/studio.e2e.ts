@@ -318,19 +318,11 @@ test('overlay inspector closes by touch and Escape', async ({ page, isMobile }) 
   }
 });
 
-test('direct review prepares a request without sending it', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('direct review without PR context explains how to send', async ({ page }) => {
   const request = page.getByRole('button', { name: 'Solicitar alterações' });
   await expect(request).toBeInViewport({ ratio: 1 });
   await request.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText('Enviar solicitação')).toHaveCount(0);
-  const copy = dialog.getByRole('button', { name: 'Copiar solicitação' });
-  await expect(copy).toBeDisabled();
-  await dialog.locator('textarea').fill('Ajustar o espaçamento');
-  await copy.click();
-  await expect(dialog).toBeHidden();
-  const draft = await page.evaluate(() => navigator.clipboard.readText());
-  expect(draft).toContain('ds_button');
-  expect(draft).toContain('Ajustar o espaçamento');
+  await expect(dialog.getByText('Para enviar, abra o link de revisão no comentário da PR.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Enviar solicitação' })).toBeDisabled();
 });

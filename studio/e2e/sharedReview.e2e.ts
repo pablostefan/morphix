@@ -58,6 +58,7 @@ test('reviewers share one comment-only invite and both send requests', async ({ 
     await pageA.locator('#review-invite-btn').click();
     const dialogA = pageA.getByRole('dialog');
     await dialogA.locator('.pg-mark').press('Enter');
+    await dialogA.locator('#review-name').fill('Ana');
     await dialogA.locator('textarea').fill('Ajustar a descrição no Head.');
     await dialogA.getByRole('button', { name: 'Enviar solicitação' }).click();
     await expect.poll(() => events).toHaveLength(1);
@@ -75,6 +76,7 @@ test('reviewers share one comment-only invite and both send requests', async ({ 
     await expect(pageB.locator('.review-approve')).toHaveCount(0);
     await expect(pageB.locator('.pg-mark')).toHaveCount(0);
     await expect(pageB.getByRole('dialog')).toContainText('não correspondem ao convite');
+    await pageB.getByRole('dialog').locator('#review-name').fill('Bruno');
     await pageB.getByRole('dialog').locator('textarea').fill('Rever o contraste.');
     await pageB.getByRole('button', { name: 'Enviar solicitação' }).click();
     await expect.poll(() => events.length).toBe(2);

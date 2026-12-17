@@ -15,6 +15,68 @@ import 'package:morphix/src/ci/ci_targets.dart';
 import 'package:morphix/src/ci/ci_yaml.dart';
 
 void main() {
+  group('StudioLinks review origin', () {
+    const ctx = CiContext(
+      provider: CiProvider.github,
+      event: CiEvent.pullRequest,
+      branch: 'feat/review-link',
+      sha: 'head1234567890',
+      baseBranch: 'main',
+      baseSha: 'base1234567890',
+      prNumber: '42',
+      repoSlug: 'org/design-system',
+    );
+
+    test('uses the shared review origin and keeps published previews', () {
+      final uri = Uri.parse(StudioLinks(
+        siteUrl: 'https://org.github.io/design-system',
+        reviewOrigin: 'https://review.example.com/',
+        ctx: ctx,
+        changedIds: const ['ds_button'],
+      ).compare(component: 'ds_button', diff: true));
+
+      expect(uri.origin, 'https://review.example.com');
+      expect(uri.queryParameters['component'], 'ds_button');
+      expect(uri.queryParameters['mode'], 'diff');
+      expect(uri.queryParameters['pr'], '42');
+      expect(uri.queryParameters['repo'], 'org/design-system');
+      expect(uri.queryParameters['baseUrl'],
+          'https://org.github.io/design-system/main/');
+      expect(uri.queryParameters['headUrl'],
+          'https://org.github.io/design-system/feat-review-link/');
+    });
+
+    test('keeps the existing link shape when the origin is absent or invalid', () {
+      final links = StudioLinks(
+        siteUrl: 'https://org.github.io/design-system',
+        reviewOrigin: 'http://review.example.com',
+        ctx: ctx,
+        changedIds: const ['ds_button'],
+      );
+      final uri = Uri.parse(links.compare());
+
+      expect(uri.origin, 'https://org.github.io');
+      expect(uri.queryParameters.containsKey('baseUrl'), isFalse);
+      expect(uri.queryParameters.containsKey('headUrl'), isFalse);
+    });
+
+    test('does not accept review origins with paths or credentials', () {
+      for (final origin in [
+        'https://review.example.com/studio',
+        'https://user@review.example.com',
+        'https://review.example.com?mode=unsafe',
+      ]) {
+        final uri = Uri.parse(StudioLinks(
+          siteUrl: 'https://org.github.io/design-system',
+          reviewOrigin: origin,
+          ctx: ctx,
+          changedIds: const ['ds_button'],
+        ).compare());
+        expect(uri.origin, 'https://org.github.io');
+      }
+    });
+  });
+
   test('Playground snapshot is isolated and excluded from branches', () {
     final root = Directory.systemTemp.createTempSync('morphix-playground-');
     addTearDown(() => root.deleteSync(recursive: true));

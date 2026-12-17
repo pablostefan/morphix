@@ -28,7 +28,8 @@ Crie `local.settings.json` nessa pasta, ignorado pelo Git e pela publicação. S
     "MORPHIX_REVIEW_BOT": "review-bot",
     "GITHUB_TOKEN": "<token do bot>",
     "MORPHIX_SIGNING_SECRET": "<segredo de assinatura>",
-    "MORPHIX_INVITE_SECRET": "<segredo de emissão>"
+    "MORPHIX_INVITE_SECRET": "<segredo de emissão>",
+    "MORPHIX_PUBLIC_REQUESTS": "true"
   }
 }
 ```
@@ -61,6 +62,12 @@ Use uma Function App Linux dedicada com runtime Node.js 22, Functions v4 e o arm
 Depois de compilar, execute `func azure functionapp publish NOME_DA_FUNCTION_APP --build remote` em `tools/review-worker`. O build remoto instala as dependências e o pacote inclui o Studio já compilado em `dist/`. Configure `review.endpoint` no projeto consumidor com a mesma origem HTTPS, sem `/index.html` nem `/api`. Confira o [emissor](../review-invite/README.md).
 
 A função HTTP aceita requisições sem chave da plataforma para servir os arquivos públicos. A API exige a credencial de emissão ou um convite assinado, conforme o caminho. O limite de 10 leituras e 10 escritas por minuto e convite vale por processo. Reinícios e novas instâncias têm contadores próprios.
+
+### Solicitações públicas pelo link de review
+
+Com `MORPHIX_PUBLIC_REQUESTS=true`, qualquer pessoa com o link normal da PR pode enviar uma solicitação pelo próprio formulário **Solicitar alterações**. Não é necessário emitir ou compartilhar outro convite. O nome informado é obrigatório e aparece no comentário da PR como nome declarado; ele não é uma identidade verificada. O formulário envia `POST /api/review/requests` na mesma origem com JSON contendo `repo`, `pr` e o payload de solicitação (`kind: "request"`, `name`, `text`, `component`, `story`, `side`, SHAs e contexto visual). A rota só aceita solicitações; aprovação, respostas e transições de estado continuam protegidas por convite assinado. Ela exige `Origin` igual à origem do Studio, limita requisições por repositório/PR, e confere se a PR está aberta, se as prévias existem e se os SHAs correspondem antes de publicar o comentário.
+
+O recurso fica desligado quando a variável não é exatamente `true`. Ele usa o mesmo token GitHub do Worker para escrever comentários na PR. O nome é útil para atribuição, mas não serve para autenticação ou autorização.
 
 ## Alternativa existente em Cloudflare Workers
 

@@ -8,7 +8,7 @@ const origin = 'https://review.example';
 const headSha = 'a'.repeat(40);
 const baseSha = 'b'.repeat(40);
 const event = {
-  kind: 'request', text: 'Rever espaçamento\r\n@team', component: 'card', story: 'open',
+  kind: 'request', name: 'Ana Silva', text: 'Rever espaçamento\r\n@team', component: 'card', story: 'open',
   side: 'head', theme: 'dark', region: { x: 0.1, y: 0.2, width: 0.2, height: 0.3 }, headSha, baseSha,
 };
 
@@ -19,6 +19,7 @@ function setup(t) {
     REPOSITORY: repo, PREVIEW_ROOT: 'https://pages.example/repo/',
     GITHUB_TOKEN: 'github-only', MORPHIX_REVIEW_BOT: 'review-bot',
     MORPHIX_INVITE_SECRET: 'x'.repeat(40), MORPHIX_SIGNING_SECRET: 'y'.repeat(40),
+    MORPHIX_PUBLIC_REQUESTS: 'true',
     REQUESTS: { limit: async () => ({ success: true }) },
   };
   const pr = {
@@ -82,6 +83,12 @@ function setup(t) {
       body: JSON.stringify(body),
     }), env);
   }
+  function publicRequest(body, from = origin) {
+    return worker.fetch(new Request(origin + '/api/review/requests', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: from },
+      body: JSON.stringify(body),
+    }), env);
+  }
   const issue = (overrides = {}, secret = env.MORPHIX_INVITE_SECRET) =>
     call('/api/invites', secret, { repo, pr: 42, expiresIn: 60,
       allowComments: true, allowApproval: false, ...overrides });
@@ -93,8 +100,35 @@ function setup(t) {
     const token = new URLSearchParams(link.hash.slice(1)).get('review');
     return { link, token, id, call: (path) => call(path, token), review: body => call('/api/review', token, body) };
   }
-  return { env, pr, comments, summaries, builds, call, issue, invite };
+  return { env, pr, comments, summaries, builds, call, publicRequest, issue, invite };
 }
+
+test('public review link submits only named change requests to an open PR', async t => {
+  const { publicRequest, env, pr, comments, builds } = setup(t);
+  const payload = { ...event, repo, pr: 42 };
+  const response = await publicRequest(payload);
+  assert.equal(response.status, 201);
+  const marker = comments[0].body.match(/<!-- morphix-review-v1:(\S+) -->$/);
+  assert(marker);
+  const stored = JSON.parse(Buffer.from(marker[1], 'base64').toString());
+  assert.equal(stored.name, 'Ana Silva');
+  assert.equal(stored.role, 'reviewer');
+  assert.match(comments[0].body, /Ana Silva/);
+  assert.equal((await publicRequest({ ...payload, name: '  ' })).status, 400);
+  assert.equal((await publicRequest({ ...payload, name: undefined })).status, 400);
+  assert.equal((await publicRequest({ ...payload, kind: 'approve' })).status, 403);
+  assert.equal((await publicRequest(payload, 'https://attacker.example')).status, 403);
+  pr.state = 'CLOSED';
+  assert.equal((await publicRequest(payload)).status, 410);
+  pr.state = 'OPEN';
+  builds.main = headSha;
+  assert.equal((await publicRequest(payload)).status, 409);
+  env.MORPHIX_PUBLIC_REQUESTS = 'false';
+  assert.equal((await publicRequest(payload)).status, 404);
+  env.MORPHIX_PUBLIC_REQUESTS = 'true';
+  env.REQUESTS.limit = async ({ key }) => ({ success: !key.startsWith('PUBLIC_REQUEST:') });
+  assert.equal((await publicRequest(payload)).status, 429);
+});
 
 test('issued link → GitHub comment → trusted history with pagination', async t => {
   const { invite, comments } = setup(t);

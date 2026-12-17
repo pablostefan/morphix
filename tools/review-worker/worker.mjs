@@ -191,6 +191,7 @@ function eventData(data, invite, stored = false) {
     assert(kind === 'request' && data.topic === 'a11y');
     event.topic = data.topic;
   }
+  if (kind === 'request' && !stored) assert(data.name !== undefined);
   if (data.name !== undefined) event.name = cleanName(data.name);
   if (stored) {
     // Written only by the worker, from the verified invite.
@@ -244,7 +245,7 @@ function commentBody(origin, invite, event, pull = '') {
   if (event.region) url.searchParams.set('mode', 'diff');
   const lines = [
     titles[event.kind],
-    'Revisão por convite, sem identidade verificada. Não altera a aprovação técnica.',
+    'Revisão sem identidade verificada. Não altera a aprovação técnica.',
     'Antes `' + invite.baseSha + '` → Depois `' + invite.headSha + '`',
     '[Abrir comparação](' + url.href + ') · ' + (event.side === 'head' ? 'Depois' : 'Antes'),
   ];
@@ -472,6 +473,37 @@ async function checkPreview(base, expectedSha) {
 async function api(request, env, url) {
   assert(env.GITHUB_TOKEN && env.MORPHIX_REVIEW_BOT && env.MORPHIX_SIGNING_SECRET !== env.MORPHIX_INVITE_SECRET, 503);
   assert(!request.headers.has('Origin') || request.headers.get('Origin') === url.origin, 403);
+  if (url.pathname === '/api/review/requests' && request.method === 'POST') {
+    assert(env.MORPHIX_PUBLIC_REQUESTS === 'true', 404);
+    // Browser submissions must come from the review app's own origin. The route
+    // is intentionally public, but it cannot perform lifecycle or approval actions.
+    assert(request.headers.get('Origin') === url.origin, 403);
+    const submission = await readJson(request);
+    assert(submission.kind === 'request', 403);
+    assert(submission.repo === env.REPOSITORY && Number.isSafeInteger(submission.pr) && submission.pr > 0);
+    cleanName(submission.name);
+    assert((await env.REQUESTS.limit({ key: 'PUBLIC_REQUEST:' + submission.repo + ':' + submission.pr })).success, 429);
+    const current = await revisions(env, submission.pr);
+    const invite = {
+      repo: submission.repo, pr: submission.pr, ...current,
+      root: env.PREVIEW_ROOT, role: 'reviewer', allowComments: true,
+      allowApproval: false, expiresAt: null,
+    };
+    const event = eventData(submission, invite);
+    event.role = 'reviewer';
+    const path = '/issues/' + invite.pr + '/comments';
+    const history_ = await history(env, path, invite);
+    await Promise.all([checkPreview(invite.baseUrl, invite.baseSha), checkPreview(invite.headUrl, invite.headSha)]);
+    const stored = await storeEvidence(env, invite, event.side, submission.capture,
+      event.side === 'head' ? invite.headSha : invite.baseSha);
+    if (stored.evidence) event.evidence = stored.evidence;
+    const pull = 'https://github.com/' + env.REPOSITORY + '/pull/' + invite.pr;
+    const studioOrigin = url.origin + (env.STUDIO_PATH ?? '/');
+    const comment = await github(env, path, { body: commentBody(studioOrigin, invite, event, pull) });
+    const items = [...history_.items, { id: String(comment.id), createdAt: comment.created_at ?? new Date().toISOString(), event }];
+    const summary = await updateSummary(env, path, studioOrigin, invite, items, history_.summaryId);
+    return Response.json({ id: String(comment.id), evidence: stored.status, summary }, { status: 201 });
+  }
   const token = request.headers.get('Authorization')?.match(/^Bearer (\S+)$/)?.[1];
   assert(token && token.length <= 8192, 401);
   if (url.pathname === '/api/evidence/cleanup' && request.method === 'POST') {

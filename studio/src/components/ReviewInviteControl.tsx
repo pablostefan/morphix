@@ -25,6 +25,7 @@ interface ReviewInviteControlProps {
   setDialog: (dialog: ReviewDialog) => void;
   token: string | null;
   invite: ReviewInvite | null;
+  directReview: Pick<ReviewInvite, 'repo' | 'pr' | 'headSha' | 'baseSha'> | null;
   setInvite: React.Dispatch<React.SetStateAction<ReviewInvite | null>>;
   loadError: string;
   contextError: string | null;
@@ -45,7 +46,7 @@ const initialSide = 'head' as const;
 
 export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
   token, dialog, setDialog,
-  invite, setInvite, loadError, contextError, progress,
+  invite, directReview, setInvite, loadError, contextError, progress,
   urlState,
   component,
   storyId,
@@ -65,6 +66,8 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     t('Accessibility'), 'VoiceOver', reading.story, formatScale(reading.scale), reading.detail,
   ].filter(Boolean).join(' · ') : '';
   const prefix = context ? (context.length > 800 ? context.slice(0, 799) + '…' : context) + '\n' : '';
+  const target = token ? invite : directReview;
+  const [name, setName] = useState('');
   const [text, setText] = useState('');
   const [side, setSide] = useState<'head' | 'base'>(initialSide);
   const [region, setRegion] = useState<ReviewInvitePayload['region']>();
@@ -109,8 +112,10 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
 
 
   const send = async (kind: 'request' | 'approve') => {
-    if (!token || !invite || !component || contextError || submitting) return;
-    if (invite.role === 'developer') return;
+    if (!target || !component || contextError || submitting) return;
+    if (invite?.role === 'developer') return;
+    if (kind === 'request' && (!name.trim() || !text.trim() || invite?.allowComments === false)) return;
+    if (kind === 'approve' && !invite?.allowApproval) return;
     if (kind === 'approve') {
       const confirmation = visuallyApproved
         ? t('This version already has visual approval. Record another visual approval for the entire pull request? This does not grant technical approval or merge the pull request.')
@@ -119,6 +124,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
     }
     const payload: ReviewInvitePayload = {
       kind,
+      ...(kind === 'request' ? { name: name.trim() } : {}),
       text: kind === 'approve' ? t('Visually approved the pull request.') : prefix + text,
       component: component.id,
       story: reading?.story || story || 'default',
@@ -127,14 +133,14 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
       ...(kind === 'request' && reading ? { topic: 'a11y' as const } : {}),
       ...(kind === 'request' && !reading && canMarkCapture
         ? { capture: capturePath(story, urlState.stageTheme, side) } : {}),
-      headSha: invite.headSha,
-      baseSha: invite.baseSha,
+      headSha: target.headSha,
+      baseSha: target.baseSha,
       theme: urlState.stageTheme,
     };
     setSendError('');
     setSubmitting(true);
     try {
-      const result = await postReviewInvite(token, payload);
+      const result = await postReviewInvite(token ?? { repo: target.repo, pr: target.pr }, payload);
       const now = new Date().toISOString();
       const { capture: _capture, ...event } = payload;
       setInvite((current) => current ? {
@@ -144,7 +150,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
           id: result.id, status: 'open', component: payload.component, story: payload.story,
           side: payload.side, theme: payload.theme, region: payload.region, topic: payload.topic,
           text: payload.text, headSha: payload.headSha, baseSha: payload.baseSha, stale: false,
-          author: { role: current.role ?? 'reviewer' }, createdAt: now, updatedAt: now, messages: [],
+          author: { name: payload.name, role: current.role ?? 'reviewer' }, createdAt: now, updatedAt: now, messages: [],
         }] : current.threads,
       } : current);
       if (kind === 'request') setDialog(null);
@@ -153,34 +159,12 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
       onNotify(kind === 'approve' ? 'Approval recorded for the pull request.' : 'Review request sent.');
     } catch (error) {
       const message = error instanceof ReviewInviteHttpError
-        ? reviewInviteErrorMessage(error.status)
+        ? reviewInviteErrorMessage(error.status, !token)
         : error instanceof Error ? error.message : t('Could not connect to the review service.');
       if (kind === 'request') setSendError(t(message));
       else onNotify(message);
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const copyRequest = async () => {
-    if (!component || !text.trim()) return;
-    const details = [
-      `${t('Component')}: ${component.title} (${component.id})`,
-      `${t('Story')}: ${story || 'default'}`,
-      `${t('Base')}: ${urlState.baseBranch} · ${t('Head')}: ${urlState.headBranch}`,
-      `${t('Capture side')}: ${side === 'head' ? t('After') : t('Before')} · ${t('Theme')}: ${urlState.stageTheme}`,
-      ...(canMarkCapture && region ? [`${t('Marked region')}: x=${region.x}, y=${region.y}, width=${region.width}, height=${region.height}`] : []),
-      '',
-      prefix + text.trim(),
-    ].join('\n');
-    try {
-      await navigator.clipboard.writeText(details);
-      onNotify('Request copied. Paste it as a comment on the pull request.');
-      setDialog(null);
-      setText('');
-      setRegion(undefined);
-    } catch {
-      setSendError(t('Could not copy to the clipboard'));
     }
   };
 
@@ -223,7 +207,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
         <header className="review-invite-header">
           <div>
             <h2 id="review-invite-title" tabIndex={-1}>{history ? t('Requests') : `${action} · ${component?.title ?? ''}`}</h2>
-            {invite && <p>{invite.repo} · #{invite.pr}</p>}
+            {target && <p>{target.repo} · #{target.pr}</p>}
           </div>
           <button type="button" className="icon-btn ghost" aria-label={t('Close')} onClick={() => setDialog(null)}><X size={15} /></button>
         </header>
@@ -242,7 +226,7 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
           onNotify={onNotify}
         />}
         {(invite || !token) && !contextError && !history && <>
-          {!token && <p className="review-invite-note">{t('Copy this request to comment on the pull request. Direct sending requires a review invitation.')}</p>}
+          {!target && <p className="review-invite-note">{t('Open the review link in the pull request comment to send feedback.')}</p>}
           {reading ? <p className="review-reading-context">{prefix}</p> : invite && <div className="review-invite-progress">
             <strong role="status">{t('{done} of {total} reviewed', { done: reviewedCount, total })} ({total ? Math.round(reviewedCount / total * 100) : 0}%)</strong>
             <small>{[
@@ -284,9 +268,12 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
             {!matches && <p className="review-invite-note">{t(token ? 'Capture marking is unavailable because the report revisions do not match this invitation.' : 'The saved capture is from another version. Choose the other side or leave a general comment.')}</p>}
             {matches && (!selectedCapture || imageUnavailable) && <p className="review-invite-note">{t('No saved capture is available for this story. You can still send a general request.')}</p>}
             </>}
+            <label className="review-invite-label" htmlFor="review-name">{t('Your name (required)')}</label>
+            <input id="review-name" required autoComplete="name" maxLength={60} value={name}
+              onChange={event => { setName(event.target.value); setSendError(''); }} />
             <label className="review-invite-label" htmlFor="review-invite-message">{t('Your feedback')}</label>
             <textarea
-              id="review-invite-message"
+              id="review-invite-message" required
               value={text}
               maxLength={2000 - prefix.length}
               rows={4}
@@ -296,7 +283,9 @@ export const ReviewInviteControl: React.FC<ReviewInviteControlProps> = ({
           </>}
           {sendError && <p className="review-invite-error" role="alert">{sendError}</p>}
           <div className="review-invite-actions">
-            {token ? invite?.allowComments && <button type="button" className="action-btn primary" disabled={submitting || !text.trim()} onClick={() => void send('request')}><Send size={14} />{t('Send request')}</button> : <button type="button" className="action-btn primary" disabled={!component || !text.trim()} onClick={() => void copyRequest()}>{t('Copy request')}</button>}
+            {(!token || invite?.allowComments) && <button type="button" className="action-btn primary"
+              disabled={submitting || !component || !target || !name.trim() || !text.trim()}
+              onClick={() => void send('request')}><Send size={14} />{t('Send request')}</button>}
           </div>
           {invite && <p className="review-invite-expiry">{invite.expiresAt
             ? t('Valid until {date} or until the pull request closes, whichever comes first.', { date: new Date(invite.expiresAt).toLocaleString() })

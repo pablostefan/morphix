@@ -1,6 +1,6 @@
 # Revisão por convite
 
-O convite permite que Produto e Design registrem pedidos de ajuste ou uma aprovação visual da PR inteira sem conta no GitHub. O administrador escolhe as permissões ao emitir o link. A aprovação fica em um comentário e não altera checks, labels, regras de proteção ou merge.
+O link de review permite que Produto e Design registrem pedidos de ajuste sem conta no GitHub. Um convite assinado continua disponível quando a equipe precisa de aprovação visual, respostas ou transições protegidas. A aprovação fica em um comentário e não altera checks, labels, regras de proteção ou merge.
 
 ## Progresso da revisão
 
@@ -28,7 +28,7 @@ Cada solicitação segue um fluxo simples:
 
 Um commit novo **nunca** muda o estado. Quem revisa pode resolver uma solicitação pendente diretamente, ou reabrir uma solicitação para validar ou resolvida, explicando o motivo. Todos podem responder. A conversa mostra, em ordem cronológica, quem escreveu, a data e a versão (commit) em que a mensagem foi enviada.
 
-O papel vem do convite: o padrão é **revisão** (Produto e Design) e o convite de **desenvolvimento** (`--role developer`, ver [emissor](../tools/review-invite/README.md)) só responde e marca a correção, sem aprovar nem resolver. O nome é opcional e digitado pela pessoa: não é verificado e não concede permissão. Não há identidade pessoal.
+O papel vem do convite nas ações protegidas. O padrão é **revisão** (Produto e Design) e o convite de **desenvolvimento** (`--role developer`, ver [emissor](../tools/review-invite/README.md)) só responde e marca a correção, sem aprovar nem resolver. Em qualquer solicitação, o nome declarado é obrigatório. Ele não é verificado e não concede permissão. Não há identidade pessoal.
 
 Ao abrir uma solicitação, o painel mostra a imagem **Original** com o marcador e, se o commit mudou, a imagem **Agora** da mesma tela para comparar. O contexto original (componente, cenário, tema, lado, posição e versão) é preservado.
 
@@ -95,11 +95,11 @@ Abra o link original e use a ação de revisão no Studio. Escreva o pedido gera
 
 As marcações ficam no rascunho associadas ao lado cuja captura é compatível. Convites de PR exigem as duas versões publicadas. Em **Todos**, escolha a variante e o lado (Antes ou Depois). Com a captura em foco, pressione Enter para marcar o centro e use as setas para mover o ponto.
 
-### Convite compartilhado por PR
+### Link compartilhado por PR
 
-Compartilhe o link original em um canal privado. Várias pessoas podem usá-lo sem login. O Studio remove o convite da barra de endereço ao abrir a página. A URL comum permite preparar e copiar um pedido, mas não autoriza o envio.
+Compartilhe o link normal da comparação da PR. Várias pessoas podem usá-lo sem login e enviar solicitações diretamente pelo formulário **Solicitar alterações**. O nome declarado é obrigatório para atribuição no comentário. O link não concede aprovação, respostas nem transições protegidas. Um convite assinado continua sendo necessário para essas ações.
 
-Para aceitar apenas comentários, configure `allow_comments: true` e `allow_approval: false` na seção de revisão do `morphix.yaml`. Quem receber o convite poderá exercer as mesmas permissões. O nome informado é opcional e não comprova identidade.
+Para habilitar o envio pelo link comum, publique o Worker com `MORPHIX_PUBLIC_REQUESTS=true`. A rota pública aceita somente `kind: "request"`, valida origem, repositório, PR aberta, prévias e SHAs, aplica limite por PR e publica com o token do Worker. O nome informado é obrigatório, serve apenas para atribuição e não comprova identidade. Se a variável estiver desligada, o formulário informa que o serviço não está disponível.
 
 O Worker publica na PR com o `GITHUB_TOKEN` mantido no servidor. `MORPHIX_REVIEW_BOT` identifica o login da conta que publica os comentários.
 
@@ -107,7 +107,7 @@ Para consultar os pedidos no assistente, configure o [MCP](../packages/morphix_m
 
 ## Segurança e limites
 
-- A posse do link autoriza o uso. Não há identificação pessoal. O fragmento é removido da barra e mantido em memória. Após recarregar, reabra o convite original. Proteja o canal de entrega e o histórico de mensagens.
+- A posse do link autoriza o envio de solicitações. Não há identificação pessoal. O nome informado é uma declaração sem verificação. Convites assinados continuam protegendo aprovação, respostas e transições. Proteja o canal de entrega e o histórico de mensagens.
 - Para revogar, acrescente o ID do convite a `REVOKED_INVITES`, separado por vírgula, e publique a configuração. Mantenha o ID até o fechamento da PR ou o fim do prazo configurado. Trocar `MORPHIX_SIGNING_SECRET` invalida todos. Trocar só a chave de emissão preserva os links existentes.
 - O serviço valida a PR, as duas revisões e as permissões. Antes de comentar, verifica os SHAs dos manifests publicados. Se a branch de destino mudar para outra URL de prévia, emita um novo convite. As URLs de branch são mutáveis. Os SHAs não garantem a imutabilidade dos pixels de um build republicado com o mesmo commit.
 - A leitura das conversas considera também versões anteriores e falha se a paginação exceder 20 páginas de 100 comentários. O limite por convite é de 10 leituras e 10 escritas por minuto, por processo no Azure e por localidade no Cloudflare. Sem armazenamento opcional, o serviço não guarda imagens antigas. Não há trilha de identidade verificada. Edições e exclusões no GitHub afetam o histórico disponível.

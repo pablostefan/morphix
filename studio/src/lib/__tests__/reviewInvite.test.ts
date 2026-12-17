@@ -105,6 +105,7 @@ describe('review invitation URL handling', () => {
 describe('review invitation payload bounds', () => {
   const payload: ReviewInvitePayload = {
     kind: 'request',
+    name: 'Ana',
     text: 'Please adjust the spacing.',
     component: 'button',
     story: 'default',
@@ -112,6 +113,12 @@ describe('review invitation payload bounds', () => {
     headSha: 'head-sha',
     baseSha: 'base-sha',
   };
+
+  it('requires a name for requests only', () => {
+    expect(validateReviewPayload({ ...payload, name: '  ' })).toContain('name');
+    expect(validateReviewPayload({ ...payload, name: undefined })).toContain('name');
+    expect(validateReviewPayload({ ...payload, kind: 'reply', name: undefined })).toBeNull();
+  });
 
   it('accepts a marked region that reaches the capture edge', () => {
     expect(validateReviewPayload({
