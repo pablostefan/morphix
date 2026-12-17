@@ -1,19 +1,17 @@
 import { isFlow } from '../lib/flowSteps';
 import { useT } from '../lib/i18n';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Search, MessageSquareText, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
+import { Box, Smartphone, Workflow, Layers, Check, Search, MessageSquareText, RotateCcw, ChevronDown, ChevronRight } from 'lucide-react';
 import type { ComponentWithDiff } from '../lib/manifestLoader';
 import { impactBadge } from '../lib/impactView';
 import type {
   ComponentDiffStatus,
   MorphixReview,
   StageTheme,
-  StudioView,
 } from '../types/morphix';
 
 interface ComponentSidebarProps {
   open: boolean;
-  view: StudioView;
   items: ComponentWithDiff[];
   selectedComponentId: string;
   selectedStoryId: string;
@@ -35,6 +33,7 @@ function catalogKind(component: ComponentWithDiff['component']): CatalogKind {
   return !component.kind || component.kind === 'component' ? 'Components' : 'Other';
 }
 
+const kindIcons = { Components: Box, Pages: Smartphone, Flows: Workflow, Other: Layers };
 const catalogKinds: CatalogKind[] = ['Components', 'Pages', 'Flows', 'Other'];
 
 function statusLabel(status: ComponentDiffStatus): string | null {
@@ -59,7 +58,6 @@ function formatDiffPill(value: number): string {
 
 export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   open,
-  view,
   items,
   selectedComponentId,
   selectedStoryId,
@@ -88,46 +86,16 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   }
   useEffect(() => {
     const selected = document.getElementById(`nav-component-${selectedComponentId}`);
-    const list = selected?.closest<HTMLElement>('.catalog-kind-content');
+    const list = selected?.closest<HTMLElement>('.sidebar-list');
     if (!selected || !list) return;
     const itemBounds = selected.getBoundingClientRect();
     const listBounds = list.getBoundingClientRect();
     if (itemBounds.top < listBounds.top) list.scrollTop += itemBounds.top - listBounds.top;
     else if (itemBounds.bottom > listBounds.bottom) list.scrollTop += itemBounds.bottom - listBounds.bottom;
-  }, [open, selectedComponentId, selectedCatalogKind, openKinds, search]);
-  const changedCount = useMemo(
-    () => items.filter((item) => item.status !== 'unchanged' || (item.captureIssues?.length ?? 0) > 0).length,
-    [items],
-  );
-  const pendingCount = useMemo(
-    () =>
-      items.filter(
-        (item) =>
-          (item.status !== 'unchanged' || (item.captureIssues?.length ?? 0) > 0) &&
-          !reviewedIds.has(item.component.id),
-      ).length,
-    [items, reviewedIds],
-  );
-  const [filterMode, setFilterMode] = useState<'changed' | 'pending' | 'all'>(
-    changedCount > 0 ? 'changed' : 'all',
-  );
-
-  const effectiveFilter =
-    view === 'compare' && changedCount > 0 ? filterMode : 'all';
-
+  }, [open, selectedComponentId, selectedCatalogKind, search]);
   const visibleItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((item) => {
-      const hasCaptureIssues = (item.captureIssues?.length ?? 0) > 0;
-      if (effectiveFilter === 'changed' && item.status === 'unchanged' && !hasCaptureIssues) {
-        return false;
-      }
-      if (
-        effectiveFilter === 'pending' &&
-        (item.status === 'unchanged' && !hasCaptureIssues || reviewedIds.has(item.component.id))
-      ) {
-        return false;
-      }
       if (!q) return true;
       const c = item.component;
       return (
@@ -137,7 +105,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
         c.tags.some((t) => t.toLowerCase().includes(q))
       );
     });
-  }, [items, effectiveFilter, reviewedIds, search]);
+  }, [items, search]);
 
   const grouped = useMemo(() => catalogKinds.flatMap(kind => {
     const matching = visibleItems.filter(item => catalogKind(item.component) === kind);
@@ -154,57 +122,25 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
   if (!open) return null;
 
   return (
-    <aside className="sidebar" aria-label={t('Catalog')}>
-      <div className="sidebar-header">
-        <div className="search-box">
-          <Search size={14} className="search-icon" />
-          <input
-            id="sidebar-search"
-            type="search"
-            className="search-input"
-            placeholder={t('Search catalog')}
-            aria-label={t('Search catalog')}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setSearchClosedKinds(new Set());
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
-            }}
-          />
-          <kbd className="kbd search-kbd">/</kbd>
-        </div>
-
-        {view === 'compare' && changedCount > 0 && (
-          <div className="filter-pills">
-            <button
-              id="filter-changed-btn"
-              type="button"
-              className={`filter-pill ${filterMode === 'changed' ? 'active' : ''}`}
-              onClick={() => setFilterMode('changed')}
-            >
-              {t('Changed')} {changedCount}
-            </button>
-            <button
-              id="filter-pending-btn"
-              type="button"
-              className={`filter-pill ${filterMode === 'pending' ? 'active' : ''}`}
-              onClick={() => setFilterMode('pending')}
-            >
-              {t('To review')} {pendingCount}
-            </button>
-            <button
-              id="filter-all-btn"
-              type="button"
-              className={`filter-pill ${filterMode === 'all' ? 'active' : ''}`}
-              onClick={() => setFilterMode('all')}
-            >
-              {t('All')} {items.length}
-            </button>
-          </div>
-        )}
-      </div>
+    <aside className="sidebar" aria-label={t('Changes')}>
+      <label className="pg-search">
+        <Search size={16} aria-hidden="true" />
+        <input
+          id="sidebar-search"
+          type="search"
+          autoComplete="off"
+          placeholder={t('Search changes')}
+          aria-label={t('Search changes')}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setSearchClosedKinds(new Set());
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') (e.target as HTMLInputElement).blur();
+          }}
+        />
+      </label>
 
       <div className="sidebar-list">
         {grouped.length === 0 ? (
@@ -216,7 +152,7 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               textAlign: 'center',
             }}
           >
-            {t('No catalog items match.')}
+            {t('No changes match.')}
           </div>
         ) : (
           grouped.map(({ kind, count, categories }) => {
@@ -233,11 +169,10 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                     return next;
                   });
                 }}>
-                {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
                 <span>{t(kind)}</span><span className="catalog-kind-count">{count}</span>
+                {expanded ? <ChevronDown size={15} aria-hidden="true" /> : <ChevronRight size={15} aria-hidden="true" />}
               </button>
-              {expanded && <div className="catalog-kind-content" tabIndex={0}>
-              {categories.map(([category, groupItems]) => (
+              {expanded && categories.map(([category, groupItems]) => (
             <div key={category}>
               {category !== kind && <div className="category-label">{t(category)}</div>}
               {groupItems.map(({ component, status, visualDiff, captureIssues }) => {
@@ -247,26 +182,18 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                 const awaiting = pending.has(component.id);
                 const reviewLabel = hasRequest ? t('Changes requested') : awaiting ? t('Awaiting re-review') :
                   isReviewed ? t('No changes needed') : t('Not reviewed');
-                const ReviewIcon = hasRequest ? MessageSquareText : awaiting ? RotateCcw : Check;
+                const ReviewIcon = hasRequest ? MessageSquareText : awaiting ? RotateCcw : isReviewed ? Check : kindIcons[kind];
                 const fuzzCount = review?.components?.[component.id]?.fuzz?.findings ?? 0;
                 const impact = impactBadge(review?.components?.[component.id]?.impact, titles);
-                const badgeText = view === 'compare' ? statusLabel(status) : null;
-                const hasCaptureIssues = view === 'compare' && (captureIssues?.length ?? 0) > 0;
+                const badgeText = statusLabel(status);
+                const hasCaptureIssues = (captureIssues?.length ?? 0) > 0;
                 const primaryCompDiffPct =
                   visualDiff?.maxContentDiffPercent ?? visualDiff?.maxDiffPercent ?? 0;
                 const viewportCompDiffPct = visualDiff?.maxDiffPercent ?? 0;
                 const hasVisualChanged =
-                  view === 'compare' &&
                   visualDiff?.status === 'changed' &&
                   primaryCompDiffPct > 0;
-                const showUnchangedZero =
-                  view === 'compare' &&
-                  !hasCaptureIssues &&
-                  !hasVisualChanged &&
-                  status === 'unchanged' &&
-                  visualDiff?.status === 'unchanged';
                 const isCodeOnlyModified =
-                  view === 'compare' &&
                   !hasCaptureIssues &&
                   !hasVisualChanged &&
                   status === 'modified' &&
@@ -277,20 +204,18 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                     <div
                       className={`component-row ${isSelected ? (!isFlow(component) && component.stories.length > 0 ? 'expanded' : 'active') : ''}`}
                     >
-                      {view === 'compare' && (
-                        <button
-                          id={`review-check-${component.id}`}
-                          type="button"
-                          className={`review-checkbox ${hasRequest ? 'requested' : awaiting ? 'pending' : isReviewed ? 'checked' : ''}`}
-                          title={reviewLabel}
-                          aria-haspopup={hasRequest ? 'dialog' : undefined}
-                          aria-label={`${component.title} · ${reviewLabel}`}
-                          aria-pressed={hasRequest ? undefined : isReviewed}
-                          onClick={() => hasRequest ? onShowRequests(component.id) : onToggleReviewed(component.id)}
-                        >
-                          <ReviewIcon size={hasRequest || awaiting ? 15 : 11} strokeWidth={hasRequest || awaiting ? 1.75 : 2.5} />
-                        </button>
-                      )}
+                      <button
+                        id={`review-check-${component.id}`}
+                        type="button"
+                        className={`review-checkbox ${hasRequest ? 'requested' : awaiting ? 'pending' : isReviewed ? 'checked' : ''}`}
+                        title={reviewLabel}
+                        aria-haspopup={hasRequest ? 'dialog' : undefined}
+                        aria-label={`${component.title} · ${reviewLabel}`}
+                        aria-pressed={hasRequest ? undefined : isReviewed}
+                        onClick={() => hasRequest ? onShowRequests(component.id) : onToggleReviewed(component.id)}
+                      >
+                        <ReviewIcon size={15} aria-hidden="true" />
+                      </button>
 
                       <button
                         id={`nav-component-${component.id}`}
@@ -348,14 +273,6 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                               {t(badgeText)}
                             </span>
                           )
-                        ) : showUnchangedZero ? (
-                          <span
-                            id={`diff-pct-${component.id}`}
-                            className="diff-pct-pill unchanged"
-                            title={t('No visual change (0.00%)')}
-                          >
-                            0%
-                          </span>
                         ) : isCodeOnlyModified ? (
                           <span
                             id={`diff-pct-${component.id}`}
@@ -381,11 +298,8 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
                             story.id === selectedStoryId ||
                             (!selectedStoryId &&
                               story.id === component.stories[0]?.id);
-                          const storyDiff =
-                            view === 'compare'
-                              ? visualDiff?.stories[story.id]
-                              : undefined;
-                          const storyHasCaptureIssue = view === 'compare' && (captureIssues ?? []).some(
+                          const storyDiff = visualDiff?.stories[story.id];
+                          const storyHasCaptureIssue = (captureIssues ?? []).some(
                             (issue) => issue.storyId === story.id,
                           );
                           const storyVariant = stageTheme
@@ -465,17 +379,9 @@ export const ComponentSidebar: React.FC<ComponentSidebarProps> = ({
               })}
             </div>
               ))}
-              </div>}
             </section>
           ); })
         )}
-      </div>
-
-      <div className="sidebar-footer">
-        <span>{t('Navigate')}</span>
-        <span>
-          <kbd className="kbd">J</kbd> / <kbd className="kbd">K</kbd>
-        </span>
       </div>
     </aside>
   );

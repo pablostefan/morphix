@@ -1,3 +1,4 @@
+import { PlaygroundChoice } from './PlaygroundChoice';
 import { useT } from '../lib/i18n';
 import type { flowSteps } from '../lib/flowSteps';
 
@@ -23,16 +24,10 @@ export function FlowStepSelector({ flow, storyId, onSelect }: Props) {
         </button>
       </div>
       {!navigating && (
-        <select className="knob-select" aria-label={t('Flow step')} value={storyId}
-          onChange={event => onSelect(event.target.value)}>
-          {flow.steps.map((step, index) => (
-            <option key={step.id} value={step.id}>
-              {step.change === 'removed-step' ? '' : `${index + 1}. `}{step.name}
-              {step.change === 'new-step' && ` · ${t('Added step')}`}
-              {step.change === 'removed-step' && ` · ${t('Removed step')}`}
-            </option>
-          ))}
-        </select>
+        <PlaygroundChoice label={t('Flow step')} value={storyId} onChange={onSelect}
+          options={flow.steps.map((step, index) => ({ value: step.id, label:
+            (step.change === 'removed-step' ? '' : `${index + 1}. `) + step.name +
+            (step.change === 'new-step' ? ` · ${t('Added step')}` : step.change === 'removed-step' ? ` · ${t('Removed step')}` : '') }))} />
       )}
     </div>
   );

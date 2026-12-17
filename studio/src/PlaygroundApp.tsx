@@ -1,7 +1,7 @@
 import { buildEmbedUrl } from './lib/iframeBridge';
 import { GalleryPreview, GalleryRuntime } from './components/GalleryPreview';
-import { PlaygroundRequest, RequestMark } from './components/PlaygroundRequest';
-import { CaptureMark } from './components/ReviewCaptureMark';
+import { PlaygroundRequest } from './components/PlaygroundRequest';
+import { CaptureMark, RequestMark } from './components/ReviewCaptureMark';
 import { readMark, readProps } from './lib/playgroundRequest';
 import { playgroundCode } from './lib/playgroundCode';
 import { useEffect, useRef, useState } from 'react';
@@ -9,7 +9,7 @@ import { LayoutGrid, Pause, Play, X, MessageCirclePlus, AudioLines, Box, Chevron
 import { useI18n } from './lib/i18n';
 import { fetchManifest, fetchA11yReport } from './lib/manifestLoader';
 import { a11yPanelModel } from './lib/a11yView';
-import { useElementSize } from './lib/fitZoom';
+import { fitDevice, useElementSize } from './lib/fitZoom';
 import { InspectorTabs } from './components/InspectorTabs';
 import { PlaygroundChoice } from './components/PlaygroundChoice';
 import { BrandLogo } from './components/BrandLogo';
@@ -274,9 +274,7 @@ function Example({ component, story, report, version, shared }: {
     setLoad({ status: 'loading' });
   }
   const page = component.viewport ?? { width: 390, height: 844 };
-  const automatic = pane && pane.width > 32 && pane.height > 48
-    ? Math.min(1, (pane.width - 32) / page.width, (pane.height - 48) / page.height)
-    : 1;
+  const automatic = fitDevice(pane, page);
   const magnification = requesting ? automatic : zoom || automatic;
   useEffect(() => {
     if (!expanded) return;
@@ -327,7 +325,7 @@ function Example({ component, story, report, version, shared }: {
       onKeyDown={e => { if (requesting && !sending && e.key === 'Escape') closeRequest(); }}>
       {requesting && <div className="pg-request-heading">
         <h2 id="request-title"><MessageCirclePlus size={18}/>{t('Request an improvement')}</h2>
-        <button className="pg-button" disabled={sending} onClick={closeRequest} aria-label={t('Close request')}><X size={16}/></button>
+        <button className="icon-btn ghost" disabled={sending} onClick={closeRequest} aria-label={t('Close request')}><X size={16}/></button>
       </div>}
       {requesting && <p id="mark-guide">{t('Click to drop a pin or drag to mark an area.')}</p>}
       <div className="pg-frame" ref={measure}>

@@ -7,7 +7,8 @@ import { formatPercent } from '../lib/format';
 interface ReviewBarProps {
   entry: ComponentWithDiff | null;
   isReviewed: boolean;
-  inviteControl?: React.ReactNode;
+  hasInvite: boolean;
+  inviteControl: React.ReactNode;
   requested: boolean;
   onShowRequests: () => void;
   pending: boolean;
@@ -58,7 +59,7 @@ function describeChange(entry: ComponentWithDiff | null, t: TFn): {
 
 export const ReviewBar: React.FC<ReviewBarProps> = ({
   entry,
-  isReviewed, inviteControl, requested, onShowRequests, pending,
+  isReviewed, hasInvite, inviteControl, requested, onShowRequests, pending,
   reviewedCount,
   totalTargetsCount,
   onToggleReviewed,
@@ -93,7 +94,8 @@ export const ReviewBar: React.FC<ReviewBarProps> = ({
             isReviewed ? t('No changes needed') : t('Mark reviewed')}
           <kbd className="kbd">R</kbd>
         </button>}
-        {inviteControl || <button
+        {inviteControl}
+        {!hasInvite && <button
           id="approve-btn"
           type="button"
           className="action-btn primary"

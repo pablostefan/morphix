@@ -5,6 +5,12 @@ export interface Size {
   height: number;
 }
 
+export function fitDevice(pane: Size | null, page: Size): number {
+  return pane && pane.width > 32 && pane.height > 48
+    ? Math.min(1, (pane.width - 32) / page.width, (pane.height - 48) / page.height)
+    : 1;
+}
+
 /** Share of the pane the component may fill when zoom is "fit". */
 const FIT_FILL = 0.5;
 const FIT_MIN = 0.5;

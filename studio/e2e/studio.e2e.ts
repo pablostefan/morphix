@@ -6,36 +6,38 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.route('**/*', route => new URL(route.request().url()).origin === baseURL
     ? route.continue() : route.abort());
   await page.goto('/?compare=0&component=ds_button');
-  await expect(page.getByRole('button', { name: 'Comparar com outra branch' })).toBeVisible();
+  await expect(page.locator('#view-tab-compare')).toHaveClass(/active/);
 });
 
-test('review the selected catalog component', async ({ page, isMobile }) => {
-  const catalog = page.getByRole('button', { name: 'Catálogo', exact: true });
-  if (isMobile) {
-    await page.getByRole('button', { name: 'Comparar com outra branch' }).tap();
-  } else {
-    await catalog.focus();
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Revisar', exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
-  }
-  await expect(page).toHaveURL(/compare=1/);
+test('opens review for the selected component', async ({ page }) => {
+  await expect(page.locator('#view-tab-compare')).toHaveClass(/active/);
+  await expect(page.locator('#view-tab-catalog')).toHaveCount(0);
   await expect(page).toHaveURL(/component=ds_button/);
   for (const name of ['Painel Antes', 'Painel Depois']) {
     await expect(page.getByRole('region', { name })).toBeVisible();
   }
-  if (!isMobile) {
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Impacto', exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/view=impact/);
-    await catalog.click();
-    await expect(page).toHaveURL(/compare=0/);
+  const screens = page.locator('.pane-stage-body .preview-screen');
+  await expect(screens).toHaveCount(2);
+  for (const screen of await screens.all()) {
+    await expect.poll(() => screen.evaluate(element => {
+      const frame = element.getBoundingClientRect();
+      const pane = element.closest('.pane-stage-body')!.getBoundingClientRect();
+      return frame.height > 0 && Math.abs(frame.width - frame.height * 390 / 844) < 1
+        && frame.top - pane.top >= 23 && pane.bottom - frame.bottom >= 23
+        && Math.abs(frame.left + frame.right - pane.left - pane.right) < 2
+        && Math.abs(frame.top + frame.bottom - pane.top - pane.bottom) < 2;
+    })).toBe(true);
   }
+  const frameSizes = () => screens.evaluateAll(elements => elements.map(element => [element.clientWidth, element.clientHeight]));
+  const initialSizes = await frameSizes();
+  if (!await page.locator('.sidebar').isVisible()) await page.locator('#toggle-sidebar-btn').click();
+  await page.locator('#nav-story-ds_button-__all__').click();
+  await expect(screens.locator('.demo-gallery-grid')).toHaveCount(2);
+  await expect.poll(frameSizes).toEqual(initialSizes);
   expect(await page.pageErrors()).toEqual([]);
 });
 
-test('catalog accessibility and document width', async ({ page }, info) => {
+test('review accessibility and document width', async ({ page }, info) => {
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -51,7 +53,7 @@ test('catalog accessibility and document width', async ({ page }, info) => {
   expect(unexpected).toEqual([]);
 });
 
-test('catalog preview header keeps status and actions separate at narrow widths', async ({ page, isMobile }) => {
+test('review preview header keeps status and actions separate at narrow widths', async ({ page, isMobile }) => {
   if (!isMobile) return;
   for (const width of [320, 390, 600, 841]) {
     await page.setViewportSize({ width, height: 850 });
@@ -70,8 +72,6 @@ test('catalog preview header keeps status and actions separate at narrow widths'
       expect(box.x + box.width).toBeLessThanOrEqual(width);
     }
   }
-  await page.getByRole('button', { name: 'Comparar com outra branch' }).tap();
-  await expect(page).toHaveURL(/compare=1/);
 });
 
 test('language switch includes the visible destination in both languages', async ({ page }) => {
@@ -105,7 +105,6 @@ test.describe('touch navigation', () => {
       for (const [name, url] of [
         ['Revisar', /compare=1/],
         ['Impacto', /view=impact/],
-        ['Catálogo', /compare=0/],
       ] as const) {
         const target = tabs.getByRole('button', { name, exact: true });
         await expect(target).toBeInViewport({ ratio: 1 });
@@ -156,7 +155,7 @@ test('static captures explain how to edit properties on navigation and reload', 
   const notice = page.locator('.inspector-empty').filter({ hasText: /imagens fixas.*Lado a lado/i });
   const openProps = async () => {
     if (isMobile) await page.locator('#toggle-inspector-btn').click();
-    await expect(variation).toHaveValue('primary');
+    await expect(variation).toContainText('Primary');
   };
   const switchMode = async (mode: string) => {
     if (isMobile) await page.locator('.inspector-backdrop').click({ position: { x: 5, y: 20 } });
@@ -181,7 +180,8 @@ test('static captures explain how to edit properties on navigation and reload', 
   await page.reload();
   await openProps();
   await expect(notice).toBeVisible();
-  await variation.selectOption('secondary');
+  await variation.click();
+  await page.getByRole('menuitemradio', { name: 'Secondary', exact: true }).click();
   await expect(label).toBeVisible();
   await expect(notice).toHaveCount(0);
 });
@@ -226,16 +226,17 @@ test('Support has a primary heading and readable statuses in both themes', async
 test('Support keeps filters through graph navigation and resets them on file changes', async ({ page }) => {
   await page.goto('/?view=impact&section=support');
   const search = page.getByRole('searchbox');
-  const status = page.locator('.impact-toolbar select').first();
+  const status = page.getByRole('button', { name: /^Status / });
   const rows = page.locator('.support-table tbody tr');
   await search.fill('#106');
-  await status.selectOption('confirmed');
+  await status.click();
+  await page.getByRole('menuitemradio', { name: 'Defeito confirmado' }).click();
   await expect(rows).toHaveCount(1);
   await rows.getByRole('button', { name: 'ds_badge' }).click();
   await expect(page).not.toHaveURL(/106/);
   await page.getByRole('button', { name: /Voltar ao suporte/ }).click();
   await expect(search).toHaveValue('#106');
-  await expect(status).toHaveValue('confirmed');
+  await expect(status).toContainText('Defeito confirmado');
   await expect(rows).toHaveCount(1);
   await expect(page).not.toHaveURL(/106/);
   await page.locator('.impact-page-actions input[type=file]').setInputFiles({
@@ -245,7 +246,7 @@ test('Support keeps filters through graph navigation and resets them on file cha
     ] })),
   });
   await expect(search).toHaveValue('');
-  await expect(status).toHaveValue('');
+  await expect(status).toContainText('Todos os status');
   await expect(rows).toContainText('LOCAL');
   await search.fill('LOCAL');
   await page.getByRole('button', { name: 'Fechar arquivo local' }).click();
@@ -315,4 +316,13 @@ test('overlay inspector closes by touch and Escape', async ({ page, isMobile }) 
     await page.keyboard.press('Escape');
     await expect(inspector).toHaveCount(0);
   }
+});
+
+test('direct review without PR context explains how to send', async ({ page }) => {
+  const request = page.getByRole('button', { name: 'Solicitar alterações' });
+  await expect(request).toBeInViewport({ ratio: 1 });
+  await request.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Para enviar, abra o link de revisão no comentário da PR.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Enviar solicitação' })).toBeDisabled();
 });

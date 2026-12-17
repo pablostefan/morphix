@@ -1,3 +1,4 @@
+import { PlaygroundChoice } from './PlaygroundChoice';
 import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquarePlus, Play, Square } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
@@ -116,18 +117,8 @@ export const A11yPanel: React.FC<A11yPanelProps> = ({ model, comparing = true, o
 
       {(onChangeStory || onChangeScale) && <div className="a11y-controls">
         {onChangeStory && model.stories.length > 1 && (
-          <select
-            className="a11y-select"
-            aria-label={t('Story')}
-            value={model.story}
-            onChange={(e) => onChangeStory(e.target.value)}
-          >
-            {model.stories.map((s) => (
-              <option key={s} value={s}>
-                {formatStoryOptionLabel(s)}
-              </option>
-            ))}
-          </select>
+          <PlaygroundChoice label={t('Story')} value={model.story} onChange={onChangeStory}
+            options={model.stories.map(value => ({ value, label: formatStoryOptionLabel(value) }))} />
         )}
         {onChangeScale && model.scales.length > 1 && (
           <div className="a11y-scales" role="group" aria-label={t('Text size')}>

@@ -46,26 +46,9 @@ function clampNumber(value: number, min: number, max: number, fallback: number):
 
 export function parseUrlState(search: string): UrlState {
   const params = new URLSearchParams(search);
-  const compareParam = params.get('compare');
-  const hasCompareContext =
-    compareParam === '1' ||
-    params.has('base') ||
-    params.has('head') ||
-    params.has('vbase') ||
-    params.has('vhead') ||
-    params.has('changed');
-
   const rawView = params.get('view');
   const view: StudioView =
-    rawView === 'graph'
-      ? 'graph'
-      : rawView === 'impact'
-        ? 'impact'
-        : compareParam === '0'
-          ? 'catalog'
-          : compareParam === '1' || hasCompareContext
-            ? 'compare'
-            : 'catalog';
+    rawView === 'graph' ? 'graph' : rawView === 'impact' ? 'impact' : 'compare';
 
   const rawSection = params.get('section') as ImpactSection | null;
   const impactSection: ImpactSection | undefined =
@@ -195,7 +178,7 @@ export function serializeUrlState(state: UrlState): string {
       if (state.cutTo) params.set('to', state.cutTo);
     }
   } else {
-    params.set('compare', state.view === 'compare' ? '1' : '0');
+    params.set('compare', '1');
   }
 
   if (state.componentId) params.set('component', state.componentId);

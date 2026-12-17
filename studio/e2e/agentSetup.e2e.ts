@@ -14,14 +14,15 @@ for (const theme of ['dark', 'light'] as const) {
     await trigger.click();
 
     const dialog = page.getByRole('dialog', { name: 'Conectar agente' });
-    const client = dialog.getByLabel('Cliente');
+    const client = dialog.getByRole('button', { name: /^Cliente / });
     await expect(dialog).toBeVisible();
-    await expect(client).toHaveValue('opencode');
-    await expect(client.locator('option')).toHaveText([
-      'OpenCode', 'GitHub Copilot CLI', 'Codex', 'Claude Code',
-    ]);
-    for (const value of ['opencode', 'copilot', 'codex', 'claude']) {
-      await client.selectOption(value);
+    const close = dialog.locator('header button');
+    await expect(close).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+    await expect(close).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(client).toContainText('OpenCode');
+    for (const [value, label] of [['opencode', 'OpenCode'], ['copilot', 'GitHub Copilot CLI'], ['codex', 'Codex'], ['claude', 'Claude Code']]) {
+      await client.click();
+      await page.getByRole('menuitemradio', { name: label, exact: true }).click();
       await expect(dialog.locator('pre')).toContainText(value === 'claude'
         ? '/plugin install morphix@morphix'
         : `agents install --client ${value} --profile dev,review`);

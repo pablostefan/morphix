@@ -189,6 +189,7 @@ export function validateReviewInvite(
 export function validateReviewPayload(payload: ReviewInvitePayload): string | null {
   const needsText = ['request', 'reply', 'reopen'].includes(payload.kind);
   if (needsText && !payload.text.trim()) return 'Add a message before sending.';
+  if (payload.kind === 'request' && !payload.name?.trim()) return 'Enter your name before sending.';
   if (payload.name !== undefined && (!payload.name.trim() || payload.name.length > 60)) {
     return 'Names can be at most 60 characters.';
   }
@@ -240,22 +241,25 @@ export async function fetchEvidenceImage(token: string, sha256: string): Promise
 }
 
 export async function postReviewInvite(
-  token: string,
+  target: string | Pick<ReviewInvite, 'repo' | 'pr'>,
   payload: ReviewInvitePayload,
 ): Promise<ReviewPostResult> {
   const invalid = validateReviewPayload(payload);
   if (invalid) throw new Error(invalid);
-  const response = await fetch(reviewApiUrl(), {
+  const direct = typeof target !== 'string';
+  const response = await fetch(reviewApiUrl() + (direct ? '/requests' : ''), {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(!direct ? { Authorization: `Bearer ${target}` } : {}),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(direct ? { ...payload, repo: target.repo, pr: target.pr } : payload),
     redirect: 'error',
   });
   if (!response.ok) throw new ReviewInviteHttpError(response.status);
-  return response.json() as Promise<ReviewPostResult>;
+  const result = await response.json().catch(() => null);
+  if (!result?.id) throw new ReviewInviteHttpError(503);
+  return result;
 }
 
 export class ReviewInviteHttpError extends Error {
@@ -268,7 +272,12 @@ export class ReviewInviteHttpError extends Error {
   }
 }
 
-export function reviewInviteErrorMessage(status: number): string {
+export function reviewInviteErrorMessage(status: number, direct = false): string {
+  if (direct) {
+    if ([404, 405, 501, 503].includes(status)) return 'Sending requests is unavailable on this site. Contact the project team.';
+    if (status === 409) return 'The previews are out of date. Reopen the latest review link.';
+    if (status === 410) return 'This pull request is closed or merged.';
+  }
   switch (status) {
     case 401: return 'This review link is invalid or has expired.';
     case 403: return 'This review link does not allow that action.';

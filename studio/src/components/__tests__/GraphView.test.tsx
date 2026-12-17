@@ -88,7 +88,7 @@ describe('GraphPanel', () => {
     });
     expect(html).toContain('<strong>1</strong>Fluxo<');
     expect(html).toContain('<strong>1</strong>Tela<');
-    expect(html).toContain('<strong>0</strong>Componentes');
+    expect(html).not.toContain('<strong>0</strong>Componentes');
     expect(html).toContain('aria-label="Comparar DsCard, Tela"');
     expect(html).toContain(PT['Full graph']);
     expect(html).toContain(PT['Potential impact']);
@@ -108,6 +108,13 @@ describe('GraphPanel', () => {
     const props = { focusSymbol: 'DsButton', impact };
     expect(render(props, 'pt')).toContain('Visual: ' + pt);
     expect(render(props, 'en')).toContain('Visual: ' + en);
+  });
+
+  it('explains an isolated selection without empty counters or lists', () => {
+    const html = render({ graph: { ...dsGraph(), edges: [] }, focusSymbol: 'DsButton' }, 'en');
+    expect(html).toContain('No other components, screens or flows');
+    expect(html).not.toContain('Used by (0)');
+    expect(html).not.toContain('<strong>0</strong>');
   });
 
   it('colours nodes with the PR impact', () => {
@@ -151,7 +158,7 @@ describe('GraphPanel', () => {
         addedDeprecatedUsageCount: 2,
       },
     });
-    expect(html).toContain(PT['Deprecated usages']);
+    expect(html).toContain(PT['Deprecated usages across the project']);
     expect(html).toContain('>cards</span><span class="graph-muted">2</span>');
     expect(html).toContain('>badges</span><span class="graph-muted">1</span>');
     expect(html).toContain('lib/card.dart:12:4');
@@ -166,7 +173,7 @@ describe('GraphPanel', () => {
   });
 
   it('keeps old graphs free of the deprecated usages panel', () => {
-    expect(render()).not.toContain(PT['Deprecated usages']);
+    expect(render()).not.toContain(PT['Deprecated usages across the project']);
   });
 
   it('says so when every node type is switched off, not that the graph is empty', () => {

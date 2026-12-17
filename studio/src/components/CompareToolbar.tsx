@@ -70,7 +70,7 @@ const ZOOM_OPTIONS = [0.5, 0.75, 1, 1.5, 2, 3];
 
 const VIEWPORTS: Array<{ id: ViewportPreset; label: string; hint: string }> = [
   { id: 'auto', label: 'Fill', hint: 'Use the whole pane' },
-  { id: 'mobile', label: 'Mobile', hint: '375 × 667' },
+  { id: 'mobile', label: 'Mobile', hint: '390 × 844' },
   { id: 'tablet', label: 'Tablet', hint: '768 × 1024' },
   { id: 'desktop', label: 'Desktop', hint: '1280 × 800' },
 ];

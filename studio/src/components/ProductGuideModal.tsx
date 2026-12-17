@@ -3,19 +3,13 @@ import React from 'react';
 import { BookOpen, Copy, ExternalLink, X } from 'lucide-react';
 
 interface ProductGuideModalProps {
-  onNavigate: (view: 'catalog' | 'compare' | 'impact') => void;
+  onNavigate: (view: 'compare' | 'impact') => void;
   toast: string | null;
   onClose: () => void;
   onCopyText: (text: string, label: string) => void;
 }
 
 const WORKFLOW = [
-  {
-    'title': 'Explore the change',
-    'description': 'Explore a component, page or flow in the catalog. Try different properties and states.',
-    'action': 'Open the catalog',
-    'view': 'catalog'
-  },
   {
     'title': 'Compare before and after',
     'description': 'Engineering publishes a preview. In Review, compare the images and check accessibility and layout warnings.',

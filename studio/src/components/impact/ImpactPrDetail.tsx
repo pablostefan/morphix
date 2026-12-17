@@ -7,6 +7,7 @@ import { ImpactTestPlan } from './ImpactTestPlan';
 import type { SupportSource } from './useSupportSource';
 import { ExportReportMenu } from './ExportReportMenu';
 import { formatRelativeDate, riskLabelKey, riskTone } from '../../lib/impactFormat';
+import { ImpactPrIdentity } from './ImpactPrIdentity';
 
 const REASON_LABELS: Record<string, string> = {
   global_change: 'Global theme/token change',
@@ -85,10 +86,11 @@ export const ImpactPrDetail: React.FC<ImpactPrDetailProps> = ({
     <div className="impact-container">
       <div className="impact-page-head">
         <div className="impact-page-title-wrap">
+          <ImpactPrIdentity number={pr.number} state={pr.state} />
           <h2 className="impact-page-title">{pr.title || pr.branch}</h2>
           <p className="impact-page-sub impact-mono">
             <span>
-              PR #{pr.number} → {pr.baseBranch}
+              {pr.branch} → {pr.baseBranch}
             </span>
             {pr.author && <span>· {pr.author}</span>}
             {pr.sha && <span>· {pr.sha.slice(0, 7)}</span>}

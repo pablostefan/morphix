@@ -1,3 +1,5 @@
+import { CircleAlert, CircleCheck, ChevronRight, FileCode2, Folder, Users } from 'lucide-react';
+import { PlaygroundChoice } from '../PlaygroundChoice';
 import { useEffect, useMemo, useState } from 'react';
 import { governanceDiff } from '../../lib/governanceDiff';
 import { useT } from '../../lib/i18n';
@@ -125,65 +127,64 @@ function GovernanceDetails({ history, isPr }: { history: GovernanceHistory; isPr
   );
   const grouped = new Map<string | undefined, typeof modules>();
   for (const item of modules) grouped.set(item.team, [...(grouped.get(item.team) ?? []), item]);
+  const files = new Map<string, typeof findings>();
+  for (const row of findings.slice(0, limit)) {
+    const path = row.finding.file;
+    if (!files.has(path)) files.set(path, []);
+    files.get(path)!.push(row);
+  }
   const findingsPanel = (
     <>
       <div className="governance-filters governance-findings">
-        <h3>{t('Findings')} ({findings.length})</h3>
+        <h3>{t('Findings')} <span className="impact-mode-pill">{findings.length}</span></h3>
         {isPr && <div className="segmented" role="group" aria-label={t('Finding status')}>
           {([['new', 'New findings'], ['resolved', 'Resolved findings'], ['all', 'All findings']] as const).map(([id, label]) =>
             <button key={id} type="button" className={status === id ? 'seg-btn active' : 'seg-btn'}
               aria-pressed={status === id} onClick={() => { setStatus(id); setLimit(100); }}>{t(label)}</button>
           )}
         </div>}
-        <label>
+        <div>
           {t('Rule')}
-          <select
-            className="impact-select"
-            value={rule}
-            onChange={(event) => {
-              setRule(event.target.value);
-              setLimit(100);
-            }}
-          >
-            <option value="">{t('All rules')}</option>
-            {Object.entries(ruleNames).filter(([key]) => key !== 'deprecated' || report.modules[0].deprecated !== undefined).map(([key, name]) => (
-              <option key={key} value={key}>
-                {t(name)}
-              </option>
-            ))}
-          </select>
-        </label>
+          <PlaygroundChoice label={t('Rule')} value={rule} onChange={value => { setRule(value); setLimit(100); }}
+            options={[{ value: '', label: t('All rules') }, ...Object.entries(ruleNames).filter(([key]) => key !== 'deprecated' || report.modules[0].deprecated !== undefined).map(([value, name]) => ({ value, label: t(name) }))]} />
+        </div>
       </div>
-      <p>{t('Literal values and equivalent components are potential opportunities for review.')}</p>
       {isPr && status !== 'new' && <p>{t('Resolved locations refer to the base commit.')}</p>}
       {findings.length ? (
-        <article>
-          <ul>
-            {findings.slice(0, limit).map(({ finding: item, status: state }, i) => (
-              <li key={i}>
-                {state && <>
-                  <strong className={state === 'resolved' ? 'gov-positive' : state === 'new' ? 'gov-negative' : undefined}>
-                    {t(statusLabels[state])}
-                  </strong>
-                  <span>{owners.get(item.module) ?? t('Unassigned')}</span>
-                </>}
-                <code>
-                  {item.file}:{item.line}:{item.column}
-                </code>
-                <span>{t(ruleNames[item.rule])}</span>
-                <span>
-                  <code>{item.value}</code>
-                  {item.replacement && (
-                    <>
-                      {' '}
-                      → <code>{item.replacement}</code>
-                    </>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </article>
+        <div className="gov-list">
+          {[...files].map(([file, entries]) => (
+            <details key={file} open>
+              <summary>
+                <ChevronRight size={15} /><FileCode2 size={16} />
+                <code>{file}</code>
+                <span className="impact-mode-pill">{entries.length}</span>
+              </summary>
+              <ul>
+                {entries.map(({ finding: item, status: state }, i) => (
+                  <li key={i}>
+                    <span className="gov-location" title={file + ':' + item.line + ':' + item.column}>
+                      {t('Line {line}, col. {column}', { line: item.line, column: item.column })}
+                    </span>
+                    <span className="gov-rule" data-resolved={state === 'resolved'}>
+                      {state === 'resolved' ? <CircleCheck size={14} aria-hidden="true" /> : <CircleAlert size={14} aria-hidden="true" />}
+                      {t(ruleNames[item.rule])}
+                    </span>
+                    <span>
+                      <code>{item.value}</code>
+                      {item.replacement && <> → <code>{item.replacement}</code></>}
+                    </span>
+                    {state && <span className="gov-status">
+                      {owners.get(item.module) ?? t('Unassigned')}
+                      <strong className={state === 'resolved' ? 'gov-positive' : state === 'new' ? 'gov-negative' : undefined}>
+                        {t(statusLabels[state])}
+                      </strong>
+                    </span>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </div>
       ) : (
         <p>{t('No findings match these filters.')}</p>
       )}
@@ -198,68 +199,25 @@ function GovernanceDetails({ history, isPr }: { history: GovernanceHistory; isPr
     <>
       {isPr && <p>{t('Current PR')} · <code>{report.baseLabel?.slice(0, 8)} → {report.label.slice(0, 8)}</code></p>}
       {report.scope && <p>{t('Scope')}: <code>{report.scope}</code></p>}
+      <p>{t('Check where a design system component or token could replace a local value or implementation.')}</p>
       <div className="governance-filters">
-        {!isPr && <label>
+        {!isPr && <div>
           {t('Release candidate')}
-          <select
-            className="impact-select"
-            value={index}
-            onChange={(event) => {
-              setSelected(Number(event.target.value));
-              setLimit(100);
-            }}
-          >
-            {history.reports.map((item, i) => (
-              <option key={i} value={i}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>}
-        <label>
+          <PlaygroundChoice label={t('Release candidate')} value={String(index)} onChange={value => { setSelected(Number(value)); setLimit(100); }}
+            options={history.reports.map((item, i) => ({ value: String(i), label: item.label }))} />
+        </div>}
+        <div>
           {t('Module')}
-          <select
-            className="impact-select"
-            value={module}
-            onChange={(event) => {
-              setModule(event.target.value);
-              setLimit(100);
-            }}
-          >
-            <option value="">{t('All modules')}</option>
-            {report.modules.map((item) => (
-              <option key={item.path} value={item.path}>
-                {item.path}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
+          <PlaygroundChoice label={t('Module')} value={module} onChange={value => { setModule(value); setLimit(100); }}
+            options={[{ value: '', label: t('All modules') }, ...report.modules.map(item => ({ value: item.path, label: item.path }))]} />
+        </div>
+        <div>
           {t('Team')}
-          <select className="impact-select" value={team} onChange={(event) => { setTeam(event.target.value); setLimit(100); }}>
-            <option value="">{t('All teams')}</option>
-            {teams.map((name) => <option key={name} value={'team:' + name}>{name}</option>)}
-            {report.modules.some((item) => item.team === undefined) && <option value="unassigned">{t('Unassigned')}</option>}
-          </select>
-        </label>
+          <PlaygroundChoice label={t('Team')} value={team} onChange={value => { setTeam(value); setLimit(100); }}
+            options={[{ value: '', label: t('All teams') }, ...teams.map(name => ({ value: 'team:' + name, label: name })), ...(report.modules.some(item => item.team === undefined) ? [{ value: 'unassigned', label: t('Unassigned') }] : [])]} />
+        </div>
       </div>
-      {isPr && findingsPanel}
-      <h3>{t('Summary by team')}</h3>
-      {[...grouped].map(([name, items]) => {
-        const counts = items.map((item) => current.get(item.path)!);
-        const sum = (key: 'usages' | 'equivalent' | 'color' | 'spacing' | 'style') => counts.reduce((total, item) => total + item[key], 0);
-        return <article className="governance-team" key={name === undefined ? 'unassigned' : 'team:' + name}>
-          <header><h3>{name ?? t('Unassigned')}</h3></header>
-          <dl className="governance-metrics">
-            {([
-              ['DS usages', sum('usages')],
-              ['Deprecated usages', counts[0]?.deprecated === undefined ? undefined : counts.reduce((total, item) => total + (item.deprecated ?? 0), 0)],
-              ['Possible equivalents', sum('equivalent')],
-              ['Total literals', sum('color') + sum('spacing') + sum('style')],
-            ] as const).map(([label, value]) => value === undefined ? null : <div key={label}><dt>{t(label)}</dt><dd><strong>{value}</strong></dd></div>)}
-          </dl>
-        </article>;
-      })}
+      {findingsPanel}
       <h3>{t('Adoption by module')}</h3>
       {!isPr && <p>
         {report.baseLabel
@@ -268,42 +226,65 @@ function GovernanceDetails({ history, isPr }: { history: GovernanceHistory; isPr
             })
           : t('First release in this history. No earlier data to compare.')}
       </p>}
-      {modules.map((item) => {
-        const before = previous?.get(item.path);
-        const after = current.get(item.path)!;
-        return (
-          <article className="governance-module" key={item.path}>
-            <header>
-              <h3><code>{item.path}</code></h3>
-              <span>{t('Files')}: {item.files}</span>
-            </header>
+      <div className="gov-list">
+        {modules.map((item) => {
+          const before = previous?.get(item.path);
+          const after = current.get(item.path)!;
+          const changed = indicators.some(([key]) =>
+            before?.[key] !== undefined && after[key] !== undefined && before[key] !== after[key]);
+          return (
+            <details className="governance-module" key={item.path} open={changed}>
+              <summary>
+                <ChevronRight size={15} /><Folder size={16} />
+                <code>{item.path}</code>
+                {before && <span className="impact-mode-pill">{changed ? t('Metrics changed') : t('Unchanged')}</span>}
+                <span>{t('Files')}: {item.files}</span>
+              </summary>
+              <dl className="governance-metrics">
+                {indicators.map(([key, label]) => {
+                  const value = after[key];
+                  if (value === undefined) return null;
+                  const previousValue = before?.[key];
+                  const delta = previousValue !== undefined ? value - previousValue : 0;
+                  const improved = key === 'usages' ? delta > 0 : delta < 0;
+                  return (
+                    <div key={key}>
+                      <dt>{t(label)}</dt>
+                      <dd>
+                        {delta !== 0 && <span>{previousValue} → </span>}
+                        <strong>{value}</strong>
+                        {delta !== 0 && (
+                          <span className={improved ? 'gov-positive' : 'gov-negative'}>
+                            {delta > 0 ? '+' : ''}{delta}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </details>
+          );
+        })}
+      </div>
+      <details className="gov-teams">
+        <summary><ChevronRight size={15} /><Users size={16} />{t('Summary by team')}</summary>
+        {[...grouped].map(([name, items]) => {
+          const counts = items.map((item) => current.get(item.path)!);
+          const sum = (key: 'usages' | 'equivalent' | 'color' | 'spacing' | 'style') => counts.reduce((total, item) => total + item[key], 0);
+          return <article className="governance-team" key={name === undefined ? 'unassigned' : 'team:' + name}>
+            <header><h3>{name ?? t('Unassigned')}</h3></header>
             <dl className="governance-metrics">
-              {indicators.map(([key, label]) => {
-                const value = after[key];
-                if (value === undefined) return null;
-                const previousValue = before?.[key];
-                const delta = previousValue !== undefined ? value - previousValue : 0;
-                const improved = key === 'usages' ? delta > 0 : delta < 0;
-                return (
-                  <div key={key}>
-                    <dt>{t(label)}</dt>
-                    <dd>
-                      {previousValue !== undefined && <span>{previousValue} → </span>}
-                      <strong>{value}</strong>
-                      {delta !== 0 && (
-                        <span className={improved ? 'gov-positive' : 'gov-negative'}>
-                          {delta > 0 ? '+' : ''}{delta}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                );
-              })}
+              {([
+                ['DS usages', sum('usages')],
+                ['Deprecated usages', counts[0]?.deprecated === undefined ? undefined : counts.reduce((total, item) => total + (item.deprecated ?? 0), 0)],
+                ['Possible equivalents', sum('equivalent')],
+                ['Total literals', sum('color') + sum('spacing') + sum('style')],
+              ] as const).map(([label, value]) => value === undefined ? null : <div key={label}><dt>{t(label)}</dt><dd><strong>{value}</strong></dd></div>)}
             </dl>
-          </article>
-        );
-      })}
-      {!isPr && findingsPanel}
+          </article>;
+        })}
+      </details>
     </>
   );
 }

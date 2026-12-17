@@ -1,3 +1,4 @@
+import { PlaygroundChoice } from '../PlaygroundChoice';
 import { useRef, useState } from 'react';
 import { ExternalLink, Network, Search } from 'lucide-react';
 import { useT } from '../../lib/i18n';
@@ -88,20 +89,12 @@ export function ImpactSupport({ index, source, filters, onFilters, onImport, onG
                 <input type="search" className="impact-search-input" aria-label={t('Search requests')}
                   placeholder={t('Search requests')} value={query} onChange={(event) => onFilters({ ...filters, query: event.target.value })} />
               </label>
-              <select className="impact-select" aria-label={t('Status')} value={status} onChange={(event) => onFilters({ ...filters, status: event.target.value })}>
-                <option value="">{t('All statuses')}</option>
-                {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-              <select className="impact-select" aria-label={t('Defects by component')} value={component} onChange={(event) => onFilters({ ...filters, component: event.target.value })}>
-                <option value="">{t('Defects by component')}</option>
-                {[...new Set(issues.map((item) => item.componentId))].sort((a, b) =>
-                  (summary.byComponent.get(b) ?? 0) - (summary.byComponent.get(a) ?? 0)
-                ).map((id) => <option key={id} value={id}>{id} · {summary.byComponent.get(id) ?? 0}</option>)}
-              </select>
-              <select className="impact-select" aria-label={t('Fixes by version')} value={cut} onChange={(event) => onFilters({ ...filters, cut: event.target.value })}>
-                <option value="">{t('Fixes by version')}</option>
-                {[...summary.byCut].map(([id, count]) => <option key={id} value={id}>{cuts.get(id)?.label ?? id} · {count}</option>)}
-              </select>
+              <PlaygroundChoice label={t('Status')} value={status} onChange={value => onFilters({ ...filters, status: value })}
+                options={[{ value: '', label: t('All statuses') }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]} />
+              <PlaygroundChoice label={t('Defects by component')} value={component} onChange={value => onFilters({ ...filters, component: value })}
+                options={[{ value: '', label: t('Defects by component') }, ...[...new Set(issues.map(item => item.componentId))].sort((a, b) => (summary.byComponent.get(b) ?? 0) - (summary.byComponent.get(a) ?? 0)).map(id => ({ value: id, label: `${id} · ${summary.byComponent.get(id) ?? 0}` }))]} />
+              <PlaygroundChoice label={t('Fixes by version')} value={cut} onChange={value => onFilters({ ...filters, cut: value })}
+                options={[{ value: '', label: t('Fixes by version') }, ...[...summary.byCut].map(([id, count]) => ({ value: id, label: `${cuts.get(id)?.label ?? id} · ${count}` }))]} />
               {(query || component || cut || status) && <button className="text-btn" onClick={() => onFilters()}>{t('Clear filters')}</button>}
             </div>
             <section className="impact-card">

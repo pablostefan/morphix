@@ -10,19 +10,21 @@ Guia prático de consistência visual e usabilidade para qualquer alteração na
 - Tokens principais de superfície e borda:
   - `--bg-app`: fundo raiz do shell e inputs base.
   - `--bg-surface`: barras principais (`TopBar`, `Sidebar`, `Inspector`, cards do `ImpactCenter`).
-  - `--bg-elevated`: superfícies elevadas (`select`, `.ref-pill`, botões secundários, segmented containers).
+  - `--bg-elevated`: superfícies elevadas (`PlaygroundChoice`, `.ref-pill`, botões secundários, segmented containers).
   - `--bg-hover`: estado ativo de abas/pills e hover de itens interativos.
   - `--border-subtle` / `--border-strong`: divisores e bordas de campos/botões.
   - `--text-primary` / `--text-secondary` / `--text-muted`: hierarquia tipográfica.
-- Toda UI nova precisa ser verificada nos temas **Dark** e **Light** (`[data-studio-theme='dark']` e `[data-studio-theme='light']`), incluindo `<select>` e popovers.
+- Toda UI nova precisa ser verificada nos temas **Dark** e **Light** (`[data-studio-theme='dark']` e `[data-studio-theme='light']`), incluindo `PlaygroundChoice` e popovers.
 
 ---
 
 ## 2. Disciplina da Cor de Acento (`--accent-primary`)
 
+**Fechar.** Use `icon-btn ghost` com o ícone `X` de 15 ou 16 px e nome acessível traduzido. Mantenha fundo e borda transparentes em repouso, fundo neutro ao passar o mouse e foco visível por teclado.
+
 **Foco e seleção.** Use `--focus-ring` (cinza de alto contraste em ambos os temas) para foco de teclado, buscas e campos. Nunca use laranja na borda, sombra ou contorno de foco. Preserve o anel inteiro mesmo em grupos recortados. A seleção usa fundo neutro `--bg-hover` e texto primário.
 
-No Playground, abra a lista abaixo do controle com 6 px de distância, superfície `--bg-elevated`, borda neutra e marca de seleção. Mantenha o valor atual visível. Uma única opção vira texto fixo. Ofereça navegação por setas, confirmação por Enter e fechamento por Escape. A escala de texto tem um único controle no topo, separado do zoom da tela.
+Use `PlaygroundChoice` como seletor compartilhado em todo o Studio. Abra a lista abaixo do controle, com 6 px de distância, superfície `--bg-elevated` e borda neutra; mostre um check à direita da opção selecionada e mantenha o valor atual visível. Uma única opção vira texto fixo. Não mostre foco grosso após clique; preserve o foco visível por teclado. Ofereça navegação por setas, confirmação por Enter e fechamento por Escape. A escala de texto tem um único controle no topo, separado do zoom da tela.
 
 A cor de acento (`--accent-primary`, laranja) deve chamar atenção apenas para o que é primário ou indica alteração:
 
@@ -38,33 +40,17 @@ A cor de acento (`--accent-primary`, laranja) deve chamar atenção apenas para 
 
 ## 3. Segmented Controls e Abas
 
-- O estado ativo de abas e segmented controls usa **superfície elevada (`--bg-hover`)**, texto `--text-primary` e `border-radius: 6px` (ou `var(--radius-md)`), alinhado ao padrão de `.view-tab.active` e `.filter-pill.active`.
+- O estado ativo de abas e segmented controls usa **superfície elevada (`--bg-hover`)**, texto `--text-primary` e `border-radius: 6px` (ou `var(--radius-md)`), alinhado ao padrão de `.view-tab.active`.
+- Na revisão, a lateral exibe apenas alterações, com busca, grupos recolhíveis e marcação por item. Marcar como revisado mantém o item na lista.
+- Antes e Depois usam o mesmo fundo pontilhado e a mesma moldura do Playground. O celular padrão mede 390 × 844 px. No modo Ajustar, preserve 24 px de respiro vertical de cada lado.
 - Em **Impacto**, use a mesma superfície neutra nas abas, filtros ativos e itens selecionados de Alterações e Versões. Em Suporte, mantenha o estado escrito por extenso. Use as cores semânticas de `ic-pill` como reforço para triagem, defeito confirmado e itens fora do escopo.
 - **Legibilidade responsiva:** em viewports largos (`> 1180px`), os botões exibem ícone + rótulo; em larguras estreitas, recolhem os rótulos para ícone mantendo `title` e `aria-label` completos.
 
 ---
 
-## 4. Selects e Controles de Formulário
+## 4. Seletores e Controles de Formulário
 
-Para evitar seta dupla (`▼ ⌄`) no Chromium/Electron/WebView e quebras de layout:
-
-- Todo `<select>` customizado (`.knob-select`, `.ref-select`, `.a11y-select`, `.impact-select`) **deve** ter:
-  ```css
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  align-items: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  ```
-- E **sempre** ocultar o pseudo-elemento nativo `::picker-icon`:
-  ```css
-  .<classe-select>::picker-icon {
-    display: none;
-  }
-  ```
-- Use um único chevron SVG como `background-image` com `background-repeat: no-repeat` e `padding-right` suficiente para não encostar no texto.
+- Use `PlaygroundChoice` para escolhas em todo o Studio, com lista abaixo do controle, seleção marcada por check à direita, foco visível por teclado e sem foco grosso após clique. Não implemente variantes com `<select>` nativo, chevron próprio ou `::picker-icon`.
 - Campos numéricos/texto no `KnobsPanel` só exibem `knob-id-tag` quando o `id` não está já contido no rótulo (evite redundâncias como `Habilitado (onPressed)` + `onPressed`).
 
 ---
@@ -128,7 +114,7 @@ Para evitar seta dupla (`▼ ⌄`) no Chromium/Electron/WebView e quebras de lay
 
 - [ ] Cores e bordas usam apenas tokens de `tokens.css` (validado em Dark e Light).
 - [ ] Zero sublinhados laranjas em abas ou segmented controls.
-- [ ] Todos os `<select>` incluem `appearance: none` + `::picker-icon { display: none; }` e `white-space: nowrap`.
+- [ ] Todos os seletores de escolha usam `PlaygroundChoice`; o foco por teclado permanece visível e o clique não deixa foco grosso.
 - [ ] Novas strings em inglês têm tradução em `studio/src/lib/pt.ts`.
 - [ ] Layout testado em `1440px`, `1024px` e `874px` sem colisão na `TopBar` nem sobreposição de controles.
 - [ ] `cd studio && npm test && npm run build` passando.

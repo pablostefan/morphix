@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus, Maximize2, Search, ChevronDown, ChevronRight, Component, Palette, FileCode, Route, Smartphone, Braces, BookOpen, SwatchBook, ArrowUpRight, Network, Waypoints } from 'lucide-react';
+import { SlidersHorizontal, Minus, Plus, Maximize2, Search, ChevronDown, ChevronRight, Component, Palette, FileCode, Route, Smartphone, Braces, BookOpen, SwatchBook, ArrowUpRight, Network, Waypoints } from 'lucide-react';
 
 import '../styles/graph.css';
 import { useT, type TFn } from '../lib/i18n';
@@ -52,8 +52,8 @@ export interface GraphViewProps {
   focusSymbol: string;
   /** Selection changed in the page; `{ componentId: '', symbol: '' }` clears it. */
   onFocusChange: (focus: { componentId: string; symbol: string }) => void;
-  /** "Open in Review" / "Open in catalog": leave the graph for that component. */
-  onOpenComponent: (componentId: string, view: 'compare' | 'catalog') => void;
+  /** "Open in Review": leave the graph for that component. */
+  onOpenComponent: (componentId: string, view: 'compare') => void;
 }
 
 export type GraphPanelProps = {
@@ -422,14 +422,14 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
               }
             }}
           >
-            <rect className="graph-node-surface" width={ln.width} height={ln.height} rx={11} />
-            <rect className="graph-node-box" width={ln.width} height={ln.height} rx={11} />
-            <rect className="graph-node-band" x={12} y={17} width={34} height={34} rx={9} />
-            <Icon x={20} y={25} size={18} aria-hidden="true" />
-            <text className="graph-node-label" x={56} y={24}>
+            <rect className="graph-node-surface" width={ln.width} height={ln.height} rx={6} />
+            <rect className="graph-node-box" width={ln.width} height={ln.height} rx={6} />
+            <rect className="graph-node-band" x={8} y={12} width={28} height={28} rx={5} />
+            <Icon x={14} y={18} size={16} aria-hidden="true" />
+            <text className="graph-node-label" x={43} y={17}>
               {visibleName}
             </text>{' '}
-            <text className="graph-node-depth" x={56} y={45}>
+            <text className="graph-node-depth" x={43} y={35}>
               {depthLabel}
             </text>
             {focused && canCompare && <ArrowUpRight x={ln.width - 24} y={10} size={14} aria-hidden="true" />}
@@ -555,42 +555,53 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           </button>
         )}
         {!focused && <>
-        <div className="graph-group" role="group" aria-label={t('Node types')}>
-          {KINDS.map((kind) => (
+        <details className="graph-filters" onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector('summary')?.focus();
+          }
+        }}>
+          <summary className="graph-chip"><SlidersHorizontal size={14} />{t('Filters')}<ChevronDown size={13} /></summary>
+          <div className="graph-filter-options">
+            <span className="graph-muted">{t('Node types')}</span>
+            <div className="graph-group" role="group" aria-label={t('Node types')}>
+              {KINDS.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="graph-chip"
+                  aria-pressed={kinds.has(kind)}
+                  onClick={() => toggleKind(kind)}
+                >
+                  <span className={`graph-dot kind-${kind}`} aria-hidden="true" />
+                  {kindLabel(t, kind)}
+                </button>
+              ))}
+            </div>
+            <div className="graph-group" role="group" aria-label={t('Depth')}>
+              <span className="graph-muted">{t('Depth')}</span>
+              {DEPTHS.map((depth) => (
+                <button
+                  key={depth ?? 'all'}
+                  type="button"
+                  className="graph-chip"
+                  aria-pressed={maxDepth === depth}
+                  onClick={() => setMaxDepth(depth)}
+                >
+                  {depth ?? t('All')}
+                </button>
+              ))}
+            </div>
             <button
-              key={kind}
               type="button"
               className="graph-chip"
-              aria-pressed={kinds.has(kind)}
-              onClick={() => toggleKind(kind)}
+              aria-pressed={throughGlobals}
+              onClick={() => setThroughGlobals(!throughGlobals)}
             >
-              <span className={`graph-dot kind-${kind}`} aria-hidden="true" />
-              {kindLabel(t, kind)}
+              {t('Through theme')}
             </button>
-          ))}
-        </div>
-        <div className="graph-group" role="group" aria-label={t('Depth')}>
-          <span className="graph-muted">{t('Depth')}</span>
-          {DEPTHS.map((depth) => (
-            <button
-              key={depth ?? 'all'}
-              type="button"
-              className="graph-chip"
-              aria-pressed={maxDepth === depth}
-              onClick={() => setMaxDepth(depth)}
-            >
-              {depth ?? t('All')}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
-          className="graph-chip"
-          aria-pressed={throughGlobals}
-          onClick={() => setThroughGlobals(!throughGlobals)}
-        >
-          {t('Through theme')}
-        </button>
+          </div>
+        </details>
         {overlay.source !== 'none' && (
           <button
             type="button"
@@ -686,7 +697,7 @@ export const GraphPanel: React.FC<GraphPanelProps> = ({
           {!focused && <GraphLegend t={t} open={legendOpen} onToggle={() => setLegendOpen(!legendOpen)} showPr={prOn} />}
         </div>
 
-        <aside className="graph-side" aria-label={t('Graph details')}>
+        <aside key={selectedId} className="graph-side" aria-label={t('Graph details')}>
           {selectedId && radius ? (
             <GraphSelection
               t={t}
@@ -755,7 +766,7 @@ const DeprecatedUsagePanel: React.FC<{
     <section className="graph-deprecated" aria-label={t('Deprecated usages')}>
       <details>
         <summary>
-          <span>{t('Deprecated usages')}</span>
+          <span>{t('Deprecated usages across the project')}</span>
           <span className="graph-deprecated-summary-count">
             {usages.length}
             {typeof graph.addedDeprecatedUsageCount === 'number' && graph.addedDeprecatedUsageCount > 0 && (
@@ -792,7 +803,7 @@ const DeprecatedUsagePanel: React.FC<{
               {filteredModules.map(([module, rows]) => (
                 <li key={module}>
                   <span className="graph-deprecated-module">
-                    <span>{module}</span><span className="graph-muted">{rows.length}</span>
+                    <span>{module === '.' ? t('Project root') : module}</span><span className="graph-muted">{rows.length}</span>
                   </span>
                   <ul className="graph-deprecated-locations">
                     {rows.map((usage, i) => {
@@ -904,19 +915,8 @@ const GraphOverview: React.FC<{
   };
   return (
     <div className="graph-side-body">
-      <h2>{t('Overview')}</h2>
-      <p className="graph-muted">
-        {[graph.package, graph.sha?.slice(0, 7)].filter(Boolean).join(' · ')}
-      </p>
-      <ul className="graph-counts">
-        {Object.entries(health.counts).map(([kind, count]) => (
-          <li key={kind}>
-            <span className={`graph-dot kind-${kind}`} aria-hidden="true" />
-            {kindLabel(t, kind)}
-            <span className="graph-muted">{count}</span>
-          </li>
-        ))}
-      </ul>
+      <h2>{prOn ? t('PR impact') : t('Overview')}</h2>
+      <p className="graph-muted">{t('Select an item to see what depends on it.')}</p>
       {health.errors > 0 && (
         <p className="graph-note">
           {plural(
@@ -929,9 +929,9 @@ const GraphOverview: React.FC<{
       )}
       {prOn && (
         <section>
-          <h3>{t('PR impact')}</h3>
+
           <ul className="graph-counts">
-            {PR_STATUSES.map((status) => (
+            {PR_STATUSES.filter(status => overlay.counts[status] > 0).map((status) => (
               <li key={status}>
                 <span className={`graph-swatch pr-${status}`} aria-hidden="true" />
                 {statusLabel(t, status)}
@@ -949,8 +949,23 @@ const GraphOverview: React.FC<{
           ))}
         </section>
       )}
-      <section>
-        <h3>{t('Health')}</h3>
+      <details>
+        <summary>{t('Node types')}</summary>
+      <p className="graph-muted">
+        {[graph.package, graph.sha?.slice(0, 7)].filter(Boolean).join(' · ')}
+      </p>
+      <ul className="graph-counts">
+        {Object.entries(health.counts).map(([kind, count]) => (
+          <li key={kind}>
+            <span className={`graph-dot kind-${kind}`} aria-hidden="true" />
+            {kindLabel(t, kind)}
+            <span className="graph-muted">{count}</span>
+          </li>
+        ))}
+      </ul>
+      </details>
+      <details>
+        <summary>{t('Health')}</summary>
         {health.cycles.map((cycle) => (
           <p key={cycle.join('|')} className="graph-note">
             {t('Cycle: {names}', { names: cycle.map(name).join(' ↔ ') })}
@@ -1001,7 +1016,7 @@ const GraphOverview: React.FC<{
           )}
           {health.unusedComponents.length > 0 && `: ${health.unusedComponents.map(title).join(', ')}`}
         </p>
-      </section>
+      </details>
     </div>
   );
 };
@@ -1060,6 +1075,7 @@ const GraphSelection: React.FC<{
   const list = (reaches: Map<string, Reach>, title: string) => {
     const all = rows(reaches).filter(({ node: other }) =>
       !focused || other.kind !== 'symbol' || !other.component || !seen.has(other.component));
+    if (!all.length) return null;
     return (
       <section>
         <h3>{`${title} (${all.length})`}</h3>
@@ -1092,40 +1108,35 @@ const GraphSelection: React.FC<{
     );
   };
 
+  const affected = Object.entries(counts).filter(([, count]) => count > 0);
+  const type = node.kind === 'widget' ? productType(node, component) : node.kind;
+  const Icon = Object.hasOwn(icons, type) ? icons[type as keyof typeof icons] : Component;
+
   return (
     <div className="graph-side-body">
       <div className="graph-selection-title">
-        <h2>{node.name}</h2>
-        {status && <span className={`graph-status pr-${status}`}>{statusLabel(t, status)}</span>}
+        <span className="graph-muted"><Icon size={14} />{node.kind === 'widget' ? t(type) : kindLabel(t, node.kind)}</span>
+        {status && <span className={`graph-status pr-${status}`}>{status === 'uncertain' ? t('Possible dependency') : statusLabel(t, status)}</span>}
       </div>
-      {focused && <section className="graph-summary">
+      <h2>{node.name}</h2>
+      <section className="graph-summary">
         <h3>{t('Potential impact')}</h3>
-        <div>{Object.entries(counts).map(([key, count]) => <span key={key}>
-          <strong>{count}</strong>{t(count === 1 ? key : key + 's')}
-        </span>)}</div>
-      </section>}
-      {!focused && <p className="graph-muted">
-        {kindLabel(t, node.kind)}
-        {node.file ? ` · ${node.file}` : ''}
-      </p>}
-      {!focused && node.component && (
-        <p className="graph-muted">{t('Component: {title}', { title: component?.title ?? node.component })}</p>
-      )}
+        {affected.length ? <>
+          <div>{affected.map(([key, count]) => <span key={key}>
+            <strong>{count}</strong>{t(count === 1 ? key : key + 's')}
+          </span>)}</div>
+          <p className="graph-muted">{t('Dependencies alone do not confirm a visual change.')}</p>
+        </> : <p className="graph-muted">{t('No other components, screens or flows depend on this item in the current analysis.')}</p>}
+      </section>
       {node.global && status !== 'global' && <span className="graph-muted">{t('Global')}</span>}
       {visualLabel && <span className="graph-muted">{t('Visual: {status}', { status: visualLabel })}</span>}
       {component && (
         <div className="graph-actions">
           <button type="button" className="graph-btn" onClick={() => onOpenComponent(component.id, 'compare')}>
-            {t('Open in Review')}
+            <ArrowUpRight size={14} />{t('Open in Review')}
           </button>
-          {component.stories.length > 0 && (
-            <button type="button" className="graph-btn" onClick={() => onOpenComponent(component.id, 'catalog')}>
-              {t('Open in catalog')}
-            </button>
-          )}
         </div>
       )}
-      {focused && <p className="graph-muted">{t('Select a card with an arrow to compare it.')}</p>}
       {list(radius.dependents, t('Used by'))}
       {radius.globals.length > 0 && !throughGlobals && (
         <p className="graph-note">
@@ -1137,9 +1148,14 @@ const GraphSelection: React.FC<{
           </button>
         </p>
       )}
-      {focused ? <details><summary>{t('Technical details')}</summary>
-        <p className="graph-muted">{node.file}</p>{list(radius.dependencies, t('Uses'))}
-      </details> : list(radius.dependencies, t('Uses'))}
+      {(node.file || node.component || radius.dependencies.size > 0) && (
+        <details>
+          <summary>{t('Technical details')}</summary>
+          {node.component && <p className="graph-muted">{t('Component: {title}', { title: component?.title ?? node.component })}</p>}
+          {node.file && <p className="graph-muted">{node.file}</p>}
+          {list(radius.dependencies, t('Uses'))}
+        </details>
+      )}
     </div>
   );
 };

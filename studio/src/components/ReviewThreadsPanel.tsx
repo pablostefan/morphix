@@ -1,3 +1,4 @@
+import { PlaygroundChoice } from './PlaygroundChoice';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, RotateCcw, Send, Wrench } from 'lucide-react';
 import { useT } from '../lib/i18n';
@@ -240,16 +241,13 @@ export const ReviewThreadsPanel: React.FC<Props> = ({
       </button>)}
     </div>
     <div className="rt-filters">
-      <select className="rt-select" aria-label={t('Component, page or flow')} value={component}
-        onChange={event => {
-          const nextComponent = event.target.value;
+      <PlaygroundChoice label={t('Component, page or flow')} value={component}
+        options={[{ value: '', label: t('All components') }, ...components.map(id => ({ value: id, label: titles[id] ?? id }))]}
+        onChange={nextComponent => {
           setComponent(nextComponent);
           setStatus(defaultFilter(threads, nextComponent || undefined));
           setA11yOnly(false);
-        }}>
-        <option value="">{t('All components')}</option>
-        {components.map(id => <option key={id} value={id}>{titles[id] ?? id}</option>)}
-      </select>
+        }} />
       {counts.a11y > 0 && <button type="button" className={`rt-chip ${a11yOnly ? 'on' : ''}`} aria-pressed={a11yOnly}
         onClick={() => setA11yOnly(value => !value)}>{t('Accessibility')} · {counts.a11y}</button>}
     </div>
