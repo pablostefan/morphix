@@ -163,9 +163,17 @@ A conferência e a exclusão são operações distintas.
 
 Em um job confiável com acesso ao Storage e à lista de PRs, simule com
 `dart run morphix ci prune --dry-run` e execute `dart run morphix ci prune`
-para remover as prévias elegíveis. A simulação lista candidatos. A validação
-final do manifesto acontece na remoção. Agende o job para recuperar eventos
-perdidos. Evidências privadas de revisão seguem [outro ciclo](azure-review.md).
+para remover as prévias elegíveis. No Azure Blob a simulação confere o manifesto e mostra, por prévia e no
+total, a quantidade de blobs ativos e os bytes elegíveis. Se faltar o tamanho
+de algum blob, o total em bytes aparece como indisponível. Versões anteriores,
+exclusão reversível e custos de operação ficam fora da estimativa.
+
+Para ensaiar a limpeza diária, passe `pruneDryRun: true` ao template. Apenas
+execuções com `Build.Reason=Schedule` simulam a poda. Push e PR continuam
+publicando normalmente. Depois de revisar o log, defina `pruneDryRun: false`
+(padrão) para efetivar a limpeza a partir do próximo agendamento. A execução
+real consulta novamente as PRs e os manifestos. Agende o job para recuperar
+eventos perdidos. Evidências privadas de revisão seguem [outro ciclo](azure-review.md).
 
 ### CanvasKit compartilhado
 

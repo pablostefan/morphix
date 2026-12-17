@@ -120,6 +120,63 @@ Future<void> main(List<String> args) async {
             ? null
             : base64Encode(md5.convert(utf8.encode(content)).bytes),
       };
+  test('scheduled dry run measures verified previews without writing',
+      () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) {
+      request.response.write('[{"head":{"ref":"open"}}]');
+      request.response.close();
+    });
+    final yaml = File('${temp.path}/morphix.yaml')..writeAsStringSync('''
+previews:
+  target: bucket
+  public_url: https://example.test
+  bucket:
+    provider: azure
+    name: web
+    account: account
+    prefix: team
+''');
+    inventory.writeAsStringSync(jsonEncode([
+      for (final slug in ['foo', 'main', 'open', 'forged']) ...[
+        blob('$slug/index.html', content: 'web'),
+        blob('$slug/morphix_manifest.json', content: 'data'),
+        blob('$slug/assets/image.png', content: 'image'),
+      ],
+    ]));
+    final result = await Process.run('dart', [
+      '--packages=${File('.dart_tool/package_config.json').absolute.path}',
+      'bin/morphix.dart',
+      'ci',
+      'run',
+      '--config',
+      yaml.path,
+      '--dry-run',
+    ], environment: {
+      'PATH': '${temp.path}:${Platform.environment['PATH']}',
+      'AZ_LOG': log.path,
+      'AZ_INVENTORY': inventory.path,
+      'GITHUB_ACTIONS': 'false',
+      'GITHUB_STEP_SUMMARY': '${temp.path}/summary',
+      'TF_BUILD': 'True',
+      'BUILD_REASON': 'Schedule',
+      'BUILD_REPOSITORY_PROVIDER': 'GitHub',
+      'BUILD_REPOSITORY_NAME': 'sample/test',
+      'BUILD_SOURCEBRANCH': 'refs/heads/main',
+      'GITHUB_API_URL': 'http://127.0.0.1:${server.port}',
+      'MORPHIX_TOKEN': 'fake',
+    });
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(result.stdout,
+        contains('1 verified preview(s), 3 live blob(s), 12 bytes'));
+    expect(result.stdout, contains('Would remove foo:'));
+    expect(
+        result.stderr, contains('Skipping unverified Azure preview: forged'));
+    expect(calls().map((c) => c[2]),
+        everyElement(isIn(['list', 'download-batch'])));
+  });
+
   test('lists only folders with exact preview markers', () async {
     inventory.writeAsStringSync(jsonEncode([
       blob('foo/index.html'),
