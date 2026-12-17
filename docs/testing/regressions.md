@@ -208,3 +208,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — O foco por teclado aplicava o contorno global ao `select`, mas o `overflow: hidden` do controle recortava suas bordas. O teste focado falhou em desktop e celular, nos temas claro e escuro.
 - **Depois** — O indicador de foco é desenhado dentro da borda do controle, mantendo o foco visível por teclado sem ser recortado. Os seletores de catálogo, Base e Head usam a mesma regra.
 - **Prevenção** — `cd studio && npm run qa -- --grep 'branch selectors'` verifica o foco e o indicador nos três seletores, nos dois temas e nas duas larguras da suíte. Antes da correção, os quatro cenários falharam; depois, passaram. A aparência com dados reais ainda requer reteste visual independente.
+
+### Contagem de problemas de captura no teste do diff visual
+
+- **Estado** — Teste de regressão automatizado com Chrome.
+- **Antes e causa** — O cenário de nove ocorrências esperava uma falha e quatro alertas, embora os dois casos `notReady` do Head também sejam falhas e as seis capturas vazias contem como alertas. Com Chrome, o teste falhava com `3 !== 1`.
+- **Depois** — As expectativas são três falhas e seis alertas, consistentes com o resumo gerado e com `DiffSummary.fromReport` em `ci_diff.dart`. A lista exata de nove ocorrências por story, lado, tema e motivo continua verificada.
+- **Prevenção** — `cd tools/visual-diff && CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' npm test` executa também `test/capture.test.mjs` no macOS com Chrome instalado nesse caminho; ajuste o caminho em outros ambientes. Sem Chrome disponível, o teste de captura é pulado.

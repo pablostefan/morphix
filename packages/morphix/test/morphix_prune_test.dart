@@ -6,6 +6,7 @@ import 'package:morphix/src/ci/ci_command.dart';
 import 'package:morphix/src/ci/ci_config.dart';
 import 'package:morphix/src/ci/ci_context.dart';
 import 'package:morphix/src/ci/ci_feedback.dart';
+import 'package:morphix/src/ci/ci_targets.dart';
 
 /// Serves [responses] by request path prefix and records the request URLs.
 Future<(HttpServer, List<Uri>)> _serve(Map<String, Object> responses) async {
@@ -47,16 +48,17 @@ CiContext _ctx(
   String api, {
   String project = '7',
   String branch = 'main',
-}) => CiContext(
-  provider: provider,
-  event: CiEvent.push,
-  branch: branch,
-  sha: 'abc123',
-  token: 'secret',
-  apiUrl: api,
-  projectId: project,
-  repoSlug: 'acme/ds',
-);
+}) =>
+    CiContext(
+      provider: provider,
+      event: CiEvent.push,
+      branch: branch,
+      sha: 'abc123',
+      token: 'secret',
+      apiUrl: api,
+      projectId: project,
+      repoSlug: 'acme/ds',
+    );
 
 void main() {
   group('openPullRequestBranches', () {
@@ -284,6 +286,22 @@ void main() {
       addTearDown(() => server.close(force: true));
       await (await runner(server)).prune();
       expect(slugifiedKept(root), contains('feature-x'));
+    });
+
+    test('reports removed files and bytes for local artifacts', () async {
+      File('${root.path}/.morphix/site/old-branch/index.html')
+          .writeAsStringSync('1234');
+      final target = ArtifactTarget(
+        config: MorphixCiConfig.load('${root.path}/morphix.yaml'),
+        siteDir: '${root.path}/.morphix/site',
+      );
+
+      final stats = await target.removeAll(['old-branch']);
+
+      expect(stats.previewCount, 1);
+      expect(stats.fileCount, 1);
+      expect(stats.bytes, 4);
+      expect(stats.bytesKnown, isTrue);
     });
   });
 }

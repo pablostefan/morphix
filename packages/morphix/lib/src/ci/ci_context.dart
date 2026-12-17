@@ -1,6 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+/// Azure leaves unresolved pipeline variables as literal placeholders.
+String resolvedSecret(String? raw) {
+  final value = raw?.trim() ?? '';
+  return value.startsWith(r'$(') && value.endsWith(')') ? '' : value;
+}
+
 /// The CI platform running `morphix ci`.
 enum CiProvider { github, azure, gitlab, local }
 
@@ -121,7 +127,7 @@ class CiContext {
     final repo = e['GITHUB_REPOSITORY'] ?? '';
     final server = e['GITHUB_SERVER_URL'] ?? 'https://github.com';
     final runUrl = '$server/$repo/actions/runs/${e['GITHUB_RUN_ID'] ?? ''}';
-    final token = e['MORPHIX_TOKEN'] ?? e['GITHUB_TOKEN'] ?? '';
+    final token = _envToken(e, ['MORPHIX_TOKEN', 'GITHUB_TOKEN']);
     final api = e['GITHUB_API_URL'] ?? 'https://api.github.com';
 
     final pr = _obj(payload['pull_request']);
@@ -197,11 +203,8 @@ class CiContext {
 
   static String _envToken(Map<String, String> e, List<String> keys) {
     for (final k in keys) {
-      final v = (e[k] ?? '').trim();
-      if (v.isEmpty) continue;
-      // Azure Pipelines leaves unexpanded $(VAR) literals when a variable is undefined.
-      if (v.startsWith(r'$(') && v.endsWith(')')) continue;
-      return v;
+      final v = resolvedSecret(e[k]);
+      if (v.isNotEmpty) return v;
     }
     return '';
   }
@@ -336,7 +339,7 @@ class CiContext {
   }
 
   static CiContext _gitlab(Map<String, String> e, String defaultBranch) {
-    final token = e['MORPHIX_GITLAB_TOKEN'] ?? e['MORPHIX_TOKEN'] ?? '';
+    final token = _envToken(e, ['MORPHIX_GITLAB_TOKEN', 'MORPHIX_TOKEN']);
     final common = (
       repoSlug: e['CI_PROJECT_PATH'] ?? '',
       runUrl: e['CI_PIPELINE_URL'] ?? '',
@@ -405,7 +408,7 @@ class CiContext {
       baseSha: e['MORPHIX_BASE_SHA'] ?? '',
       prNumber: e['MORPHIX_PR_NUMBER'] ?? '',
       prUrl: e['MORPHIX_PR_URL'] ?? '',
-      token: e['MORPHIX_TOKEN'] ?? '',
+      token: _envToken(e, ['MORPHIX_TOKEN']),
       prTitle: e['MORPHIX_PR_TITLE'] ?? '',
       prAuthor: e['MORPHIX_PR_AUTHOR'] ?? '',
       prMerged: e['MORPHIX_PR_MERGED'] == 'true' || e['MORPHIX_PR_MERGED'] == '1',

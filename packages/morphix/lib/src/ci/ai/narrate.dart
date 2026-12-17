@@ -10,6 +10,7 @@ library;
 import 'dart:io';
 
 import '../ci_config.dart';
+import '../ci_context.dart';
 import '../ci_errors.dart';
 import '../ci_explain.dart';
 import 'cache.dart';
@@ -81,7 +82,7 @@ class AiExplainResult {
 /// The provider key from the environment variable named in
 /// `ai.api_key_env`, or null when it is missing or empty.
 String? aiApiKey(AiConfig config, [Map<String, String>? env]) {
-  final v = (env ?? Platform.environment)[config.apiKeyEnv]?.trim() ?? '';
+  final v = resolvedSecret((env ?? Platform.environment)[config.apiKeyEnv]);
   return v.isEmpty ? null : v;
 }
 

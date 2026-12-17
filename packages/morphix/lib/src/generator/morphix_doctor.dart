@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../ci/ci_config.dart';
+import '../ci/ci_context.dart';
 import '../ci/ci_errors.dart';
 import 'morphix_generator.dart';
 import 'morphix_hidden_catalog.dart';
@@ -68,9 +69,8 @@ String _joinPath(String a, String b) {
 /// and CI workflows inside [rootDir].
 ///
 /// [morphixPackageRoot] overrides where the `morphix` package is (tests).
-/// [environment] replaces the process environment (tests); only the
-/// presence of the variable named in `ai.api_key_env` is read, never its
-/// value.
+/// [environment] replaces the process environment in tests. Secret values
+/// must never appear in the report.
 MorphixDoctorReport runMorphixDoctor({
   required Directory rootDir,
   String configPath = 'morphix.yaml',
@@ -123,6 +123,7 @@ MorphixDoctorReport runMorphixDoctor({
       title: 'Arquivo de configuracao ($configPath)',
       severity: MorphixCheckSeverity.ok,
       detail:
+          '${config.restrictedEnvironment ? 'restricted_environment, ' : ''}'
           'default_branch=${config.defaultBranch}, diff '
           '${diff.enabled ? '[${diff.themes.join('+')} · ${diff.width}x${diff.height} · scale ${diff.textScale} · fail_on_changes=${diff.failOnChanges} · label=${diff.approvalLabel}]' : 'desligado'}.',
     ),
@@ -150,6 +151,23 @@ MorphixDoctorReport runMorphixDoctor({
           : null,
     ),
   );
+
+  final env = environment ?? Platform.environment;
+  if (config.restrictedEnvironment &&
+      env['TF_BUILD']?.toLowerCase() == 'true' &&
+      env['BUILD_REASON'] == 'PullRequest') {
+    final context = CiContext.detect(env: env);
+    final missing = context.token.isEmpty;
+    checks.add(MorphixDoctorCheck(
+      id: 'review_token',
+      title: 'Token de revisão da PR',
+      severity: missing ? MorphixCheckSeverity.error : MorphixCheckSeverity.ok,
+      detail: missing
+          ? 'Token ausente ou não expandido. Configure MORPHIX_TOKEN ou '
+              '${context.provider == CiProvider.github ? 'GITHUB_TOKEN' : 'SYSTEM_ACCESSTOKEN'}.'
+          : 'Token configurado. Permissões não testadas.',
+    ));
+  }
 
   final impact = config.impactCenter;
   if (impact.teams.enabled) {
@@ -195,7 +213,7 @@ MorphixDoctorReport runMorphixDoctor({
   }
 
   if (config.ai.enabled) {
-    checks.add(_aiCheck(config.ai, environment ?? Platform.environment));
+    checks.add(_aiCheck(config, env));
   }
 
   if (config.fuzz.enabled) {
@@ -204,7 +222,7 @@ MorphixDoctorReport runMorphixDoctor({
 
   if (config.impactCenter.enabled) {
     checks.add(
-      _impactCenterCheck(config, environment ?? Platform.environment),
+      _impactCenterCheck(config, env),
     );
   }
 
@@ -490,7 +508,8 @@ MorphixDoctorCheck _fuzzCheck(FuzzConfig fuzz, DiffConfig diff) {
 }
 
 /// The AI narration (A1): model, mode and whether the key variable exists.
-MorphixDoctorCheck _aiCheck(AiConfig ai, Map<String, String> env) {
+MorphixDoctorCheck _aiCheck(MorphixCiConfig config, Map<String, String> env) {
+  final ai = config.ai;
   if (!ai.narrates) {
     return const MorphixDoctorCheck(
       id: 'ai',
@@ -502,7 +521,7 @@ MorphixDoctorCheck _aiCheck(AiConfig ai, Map<String, String> env) {
           'chave no secret nomeado em ai.api_key_env.',
     );
   }
-  final hasKey = (env[ai.apiKeyEnv] ?? '').trim().isNotEmpty;
+  final hasKey = resolvedSecret(env[ai.apiKeyEnv]).isNotEmpty;
   final mode = ai.mode == AiModes.auto
       ? 'auto (toda PR)'
       : 'on_demand (/morphix explain, so GitHub)';
@@ -515,9 +534,11 @@ MorphixDoctorCheck _aiCheck(AiConfig ai, Map<String, String> env) {
   return MorphixDoctorCheck(
     id: 'ai',
     title: 'Explicacao com IA (ai.model)',
-    severity: warnings.isEmpty
-        ? MorphixCheckSeverity.ok
-        : MorphixCheckSeverity.warning,
+    severity: !hasKey && config.restrictedEnvironment
+        ? MorphixCheckSeverity.error
+        : warnings.isEmpty
+            ? MorphixCheckSeverity.ok
+            : MorphixCheckSeverity.warning,
     detail:
         '${ai.provider} ${ai.model}, modo $mode, idioma ${ai.language}, ate '
         '${ai.maxComponents} componentes e ${ai.maxInputTokens} tokens de '
@@ -551,15 +572,12 @@ MorphixDoctorCheck _impactCenterCheck(
   Map<String, String> env,
 ) {
   final ic = config.impactCenter;
-  final warnings = <String>[
-    if (!config.graph.enabled)
-      'graph.enabled esta false (Impact Center rodara em modo degradado sem '
-          'cadeias de dependencia nem tokens)',
+  final secretIssues = <String>[
     if (ic.storage == ImpactCenterStorage.api) ...[
       if (_looksLikeRawSecret(ic.apiTokenEnv))
         'impact_center.api_token_env deve ser o nome de uma variavel de '
             'ambiente, nao um segredo'
-      else if ((env[ic.apiTokenEnv] ?? '').trim().isEmpty)
+      else if (resolvedSecret(env[ic.apiTokenEnv]).isEmpty)
         'a variavel de ambiente ${ic.apiTokenEnv} nao esta definida neste '
             'ambiente',
     ],
@@ -570,11 +588,17 @@ MorphixDoctorCheck _impactCenterCheck(
         if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(name))
           'impact_center.notifications.${provider.key} deve usar o nome de '
               'uma variavel de ambiente, nunca a URL do webhook'
-        else if (!ic.notificationsDryRun && (env[name] ?? '').trim().isEmpty)
+        else if (!ic.notificationsDryRun && resolvedSecret(env[name]).isEmpty)
           'MX-853: a variavel de ambiente $name nao esta definida neste ambiente',
     ],
   ];
 
+  final warnings = [
+    if (!config.graph.enabled)
+      'graph.enabled esta false (Impact Center rodara em modo degradado sem '
+          'cadeias de dependencia nem tokens)',
+    ...secretIssues,
+  ];
   final summary = 'storage ${ic.storage}, retencao ${ic.retentionDays} dias, '
       'cuts ${ic.cuts.enabled ? 'ligado' : 'desligado'}, '
       'Teams ${ic.teams.enabled ? 'ligado' : 'desligado'}.';
@@ -583,7 +607,9 @@ MorphixDoctorCheck _impactCenterCheck(
     return MorphixDoctorCheck(
       id: 'impact_center',
       title: 'Impact Center',
-      severity: MorphixCheckSeverity.warning,
+      severity: config.restrictedEnvironment && secretIssues.isNotEmpty
+          ? MorphixCheckSeverity.error
+          : MorphixCheckSeverity.warning,
       detail: warnings.join('; '),
       hint: summary,
     );

@@ -214,7 +214,14 @@ async function settleFlutterRender(page, settleMs) {
 
 async function captureStory(
   page,
-  { componentId, storyId, theme, textScale = 1, settleMs },
+  {
+    componentId,
+    storyId,
+    theme,
+    textScale = 1,
+    settleMs,
+    readyTimeoutMs,
+  },
 ) {
   const startupTimeout = await page.evaluate(
     ({ cid, sid, stageTheme, scale }) => {
@@ -243,14 +250,14 @@ async function captureStory(
     { cid: componentId, sid: storyId, stageTheme: theme, scale: textScale },
   );
 
-  if (!startupTimeout && !(await waitForReady(page, 12000))) {
+  if (!startupTimeout && !(await waitForReady(page, readyTimeoutMs))) {
     await page.evaluate(() => {
       window.postMessage(
         JSON.stringify({ source: 'morphix-studio', type: 'ping' }),
         '*',
       );
     });
-    await waitForReady(page, 8000);
+    await waitForReady(page, Math.min(readyTimeoutMs, 8000));
   }
 
   await settleFlutterRender(page, settleMs);
@@ -332,6 +339,14 @@ async function main() {
     0.15,
   );
   const settleMs = toNumber(args['settle-ms'], 300);
+  const readyTimeoutMs = toNumber(
+    args['ready-timeout-ms'],
+    toNumber(process.env.MORPHIX_CAPTURE_READY_TIMEOUT_MS, 12000),
+  );
+  const startupTimeoutMs = toNumber(
+    args['startup-timeout-ms'],
+    toNumber(process.env.MORPHIX_CAPTURE_STARTUP_TIMEOUT_MS, 35000),
+  );
 
   const gitChangedIds = parseIdList(args.components);
   const gitChangedSet = new Set(gitChangedIds);
@@ -374,10 +389,14 @@ async function main() {
   let browser;
   try {
     const executablePath = detectChromeExecutable();
+    const browserArgs = ['--no-sandbox', '--disable-dev-shm-usage'];
+    if (process.env.MORPHIX_CAPTURE_NO_GPU?.toLowerCase() === 'true') {
+      browserArgs.push('--disable-gpu', '--disable-gpu-compositing');
+    }
     browser = await chromium.launch({
       ...(executablePath ? { executablePath } : {}),
       headless: true,
-      args: ['--no-sandbox', '--disable-dev-shm-usage'],
+      args: browserArgs,
     });
 
     const context = await browser.newContext({
@@ -400,7 +419,7 @@ async function main() {
         textScale,
       }), { waitUntil: 'domcontentloaded' });
       // Keep reporting the other side even when this app never starts.
-      if (!(await waitForReady(page, 35000))) {
+      if (!(await waitForReady(page, startupTimeoutMs))) {
         await page.evaluate(() => { window.__morphixStartupTimeout = true; });
       }
       return page;
@@ -480,6 +499,7 @@ async function main() {
                 theme: activeTheme,
                 textScale,
                 settleMs,
+                readyTimeoutMs,
               }),
               captureStory(headPage, {
                 componentId: cid,
@@ -487,6 +507,7 @@ async function main() {
                 theme: activeTheme,
                 textScale,
                 settleMs,
+                readyTimeoutMs,
               }),
             ]);
 
@@ -586,6 +607,7 @@ async function main() {
               theme: activeTheme,
               textScale,
               settleMs,
+              readyTimeoutMs,
             });
             const headBuffer = capture.buffer;
             recordCapture('head', activeTheme, capture, isUniformPng(headBuffer));
@@ -626,6 +648,7 @@ async function main() {
               theme: activeTheme,
               textScale,
               settleMs,
+              readyTimeoutMs,
             });
             const baseBuffer = capture.buffer;
             recordCapture('base', activeTheme, capture, isUniformPng(baseBuffer));
@@ -707,6 +730,18 @@ async function main() {
         changedStories: changedStoriesCount,
         maxDiffPercent: Number(globalMaxDiff.toFixed(3)),
         maxContentDiffPercent: Number(globalMaxContentDiff.toFixed(2)),
+        captureFailures: captureIssues.filter(
+          (issue) =>
+            issue.side === 'head' &&
+            (issue.reason === 'renderError' || issue.reason === 'notReady'),
+        ).length,
+        captureWarnings: captureIssues.filter(
+          (issue) =>
+            !(
+              issue.side === 'head' &&
+              (issue.reason === 'renderError' || issue.reason === 'notReady')
+            ),
+        ).length,
       },
       ...(captureIssues.length ? { captureIssues } : {}),
       components: componentReports,

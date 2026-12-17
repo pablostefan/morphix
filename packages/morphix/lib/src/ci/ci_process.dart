@@ -107,6 +107,41 @@ String? runCapture(
   }
 }
 
+/// Runs [executable] and returns trimmed stdout, throwing instead of treating
+/// a failed query as an empty result.
+String runCaptureRequired(
+  String executable,
+  List<String> args, {
+  MorphixCiCode failCode = MorphixCiCode.buildFailed,
+  String? workingDirectory,
+  Map<String, String>? environment,
+}) {
+  final ProcessResult result;
+  try {
+    result = Process.runSync(
+      executable,
+      args,
+      workingDirectory: workingDirectory,
+      environment: childProcessEnvironment(environment),
+      runInShell: Platform.isWindows,
+    );
+  } on ProcessException {
+    throw MorphixCiError.of(
+      MorphixCiCode.toolMissing,
+      detail: '"$executable" is not installed or not on PATH.',
+    );
+  }
+  if (result.exitCode != 0) {
+    throw MorphixCiError.of(
+      failCode,
+      detail:
+          '"$executable ${args.isEmpty ? '' : args.first}" exited with '
+          '${result.exitCode}.',
+    );
+  }
+  return (result.stdout as String).trim();
+}
+
 bool commandExists(String executable) {
   final probe = Platform.isWindows ? 'where' : 'which';
   return runCapture(probe, [executable]) != null;

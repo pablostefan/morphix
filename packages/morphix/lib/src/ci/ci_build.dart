@@ -73,6 +73,7 @@ Future<Directory> buildCatalogWeb({
   required String catalogPath,
   required String baseHref,
   required BuildStamp stamp,
+  required bool restrictedEnvironment,
 }) async {
   final catalog = Directory(catalogPath);
   logStep('Resolving catalog dependencies');
@@ -81,14 +82,19 @@ Future<Directory> buildCatalogWeb({
   final invalid = await _findInvalidStories(catalog);
 
   logStep('Building catalog for the web ($baseHref)');
-  await runStreaming('flutter', [
+  final buildArgs = <String>[
     'build',
     'web',
     '--release',
     '--pwa-strategy=none',
     '--base-href',
     baseHref,
-  ], workingDirectory: catalog.path);
+    if (restrictedEnvironment ||
+        Platform.environment['MORPHIX_NO_WEB_RESOURCES_CDN']?.toLowerCase() ==
+            'true')
+      '--no-web-resources-cdn',
+  ];
+  await runStreaming('flutter', buildArgs, workingDirectory: catalog.path);
 
   final out = Directory('$catalogPath/build/web');
   stampBuild(out, stamp);

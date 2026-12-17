@@ -464,6 +464,7 @@ class ImpactCenterConfig {
 class MorphixCiConfig {
   const MorphixCiConfig({
     required this.rootDir,
+    this.restrictedEnvironment = false,
     this.packageDir = '',
     this.title = 'Design System Catalog',
     this.defaultBranch = 'main',
@@ -479,6 +480,8 @@ class MorphixCiConfig {
     this.a11y = const A11yConfig(),
     this.impactCenter = const ImpactCenterConfig(),
   });
+
+  final bool restrictedEnvironment;
 
   /// Repository root (where `morphix.yaml` lives).
   final String rootDir;
@@ -590,7 +593,39 @@ class MorphixCiConfig {
       );
     }
 
+    final restricted = _flag(
+      map.containsKey('restricted_environment')
+          ? _str(map['restricted_environment'])
+          : 'false',
+      'restricted_environment',
+    );
+    if (restricted && target != PreviewTargetKind.artifact) {
+      if (bucket == null || bucket.provider != BucketProvider.azure) {
+        throw MorphixCiError.of(MorphixCiCode.configInvalid,
+            detail: 'restricted_environment requires artifact or Azure Blob.');
+      }
+      final url = Uri.tryParse(_str(previews['public_url']));
+      final validContainer = bucket.name == r'$web' ||
+          (RegExp(r'^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$').hasMatch(bucket.name) &&
+              !bucket.name.contains('--'));
+      if (!validContainer ||
+          !RegExp(r'^[a-z0-9]{3,24}$').hasMatch(bucket.account) ||
+          url == null ||
+          url.scheme != 'https' ||
+          url.host.isEmpty ||
+          url.userInfo.isNotEmpty ||
+          url.hasQuery ||
+          url.hasFragment ||
+          _str(previews['public_url']).contains(r'$(')) {
+        throw MorphixCiError.of(MorphixCiCode.configInvalid,
+            detail: 'Check previews.bucket.name, previews.bucket.account '
+                'and previews.public_url '
+                '(HTTPS without credentials, query or fragment).');
+      }
+    }
+
     return MorphixCiConfig(
+      restrictedEnvironment: restricted,
       rootDir: rootDir,
       governanceAlerts: _list(map['governance_alerts']),
       governance: {
