@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as path;
+
 import 'ci_config.dart';
 import 'ci_context.dart';
 import 'ci_errors.dart';
@@ -105,6 +108,7 @@ abstract class PreviewTarget {
         workDir: workDir,
       ),
       PreviewTargetKind.bucket => BucketTarget(
+        context: ctx,
         config: config,
         workDir: workDir,
       ),
@@ -477,7 +481,17 @@ class GhPagesTarget implements PreviewTarget {
 /// S3, R2, Azure Blob or GCS, through the provider's own CLI. Credentials come
 /// from the environment (OIDC or keys), never from morphix.yaml.
 class BucketTarget implements PreviewTarget {
-  BucketTarget({required this.config, required this.workDir});
+  final CiContext? context;
+
+  BucketTarget({required this.config, required this.workDir, this.context}) {
+    // Azure batch commands interpret the prefix as a glob.
+    if (_b.provider == BucketProvider.azure &&
+        (_prefix.contains(RegExp(r'[\*?\[\]\\]')) ||
+            _prefix.split('/').any((part) => part == '.' || part == '..'))) {
+      throw MorphixCiError.of(MorphixCiCode.configInvalid,
+          detail: 'Azure preview prefixes must be literal paths.');
+    }
+  }
 
   final MorphixCiConfig config;
   final String workDir;
@@ -576,9 +590,96 @@ class BucketTarget implements PreviewTarget {
           '--destination',
           dest,
           '--pattern',
-          '${_uri(key)}*',
+          key.endsWith('/') ? '${_uri(key)}*' : _uri(key),
           '--only-show-errors',
-        ], optional: true);
+        ]);
+    }
+  }
+
+  Map<String, ({int? size, String? checksum})> _azureInventory(String key) {
+    final prefix = _uri(key);
+    // Index/prune only need root markers, not every asset of every build.
+    final projection = key.isEmpty
+        ? "[?ends_with(name, '/index.html') || ends_with(name, '/morphix_manifest.json')].{name:name}"
+        : '[].{name:name,size:properties.contentLength,md5:properties.contentSettings.contentMd5}';
+    final output = runCaptureRequired(
+        'az',
+        [
+          'storage',
+          'blob',
+          'list',
+          '--account-name',
+          _b.account,
+          '--auth-mode',
+          'login',
+          '--container-name',
+          _b.name,
+          if (prefix.isNotEmpty) ...['--prefix', prefix],
+          '--num-results',
+          '*',
+          '--query',
+          projection,
+          '-o',
+          'json',
+          '--only-show-errors',
+        ],
+        failCode: MorphixCiCode.bucketCredentials);
+    try {
+      final entries = jsonDecode(output);
+      if (entries is! List) throw const FormatException();
+      final blobs = <String, ({int? size, String? checksum})>{};
+      for (final entry in entries) {
+        if (entry is! Map || entry['name'] is! String) {
+          throw const FormatException();
+        }
+        final name = entry['name'] as String;
+        if (!name.startsWith(prefix)) throw const FormatException();
+        final size = entry['size'];
+        final hash = entry['md5'];
+        blobs[name.substring(prefix.length)] = (
+          size: size is int ? size : null,
+          checksum: hash is String ? hash : null,
+        );
+      }
+      return blobs;
+    } on FormatException {
+      throw MorphixCiError.of(MorphixCiCode.bucketCredentials,
+          detail:
+              'Invalid Azure Blob inventory. No changes applied by this query.');
+    }
+  }
+
+  Future<void> _publishAzurePreview(Directory site, String slug) async {
+    final remote = _azureInventory('$slug/');
+    final delta = (Directory(workDir)..createSync(recursive: true))
+        .createTempSync('azure-delta-');
+    var sent = 0, reused = 0, bytes = 0, saved = 0;
+    try {
+      await for (final file in site.list(recursive: true, followLinks: false)) {
+        if (file is! File) continue;
+        final relative = path.relative(file.path, from: site.path);
+        final previous = remote[path.split(relative).join('/')];
+        final size = await file.length();
+        // Content-MD5 is a transfer hint, never an authorization check.
+        if (previous != null && previous.size == size &&
+            previous.checksum != null &&
+            base64Encode((await md5.bind(file.openRead()).single).bytes) ==
+                previous.checksum) {
+          reused++;
+          saved += size;
+          continue;
+        }
+        final copy = File(path.join(delta.path, relative));
+        await copy.parent.create(recursive: true);
+        await file.copy(copy.path);
+        sent++;
+        bytes += size;
+      }
+      if (sent > 0) await _upload(delta.path, '$slug/');
+      logInfo('Azure preview $slug: uploaded $sent file(s), $bytes bytes; '
+          'reused $reused file(s), $saved bytes.');
+    } finally {
+      deleteIfExists(delta.path);
     }
   }
 
@@ -685,7 +786,11 @@ class BucketTarget implements PreviewTarget {
     required Directory? studio,
     ImpactStoreUpdate? impactUpdate,
   }) async {
-    await _upload(site.path, '$slug/');
+    if (_b.provider == BucketProvider.azure) {
+      await _publishAzurePreview(site, slug);
+    } else {
+      await _upload(site.path, '$slug/');
+    }
     if (studio != null) await _upload(studio.path, '', delete: false);
     if (impactUpdate != null) await updateImpactCenter(impactUpdate);
     await _refreshIndex();
@@ -693,6 +798,10 @@ class BucketTarget implements PreviewTarget {
 
   @override
   Future<void> remove(String slug, {ImpactStoreUpdate? impactUpdate}) async {
+    if (_b.provider == BucketProvider.azure) {
+      await removeAll([slug], impactUpdate: impactUpdate);
+      return;
+    }
     await _deletePrefix('$slug/');
     if (impactUpdate != null) await updateImpactCenter(impactUpdate);
     await _refreshIndex();
@@ -706,15 +815,37 @@ class BucketTarget implements PreviewTarget {
     Iterable<String> slugs, {
     ImpactStoreUpdate? impactUpdate,
   }) async {
-    final list = slugs.toList();
-    var any = false;
-    for (final slug in list) {
+    final candidates = _b.provider == BucketProvider.azure
+        ? (await _listSlugs()).toSet()
+        : null;
+    var removed = 0;
+    for (final slug in slugs.toSet()) {
+      if (candidates != null) {
+        if (slug == slugify(config.defaultBranch) || !candidates.contains(slug)) {
+          continue;
+        }
+        final dir = Directory('$workDir/azure-check');
+        deleteIfExists(dir.path);
+        final manifest = await _manifest(slug, dir);
+        final build = manifest?['build'];
+        final closing = context?.event == CiEvent.pullRequestClosed &&
+            context?.branchSlug == slug;
+        if (build is! Map ||
+            (closing && (context!.branch != build['branch'] ||
+                context!.sha.isEmpty || context!.sha != build['sha'])) ||
+            build['branchSlug'] != slug ||
+            build['branch'] is! String ||
+            slugify(build['branch']) != slug) {
+          logWarn('Skipping unverified Azure preview: $slug.');
+          continue;
+        }
+      }
       await _deletePrefix('$slug/');
-      any = true;
+      removed++;
     }
     if (impactUpdate != null) await updateImpactCenter(impactUpdate);
-    if (any) await _refreshIndex();
-    return PreviewRemovalStats(previewCount: list.length);
+    if (removed > 0) await _refreshIndex();
+    return PreviewRemovalStats(previewCount: removed);
   }
 
   @override
@@ -741,6 +872,20 @@ class BucketTarget implements PreviewTarget {
     }
   }
 
+  Future<Map<String, dynamic>?> _manifest(String slug, Directory dir) async {
+    await _download('$slug/morphix_manifest.json', dir.path);
+    final nested = File('${dir.path}/$_prefix$slug/morphix_manifest.json');
+    final flat = File('${dir.path}/morphix_manifest.json');
+    if (!flat.existsSync() && nested.existsSync()) nested.copySync(flat.path);
+    if (!flat.existsSync()) return null;
+    try {
+      final data = jsonDecode(flat.readAsStringSync());
+      return data is Map<String, dynamic> ? data : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Rebuilds morphix-branches.json from the manifests in the bucket.
   Future<void> _refreshIndex() async {
     final scratch = Directory('$workDir/bucket-index');
@@ -749,10 +894,7 @@ class BucketTarget implements PreviewTarget {
     final slugs = await _listSlugs();
     for (final slug in slugs) {
       final dir = Directory('${scratch.path}/$slug')..createSync();
-      await _download('$slug/morphix_manifest.json', dir.path);
-      final nested = File('${dir.path}/$_prefix$slug/morphix_manifest.json');
-      final flat = File('${dir.path}/morphix_manifest.json');
-      if (!flat.existsSync() && nested.existsSync()) nested.copySync(flat.path);
+      await _manifest(slug, dir);
     }
     writeBranchesIndex(scratch, config.defaultBranch);
     final index = Directory('$workDir/bucket-index-out')
@@ -792,36 +934,22 @@ class BucketTarget implements PreviewTarget {
               line.trim().split('/').where((s) => s.isNotEmpty).last,
         ];
       case BucketProvider.azure:
-        out = runCaptureRequired(
-          'az',
-          [
-            'storage',
-            'blob',
-            'list',
-            '--account-name',
-            _b.account,
-            '--auth-mode',
-            'login',
-            '--container-name',
-            _b.name,
-            '--prefix',
-            _prefix,
-            '--delimiter',
-            '/',
-            '--query',
-            '[].name',
-            '-o',
-            'tsv',
-          ],
-          failCode: MorphixCiCode.bucketCredentials,
-        );
-        raw = [
-          for (final line in out.split('\n'))
-            if (line.trim().endsWith('/'))
-              line.trim().substring(_prefix.length).replaceAll('/', ''),
-        ];
+        final blobs = _azureInventory('');
+        raw = [];
+        for (final name in blobs.keys) {
+          if (!name.endsWith('/index.html')) continue;
+          final slug = name.substring(0, name.length - '/index.html'.length);
+          if (slug.isNotEmpty && slugify(slug) == slug &&
+              slug != playgroundSnapshotSlug &&
+              blobs.containsKey('$slug/morphix_manifest.json')) {
+            raw.add(slug);
+          }
+        }
     }
-    return [for (final s in raw) if (_isBranchSlug(s)) s];
+    return [
+      for (final s in raw)
+        if (_isBranchSlug(s)) s
+    ];
   }
 }
 

@@ -139,6 +139,34 @@ também na narração com IA, API da Central de Impacto e notificações configu
 A simulação de notificações dispensa os webhooks. O diagnóstico é local e
 não comprova conectividade, permissões de escrita ou entrega ao canal.
 
+### Publicação incremental e limpeza no Azure Blob
+
+Reserve um contêiner ou prefixo exclusivo por projeto. Evite sobreposição de
+prefixos e serialize as publicações e remoções que usam a mesma pasta. A CLI
+recusa curingas e segmentos `.` ou `..` no prefixo, pois `delete-batch` usa
+padrões de nome.
+
+A cada publicação do catálogo, o Morphix consulta os blobs da branch com
+`az storage blob list --num-results '*'`. Mantém arquivos com o mesmo caminho,
+tamanho e Content-MD5 e envia os demais em lote, inclusive os sem checksum.
+O log mostra arquivos e bytes enviados e reutilizados. Esses números excluem
+o Studio, o índice e os relatórios de impacto. A comparação reduz transferências
+na mesma branch. A listagem consome operações no Storage e a CLI precisa de
+espaço temporário para os arquivos alterados.
+
+A limpeza considera apenas pastas com `index.html` e `morphix_manifest.json`
+na raiz e confere a branch gravada no manifesto antes de remover o prefixo
+inteiro. A branch padrão e o Playground são preservados. No evento de fechamento,
+a branch e o SHA também precisam coincidir com o evento. Se o manifesto não
+identificar a prévia, investigue o aviso antes de remover arquivos manualmente.
+A conferência e a exclusão são operações distintas.
+
+Em um job confiável com acesso ao Storage e à lista de PRs, simule com
+`dart run morphix ci prune --dry-run` e execute `dart run morphix ci prune`
+para remover as prévias elegíveis. A simulação lista candidatos. A validação
+final do manifesto acontece na remoção. Agende o job para recuperar eventos
+perdidos. Evidências privadas de revisão seguem [outro ciclo](azure-review.md).
+
 ### `azure-pipelines-morphix.yml`
 
 Crie o arquivo na raiz do repositório do GitHub:

@@ -215,3 +215,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — O cenário de nove ocorrências esperava uma falha e quatro alertas, embora os dois casos `notReady` do Head também sejam falhas e as seis capturas vazias contem como alertas. Com Chrome, o teste falhava com `3 !== 1`.
 - **Depois** — As expectativas são três falhas e seis alertas, consistentes com o resumo gerado e com `DiffSummary.fromReport` em `ci_diff.dart`. A lista exata de nove ocorrências por story, lado, tema e motivo continua verificada.
 - **Prevenção** — `cd tools/visual-diff && CHROME_PATH='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' npm test` executa também `test/capture.test.mjs` no macOS com Chrome instalado nesse caminho; ajuste o caminho em outros ambientes. Sem Chrome disponível, o teste de captura é pulado.
+
+### Azure Blob — proteção das pastas na limpeza
+
+- **Causa** — A listagem por delimitador tratava pastas comuns do contêiner como branches. A exclusão por prefixo podia atingir uma pasta alheia ou uma versão posterior da mesma branch.
+- **Antes** — Na base `06174c46`, os quatro primeiros cenários de integração falharam com a CLI simulada. A remoção recebia também nomes sem manifesto correspondente.
+- **Depois** — A limpeza exige os dois arquivos da prévia e confere a identidade no manifesto. Um evento atrasado com SHA divergente preserva a versão mais recente. O resumo distingue candidatos de remoções.
+- **Prevenção** — Em `packages/morphix`, execute `flutter test test/azure_bucket_test.dart` em Linux ou macOS com Python 3. A CLI simulada verifica os argumentos e arquivos de cada lote sem chamar o Azure. O teste não mede concorrência entre jobs nem permissões reais.
