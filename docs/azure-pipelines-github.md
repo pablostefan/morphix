@@ -168,6 +168,13 @@ total, a quantidade de blobs ativos e os bytes elegíveis. Se faltar o tamanho
 de algum blob, o total em bytes aparece como indisponível. Versões anteriores,
 exclusão reversível e custos de operação ficam fora da estimativa.
 
+Mesmo sem prévias vencidas, a simulação inventaria o CanvasKit compartilhado.
+Se houver runtimes, lê um `flutter_bootstrap.js` por publicação, inclusive
+a branch principal e o Playground. O resumo separa as versões sem referência
+observada e seus bytes da estimativa de remoção. Marcadores inválidos ou
+tamanhos desconhecidos tornam o inventário incompleto. Uma publicação em
+andamento pode ainda criar referências. Nenhum runtime é excluído.
+
 Para ensaiar a limpeza diária, passe `pruneDryRun: true` ao template. Apenas
 execuções com `Build.Reason=Schedule` simulam a poda. Push e PR continuam
 publicando normalmente. Depois de revisar o log, defina `pruneDryRun: false`

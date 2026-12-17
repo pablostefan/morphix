@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morphix/src/ci/ci_runtime.dart';
 
 void main() {
   late Directory temp;
@@ -41,6 +42,11 @@ if args[:3] == ['storage', 'blob', 'list']:
                 items.append({'name': key, 'size': len(data), 'md5': base64.b64encode(hashlib.md5(data).digest()).decode()})
     else: items = json.load(open(os.environ['AZ_INVENTORY']))
     print(json.dumps([item for item in items if item['name'].startswith(prefix)]))
+elif args[:3] == ['storage', 'blob', 'download']:
+    name = args[args.index('--name') + 1]
+    dest = args[args.index('--file') + 1]
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copyfile(os.path.join(remote, name), dest)
 elif args[:3] == ['storage', 'blob', 'download-batch']:
     dest = args[args.index('--destination') + 1]
     pattern = args[args.index('--pattern') + 1]
@@ -86,6 +92,8 @@ Future<void> main(List<String> args) async {
       print('FETCH:${await target.fetchBranch('foo', Directory('$dir/fetched'))}');
     case 'list':
       print('SLUGS:${(await target.listSlugs()).join(',')}');
+    case 'runtime-summary':
+      print(await target.azureRuntimeSummary());
     case 'stale':
       await target.remove('foo');
     case 'remove':
@@ -120,12 +128,56 @@ Future<void> main(List<String> args) async {
             ? null
             : base64Encode(md5.convert(utf8.encode(content)).bytes),
       };
-  test('scheduled dry run measures verified previews without writing',
+  test('runtime inventory counts only runtimes without observed references',
       () async {
+    final digests = ['a' * 64, 'b' * 64, 'c' * 64];
+    void remoteFile(String name, String content) {
+      final file = File('${temp.path}/remote/team/$name');
+      file.parent.createSync(recursive: true);
+      file.writeAsStringSync(content);
+    }
+
+    for (final digest in digests) {
+      remoteFile('_morphix/canvaskit/$digest/runtime.js', 'data');
+    }
+    String bootstrap(String digest) => pointToSharedRuntime(
+          '_flutter.loader.load({});',
+          revision: digest,
+          baseUrl: '../_morphix/canvaskit/$digest/',
+        )!;
+    remoteFile('main/flutter_bootstrap.js', bootstrap(digests[0]));
+    remoteFile('morphix-playground-static/flutter_bootstrap.js',
+        bootstrap(digests[1]));
+    final result = await run('runtime-summary', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(
+        result.stdout,
+        contains(
+            'Azure CanvasKit: 3 runtime(s), 1 without observed references (4 bytes).'));
+    expect(calls().map((c) => c[2]), everyElement(isIn(['list', 'download'])));
+  });
+
+  test('runtime inventory reports incomplete for invalid reference markers',
+      () async {
+    final file = File('${temp.path}/remote/team/main/flutter_bootstrap.js');
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync('/* morphix:shared-runtime rev=invalid */');
+    final runtime = File(
+        '${temp.path}/remote/team/_morphix/canvaskit/${'a' * 64}/runtime.js');
+    runtime.parent.createSync(recursive: true);
+    runtime.writeAsStringSync('data');
+    final result = await run('runtime-summary', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(result.stdout, contains('Azure CanvasKit: incomplete inventory.'));
+    expect(calls().map((c) => c[2]), everyElement(isIn(['list', 'download'])));
+  });
+
+  Future<ProcessResult> runScheduledDryRun(String response,
+      {bool remote = false}) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     server.listen((request) {
-      request.response.write('[{"head":{"ref":"open"}}]');
+      request.response.write(response);
       request.response.close();
     });
     final yaml = File('${temp.path}/morphix.yaml')..writeAsStringSync('''
@@ -138,14 +190,7 @@ previews:
     account: account
     prefix: team
 ''');
-    inventory.writeAsStringSync(jsonEncode([
-      for (final slug in ['foo', 'main', 'open', 'forged']) ...[
-        blob('$slug/index.html', content: 'web'),
-        blob('$slug/morphix_manifest.json', content: 'data'),
-        blob('$slug/assets/image.png', content: 'image'),
-      ],
-    ]));
-    final result = await Process.run('dart', [
+    return Process.run('dart', [
       '--packages=${File('.dart_tool/package_config.json').absolute.path}',
       'bin/morphix.dart',
       'ci',
@@ -157,6 +202,7 @@ previews:
       'PATH': '${temp.path}:${Platform.environment['PATH']}',
       'AZ_LOG': log.path,
       'AZ_INVENTORY': inventory.path,
+      if (remote) 'AZ_REMOTE': '${temp.path}/remote',
       'GITHUB_ACTIONS': 'false',
       'GITHUB_STEP_SUMMARY': '${temp.path}/summary',
       'TF_BUILD': 'True',
@@ -167,6 +213,33 @@ previews:
       'GITHUB_API_URL': 'http://127.0.0.1:${server.port}',
       'MORPHIX_TOKEN': 'fake',
     });
+  }
+
+  test('scheduled dry run inventories runtimes when no preview is stale',
+      () async {
+    final runtime = File(
+        '${temp.path}/remote/team/_morphix/canvaskit/${'a' * 64}/runtime.js');
+    runtime.parent.createSync(recursive: true);
+    runtime.writeAsStringSync('data');
+    final result = await runScheduledDryRun('[]', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(
+        result.stdout,
+        contains(
+            'Azure CanvasKit: 1 runtime(s), 1 without observed references (4 bytes).'));
+    expect(calls().map((c) => c[2]), everyElement(isIn(['list', 'download'])));
+  });
+
+  test('scheduled dry run measures verified previews without writing',
+      () async {
+    inventory.writeAsStringSync(jsonEncode([
+      for (final slug in ['foo', 'main', 'open', 'forged']) ...[
+        blob('$slug/index.html', content: 'web'),
+        blob('$slug/morphix_manifest.json', content: 'data'),
+        blob('$slug/assets/image.png', content: 'image'),
+      ],
+    ]));
+    final result = await runScheduledDryRun('[{"head":{"ref":"open"}}]');
     expect(result.exitCode, 0, reason: '${result.stderr}');
     expect(result.stdout,
         contains('1 verified preview(s), 3 live blob(s), 12 bytes'));

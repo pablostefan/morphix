@@ -1134,7 +1134,29 @@ class CiRunner {
       final stale = await _stalePreviews();
       if (stale.isEmpty) {
         logInfo('Nothing to prune.');
-        if (!dryRun && config.impactCenter.enabled) {
+      } else {
+        logInfo(
+          '${stale.length} preview(s) without an open PR: ${stale.join(', ')}',
+        );
+      }
+      if (dryRun) {
+        final bucket = target;
+        if (bucket is BucketTarget &&
+            config.previews.bucket?.provider == BucketProvider.azure) {
+          final runtime = await bucket.azureRuntimeSummary();
+          final stats = await bucket.estimateAzureRemoval(stale);
+          final size = stats.bytesKnown ? '${stats.bytes} bytes' : 'size unavailable';
+          final summary = 'Azure dry run: ${stats.previewCount} verified preview(s), '
+              '${stats.fileCount} live blob(s), $size. Nothing was removed. $runtime';
+          logInfo(summary);
+          writeJobSummary('## Morphix\n\n$summary');
+        } else {
+          logInfo('Dry run: nothing was removed.');
+        }
+        return 0;
+      }
+      if (stale.isEmpty) {
+        if (config.impactCenter.enabled) {
           final retention = config.impactCenter.retentionDays;
           final staticUpdate = _safeStaticImpact(
             (store) => store.pruneExpiredPrs(retentionDays: retention),
@@ -1150,24 +1172,6 @@ class CiRunner {
             (store) => store.pruneExpiredPrs(retentionDays: retention),
             null,
           );
-        }
-        return 0;
-      }
-      logInfo(
-        '${stale.length} preview(s) without an open PR: ${stale.join(', ')}',
-      );
-      if (dryRun) {
-        final bucket = target;
-        if (bucket is BucketTarget &&
-            config.previews.bucket?.provider == BucketProvider.azure) {
-          final stats = await bucket.estimateAzureRemoval(stale);
-          final size = stats.bytesKnown ? '${stats.bytes} bytes' : 'size unavailable';
-          final summary = 'Azure dry run: ${stats.previewCount} verified preview(s), '
-              '${stats.fileCount} live blob(s), $size. Nothing was removed.';
-          logInfo(summary);
-          writeJobSummary('## Morphix\n\n$summary');
-        } else {
-          logInfo('Dry run: nothing was removed.');
         }
         return 0;
       }

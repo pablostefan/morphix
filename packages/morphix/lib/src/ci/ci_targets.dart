@@ -596,10 +596,12 @@ class BucketTarget implements PreviewTarget {
     }
   }
 
-  Map<String, ({int? size, String? checksum})> _azureInventory(String key) {
+  Map<String, ({int? size, String? checksum})> _azureInventory(String key, {bool runtimes = false}) {
     final prefix = _uri(key);
     // Index/prune only need root markers, not every asset of every build.
-    final projection = key.isEmpty
+    final projection = runtimes
+        ? "[?ends_with(name, '/flutter_bootstrap.js') || contains(name, '$sharedRuntimeDir/')].{name:name,size:properties.contentLength}"
+        : key.isEmpty
         ? "[?ends_with(name, '/index.html') || ends_with(name, '/morphix_manifest.json')].{name:name}"
         : '[].{name:name,size:properties.contentLength,md5:properties.contentSettings.contentMd5}';
     final output = runCaptureRequired(
@@ -904,6 +906,61 @@ class BucketTarget implements PreviewTarget {
       return false;
     }
     return true;
+  }
+
+  /// Snapshot only. A publisher may still be uploading a new runtime.
+  Future<String> azureRuntimeSummary() async {
+    const incomplete = 'Azure CanvasKit: incomplete inventory.';
+    final blobs = _azureInventory('', runtimes: true);
+    final runtime = RegExp(r'^_morphix/canvaskit/([a-f0-9]{64})/.+');
+    final sizes = <String, int>{};
+    for (final entry in blobs.entries) {
+      if (!entry.key.startsWith('$sharedRuntimeDir/')) continue;
+      final digest = runtime.firstMatch(entry.key)?.group(1);
+      final size = entry.value.size;
+      if (digest == null || size == null || size < 0) return incomplete;
+      sizes[digest] = (sizes[digest] ?? 0) + size;
+    }
+    if (sizes.isEmpty) return 'Azure CanvasKit: 0 runtime(s).';
+
+    final total = sizes.length;
+    final scratch = await Directory(workDir).createTemp('runtime-audit-');
+    try {
+      final file = File('${scratch.path}/bootstrap.js');
+      for (final key in blobs.keys) {
+        if (!key.endsWith('/flutter_bootstrap.js')) continue;
+        final slug = key.split('/').first;
+        if (slug.isEmpty || slugify(slug) != slug ||
+            key != '$slug/flutter_bootstrap.js') {
+          return incomplete;
+        }
+        await _run([
+          'storage', 'blob', 'download',
+          '--account-name', _b.account, '--auth-mode', 'login',
+          '--container-name', _b.name, '--name', _uri(key),
+          '--file', file.path, '--output', 'none', '--only-show-errors',
+        ]);
+        final script = await file.readAsString();
+        await file.delete();
+        final digest = sharedRevisionOf(script);
+        if (digest != null) {
+          if (!script.contains('../$sharedRuntimeDir/$digest/') ||
+              removeSharedRuntime(script).contains(sharedRuntimeDir)) {
+            return incomplete;
+          }
+          sizes.remove(digest);
+        } else if (script.trim().isEmpty || script.contains('morphix:shared-runtime') ||
+            script.contains(sharedRuntimeDir)) {
+          return incomplete;
+        }
+      }
+    } on FileSystemException {
+      return incomplete;
+    } finally {
+      await scratch.delete(recursive: true);
+    }
+    final bytes = sizes.values.fold<int>(0, (sum, value) => sum + value);
+    return 'Azure CanvasKit: $total runtime(s), ${sizes.length} without observed references ($bytes bytes).';
   }
 
   /// Read-only estimate of live blobs. Soft-deleted versions may remain billed.
