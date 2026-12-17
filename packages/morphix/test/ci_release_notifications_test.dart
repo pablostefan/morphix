@@ -256,6 +256,33 @@ void main() {
       expect(logs.single, isNot(contains('hidden')));
     });
   });
+
+  test('retries transient notification failures and emits a stable key',
+      () async {
+    var attempts = 0;
+    Map<String, Object?>? sent;
+    await sendPrNotifications(
+      number: '42',
+      changedComponents: 1,
+      risk: 'high',
+      studioUrl: 'https://studio.example/pr',
+      destinations: const {
+        'teams': ['TEAM']
+      },
+      modes: const {'teams': 'always'},
+      dryRun: false,
+      retryAttempts: 3,
+      environment: const {'TEAM': 'https://example.test/team'},
+      log: (_) {},
+      post: (_, body) async {
+        attempts++;
+        sent = body;
+        if (attempts < 3) throw StateError('temporary');
+      },
+    );
+    expect(attempts, 3);
+    expect(sent?['idempotencyKey'], hasLength(64));
+  });
 }
 
 class _TestHttpOverrides extends HttpOverrides {

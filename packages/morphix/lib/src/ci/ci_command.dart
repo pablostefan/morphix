@@ -25,6 +25,7 @@ import 'ci_governance_alerts.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_impact_center.dart';
+import 'ci_operations.dart';
 import 'ci_preview_report.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
@@ -395,6 +396,8 @@ class CiRunner {
   String get _outDir => '${config.rootDir}/.morphix';
 
   Future<int> run() async {
+    final operation = CiOperationTracker(ctx.event.name);
+    Map<String, Object?>? summary;
     logStep(
       'Morphix CI · ${ctx.provider.name} · ${ctx.event.name} · '
       '${ctx.branch}@${ctx.shortSha}',
@@ -403,13 +406,16 @@ class CiRunner {
     // The provider key never reaches `flutter build`, git or the runner.
     if (config.ai.enabled) hideFromChildProcesses(config.ai.apiKeyEnv);
     try {
-      return switch (ctx.event) {
-        CiEvent.push => await _push(),
-        CiEvent.pullRequestClosed => await _closed(),
-        CiEvent.pullRequest => await _review(),
-        CiEvent.label || CiEvent.comment => await _regate(),
+      final result = await switch (ctx.event) {
+        CiEvent.push => _push(),
+        CiEvent.pullRequestClosed => _closed(),
+        CiEvent.pullRequest => _review(),
+        CiEvent.label || CiEvent.comment => _regate(),
       };
+      summary = operation.finish();
+      return result;
     } on MorphixCiError catch (e) {
+      summary = operation.finish(code: operationErrorCode(e));
       stderr.writeln('\n$e');
       writeJobSummary(
         '## Morphix\n\n⛔ **${e.message}**\n\n**Fix:** ${e.code.fix}',
@@ -432,6 +438,7 @@ class CiRunner {
       }
       return 1;
     } finally {
+      if (summary != null) writeOperationSummary(summary);
       deleteIfExists(workDir);
     }
   }
@@ -976,6 +983,7 @@ class CiRunner {
         destinations: ic.releaseDestinations,
         studioUrl: url,
         dryRun: ic.notificationsDryRun,
+        retryAttempts: 3,
         log: logInfo,
       );
     } on Object {
@@ -1145,8 +1153,10 @@ class CiRunner {
             config.previews.bucket?.provider == BucketProvider.azure) {
           final runtime = await bucket.azureRuntimeSummary();
           final stats = await bucket.estimateAzureRemoval(stale);
-          final size = stats.bytesKnown ? '${stats.bytes} bytes' : 'size unavailable';
-          final summary = 'Azure dry run: ${stats.previewCount} verified preview(s), '
+          final size =
+              stats.bytesKnown ? '${stats.bytes} bytes' : 'size unavailable';
+          final summary =
+              'Azure dry run: ${stats.previewCount} verified preview(s), '
               '${stats.fileCount} live blob(s), $size. Nothing was removed. $runtime';
           logInfo(summary);
           writeJobSummary('## Morphix\n\n$summary');
@@ -1682,6 +1692,7 @@ class CiRunner {
       dryRun: config.impactCenter.notificationsDryRun ||
           Platform.environment['MORPHIX_SEND_PR_NOTIFICATIONS'] != 'true',
       log: logInfo,
+      retryAttempts: 3,
     );
     final titles = {
       for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',
