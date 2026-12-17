@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T04:17:19Z",
+  "generatedAt": "2026-12-17T04:21:51Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "0bbe64677716",
       "builtAt": "2026-12-17T00:54:26Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-azure-restricted",
-      "branch": "codex/azure-restricted",
-      "shortSha": "c28c25fdc70e",
-      "builtAt": "2026-12-17T04:14:53Z",
       "componentCount": 12
     }
   ]
