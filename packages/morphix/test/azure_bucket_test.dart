@@ -12,7 +12,8 @@ void main() {
     log = File('${temp.path}/calls');
     inventory = File('${temp.path}/inventory')..writeAsStringSync('[]');
     File('${temp.path}/az').writeAsStringSync(r'''#!/usr/bin/env python3
-import json, os, sys
+import base64, fnmatch, hashlib, json, os, shutil, sys
+remote = os.environ.get('AZ_REMOTE')
 args = sys.argv[1:]
 with open(os.environ['AZ_LOG'], 'a') as f:
     f.write(json.dumps(args) + '\n')
@@ -20,15 +21,40 @@ if args[:3] == ['storage', 'blob', 'upload-batch']:
     source = args[args.index('--source') + 1]
     files = [os.path.relpath(os.path.join(root, name), source) for root, _, names in os.walk(source) for name in names]
     with open(os.environ['AZ_LOG'], 'a') as f: f.write(json.dumps(['FILES'] + files) + '\n')
+    if remote:
+        target = args[args.index('--destination-path') + 1]
+        for name in files:
+            dest = os.path.join(remote, target, name)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            shutil.copyfile(os.path.join(source, name), dest)
 if args[:3] == ['storage', 'blob', 'list']:
     if os.environ.get('AZ_FAIL_LIST') == '1': sys.exit(1)
     if os.environ.get('AZ_MALFORMED') == '1': print('not json'); sys.exit(0)
     prefix = args[args.index('--prefix') + 1]
-    print(json.dumps([item for item in json.load(open(os.environ['AZ_INVENTORY'])) if item['name'].startswith(prefix)]))
+    if remote:
+        items = []
+        for root, _, names in os.walk(remote):
+            for name in names:
+                path = os.path.join(root, name)
+                key = os.path.relpath(path, remote)
+                data = open(path, 'rb').read()
+                items.append({'name': key, 'size': len(data), 'md5': base64.b64encode(hashlib.md5(data).digest()).decode()})
+    else: items = json.load(open(os.environ['AZ_INVENTORY']))
+    print(json.dumps([item for item in items if item['name'].startswith(prefix)]))
 elif args[:3] == ['storage', 'blob', 'download-batch']:
     dest = args[args.index('--destination') + 1]
-    pattern = args[args.index('--pattern') + 1].rstrip('*')
-    if pattern.endswith('morphix_manifest.json'):
+    pattern = args[args.index('--pattern') + 1]
+    if remote:
+        for root, _, names in os.walk(remote):
+            for name in names:
+                path = os.path.join(root, name)
+                key = os.path.relpath(path, remote)
+                if fnmatch.fnmatchcase(key, pattern):
+                    out = os.path.join(dest, key)
+                    os.makedirs(os.path.dirname(out), exist_ok=True)
+                    shutil.copyfile(path, out)
+    pattern = pattern.rstrip('*')
+    if not remote and pattern.endswith('morphix_manifest.json'):
         slug = pattern.split('/')[-2]
         path = os.path.join(dest, pattern)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -47,12 +73,17 @@ Future<void> main(List<String> args) async {
     context: CiContext(provider: CiProvider.github, event: CiEvent.pullRequestClosed,
         branch: 'foo', sha: args[0] == 'stale' ? 'previous' : 'current'),
     config: MorphixCiConfig(rootDir: dir,
-    previews: const PreviewsConfig(target: PreviewTargetKind.bucket,
-      bucket: BucketConfig(provider: BucketProvider.azure, name: 'web',
+    previews: PreviewsConfig(target: PreviewTargetKind.bucket,
+      shareRuntime: args[0] != 'disabled',
+      bucket: const BucketConfig(provider: BucketProvider.azure, name: 'web',
         account: 'account', prefix: 'team'))), workDir: dir);
   switch (args[0]) {
     case 'publish':
-      await target.publish(site: Directory('$dir/site'), slug: 'foo', studio: null);
+    case 'disabled':
+    case 'second':
+      await target.publish(site: Directory('$dir/site'), slug: args[0] == 'second' ? 'bar' : 'foo', studio: null);
+    case 'fetch':
+      print('FETCH:${await target.fetchBranch('foo', Directory('$dir/fetched'))}');
     case 'list':
       print('SLUGS:${(await target.listSlugs()).join(',')}');
     case 'stale':
@@ -64,7 +95,8 @@ Future<void> main(List<String> args) async {
 ''');
   });
   tearDown(() => temp.deleteSync(recursive: true));
-  Future<ProcessResult> run(String action, {bool failList = false}) =>
+  Future<ProcessResult> run(String action,
+          {bool failList = false, bool remote = false}) =>
       Process.run('dart', [
         '--packages=${File('.dart_tool/package_config.json').absolute.path}',
         '${temp.path}/runner.dart',
@@ -74,6 +106,7 @@ Future<void> main(List<String> args) async {
         'PATH': '${temp.path}:${Platform.environment['PATH']}',
         'AZ_LOG': log.path,
         'AZ_INVENTORY': inventory.path,
+        if (remote) 'AZ_REMOTE': '${temp.path}/remote',
         if (failList) 'AZ_FAIL_LIST': '1',
         if (inventory.readAsStringSync() == 'not json') 'AZ_MALFORMED': '1',
       });
@@ -195,4 +228,125 @@ Future<void> main(List<String> args) async {
     expect(deletes, hasLength(1));
     expect(deletes.single, contains('team/foo/'));
   });
+  void runtimeSite({bool compatible = true}) {
+    final site = Directory('${temp.path}/site');
+    Directory('${site.path}/canvaskit').createSync(recursive: true);
+    File('${site.path}/index.html').writeAsStringSync('index');
+    File('${site.path}/flutter_bootstrap.js').writeAsStringSync(compatible
+        ? '_flutter.buildConfig = {"engineRevision":"abcdef1234567890"};\n_flutter.loader.load({});\n'
+        : 'var x=1;_flutter.loader.load({});\n');
+    File('${site.path}/canvaskit/canvaskit.js').writeAsStringSync('runtime-js');
+    File('${site.path}/canvaskit/canvaskit.wasm')
+        .writeAsStringSync('runtime-wasm');
+  }
+
+  test('shares runtime before preview and reuses it for another slug',
+      () async {
+    runtimeSite();
+    final original =
+        File('${temp.path}/site/flutter_bootstrap.js').readAsStringSync();
+    final result = await run('publish', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    final uploads = calls()
+        .where((c) => c.take(3).join(' ') == 'storage blob upload-batch')
+        .toList();
+    final runtime = uploads
+        .indexWhere((c) => c.join(' ').contains('team/_morphix/canvaskit/'));
+    final preview = uploads.indexWhere((c) => c.contains('team/foo/'));
+    expect(runtime, greaterThanOrEqualTo(0));
+    expect(preview, greaterThan(runtime));
+    final remote = Directory('${temp.path}/remote/team');
+    final bootstrap =
+        File('${remote.path}/foo/flutter_bootstrap.js').readAsStringSync();
+    final match = RegExp(r'\.\./_morphix/canvaskit/([a-f0-9]{64})/')
+        .firstMatch(bootstrap);
+    expect(match, isNotNull);
+    expect(File('${remote.path}/foo/canvaskit/canvaskit.js').existsSync(),
+        isFalse);
+    expect(File('${temp.path}/site/flutter_bootstrap.js').readAsStringSync(),
+        original);
+    expect(
+        File('${temp.path}/site/canvaskit/canvaskit.wasm').readAsStringSync(),
+        'runtime-wasm');
+    log.writeAsStringSync('');
+    final second = await run('second', remote: true);
+    expect(second.exitCode, 0, reason: '${second.stderr}');
+    expect(
+        calls()
+            .where((c) => c.take(3).join(' ') == 'storage blob upload-batch')
+            .any((c) => c.join(' ').contains('team/_morphix/canvaskit/')),
+        isFalse);
+  });
+
+  test('same engine revision with different bytes keeps both runtimes',
+      () async {
+    runtimeSite();
+    final first = await run('publish', remote: true);
+    expect(first.exitCode, 0, reason: '${first.stderr}');
+    File('${temp.path}/site/canvaskit/canvaskit.wasm')
+        .writeAsStringSync('custom');
+    final second = await run('second', remote: true);
+    expect(second.exitCode, 0, reason: '${second.stderr}');
+    final shared = Directory('${temp.path}/remote/team/_morphix/canvaskit');
+    expect(shared.listSync(), hasLength(2));
+    final fetched = await run('fetch', remote: true);
+    expect(fetched.exitCode, 0, reason: '${fetched.stderr}');
+    expect(
+        File('${temp.path}/fetched/canvaskit/canvaskit.wasm')
+            .readAsStringSync(),
+        'runtime-wasm');
+  });
+
+  test('fetch restores shared runtime and rejects missing or changed content',
+      () async {
+    runtimeSite();
+    final publish = await run('publish', remote: true);
+    expect(publish.exitCode, 0, reason: '${publish.stderr}');
+    final bootstrap = File('${temp.path}/remote/team/foo/flutter_bootstrap.js')
+        .readAsStringSync();
+    final digest = RegExp(r'\.\./_morphix/canvaskit/([a-f0-9]{64})/')
+        .firstMatch(bootstrap)!
+        .group(1)!;
+    log.writeAsStringSync('');
+    final fetched = await run('fetch', remote: true);
+    expect(fetched.exitCode, 0, reason: '${fetched.stderr}');
+    expect(fetched.stdout, contains('FETCH:true'));
+    expect(calls().any((c) => c.contains('team/_morphix/canvaskit/$digest/*')),
+        isTrue);
+    expect(
+        File('${temp.path}/fetched/canvaskit/canvaskit.js').readAsStringSync(),
+        'runtime-js');
+    expect(File('${temp.path}/fetched/flutter_bootstrap.js').readAsStringSync(),
+        isNot(contains('morphix:shared-runtime')));
+    final wasm = File(
+        '${temp.path}/remote/team/_morphix/canvaskit/$digest/canvaskit.wasm');
+    wasm.writeAsStringSync('corrupt');
+    expect((await run('fetch', remote: true)).exitCode, isNot(0));
+    wasm.deleteSync();
+    expect((await run('fetch', remote: true)).exitCode, isNot(0));
+  });
+
+  for (final scenario in ['disabled', 'incompatible']) {
+    test('$scenario keeps the runtime local', () async {
+      runtimeSite(compatible: scenario != 'incompatible');
+      final original =
+          File('${temp.path}/site/flutter_bootstrap.js').readAsStringSync();
+      final result = await run(scenario == 'disabled' ? 'disabled' : 'publish',
+          remote: true);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(
+          File('${temp.path}/remote/team/foo/canvaskit/canvaskit.js')
+              .readAsStringSync(),
+          'runtime-js');
+      expect(
+          File('${temp.path}/remote/team/foo/flutter_bootstrap.js')
+              .readAsStringSync(),
+          original);
+      expect(
+          calls()
+              .where((c) => c.take(3).join(' ') == 'storage blob upload-batch')
+              .any((c) => c.join(' ').contains('team/_morphix/canvaskit/')),
+          isFalse);
+    });
+  }
 }

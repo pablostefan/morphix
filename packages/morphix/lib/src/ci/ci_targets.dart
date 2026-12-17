@@ -649,7 +649,45 @@ class BucketTarget implements PreviewTarget {
     }
   }
 
-  Future<void> _publishAzurePreview(Directory site, String slug) async {
+  // A custom engine can ship different files under the same engine revision.
+  // Hash relative names as well as contents, independently of traversal order.
+  Future<String> _runtimeDigest(Directory runtime) async {
+    final hashes = <String, String>{};
+    await for (final entry in runtime.list(recursive: true, followLinks: false)) {
+      if (entry is! File) continue;
+      final relative = path.relative(entry.path, from: runtime.path);
+      hashes[path.split(relative).join('/')] =
+          (await sha256.bind(entry.openRead()).single).toString();
+    }
+    final names = hashes.keys.toList()..sort();
+    return sha256.convert(utf8.encode(jsonEncode([
+      for (final name in names) [name, hashes[name]],
+    ]))).toString();
+  }
+
+  Future<String?> _publishAzureRuntime(Directory site) async {
+    if (!config.previews.shareRuntime) return null;
+    final runtime = Directory('${site.path}/canvaskit');
+    final file = File('${site.path}/flutter_bootstrap.js');
+    if (!file.existsSync() ||
+        !File('${runtime.path}/canvaskit.js').existsSync() ||
+        !File('${runtime.path}/canvaskit.wasm').existsSync()) {
+      return null;
+    }
+    final bootstrap = await file.readAsString();
+    if (engineRevisionOf(bootstrap) == null) return null;
+    final digest = await _runtimeDigest(runtime);
+    final key = '$sharedRuntimeDir/$digest';
+    final pointed = pointToSharedRuntime(bootstrap,
+        revision: digest, baseUrl: '../$key/');
+    if (pointed == null) return null;
+    // Never publish a reference until all runtime uploads have succeeded.
+    await _uploadAzureChanges(runtime, key);
+    return pointed;
+  }
+
+  Future<void> _uploadAzureChanges(Directory site, String slug,
+      {String? sharedBootstrap}) async {
     final remote = _azureInventory('$slug/');
     final delta = (Directory(workDir)..createSync(recursive: true))
         .createTempSync('azure-delta-');
@@ -658,20 +696,30 @@ class BucketTarget implements PreviewTarget {
       await for (final file in site.list(recursive: true, followLinks: false)) {
         if (file is! File) continue;
         final relative = path.relative(file.path, from: site.path);
-        final previous = remote[path.split(relative).join('/')];
-        final size = await file.length();
+        final name = path.split(relative).join('/');
+        if (sharedBootstrap != null && name.startsWith('canvaskit/')) continue;
+        final previous = remote[name];
+        final replacement = name == 'flutter_bootstrap.js' && sharedBootstrap != null
+            ? utf8.encode(sharedBootstrap)
+            : null;
+        final size = replacement?.length ?? await file.length();
         // Content-MD5 is a transfer hint, never an authorization check.
         if (previous != null && previous.size == size &&
             previous.checksum != null &&
-            base64Encode((await md5.bind(file.openRead()).single).bytes) ==
-                previous.checksum) {
+            base64Encode((replacement == null
+                ? await md5.bind(file.openRead()).single
+                : md5.convert(replacement)).bytes) == previous.checksum) {
           reused++;
           saved += size;
           continue;
         }
         final copy = File(path.join(delta.path, relative));
         await copy.parent.create(recursive: true);
-        await file.copy(copy.path);
+        if (replacement == null) {
+          await file.copy(copy.path);
+        } else {
+          await copy.writeAsBytes(replacement);
+        }
         sent++;
         bytes += size;
       }
@@ -776,7 +824,35 @@ class BucketTarget implements PreviewTarget {
       deleteIfExists(dest.path);
       tmp.renameSync(dest.path);
     }
-    return File('${dest.path}/index.html').existsSync();
+    if (!File('${dest.path}/index.html').existsSync()) return false;
+    if (_b.provider == BucketProvider.azure) await _restoreAzureRuntime(dest);
+    return true;
+  }
+
+  Future<void> _restoreAzureRuntime(Directory dest) async {
+    final file = File('${dest.path}/flutter_bootstrap.js');
+    if (!file.existsSync()) return;
+    final bootstrap = await file.readAsString();
+    final digest = sharedRevisionOf(bootstrap);
+    if (digest == null) return;
+    final scratch = (Directory(workDir)..createSync(recursive: true))
+        .createTempSync('azure-runtime-');
+    try {
+      final key = '$sharedRuntimeDir/$digest/';
+      await _download(key, scratch.path);
+      final runtime = Directory('${scratch.path}/$_prefix$key');
+      if (!runtime.existsSync() || await _runtimeDigest(runtime) != digest) {
+        throw MorphixCiError.of(MorphixCiCode.baseUnavailable,
+            detail: 'Shared Azure CanvasKit runtime missing or inconsistent.');
+      }
+      // A migrated preview may still contain files from the old engine.
+      final local = Directory('${dest.path}/canvaskit');
+      deleteIfExists(local.path);
+      copyDirectory(runtime, local);
+      await file.writeAsString(removeSharedRuntime(bootstrap));
+    } finally {
+      deleteIfExists(scratch.path);
+    }
   }
 
   @override
@@ -787,7 +863,8 @@ class BucketTarget implements PreviewTarget {
     ImpactStoreUpdate? impactUpdate,
   }) async {
     if (_b.provider == BucketProvider.azure) {
-      await _publishAzurePreview(site, slug);
+      await _uploadAzureChanges(site, slug,
+          sharedBootstrap: await _publishAzureRuntime(site));
     } else {
       await _upload(site.path, '$slug/');
     }
