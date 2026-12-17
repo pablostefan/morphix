@@ -1,0 +1,1025 @@
+{
+  "schemaVersion": 1,
+  "tokens": [
+    {
+      "ref": "DsSpacing.xs",
+      "category": "spacing",
+      "value": "4"
+    },
+    {
+      "ref": "DsSpacing.sm",
+      "category": "spacing",
+      "value": "8"
+    },
+    {
+      "ref": "DsSpacing.md",
+      "category": "spacing",
+      "value": "16"
+    },
+    {
+      "ref": "DsSpacing.lg",
+      "category": "spacing",
+      "value": "24"
+    },
+    {
+      "ref": "DsSpacing.xl",
+      "category": "spacing",
+      "value": "32"
+    },
+    {
+      "ref": "DsRadius.sm",
+      "category": "radius",
+      "value": "6"
+    },
+    {
+      "ref": "DsRadius.md",
+      "category": "radius",
+      "value": "10"
+    },
+    {
+      "ref": "DsRadius.pill",
+      "category": "radius",
+      "value": "999"
+    }
+  ],
+  "components": [
+    {
+      "id": "banner",
+      "title": "Banner",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "previewSymbol": "package:morphix_ds_playground/src/morphix/native_previews.dart#bannerPreview",
+      "stories": [
+        {
+          "id": "claro",
+          "name": "Claro",
+          "defaultDark": false,
+          "kind": "example"
+        },
+        {
+          "id": "escuro",
+          "name": "Escuro",
+          "defaultDark": true,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "title": "Card",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "previewSymbol": "package:morphix_ds_playground/src/morphix/native_previews.dart#cardPreview",
+      "stories": [
+        {
+          "id": "cartao",
+          "name": "Cartao",
+          "defaultDark": false,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "danger_button",
+      "title": "Danger Button",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "previewSymbol": "package:morphix_ds_playground/src/morphix/native_previews.dart#dangerButtonPreview",
+      "stories": [
+        {
+          "id": "acao_destrutiva",
+          "name": "Acao destrutiva",
+          "defaultDark": false,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "ds_avatar",
+      "title": "Ds Avatar",
+      "description": "Avatar com iniciais, ou imagem quando image e informada.",
+      "category": "Display",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/display/ds_avatar.dart"
+      ],
+      "previewFiles": [],
+      "className": "DsAvatar",
+      "importUri": "package:morphix_ds_playground/src/widgets/display/ds_avatar.dart",
+      "stories": [
+        {
+          "id": "small",
+          "name": "Small",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "name": "Ana Souza",
+            "size": "small"
+          },
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.small,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 57,
+              "kind": "enumeration"
+            }
+          ]
+        },
+        {
+          "id": "medium",
+          "name": "Medium",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "name": "Ana Souza",
+            "size": "medium"
+          },
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.medium,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 58,
+              "kind": "enumeration"
+            }
+          ]
+        },
+        {
+          "id": "large",
+          "name": "Large",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "name": "Ana Souza",
+            "size": "large"
+          },
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.large,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 57,
+              "kind": "enumeration"
+            }
+          ]
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground",
+          "code": "DsAvatar(\n  name: 'Ana Souza',\n  size: DsAvatarSize.medium,\n)",
+          "codeBindings": [
+            {
+              "id": "name",
+              "start": 18,
+              "end": 29,
+              "kind": "string"
+            },
+            {
+              "id": "size",
+              "start": 52,
+              "end": 58,
+              "kind": "enumeration"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ds_badge",
+      "title": "Ds Badge",
+      "description": "Selo pequeno de status.",
+      "category": "Display",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/display/ds_badge.dart"
+      ],
+      "previewFiles": [],
+      "className": "DsBadge",
+      "importUri": "package:morphix_ds_playground/src/widgets/display/ds_badge.dart",
+      "stories": [
+        {
+          "id": "neutral",
+          "name": "Neutral",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "neutral",
+            "dense": false
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.neutral,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "success",
+          "name": "Success",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "success",
+            "dense": false
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.success,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "warning",
+          "name": "Warning",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "warning",
+            "dense": false
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.warning,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "error",
+            "dense": false
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.error,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 51,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 62,
+              "end": 67,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "dense",
+          "name": "Dense",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Novo",
+            "tone": "neutral",
+            "dense": true
+          },
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.neutral,\n  dense: true,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 68,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground",
+          "code": "DsBadge(\n  label: 'Novo',\n  tone: DsBadgeTone.neutral,\n  dense: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 18,
+              "end": 24,
+              "kind": "string"
+            },
+            {
+              "id": "tone",
+              "start": 46,
+              "end": 53,
+              "kind": "enumeration"
+            },
+            {
+              "id": "dense",
+              "start": 64,
+              "end": 69,
+              "kind": "boolean"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ds_banner",
+      "title": "Ds Banner",
+      "description": "Faixa de aviso com icone, mensagem e acao opcional.",
+      "category": "Feedback",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/feedback/ds_banner.dart"
+      ],
+      "previewFiles": [],
+      "className": "DsBanner",
+      "importUri": "package:morphix_ds_playground/src/widgets/feedback/ds_banner.dart",
+      "stories": [
+        {
+          "id": "info",
+          "name": "Info",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "info"
+          }
+        },
+        {
+          "id": "success",
+          "name": "Success",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "success"
+          }
+        },
+        {
+          "id": "error",
+          "name": "Error",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "error"
+          }
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "message": "Seus dados foram salvos.",
+            "kind": "info",
+            "onAction": null
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "ds_button",
+      "title": "Ds Button",
+      "description": "Botao de acao principal do design system.",
+      "category": "Actions",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/actions/ds_button.dart"
+      ],
+      "previewFiles": [
+        "playground/lib/src/morphix/stories.dart"
+      ],
+      "className": "DsButton",
+      "importUri": "package:morphix_ds_playground/src/widgets/actions/ds_button.dart",
+      "stories": [
+        {
+          "id": "primary",
+          "name": "Primary",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "loading": false
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.primary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 86,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 99,
+              "end": 104,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "secondary",
+          "name": "Secondary",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "secondary",
+            "loading": false
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.secondary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 88,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 101,
+              "end": 106,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "danger",
+          "name": "Danger",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "danger",
+            "loading": false
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.danger,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 85,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 98,
+              "end": 103,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "loading",
+          "name": "Loading",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "variant": "primary",
+            "loading": true
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.primary,\n  loading: true,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 86,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 99,
+              "end": 103,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "Continuar",
+            "onPressed": null,
+            "variant": "primary",
+            "loading": false
+          },
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: null,\n  variant: DsButtonVariant.primary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 49,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 78,
+              "end": 85,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 98,
+              "end": 103,
+              "kind": "boolean"
+            }
+          ]
+        },
+        {
+          "id": "icone",
+          "name": "Icone",
+          "defaultDark": false,
+          "kind": "example"
+        },
+        {
+          "id": "danger_factory",
+          "name": "Danger (factory)",
+          "defaultDark": false,
+          "kind": "example"
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground",
+          "code": "DsButton(\n  label: 'Continuar',\n  onPressed: () {},\n  variant: DsButtonVariant.primary,\n  loading: false,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 19,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "onPressed",
+              "start": 45,
+              "end": 50,
+              "kind": "callback0"
+            },
+            {
+              "id": "variant",
+              "start": 79,
+              "end": 86,
+              "kind": "enumeration"
+            },
+            {
+              "id": "loading",
+              "start": 99,
+              "end": 104,
+              "kind": "boolean"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ds_card",
+      "title": "Ds Card",
+      "description": "Cartao com titulo e conteudo livre.",
+      "category": "Display",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/display/ds_card.dart"
+      ],
+      "previewFiles": [],
+      "className": "DsCard",
+      "importUri": "package:morphix_ds_playground/src/widgets/display/ds_card.dart",
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "title": "Title"
+          }
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground"
+        }
+      ]
+    },
+    {
+      "id": "ds_text_field",
+      "title": "Ds Text Field",
+      "description": "Campo de texto com rotulo e mensagem de erro.",
+      "category": "Inputs",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/widgets/inputs/ds_text_field.dart"
+      ],
+      "previewFiles": [],
+      "className": "DsTextField",
+      "importUri": "package:morphix_ds_playground/src/widgets/inputs/ds_text_field.dart",
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "E-mail",
+            "obscure": false,
+            "enabled": true
+          },
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: false,\n  enabled: true,\n  onChanged: (_) {},\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 48,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 61,
+              "end": 65,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 80,
+              "end": 86,
+              "kind": "callback1"
+            }
+          ]
+        },
+        {
+          "id": "obscure",
+          "name": "Obscure",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "E-mail",
+            "obscure": true,
+            "enabled": true
+          },
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: true,\n  enabled: true,\n  onChanged: (_) {},\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 47,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 60,
+              "end": 64,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 79,
+              "end": 85,
+              "kind": "callback1"
+            }
+          ]
+        },
+        {
+          "id": "disabled",
+          "name": "Disabled",
+          "defaultDark": false,
+          "kind": "variant",
+          "args": {
+            "label": "E-mail",
+            "obscure": false,
+            "enabled": true,
+            "onChanged": null
+          },
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: false,\n  enabled: true,\n  onChanged: null,\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 48,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 61,
+              "end": 65,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 80,
+              "end": 84,
+              "kind": "callback1"
+            }
+          ]
+        },
+        {
+          "id": "playground",
+          "name": "Playground",
+          "defaultDark": false,
+          "kind": "playground",
+          "code": "DsTextField(\n  label: 'E-mail',\n  obscure: false,\n  enabled: true,\n  onChanged: (_) {},\n)",
+          "codeBindings": [
+            {
+              "id": "label",
+              "start": 22,
+              "end": 30,
+              "kind": "string"
+            },
+            {
+              "id": "obscure",
+              "start": 43,
+              "end": 48,
+              "kind": "boolean"
+            },
+            {
+              "id": "enabled",
+              "start": 61,
+              "end": 65,
+              "kind": "boolean"
+            },
+            {
+              "id": "onChanged",
+              "start": 80,
+              "end": 86,
+              "kind": "callback1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "icon_button",
+      "title": "Icon Button",
+      "description": "",
+      "category": "Native previews",
+      "tags": [
+        "flutter-preview"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/morphix/native_previews.dart"
+      ],
+      "previewFiles": [],
+      "previewSymbol": "package:morphix_ds_playground/src/morphix/native_previews.dart#iconButtonPreview",
+      "stories": [
+        {
+          "id": "botao_com_icone",
+          "name": "Botao com icone",
+          "defaultDark": false,
+          "kind": "example"
+        }
+      ]
+    },
+    {
+      "id": "order_history_page",
+      "title": "Order History Page",
+      "description": "A realistic orders page composed from the playground design system.",
+      "category": "Pages",
+      "tags": [],
+      "sourcePaths": [
+        "playground/lib/src/pages/order_history_page.dart"
+      ],
+      "previewFiles": [],
+      "className": "OrderHistoryPage",
+      "importUri": "package:morphix_ds_playground/src/pages/order_history_page.dart",
+      "kind": "page",
+      "viewport": {
+        "width": 390.0,
+        "height": 844.0
+      },
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant",
+          "code": "OrderHistoryPage()"
+        }
+      ]
+    },
+    {
+      "id": "signup_flow",
+      "title": "Signup Flow",
+      "description": "A small registration flow with editable details, review, and completion.",
+      "category": "Flows",
+      "tags": [
+        "morphix:flow"
+      ],
+      "sourcePaths": [
+        "playground/lib/src/pages/signup_flow.dart"
+      ],
+      "previewFiles": [],
+      "className": "SignupFlow",
+      "importUri": "package:morphix_ds_playground/src/pages/signup_flow.dart",
+      "kind": "page",
+      "viewport": {
+        "width": 390.0,
+        "height": 844.0
+      },
+      "stories": [
+        {
+          "id": "default",
+          "name": "Default",
+          "defaultDark": false,
+          "kind": "variant",
+          "code": "SignupFlow()"
+        }
+      ]
+    }
+  ],
+  "build": {
+    "branch": "codex/azure-prune-duplicate-canvaskit",
+    "branchSlug": "codex-azure-prune-duplicate-canvaskit",
+    "sha": "ce38de559796b0a5d45cec4c9f87eb37e2bc9879",
+    "shortSha": "ce38de559796",
+    "builtAt": "2026-12-17T05:19:12Z"
+  }
+}
