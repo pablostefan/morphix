@@ -478,6 +478,8 @@ class GhPagesTarget implements PreviewTarget {
 
 // ---------------------------------------------------------------------------
 
+typedef _AzureBlob = ({int? size, String? checksum, String? etag});
+
 /// S3, R2, Azure Blob or GCS, through the provider's own CLI. Credentials come
 /// from the environment (OIDC or keys), never from morphix.yaml.
 class BucketTarget implements PreviewTarget {
@@ -596,14 +598,14 @@ class BucketTarget implements PreviewTarget {
     }
   }
 
-  Map<String, ({int? size, String? checksum})> _azureInventory(String key, {bool runtimes = false}) {
+  Map<String, _AzureBlob> _azureInventory(String key, {bool runtimes = false}) {
     final prefix = _uri(key);
     // Index/prune only need root markers, not every asset of every build.
     final projection = runtimes
         ? "[?ends_with(name, '/flutter_bootstrap.js') || contains(name, '$sharedRuntimeDir/')].{name:name,size:properties.contentLength}"
         : key.isEmpty
         ? "[?ends_with(name, '/index.html') || ends_with(name, '/morphix_manifest.json')].{name:name}"
-        : '[].{name:name,size:properties.contentLength,md5:properties.contentSettings.contentMd5}';
+        : '[].{name:name,size:properties.contentLength,md5:properties.contentSettings.contentMd5,etag:properties.etag}';
     final output = runCaptureRequired(
         'az',
         [
@@ -629,7 +631,7 @@ class BucketTarget implements PreviewTarget {
     try {
       final entries = jsonDecode(output);
       if (entries is! List) throw const FormatException();
-      final blobs = <String, ({int? size, String? checksum})>{};
+      final blobs = <String, _AzureBlob>{};
       for (final entry in entries) {
         if (entry is! Map || entry['name'] is! String) {
           throw const FormatException();
@@ -641,6 +643,7 @@ class BucketTarget implements PreviewTarget {
         blobs[name.substring(prefix.length)] = (
           size: size is int ? size : null,
           checksum: hash is String ? hash : null,
+          etag: entry['etag'] is String ? entry['etag'] as String : null,
         );
       }
       return blobs;
@@ -691,6 +694,8 @@ class BucketTarget implements PreviewTarget {
   Future<void> _uploadAzureChanges(Directory site, String slug,
       {String? sharedBootstrap}) async {
     final remote = _azureInventory('$slug/');
+    final cleanup = sharedBootstrap != null &&
+        await _canPruneDuplicates(slug, remote);
     final delta = (Directory(workDir)..createSync(recursive: true))
         .createTempSync('azure-delta-');
     var sent = 0, reused = 0, bytes = 0, saved = 0;
@@ -726,6 +731,15 @@ class BucketTarget implements PreviewTarget {
         bytes += size;
       }
       if (sent > 0) await _upload(delta.path, '$slug/');
+      if (cleanup) {
+        try {
+          await _pruneDuplicates(site, slug, sharedBootstrap, remote);
+        } on MorphixCiError {
+          logWarn('Azure CanvasKit cleanup stopped. Check permissions and blob versions.');
+        } on FileSystemException {
+          logWarn('Azure CanvasKit cleanup stopped. Could not verify the published files.');
+        }
+      }
       logInfo('Azure preview $slug: uploaded $sent file(s), $bytes bytes; '
           'reused $reused file(s), $saved bytes.');
       if (remote.isNotEmpty && !slug.startsWith('$sharedRuntimeDir/')) {
@@ -739,6 +753,86 @@ class BucketTarget implements PreviewTarget {
     } finally {
       deleteIfExists(delta.path);
     }
+  }
+
+  Future<bool> _canPruneDuplicates(
+      String slug, Map<String, _AzureBlob> remote) async {
+    final ctx = context;
+    if (!config.previews.pruneDuplicateCanvasKit ||
+        ctx == null ||
+        ctx.event != CiEvent.pullRequest ||
+        ctx.isFork ||
+        ctx.sha.isEmpty ||
+        slug != ctx.branchSlug ||
+        !_isBranchSlug(slug) ||
+        slug == slugify(config.defaultBranch) ||
+        slug == playgroundSnapshotSlug ||
+        !remote.containsKey('index.html') ||
+        !remote.containsKey('morphix_manifest.json') ||
+        !remote.keys.any((name) => name.startsWith('canvaskit/'))) {
+      return false;
+    }
+    // Check branch ownership before replacing the previous manifest.
+    try {
+      return await _verifiedAzurePreview(slug, expectedBranch: ctx.branch);
+    } on MorphixCiError {
+      logWarn(
+          'Azure CanvasKit cleanup stopped. Previous manifest unavailable.');
+      return false;
+    }
+  }
+
+  Future<void> _pruneDuplicates(Directory site, String slug, String bootstrap,
+      Map<String, _AzureBlob> remote) async {
+    final digest = sharedRevisionOf(bootstrap);
+    final runtime = Directory('${site.path}/canvaskit');
+    if (digest == null ||
+        !await _verifiedAzurePreview(slug,
+            expectedBranch: context!.branch, expectedSha: context!.sha) ||
+        !await _canReuseAzureRuntime(runtime, digest)) {
+      return;
+    }
+    final check = Directory('$workDir/azure-check');
+    await _download('$slug/flutter_bootstrap.js', check.path);
+    final published = File('${check.path}/$_prefix$slug/flutter_bootstrap.js');
+    if (!published.existsSync() ||
+        await published.readAsString() != bootstrap) {
+      return;
+    }
+    final validEtag = RegExp(r'^(0x[0-9a-fA-F]+|"0x[0-9a-fA-F]+")$');
+    var removed = 0;
+    await for (final file
+        in runtime.list(recursive: true, followLinks: false)) {
+      if (file is! File) continue;
+      final name =
+          path.split(path.relative(file.path, from: site.path)).join('/');
+      final blob = remote[name];
+      final etag = blob?.etag;
+      if (etag == null ||
+          !validEtag.hasMatch(etag) ||
+          !await _matchesAzureBlob(file, blob)) {
+        continue;
+      }
+      await _run([
+        'storage',
+        'blob',
+        'delete',
+        '--account-name',
+        _b.account,
+        '--auth-mode',
+        'login',
+        '--container-name',
+        _b.name,
+        '--name',
+        _uri('$slug/$name'),
+        '--if-match',
+        etag,
+        '--only-show-errors',
+      ]);
+      remote.remove(name);
+      removed++;
+    }
+    logInfo('Azure CanvasKit: removed $removed duplicate blob(s).');
   }
 
   Future<void> _upload(String src, String key, {bool delete = true}) async {
@@ -839,6 +933,13 @@ class BucketTarget implements PreviewTarget {
     return true;
   }
 
+  Future<bool> _matchesAzureBlob(File file, _AzureBlob? blob) async =>
+      blob != null &&
+      blob.checksum != null &&
+      blob.size == await file.length() &&
+      blob.checksum ==
+          base64Encode((await md5.bind(file.openRead()).single).bytes);
+
   // The SHA-256 pins local bytes. Blob metadata only avoids a second transfer.
   Future<bool> _canReuseAzureRuntime(Directory local, String digest) async {
     if (!local.existsSync() || await _runtimeDigest(local) != digest) {
@@ -849,11 +950,7 @@ class BucketTarget implements PreviewTarget {
       if (file is! File) continue;
       final name = path.split(path.relative(file.path, from: local.path)).join('/');
       final blob = remote.remove(name);
-      if (blob == null || blob.size != await file.length() ||
-          blob.checksum == null ||
-          blob.checksum != base64Encode((await md5.bind(file.openRead()).single).bytes)) {
-        return false;
-      }
+      if (!await _matchesAzureBlob(file, blob)) return false;
     }
     return remote.isEmpty;
   }
@@ -920,7 +1017,8 @@ class BucketTarget implements PreviewTarget {
   @override
   Future<List<String>> listSlugs() => _listSlugs();
 
-  Future<bool> _verifiedAzurePreview(String slug) async {
+  Future<bool> _verifiedAzurePreview(String slug,
+      {String? expectedBranch, String? expectedSha}) async {
     final dir = Directory('$workDir/azure-check');
     deleteIfExists(dir.path);
     final manifest = await _manifest(slug, dir);
@@ -928,6 +1026,8 @@ class BucketTarget implements PreviewTarget {
     final closing = context?.event == CiEvent.pullRequestClosed &&
         context?.branchSlug == slug;
     if (build is! Map ||
+        (expectedBranch != null && build['branch'] != expectedBranch) ||
+        (expectedSha != null && build['sha'] != expectedSha) ||
         (closing && (context!.branch != build['branch'] ||
             context!.sha.isEmpty || context!.sha != build['sha'])) ||
         build['branchSlug'] != slug ||

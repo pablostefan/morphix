@@ -1245,6 +1245,7 @@ Com `fuzz.enabled: true`, o preview do Head também publica `morphix-fuzz/fuzz.j
 
 - No Azure DevOps e no GitLab, o preview de uma PR fechada é removido pela execução agendada (`morphix ci prune`), não na hora. Sem o schedule ele só é sobrescrito no próximo push da branch.
 - O runtime compartilhado (`previews.share_runtime`) funciona no `gh-pages` e no [Azure Blob](azure-pipelines-github.md#canvaskit-compartilhado). Em S3, R2 e GCS cada prévia mantém seu `canvaskit/`. O `main.dart.js` continua separado por prévia em todos os destinos.
+- No Azure Blob, `previews.prune_duplicate_canvaskit: true` permite [limpar duplicatas de CanvasKit em PRs internas](azure-pipelines-github.md#duplicatas-de-canvaskit-em-prévias-ativas) ao publicar. Desligado por padrão. Exige prefixo exclusivo e publicações serializadas.
 - A poda a cada execução (`previews.prune_on_run`) é só do GitHub. O histórico da branch `gh-pages` continua crescendo a cada deploy; o limite de 1 GB do Pages é sobre o site publicado, não sobre o histórico.
 - O grafo de impacto não enxerga chamada dinâmica, reflexão nem código gerado fora de `lib/`. Apps consumidores (quem usa o DS, como o checkout de um app) ficam para uma fase futura.
 - A label de aprovação no Azure e no GitLab só vale depois que o pipeline roda de novo.

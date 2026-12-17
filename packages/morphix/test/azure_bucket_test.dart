@@ -39,9 +39,18 @@ if args[:3] == ['storage', 'blob', 'list']:
                 path = os.path.join(root, name)
                 key = os.path.relpath(path, remote)
                 data = open(path, 'rb').read()
-                items.append({'name': key, 'size': len(data), 'md5': base64.b64encode(hashlib.md5(data).digest()).decode()})
+                items.append({'name': key, 'size': len(data), 'md5': base64.b64encode(hashlib.md5(data).digest()).decode(), 'etag': 'invalid' if os.environ.get('AZ_INVALID_ETAG') == '1' and '/foo/canvaskit/' in key else '"0x' + hashlib.md5(data).hexdigest().upper() + '"'})
     else: items = json.load(open(os.environ['AZ_INVENTORY']))
     print(json.dumps([item for item in items if item['name'].startswith(prefix)]))
+elif args[:3] == ['storage', 'blob', 'delete']:
+    name = args[args.index('--name') + 1]
+    target = os.path.join(remote, name)
+    if os.environ.get('AZ_CHANGE_BEFORE_DELETE') == '1':
+        with open(target, 'wb') as f: f.write(b'concurrent-update')
+    data = open(target, 'rb').read()
+    current = '"0x' + hashlib.md5(data).hexdigest().upper() + '"'
+    if args[args.index('--if-match') + 1] != current or os.environ.get('AZ_DELETE_FAIL') == '1': sys.exit(1)
+    os.remove(target)
 elif args[:3] == ['storage', 'blob', 'download']:
     name = args[args.index('--name') + 1]
     dest = args[args.index('--file') + 1]
@@ -75,19 +84,23 @@ import 'package:morphix/src/ci/ci_context.dart';
 import 'package:morphix/src/ci/ci_targets.dart';
 Future<void> main(List<String> args) async {
   final dir = args[1];
+  final branch = args[2];
   final target = BucketTarget(
-    context: CiContext(provider: CiProvider.github, event: CiEvent.pullRequestClosed,
-        branch: 'foo', sha: args[0] == 'stale' ? 'previous' : 'current'),
+    context: CiContext(provider: CiProvider.github, event: args[0].startsWith('cleanup') ? CiEvent.pullRequest : CiEvent.pullRequestClosed,
+        branch: branch, isFork: args[3] == 'fork', sha: args[0] == 'stale' ? 'previous' : 'current'),
     config: MorphixCiConfig(rootDir: dir,
     previews: PreviewsConfig(target: PreviewTargetKind.bucket,
       shareRuntime: args[0] != 'disabled',
+      pruneDuplicateCanvasKit: args[0] == 'cleanup',
       bucket: const BucketConfig(provider: BucketProvider.azure, name: 'web',
         account: 'account', prefix: 'team'))), workDir: dir);
   switch (args[0]) {
+    case 'cleanup-off':
+    case 'cleanup':
     case 'publish':
     case 'disabled':
     case 'second':
-      await target.publish(site: Directory('$dir/site'), slug: args[0] == 'second' ? 'bar' : 'foo', studio: null);
+      await target.publish(site: Directory('$dir/site'), slug: args[0] == 'second' ? 'bar' : branch, studio: null);
     case 'fetch':
       print('FETCH:${await target.fetchBranch('foo', Directory('$dir/fetched'))}');
     case 'list':
@@ -104,18 +117,24 @@ Future<void> main(List<String> args) async {
   });
   tearDown(() => temp.deleteSync(recursive: true));
   Future<ProcessResult> run(String action,
-          {bool failList = false, bool remote = false}) =>
+          {String branch = 'foo', bool fork = false, bool failList = false, bool remote = false,
+          bool invalidEtag = false, bool changed = false, bool failDelete = false}) =>
       Process.run('dart', [
         '--packages=${File('.dart_tool/package_config.json').absolute.path}',
         '${temp.path}/runner.dart',
         action,
         temp.path,
+        branch,
+        fork ? 'fork' : 'internal',
       ], environment: {
         'PATH': '${temp.path}:${Platform.environment['PATH']}',
         'AZ_LOG': log.path,
         'AZ_INVENTORY': inventory.path,
         if (remote) 'AZ_REMOTE': '${temp.path}/remote',
         if (failList) 'AZ_FAIL_LIST': '1',
+        if (invalidEtag) 'AZ_INVALID_ETAG': '1',
+        if (changed) 'AZ_CHANGE_BEFORE_DELETE': '1',
+        if (failDelete) 'AZ_DELETE_FAIL': '1',
         if (inventory.readAsStringSync() == 'not json') 'AZ_MALFORMED': '1',
       });
   List<List<dynamic>> calls() => log.existsSync()
@@ -368,6 +387,170 @@ previews:
     File('${site.path}/canvaskit/canvaskit.js').writeAsStringSync('runtime-js');
     File('${site.path}/canvaskit/canvaskit.wasm')
         .writeAsStringSync('runtime-wasm');
+  }
+
+  Future<void> migratedPreview(
+      {String oldBranch = 'foo', String oldSha = 'previous'}) async {
+    runtimeSite();
+    final manifest = File('${temp.path}/site/morphix_manifest.json');
+    manifest.writeAsStringSync(jsonEncode({
+      'build': {
+        'branch': oldBranch,
+        'branchSlug': oldBranch,
+        'sha': oldSha,
+      },
+      'components': []
+    }));
+    final first = await run('disabled', remote: true);
+    expect(first.exitCode, 0, reason: '${first.stderr}');
+    manifest.writeAsStringSync(jsonEncode({
+      'build': {
+        'branch': 'foo',
+        'branchSlug': 'foo',
+        'sha': 'current',
+      },
+      'components': []
+    }));
+    log.writeAsStringSync('');
+  }
+
+  for (final branch in ['main', 'morphix-playground-static', 'fork']) {
+    test('cleanup protects $branch even when the manifest matches', () async {
+      runtimeSite();
+      File('${temp.path}/site/morphix_manifest.json')
+          .writeAsStringSync(jsonEncode({
+        'build': {'branch': branch, 'branchSlug': branch, 'sha': 'current'},
+        'components': [],
+      }));
+      for (final action in ['disabled', 'cleanup']) {
+        final result = await run(action,
+            remote: true, branch: branch, fork: branch == 'fork');
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+      }
+      expect(
+          calls()
+              .any((c) => c.contains('delete') || c.contains('delete-batch')),
+          isFalse);
+      expect(
+          File('${temp.path}/remote/team/$branch/canvaskit/canvaskit.js')
+              .existsSync(),
+          isTrue);
+    });
+  }
+
+  test('cleanup is opt-in even with a verified migration', () async {
+    await migratedPreview();
+    final result = await run('cleanup-off', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(calls().any((c) => c.contains('delete')), isFalse);
+    expect(
+        File('${temp.path}/remote/team/foo/canvaskit/canvaskit.js')
+            .existsSync(),
+        isTrue);
+  });
+
+  test('cleanup removes only identical migrated runtime blobs', () async {
+    await migratedPreview();
+    final root = Directory('${temp.path}/remote/team/foo');
+    final extra = File('${root.path}/canvaskit/old.js')
+      ..writeAsStringSync('obsolete');
+    final result = await run('cleanup', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(File('${root.path}/canvaskit/canvaskit.js').existsSync(), isFalse);
+    expect(File('${root.path}/canvaskit/canvaskit.wasm').existsSync(), isFalse);
+    expect(extra.readAsStringSync(), 'obsolete');
+    expect(File('${root.path}/index.html').existsSync(), isTrue);
+    final deletes = calls()
+        .where((c) => c.take(3).join(' ') == 'storage blob delete')
+        .toList();
+    expect(deletes, hasLength(2));
+    expect(
+        deletes.every((c) => c.contains('--if-match') && c.contains('--name')),
+        isTrue);
+    expect(
+        calls().any((c) =>
+            c.take(3).join(' ') == 'storage blob download-batch' &&
+            c.join(' ').contains('flutter_bootstrap.js')),
+        isTrue);
+  });
+
+  test('cleanup preserves changed old assets and invalid etags', () async {
+    await migratedPreview();
+    final root = Directory('${temp.path}/remote/team/foo/canvaskit');
+    File('${root.path}/canvaskit.js').writeAsStringSync('changed');
+    final result = await run('cleanup', remote: true, invalidEtag: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(File('${root.path}/canvaskit.js').readAsStringSync(), 'changed');
+    expect(File('${root.path}/canvaskit.wasm').existsSync(), isTrue);
+    expect(calls().any((c) => c.take(3).join(' ') == 'storage blob delete'),
+        isFalse);
+  });
+
+  test('cleanup preserves a changed runtime file with a valid etag', () async {
+    await migratedPreview();
+    final root = Directory('${temp.path}/remote/team/foo/canvaskit');
+    final modified = File('${root.path}/canvaskit.js')
+      ..writeAsStringSync('changed');
+    final result = await run('cleanup', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(modified.readAsStringSync(), 'changed');
+    expect(File('${root.path}/canvaskit.wasm').existsSync(), isFalse);
+  });
+
+  test('cleanup skips previews with an unverified new manifest', () async {
+    await migratedPreview();
+    File('${temp.path}/site/morphix_manifest.json')
+        .writeAsStringSync(jsonEncode({
+      'build': {'branch': 'foo', 'branchSlug': 'foo', 'sha': 'different'},
+      'components': [],
+    }));
+    final result = await run('cleanup', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(
+        File('${temp.path}/remote/team/foo/canvaskit/canvaskit.js')
+            .existsSync(),
+        isTrue);
+    expect(calls().any((c) => c.take(3).join(' ') == 'storage blob delete'),
+        isFalse);
+  });
+
+  test('cleanup skips previews with an unverified previous manifest', () async {
+    await migratedPreview(oldBranch: 'different');
+    final result = await run('cleanup', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(
+        File('${temp.path}/remote/team/foo/canvaskit/canvaskit.js')
+            .existsSync(),
+        isTrue);
+    expect(calls().any((c) => c.take(3).join(' ') == 'storage blob delete'),
+        isFalse);
+  });
+
+  for (final scenario in ['changed', 'failure']) {
+    test('cleanup stops safely on conditional delete $scenario', () async {
+      await migratedPreview();
+      final result = await run('cleanup',
+          remote: true,
+          changed: scenario == 'changed',
+          failDelete: scenario == 'failure');
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect('${result.stdout} ${result.stderr}',
+          contains('Azure CanvasKit cleanup stopped'));
+      final deletes = calls()
+          .where((c) => c.take(3).join(' ') == 'storage blob delete')
+          .toList();
+      expect(deletes, hasLength(1));
+      expect(
+          File('${temp.path}/remote/team/foo/index.html').existsSync(), isTrue);
+      expect(
+          File('${temp.path}/remote/team/foo/canvaskit/canvaskit.js')
+              .existsSync(),
+          isTrue);
+      expect(
+          File('${temp.path}/remote/team/foo/canvaskit/canvaskit.wasm')
+              .existsSync(),
+          isTrue);
+    });
   }
 
   test('migration measures old preview files without deleting them', () async {
