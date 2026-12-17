@@ -62,6 +62,71 @@ CiContext _ctx(
 
 void main() {
   group('openPullRequestBranches', () {
+    for (final provider in [
+      CiProvider.github,
+      CiProvider.gitlab,
+      CiProvider.azure
+    ]) {
+      final validItem = switch (provider) {
+        CiProvider.github => {
+            'head': {'ref': 'feature-x'}
+          },
+        CiProvider.gitlab => {'source_branch': 'feature-x'},
+        CiProvider.azure => {'sourceRefName': 'refs/heads/feature-x'},
+        _ => throw StateError('unexpected provider'),
+      };
+      Object response(List<Object?> items) =>
+          provider == CiProvider.azure ? {'value': items} : items;
+
+      test(
+          '$provider rejects invalid payloads and items, but accepts empty lists',
+          () async {
+        for (final payload in [
+          {'message': 'error'},
+          provider == CiProvider.azure ? <Object>[] : {'value': <Object>[]},
+          response([validItem, <String, Object>{}]),
+          response([validItem, null]),
+          response([validItem, 42]),
+          if (provider == CiProvider.azure) ...[
+            {
+              'count': 2,
+              'value': [validItem]
+            },
+            response([
+              {'sourceRefName': 'refs/tags/v1'}
+            ]),
+          ],
+          response([
+            validItem,
+            switch (provider) {
+              CiProvider.github => {
+                  'head': {'ref': ''}
+                },
+              CiProvider.gitlab => {'source_branch': 5},
+              CiProvider.azure => {'sourceRefName': 'refs/heads/'},
+              _ => throw StateError('unexpected provider'),
+            }
+          ]),
+        ]) {
+          final server = await _servePages({1: (200, payload)});
+          try {
+            expect(
+                await openPullRequestBranches(
+                    _ctx(provider, 'http://localhost:${server.port}')),
+                isNull,
+                reason: '$provider: $payload');
+          } finally {
+            await server.close(force: true);
+          }
+        }
+        final server = await _servePages({1: (200, response([]))});
+        addTearDown(() => server.close(force: true));
+        expect(
+            await openPullRequestBranches(
+                _ctx(provider, 'http://localhost:${server.port}')),
+            isEmpty);
+      });
+    }
     test('GitHub: head refs of open pull requests', () async {
       final (server, seen) = await _serve({
         '/pulls': [
@@ -263,6 +328,18 @@ void main() {
       );
 
       expect(await run.prune(), 1);
+      expect(slugifiedKept(root), {'main', 'feature-x', 'old-branch'});
+    });
+
+    test('invalid API response preserves all artifacts', () async {
+      final (server, _) = await _serve({
+        '/merge_requests': [
+          {'source_branch': 'feature-x'},
+          <String, Object>{},
+        ],
+      });
+      addTearDown(() => server.close(force: true));
+      expect(await (await runner(server)).prune(), 1);
       expect(slugifiedKept(root), {'main', 'feature-x', 'old-branch'});
     });
 

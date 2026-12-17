@@ -222,3 +222,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes** — Na base `06174c46`, os quatro primeiros cenários de integração falharam com a CLI simulada. A remoção recebia também nomes sem manifesto correspondente.
 - **Depois** — A limpeza exige os dois arquivos da prévia e confere a identidade no manifesto. Um evento atrasado com SHA divergente preserva a versão mais recente. O resumo distingue candidatos de remoções.
 - **Prevenção** — Em `packages/morphix`, execute `flutter test test/azure_bucket_test.dart` em Linux ou macOS com Python 3. A CLI simulada verifica os argumentos e arquivos de cada lote sem chamar o Azure. O teste não mede concorrência entre jobs nem permissões reais.
+
+### Limpeza — resposta incompleta da API de PRs
+
+- **Causa** — Uma resposta HTTP 200 com objeto de erro virava lista vazia. Itens sem branch eram descartados, permitindo excluir prévias ativas com base em uma lista parcial.
+- **Antes** — Na base `d3cce9cd`, os três provedores retornaram conjunto vazio para um objeto de erro. A limpeza de artefatos terminou com código 0 em vez de interromper a execução. Quatro testes novos falharam.
+- **Depois** — Cada página precisa corresponder ao formato de GitHub, Azure Repos ou GitLab. Uma entrada inválida cancela a poda. Listas vazias válidas continuam aceitas. Os 17 testes de poda passaram, incluindo a preservação das três pastas locais.
+- **Prevenção** — Em `packages/morphix`, rode `flutter test test/morphix_prune_test.dart`. Os servidores HTTP locais simulam respostas válidas, páginas incompletas, contagem divergente no Azure e falhas de consulta.
