@@ -195,7 +195,11 @@ mesmo com a mesma revisão do Flutter. Sem Content-MD5 remoto, o lote pode
 reenviar bytes para o mesmo endereço.
 
 O bootstrap da prévia usa o caminho relativo até essa pasta. O build local
-fica intacto. Ao baixar a Base, o Morphix valida o hash do runtime e restaura
+fica intacto. Se uma prévia migrada ainda trouxer uma cópia local do CanvasKit,
+a Base evita o segundo download quando o SHA-256 local coincide com o do
+bootstrap e a listagem compartilhada confirma caminhos, tamanhos e Content-MD5.
+Em caso de divergência ou MD5 ausente, baixa a cópia compartilhada.
+Ao baixar a Base, o Morphix valida o hash do runtime e restaura
 a pasta local. Se faltar conteúdo ou o hash divergir, a comparação falha com
 `MX-202` antes da captura. Bootstrap incompatível ou sem revisão do engine
 mantém o CanvasKit local.

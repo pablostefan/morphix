@@ -839,12 +839,36 @@ class BucketTarget implements PreviewTarget {
     return true;
   }
 
+  // The SHA-256 pins local bytes. Blob metadata only avoids a second transfer.
+  Future<bool> _canReuseAzureRuntime(Directory local, String digest) async {
+    if (!local.existsSync() || await _runtimeDigest(local) != digest) {
+      return false;
+    }
+    final remote = _azureInventory('$sharedRuntimeDir/$digest/');
+    await for (final file in local.list(recursive: true, followLinks: false)) {
+      if (file is! File) continue;
+      final name = path.split(path.relative(file.path, from: local.path)).join('/');
+      final blob = remote.remove(name);
+      if (blob == null || blob.size != await file.length() ||
+          blob.checksum == null ||
+          blob.checksum != base64Encode((await md5.bind(file.openRead()).single).bytes)) {
+        return false;
+      }
+    }
+    return remote.isEmpty;
+  }
+
   Future<void> _restoreAzureRuntime(Directory dest) async {
     final file = File('${dest.path}/flutter_bootstrap.js');
     if (!file.existsSync()) return;
     final bootstrap = await file.readAsString();
     final digest = sharedRevisionOf(bootstrap);
     if (digest == null) return;
+    final local = Directory('${dest.path}/canvaskit');
+    if (await _canReuseAzureRuntime(local, digest)) {
+      await file.writeAsString(removeSharedRuntime(bootstrap));
+      return;
+    }
     final scratch = (Directory(workDir)..createSync(recursive: true))
         .createTempSync('azure-runtime-');
     try {
@@ -856,7 +880,6 @@ class BucketTarget implements PreviewTarget {
             detail: 'Shared Azure CanvasKit runtime missing or inconsistent.');
       }
       // A migrated preview may still contain files from the old engine.
-      final local = Directory('${dest.path}/canvaskit');
       deleteIfExists(local.path);
       copyDirectory(runtime, local);
       await file.writeAsString(removeSharedRuntime(bootstrap));
