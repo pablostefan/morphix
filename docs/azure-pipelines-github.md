@@ -167,6 +167,28 @@ para remover as prévias elegíveis. A simulação lista candidatos. A validaç�
 final do manifesto acontece na remoção. Agende o job para recuperar eventos
 perdidos. Evidências privadas de revisão seguem [outro ciclo](azure-review.md).
 
+### CanvasKit compartilhado
+
+Com `previews.share_runtime: true` (padrão), o Azure Blob recebe o CanvasKit
+em `<prefixo>/_morphix/canvaskit/<sha256>/` antes da prévia. O hash inclui
+os caminhos relativos e o conteúdo dos arquivos. Duas branches com o mesmo
+runtime usam a mesma pasta. Uma alteração no runtime gera outro endereço,
+mesmo com a mesma revisão do Flutter. Sem Content-MD5 remoto, o lote pode
+reenviar bytes para o mesmo endereço.
+
+O bootstrap da prévia usa o caminho relativo até essa pasta. O build local
+fica intacto. Ao baixar a Base, o Morphix valida o hash do runtime e restaura
+a pasta local. Se faltar conteúdo ou o hash divergir, a comparação falha com
+`MX-202` antes da captura. Bootstrap incompatível ou sem revisão do engine
+mantém o CanvasKit local.
+
+Para voltar ao formato anterior, defina `previews.share_runtime: false` e
+republique as branches. A leitura continua aceitando prévias compartilhadas.
+A limpeza por PR preserva todos os runtimes compartilhados. Não aplique
+expiração por idade nessa pasta, pois uma prévia ativa pode depender dela.
+Cópias antigas por branch permanecem até a remoção da prévia. A coleta de
+runtimes sem referências requer uma etapa separada.
+
 ### `azure-pipelines-morphix.yml`
 
 Crie o arquivo na raiz do repositório do GitHub:

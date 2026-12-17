@@ -56,9 +56,8 @@ class PreviewsConfig {
   final String ghPagesBranch;
   final BucketConfig? bucket;
 
-  /// gh-pages only: keeps one copy of the Flutter web runtime (`canvaskit/`)
-  /// per engine revision in `_morphix/canvaskit/<rev>/`, shared by every
-  /// branch preview, instead of one copy per branch.
+  /// Share CanvasKit between previews by engine revision on gh-pages
+  /// and by content digest on Azure Blob.
   final bool shareRuntime;
 
   /// GitHub only: every `ci run` also removes the previews whose branch has
