@@ -700,7 +700,7 @@ class BucketTarget implements PreviewTarget {
         final relative = path.relative(file.path, from: site.path);
         final name = path.split(relative).join('/');
         if (sharedBootstrap != null && name.startsWith('canvaskit/')) continue;
-        final previous = remote[name];
+        final previous = remote.remove(name);
         final replacement = name == 'flutter_bootstrap.js' && sharedBootstrap != null
             ? utf8.encode(sharedBootstrap)
             : null;
@@ -728,6 +728,14 @@ class BucketTarget implements PreviewTarget {
       if (sent > 0) await _upload(delta.path, '$slug/');
       logInfo('Azure preview $slug: uploaded $sent file(s), $bytes bytes; '
           'reused $reused file(s), $saved bytes.');
+      if (remote.isNotEmpty && !slug.startsWith('$sharedRuntimeDir/')) {
+        final sizes = remote.values.map((blob) => blob.size);
+        final size = sizes.any((length) => length == null || length < 0)
+            ? 'size unavailable'
+            : '${sizes.cast<int>().reduce((a, b) => a + b)} bytes';
+        logInfo('Azure preview $slug: ${remote.length} remote-only blob(s), '
+            '$size. Preserved.');
+      }
     } finally {
       deleteIfExists(delta.path);
     }

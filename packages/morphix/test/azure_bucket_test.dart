@@ -370,6 +370,23 @@ previews:
         .writeAsStringSync('runtime-wasm');
   }
 
+  test('migration measures old preview files without deleting them', () async {
+    runtimeSite();
+    final first = await run('disabled', remote: true);
+    expect(first.exitCode, 0, reason: '${first.stderr}');
+    final old = File('${temp.path}/remote/team/foo/morphix-diff/old.png');
+    old.parent.createSync(recursive: true);
+    old.writeAsStringSync('old');
+    log.writeAsStringSync('');
+    final result = await run('publish', remote: true);
+    expect(result.exitCode, 0, reason: '${result.stderr}');
+    expect(result.stdout, contains('3 remote-only blob(s), 25 bytes'));
+    expect(old.readAsStringSync(), 'old');
+    expect(calls().any((c) => c.contains('delete-batch')), isFalse);
+    expect(calls().where((c) => c.contains('team/foo/') && c.contains('list')),
+        hasLength(1));
+  });
+
   test('shares runtime before preview and reuses it for another slug',
       () async {
     runtimeSite();
