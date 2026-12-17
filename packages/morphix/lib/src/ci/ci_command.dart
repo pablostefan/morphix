@@ -1179,8 +1179,7 @@ class CiRunner {
         null,
       );
       writeJobSummary(
-        '## Morphix\n\nRemoved ${stale.length} preview(s) of closed pull '
-        'requests: ${stale.map((s) => '`$s`').join(', ')}.\n\n'
+        '## Morphix\n\nChecked ${stale.length} preview candidate(s).\n\n'
         '${_removalSummary(removed)}',
       );
       _checkSiteSize(null);

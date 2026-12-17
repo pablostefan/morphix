@@ -106,6 +106,14 @@ As remoções locais registram previews, arquivos e bytes; os destinos remotos
 registram o número de previews e deixam explícito quando os bytes não são
 medidos pelo provedor.
 
+**Azure Blob — envio incremental e limpeza.** O catálogo compara tamanho
+e Content-MD5 por caminho na branch e registra bytes enviados e reaproveitados.
+A limpeza confere marcadores e identidade do manifesto. O fechamento verifica
+também o SHA. [Operação e limites](../azure-pipelines-github.md#publicação-incremental-e-limpeza-no-azure-blob).
+A validação usa uma CLI simulada. Faltam medições reais, compartilhamento do
+CanvasKit entre branches no Azure, remoção de arquivos obsoletos em prévias
+ativas e automação de limpeza no ambiente de destino.
+
 **Entrega:** publicar previews pequenos, reproduzíveis e acessíveis ao consumidor correto dentro do Azure. GitHub Pages permanece apenas como destino legado de teste.
 
 **Tarefas**
