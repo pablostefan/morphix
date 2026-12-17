@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T04:46:55Z",
+  "generatedAt": "2026-12-17T04:48:33Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "127faed98b27",
       "builtAt": "2026-12-17T04:41:27Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-azure-shared-runtime",
-      "branch": "codex/azure-shared-runtime",
-      "shortSha": "ea18078ec02c",
-      "builtAt": "2026-12-17T04:44:46Z",
       "componentCount": 12
     }
   ]
