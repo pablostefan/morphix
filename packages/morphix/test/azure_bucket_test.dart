@@ -444,6 +444,35 @@ previews:
         'runtime-wasm');
   });
 
+  test('migrated Base reuses only a matching verified CanvasKit copy', () async {
+    runtimeSite();
+    for (final action in ['disabled', 'publish']) {
+      final result = await run(action, remote: true);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+    }
+    Future<void> fetch({required bool sharedDownload}) async {
+      log.writeAsStringSync('');
+      final result = await run('fetch', remote: true);
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(calls().any((c) => c.contains('download-batch') &&
+          c.join(' ').contains('team/_morphix/canvaskit/')), sharedDownload);
+      expect(File('${temp.path}/fetched/canvaskit/canvaskit.js').readAsStringSync(),
+          'runtime-js');
+      expect(File('${temp.path}/fetched/flutter_bootstrap.js').readAsStringSync(),
+          isNot(contains('morphix:shared-runtime')));
+    }
+
+    await fetch(sharedDownload: false);
+    final root = Directory('${temp.path}/remote/team');
+    final local = File('${root.path}/foo/canvaskit/canvaskit.js');
+    local.writeAsStringSync('old-engine');
+    await fetch(sharedDownload: true);
+    local.writeAsStringSync('runtime-js');
+    final shared = Directory('${root.path}/_morphix/canvaskit').listSync().single;
+    File('${shared.path}/canvaskit.js').deleteSync();
+    expect((await run('fetch', remote: true)).exitCode, isNot(0));
+  });
+
   test('fetch restores shared runtime and rejects missing or changed content',
       () async {
     runtimeSite();
