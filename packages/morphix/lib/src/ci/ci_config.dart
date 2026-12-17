@@ -44,6 +44,7 @@ class PreviewsConfig {
     this.ghPagesBranch = 'gh-pages',
     this.bucket,
     this.shareRuntime = true,
+    this.pruneDuplicateCanvasKit = false,
     this.pruneOnRun = true,
     this.sizeWarnMb = 800,
   });
@@ -59,6 +60,9 @@ class PreviewsConfig {
   /// Share CanvasKit between previews by engine revision on gh-pages
   /// and by content digest on Azure Blob.
   final bool shareRuntime;
+
+  /// Azure only. Remove verified per-PR duplicates after runtime migration.
+  final bool pruneDuplicateCanvasKit;
 
   /// GitHub only: every `ci run` also removes the previews whose branch has
   /// no open pull request. A failure there is a note (MX-305), never an
@@ -667,6 +671,7 @@ class MorphixCiConfig {
         ghPagesBranch: _str(previews['branch'], 'gh-pages'),
         bucket: bucket,
         shareRuntime: _bool(previews['share_runtime'], true),
+        pruneDuplicateCanvasKit: _bool(previews['prune_duplicate_canvaskit'], false),
         pruneOnRun: _bool(previews['prune_on_run'], true),
         sizeWarnMb: _sizeWarnMb(previews['size_warn_mb']),
       ),

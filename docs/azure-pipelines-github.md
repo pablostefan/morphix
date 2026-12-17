@@ -151,11 +151,32 @@ A cada publicação do catálogo, o Morphix consulta os blobs da branch com
 tamanho e Content-MD5 e envia os demais em lote, inclusive os sem checksum.
 O log mostra arquivos e bytes enviados e reutilizados. Se sobrarem blobs
 na pasta da prévia ausentes do build atual, o log informa a quantidade e
-o tamanho (`remote-only`) usando a mesma listagem. Eles são preservados,
-pois a ausência no build não comprova que podem ser apagados. As métricas excluem
+o tamanho (`remote-only`) usando a mesma listagem. Por padrão, preserva esses arquivos. A ausência no build não comprova que podem ser apagados. As métricas excluem
 o Studio, o índice e os relatórios de impacto. A comparação reduz transferências
 na mesma branch. A listagem consome operações no Storage e a CLI precisa de
 espaço temporário para os arquivos alterados.
+
+#### Duplicatas de CanvasKit em prévias ativas
+
+Em uma pipeline confiável, com prefixo exclusivo por projeto e publicações
+serializadas, use `previews.prune_duplicate_canvaskit: true` para remover
+duplicatas depois de migrar uma prévia para o runtime compartilhado. O padrão
+é `false`. Comece pelo log `remote-only` com a opção desligada. Esse total
+inclui arquivos que continuarão preservados.
+
+A opção atua na publicação da branch de uma PR interna. Exige os marcadores
+anteriores, a mesma branch, o novo manifesto com o SHA esperado, o bootstrap
+publicado e o inventário do runtime compartilhado verificados. Só considera
+arquivos do CanvasKit presentes no build atual, com o mesmo tamanho e
+Content-MD5 da cópia antiga. Cada exclusão usa o nome exato e o ETag original
+em `--if-match`. Sem ETag válido o arquivo fica. Uma falha condicional
+interrompe a limpeza sem desfazer as exclusões anteriores. A próxima publicação
+pode tentar novamente. Para interromper, desative a opção.
+
+O processo não remove arquivos exclusivos da versão anterior, a pasta
+compartilhada, o Playground nem a branch padrão. O ETag protege cada arquivo,
+mas não torna a publicação atômica. Considere o custo das leituras e exclusões
+e a retenção de versões anteriores e blobs excluídos.
 
 A limpeza considera apenas pastas com `index.html` e `morphix_manifest.json`
 na raiz e confere a branch gravada no manifesto antes de remover o prefixo

@@ -112,8 +112,9 @@ A limpeza confere marcadores e identidade do manifesto. O fechamento verifica
 também o SHA. [Operação e limites](../azure-pipelines-github.md#publicação-incremental-e-limpeza-no-azure-blob).
 O Azure compartilha o CanvasKit por hash de conteúdo e valida a Base baixada.
 A simulação inventaria runtimes sem referência observada, sem removê-los.
+A publicação pode limpar duplicatas verificadas de CanvasKit das PRs ativas.
 A validação usa uma CLI simulada. Faltam medições reais, coleta de runtimes
-sem referências, remoção de arquivos obsoletos em prévias
+sem referências, remoção de outros arquivos obsoletos em prévias
 ativas e automação de limpeza no ambiente de destino.
 
 **Entrega:** publicar previews pequenos, reproduzíveis e acessíveis ao consumidor correto dentro do Azure. GitHub Pages permanece apenas como destino legado de teste.
