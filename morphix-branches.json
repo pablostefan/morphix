@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T05:21:02Z",
+  "generatedAt": "2026-12-17T05:23:39Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "80df003e46de",
       "builtAt": "2026-12-17T05:17:12Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-azure-prune-duplicate-canvaskit",
-      "branch": "codex/azure-prune-duplicate-canvaskit",
-      "shortSha": "ce38de559796",
-      "builtAt": "2026-12-17T05:19:12Z",
       "componentCount": 12
     }
   ]
