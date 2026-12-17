@@ -1155,6 +1155,7 @@ class CiRunner {
         }
         return 0;
       }
+      final bucket = target;
       if (stale.isEmpty) {
         if (config.impactCenter.enabled) {
           final retention = config.impactCenter.retentionDays;
@@ -1173,6 +1174,7 @@ class CiRunner {
             null,
           );
         }
+        if (bucket is BucketTarget) await bucket.pruneAzureRuntimes();
         return 0;
       }
       final closedSlugs = stale.toSet();
@@ -1197,6 +1199,7 @@ class CiRunner {
         '## Morphix\n\nChecked ${stale.length} preview candidate(s).\n\n'
         '${_removalSummary(removed)}',
       );
+      if (bucket is BucketTarget) await bucket.pruneAzureRuntimes();
       _checkSiteSize(null);
       return 0;
     } on MorphixCiError catch (e) {

@@ -174,6 +174,8 @@ previews:
       );
       expect(c.previews.shareRuntime, isTrue);
       expect(c.previews.pruneDuplicateCanvasKit, isFalse);
+      expect(c.previews.pruneUnusedRuntimes, isFalse);
+      expect(c.previews.pruneStaleAssets, isFalse);
       expect(c.previews.pruneOnRun, isTrue);
       expect(c.previews.sizeWarnMb, 800);
     });
@@ -181,11 +183,14 @@ previews:
     test('previews reads share_runtime, prune_on_run and size_warn_mb', () {
       final c = MorphixCiConfig.fromYaml(
         'previews:\n  share_runtime: false\n  prune_on_run: false\n'
+        '  prune_unused_runtimes: true\n  prune_stale_assets: true\n'
         '  size_warn_mb: 0\n  prune_duplicate_canvaskit: true\n',
         rootDir: '/repo',
       );
       expect(c.previews.shareRuntime, isFalse);
       expect(c.previews.pruneDuplicateCanvasKit, isTrue);
+      expect(c.previews.pruneUnusedRuntimes, isTrue);
+      expect(c.previews.pruneStaleAssets, isTrue);
       expect(c.previews.pruneOnRun, isFalse);
       expect(c.previews.sizeWarnMb, 0);
     });

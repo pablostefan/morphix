@@ -164,6 +164,15 @@ duplicatas depois de migrar uma prévia para o runtime compartilhado. O padrão
 é `false`. Comece pelo log `remote-only` com a opção desligada. Esse total
 inclui arquivos que continuarão preservados.
 
+As opções `previews.prune_stale_assets` e `previews.prune_unused_runtimes`
+também ficam desligadas por padrão. A primeira inventaria apenas arquivos
+gerenciados em `assets/` e `morphix-diff/` e remove, na publicação seguinte,
+somente itens ausentes do build atual que ainda tenham o tamanho, MD5 e ETag
+registrados. A segunda pode ser usada em uma manutenção serializada para
+remover runtimes compartilhados sem referência depois de validar `main`,
+pré-visualizações e o conteúdo do runtime. Sem inventário completo, ETag ou
+manifesto verificável, nada é removido.
+
 A opção atua na publicação da branch de uma PR interna. Exige os marcadores
 anteriores, a mesma branch, o novo manifesto com o SHA esperado, o bootstrap
 publicado e o inventário do runtime compartilhado verificados. Só considera
