@@ -8,7 +8,7 @@ Esta matriz inicial indica onde validar mudanças; não registra execuções nem
 | Anotações Dart | `cd packages/morphix_annotations && dart analyze` | Alterações em `packages/morphix_annotations/` |
 | Servidor MCP | `cd packages/morphix_mcp && dart analyze && dart test` | Alterações em `packages/morphix_mcp/` |
 | Studio | `cd studio && npm test && npm run build && npm run qa` | Alterações em `studio/` |
-| Diff visual | `cd tools/visual-diff && npm test` e Playwright `captureViewport.e2e.ts` no Studio | Alterações no gerador ou nas dimensões exibidas para componentes, páginas e fluxos |
+| Diff visual | `cd tools/visual-diff && npm test` e Playwright `captureViewport.e2e.ts` no Studio. Defina `CHROME_PATH` para executar o teste de capturas quando Chrome não estiver em `/usr/bin/google-chrome` | Alterações no gerador ou nas dimensões exibidas para componentes, páginas e fluxos |
 | Pipeline e integração | Confira a configuração aplicável e os contratos em [`ci.md`](../ci.md) | Alterações em `.github/`, `action.yml`, templates ou documentação de CI |
 
 Quando uma área não puder ser validada localmente, indique o motivo e o aceite pendente. Para registrar falhas conhecidas e retestes, use [regressions.md](regressions.md).
