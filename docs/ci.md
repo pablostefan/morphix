@@ -327,7 +327,7 @@ previews:
   prune_on_run: false
 ```
 
-Onde esse evento não existe, o pipeline agendado roda `dart run morphix ci prune`: lista as PRs abertas pela API da plataforma e remove do destino todo preview cuja branch não tem PR aberta (a branch principal nunca é removida). O `run` já faz isso sozinho quando detecta uma execução agendada (`BUILD_REASON=Schedule`, `CI_PIPELINE_SOURCE=schedule` ou `GITHUB_EVENT_NAME=schedule`). Use `--dry-run` para só listar o que seria removido. No destino `artifact` não há nada para limpar.
+Onde esse evento não existe, o pipeline agendado roda `dart run morphix ci prune`: lista as PRs abertas pela API da plataforma e remove do destino todo preview cuja branch não tem PR aberta (a branch principal nunca é removida). O `run` já faz isso sozinho quando detecta uma execução agendada (`BUILD_REASON=Schedule`, `CI_PIPELINE_SOURCE=schedule` ou `GITHUB_EVENT_NAME=schedule`). Use `--dry-run` para simular a remoção. No Azure Blob, o [parâmetro `pruneDryRun`](azure-pipelines-github.md#publicação-incremental-e-limpeza-no-azure-blob) ativa a estimativa de arquivos e bytes no agendamento sem excluir dados. No destino `artifact` não há nada para limpar.
 
 ### Outra CI
 

@@ -29,6 +29,10 @@ parameters:
   - name: config
     type: string
     default: morphix.yaml
+  # Simulate only scheduled cleanups. Push and PR builds are unaffected.
+  - name: pruneDryRun
+    type: boolean
+    default: false
   - name: flutterChannel
     type: string
     default: stable
@@ -107,10 +111,14 @@ steps:
         cd "$(MORPHIX_PACKAGE)"
         flutter pub get
         args=(ci run --config "$(MORPHIX_CONFIG)")
+        if [[ "${BUILD_REASON:-}" == "Schedule" && "${PRUNE_DRY_RUN:-}" == [Tt][Rr][Uu][Ee] ]]; then
+          args+=(--dry-run)
+        fi
         if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi
         dart run morphix "${args[@]}"
       displayName: Run Morphix
       env:
+        PRUNE_DRY_RUN: ${{ parameters.pruneDryRun }}
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
         MORPHIX_TOKEN: $(MORPHIX_TOKEN)
         MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)
@@ -131,9 +139,13 @@ steps:
           cd "$(MORPHIX_PACKAGE)"
           flutter pub get
           args=(ci run --config "$(MORPHIX_CONFIG)")
+          if [[ "${BUILD_REASON:-}" == "Schedule" && "${PRUNE_DRY_RUN:-}" == [Tt][Rr][Uu][Ee] ]]; then
+            args+=(--dry-run)
+          fi
           if [[ -n "${{ parameters.studioRef }}" ]]; then args+=(--studio-ref "${{ parameters.studioRef }}"); fi
           dart run morphix "${args[@]}"
       env:
+        PRUNE_DRY_RUN: ${{ parameters.pruneDryRun }}
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
         MORPHIX_TOKEN: $(MORPHIX_TOKEN)
         MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)

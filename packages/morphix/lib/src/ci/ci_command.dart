@@ -1157,7 +1157,18 @@ class CiRunner {
         '${stale.length} preview(s) without an open PR: ${stale.join(', ')}',
       );
       if (dryRun) {
-        logInfo('Dry run: nothing was removed.');
+        final bucket = target;
+        if (bucket is BucketTarget &&
+            config.previews.bucket?.provider == BucketProvider.azure) {
+          final stats = await bucket.estimateAzureRemoval(stale);
+          final size = stats.bytesKnown ? '${stats.bytes} bytes' : 'size unavailable';
+          final summary = 'Azure dry run: ${stats.previewCount} verified preview(s), '
+              '${stats.fileCount} live blob(s), $size. Nothing was removed.';
+          logInfo(summary);
+          writeJobSummary('## Morphix\n\n$summary');
+        } else {
+          logInfo('Dry run: nothing was removed.');
+        }
         return 0;
       }
       final closedSlugs = stale.toSet();

@@ -887,6 +887,61 @@ class BucketTarget implements PreviewTarget {
   @override
   Future<List<String>> listSlugs() => _listSlugs();
 
+  Future<bool> _verifiedAzurePreview(String slug) async {
+    final dir = Directory('$workDir/azure-check');
+    deleteIfExists(dir.path);
+    final manifest = await _manifest(slug, dir);
+    final build = manifest?['build'];
+    final closing = context?.event == CiEvent.pullRequestClosed &&
+        context?.branchSlug == slug;
+    if (build is! Map ||
+        (closing && (context!.branch != build['branch'] ||
+            context!.sha.isEmpty || context!.sha != build['sha'])) ||
+        build['branchSlug'] != slug ||
+        build['branch'] is! String ||
+        slugify(build['branch']) != slug) {
+      logWarn('Skipping unverified Azure preview: $slug.');
+      return false;
+    }
+    return true;
+  }
+
+  /// Read-only estimate of live blobs. Soft-deleted versions may remain billed.
+  Future<PreviewRemovalStats> estimateAzureRemoval(Iterable<String> slugs) async {
+    var previews = 0, files = 0, bytes = 0;
+    var known = true;
+    for (final slug in slugs.toSet()) {
+      if (slug.isEmpty || slugify(slug) != slug ||
+          slug == slugify(config.defaultBranch) || slug == playgroundSnapshotSlug) {
+        continue;
+      }
+      final blobs = _azureInventory('$slug/');
+      if (!blobs.containsKey('index.html') ||
+          !blobs.containsKey('morphix_manifest.json') ||
+          !await _verifiedAzurePreview(slug)) {
+        continue;
+      }
+      var size = 0;
+      var complete = true;
+      for (final blob in blobs.values) {
+        final length = blob.size;
+        if (length == null || length < 0) {
+          complete = false;
+        } else {
+          size += length;
+        }
+      }
+      logInfo('Would remove $slug: ${blobs.length} blob(s), '
+          '${complete ? "$size bytes" : "size unavailable"}.');
+      previews++;
+      files += blobs.length;
+      bytes += size;
+      known = known && complete;
+    }
+    return PreviewRemovalStats(previewCount: previews, fileCount: files,
+        bytes: known ? bytes : 0, bytesKnown: known);
+  }
+
   @override
   Future<PreviewRemovalStats> removeAll(
     Iterable<String> slugs, {
@@ -897,25 +952,10 @@ class BucketTarget implements PreviewTarget {
         : null;
     var removed = 0;
     for (final slug in slugs.toSet()) {
-      if (candidates != null) {
-        if (slug == slugify(config.defaultBranch) || !candidates.contains(slug)) {
-          continue;
-        }
-        final dir = Directory('$workDir/azure-check');
-        deleteIfExists(dir.path);
-        final manifest = await _manifest(slug, dir);
-        final build = manifest?['build'];
-        final closing = context?.event == CiEvent.pullRequestClosed &&
-            context?.branchSlug == slug;
-        if (build is! Map ||
-            (closing && (context!.branch != build['branch'] ||
-                context!.sha.isEmpty || context!.sha != build['sha'])) ||
-            build['branchSlug'] != slug ||
-            build['branch'] is! String ||
-            slugify(build['branch']) != slug) {
-          logWarn('Skipping unverified Azure preview: $slug.');
-          continue;
-        }
+      if (candidates != null &&
+          (slug == slugify(config.defaultBranch) || !candidates.contains(slug) ||
+              !await _verifiedAzurePreview(slug))) {
+        continue;
       }
       await _deletePrefix('$slug/');
       removed++;
