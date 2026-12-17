@@ -9,12 +9,42 @@ import 'package:morphix/src/ci/ci_diff.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
 import 'package:morphix/src/ci/ci_feedback.dart';
 import 'package:morphix/src/ci/ci_impact.dart';
+import 'package:morphix/src/ci/ci_process.dart';
 import 'package:morphix/src/ci/ci_report.dart';
 import 'package:morphix/src/ci/ci_review.dart';
 import 'package:morphix/src/ci/ci_targets.dart';
 import 'package:morphix/src/ci/ci_yaml.dart';
 
 void main() {
+  group('runCaptureRequired', () {
+    test('returns stdout for a successful command', () {
+      expect(
+        runCaptureRequired(
+          Platform.isWindows ? 'cmd' : 'printf',
+          Platform.isWindows ? ['/c', 'echo', 'ok'] : ['ok'],
+        ),
+        isNotEmpty,
+      );
+    });
+
+    test('does not turn a failed command into an empty result', () {
+      expect(
+        () => runCaptureRequired(
+          Platform.resolvedExecutable,
+          ['--no-such-option'],
+          failCode: MorphixCiCode.bucketCredentials,
+        ),
+        throwsA(
+          isA<MorphixCiError>().having(
+            (error) => error.code,
+            'code',
+            MorphixCiCode.bucketCredentials,
+          ),
+        ),
+      );
+    });
+  });
+
   group('StudioLinks review origin', () {
     const ctx = CiContext(
       provider: CiProvider.github,
@@ -329,6 +359,26 @@ previews:
       );
       expect(ctx.provider, CiProvider.azure);
       expect(ctx.token, 'az_tok');
+    });
+
+    test('GitHub and GitLab ignore unexpanded token placeholders', () {
+      final github = CiContext.detect(
+        env: {
+          'GITHUB_ACTIONS': 'true',
+          'GITHUB_EVENT_NAME': 'push',
+          'GITHUB_REPOSITORY': 'org/ds',
+          'MORPHIX_TOKEN': r'$(MORPHIX_TOKEN)',
+        },
+      );
+      final gitlab = CiContext.detect(
+        env: {
+          'GITLAB_CI': 'true',
+          'CI_PROJECT_PATH': 'org/ds',
+          'MORPHIX_GITLAB_TOKEN': r'$(MORPHIX_GITLAB_TOKEN)',
+        },
+      );
+      expect(github.token, isEmpty);
+      expect(gitlab.token, isEmpty);
     });
 
     test('GitLab merge request from a fork', () {

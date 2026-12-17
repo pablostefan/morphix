@@ -54,6 +54,8 @@ test('runner isolates capture issues by side, story and theme', {
       assert.equal(capture.totalPixels, 390 * 844);
     }
   }
+  assert.equal(report.summary.captureFailures, 1);
+  assert.equal(report.summary.captureWarnings, 4);
   const issues = report.captureIssues.map(i => [i.storyId, i.side, i.theme, i.reason].join('/'));
   assert.deepEqual(issues.sort(), [
     'broken/head/light/renderError',

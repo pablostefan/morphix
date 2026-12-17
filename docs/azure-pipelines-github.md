@@ -112,9 +112,11 @@ No projeto do Azure DevOps, acesse **Project settings > Service connections**:
 
 ### `morphix.yaml`
 
-Aponte o destino de previews para o Static website (`$web`) da Storage Account:
+No agente restrito, substitua `<conta>` pelo nome real e use o endereço HTTPS
+do Static website da Storage Account, sem credenciais, SAS ou fragmento.
 
 ```yaml
+restricted_environment: true
 previews:
   target: bucket
   public_url: https://<conta>.z13.web.core.windows.net
@@ -123,6 +125,19 @@ previews:
     account: <conta>
     name: '$web'
 ```
+
+O perfil é opcional. Quando ativo, aceita Azure Blob ou `previews.target: artifact`
+para gerar o site sem upload. Os builds locais da Base e da Head incluem
+`--no-web-resources-cdn`. O agente ainda precisa ter acesso às dependências
+do Flutter e do projeto ou tê-las em cache.
+
+Execute `dart run morphix doctor --json` com as mesmas variáveis do job.
+Em PRs do Azure Pipelines, o diagnóstico exige `MORPHIX_TOKEN` ou o token
+alternativo do repositório (`GITHUB_TOKEN` para GitHub e `SYSTEM_ACCESSTOKEN`
+para Azure Repos). Segredos ausentes ou literais como `$(VAR)` geram erro
+também na narração com IA, API da Central de Impacto e notificações configuradas.
+A simulação de notificações dispensa os webhooks. O diagnóstico é local e
+não comprova conectividade, permissões de escrita ou entrega ao canal.
 
 ### `azure-pipelines-morphix.yml`
 
@@ -163,6 +178,14 @@ steps:
     parameters:
       azureSubscription: azure-morphix-storage
 ```
+
+Em agentes Azure sem saída para a internet, passe `flutterSdkPath` apontando
+para um SDK Flutter já instalado no pool. Sem esse parâmetro, o template mantém
+o comportamento padrão de baixar o canal selecionado. Para esse mesmo perfil
+restrito, ative `noWebResourcesCdn: true`. O template então usa os recursos web
+locais do Flutter e executa a captura sem GPU com timeout de prontidão de 120 s.
+Os limites podem ser ajustados por `captureReadyTimeoutMs` e
+`captureStartupTimeoutMs` quando o agente for mais lento.
 
 ---
 

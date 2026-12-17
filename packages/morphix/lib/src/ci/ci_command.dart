@@ -442,6 +442,7 @@ class CiRunner {
   /// Builds the catalog of the checked-out commit into [dest].
   Future<Directory> _buildHead(Directory dest) async {
     final web = await buildCatalogWeb(
+      restrictedEnvironment: config.restrictedEnvironment,
       catalogPath: prepareCatalog(config),
       baseHref: target.baseHref(ctx.branchSlug),
       stamp: _stamp(ctx.branch, ctx.sha),
@@ -1160,7 +1161,7 @@ class CiRunner {
         return 0;
       }
       final closedSlugs = stale.toSet();
-      await target.removeAll(
+      final removed = await target.removeAll(
         stale,
         impactUpdate: _safeStaticImpact(
           (store) => store.markPrsClosedBySlugs(
@@ -1179,7 +1180,8 @@ class CiRunner {
       );
       writeJobSummary(
         '## Morphix\n\nRemoved ${stale.length} preview(s) of closed pull '
-        'requests: ${stale.map((s) => '`$s`').join(', ')}.',
+        'requests: ${stale.map((s) => '`$s`').join(', ')}.\n\n'
+        '${_removalSummary(removed)}',
       );
       _checkSiteSize(null);
       return 0;
@@ -1235,7 +1237,7 @@ class CiRunner {
       }
       logInfo('Removing ${stale.length} preview(s): ${stale.join(', ')}');
       final closedSlugs = stale.toSet();
-      await target.removeAll(
+      final removed = await target.removeAll(
         stale,
         impactUpdate: _safeStaticImpact(
           (store) => store.markPrsClosedBySlugs(
@@ -1252,6 +1254,7 @@ class CiRunner {
         ),
         notes,
       );
+      logInfo(_removalSummary(removed));
     } on Object catch (e) {
       final err = MorphixCiError.of(
         MorphixCiCode.pruneFailed,
@@ -1260,6 +1263,14 @@ class CiRunner {
       logWarn(err.toString());
       notes?.add('${err.message} ${err.code.fix}');
     }
+  }
+
+  String _removalSummary(PreviewRemovalStats stats) {
+    if (!stats.bytesKnown) {
+      return 'Removed ${stats.previewCount} preview(s); remote byte count unavailable.';
+    }
+    return 'Removed ${stats.previewCount} preview(s), ${stats.fileCount} file(s), '
+        '${stats.bytes} byte(s).';
   }
 
   /// MX-306 when the published site passed `previews.size_warn_mb`.
@@ -1929,6 +1940,7 @@ class CiRunner {
       }
       final baseConfig = catalogConfigForRoot(config, baseRoot);
       final web = await buildCatalogWeb(
+        restrictedEnvironment: config.restrictedEnvironment,
         catalogPath: prepareCatalog(config, rootDir: baseRoot),
         baseHref: target.baseHref(ctx.baseSlug),
         stamp: _stamp(ctx.baseBranch, sha),
@@ -2576,7 +2588,9 @@ class CiRunner {
         config.impactCenter.storage != ImpactCenterStorage.api) {
       return null;
     }
-    final token = Platform.environment[config.impactCenter.apiTokenEnv] ?? '';
+    final token = resolvedSecret(
+      Platform.environment[config.impactCenter.apiTokenEnv],
+    );
     return ApiImpactStore(apiUrl: config.impactCenter.apiUrl, token: token);
   }
 

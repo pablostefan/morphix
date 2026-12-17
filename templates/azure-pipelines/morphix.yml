@@ -32,6 +32,11 @@ parameters:
   - name: flutterChannel
     type: string
     default: stable
+  # Use the SDK already installed on a restricted agent. When empty, retain
+  # the existing bootstrap that downloads the selected channel.
+  - name: flutterSdkPath
+    type: string
+    default: ''
   - name: nodeVersion
     type: string
     default: '22.x'
@@ -43,6 +48,17 @@ parameters:
   - name: azureSubscription
     type: string
     default: ''
+  # Restricted agents build Flutter web without fetching CanvasKit from a CDN.
+  - name: noWebResourcesCdn
+    type: boolean
+    default: false
+  # Give slow, GPU-less agents enough time to report a real Flutter frame.
+  - name: captureReadyTimeoutMs
+    type: number
+    default: 120000
+  - name: captureStartupTimeoutMs
+    type: number
+    default: 120000
 
 steps:
   - checkout: self
@@ -56,9 +72,16 @@ steps:
 
   - bash: |
       set -euo pipefail
-      FLUTTER_DIR="$(Agent.ToolsDirectory)/flutter-${{ parameters.flutterChannel }}"
+      FLUTTER_DIR="${{ parameters.flutterSdkPath }}"
+      if [[ -z "$FLUTTER_DIR" ]]; then
+        FLUTTER_DIR="$(Agent.ToolsDirectory)/flutter-${{ parameters.flutterChannel }}"
+        if [[ ! -x "$FLUTTER_DIR/bin/flutter" ]]; then
+          git clone --depth 1 --branch "${{ parameters.flutterChannel }}" https://github.com/flutter/flutter.git "$FLUTTER_DIR"
+        fi
+      fi
       if [[ ! -x "$FLUTTER_DIR/bin/flutter" ]]; then
-        git clone --depth 1 --branch "${{ parameters.flutterChannel }}" https://github.com/flutter/flutter.git "$FLUTTER_DIR"
+        echo "##vso[task.logissue type=error]Flutter SDK not found at $FLUTTER_DIR. Set flutterSdkPath for restricted agents."
+        exit 1
       fi
       echo "##vso[task.prependpath]$FLUTTER_DIR/bin"
       "$FLUTTER_DIR/bin/flutter" --version
@@ -91,6 +114,10 @@ steps:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
         MORPHIX_TOKEN: $(MORPHIX_TOKEN)
         MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)
+        MORPHIX_NO_WEB_RESOURCES_CDN: ${{ parameters.noWebResourcesCdn }}
+        MORPHIX_CAPTURE_NO_GPU: 'true'
+        MORPHIX_CAPTURE_READY_TIMEOUT_MS: ${{ parameters.captureReadyTimeoutMs }}
+        MORPHIX_CAPTURE_STARTUP_TIMEOUT_MS: ${{ parameters.captureStartupTimeoutMs }}
 
   - ${{ if ne(parameters.azureSubscription, '') }}:
     - task: AzureCLI@2
@@ -110,17 +137,36 @@ steps:
         SYSTEM_ACCESSTOKEN: $(System.AccessToken)
         MORPHIX_TOKEN: $(MORPHIX_TOKEN)
         MORPHIX_AI_KEY: $(MORPHIX_AI_KEY)
+        MORPHIX_NO_WEB_RESOURCES_CDN: ${{ parameters.noWebResourcesCdn }}
+        MORPHIX_CAPTURE_NO_GPU: 'true'
+        MORPHIX_CAPTURE_READY_TIMEOUT_MS: ${{ parameters.captureReadyTimeoutMs }}
+        MORPHIX_CAPTURE_STARTUP_TIMEOUT_MS: ${{ parameters.captureStartupTimeoutMs }}
 
   - bash: |
+      set -euo pipefail
       if [[ -f "$(MORPHIX_ROOT)/.morphix/site/index.html" ]]; then
         echo "##vso[task.setvariable variable=MORPHIX_HAS_SITE]true"
+      fi
+      # A bucket target is already published by `morphix ci run`. Avoid
+      # copying the same preview into a second, billable pipeline artifact.
+      target="$(awk '
+        /^previews:[[:space:]]*$/ { in_previews=1; next }
+        in_previews && /^[^[:space:]]/ { in_previews=0 }
+        in_previews && /^[[:space:]]+target:[[:space:]]*/ {
+          sub(/^[[:space:]]+target:[[:space:]]*/, ""); print; exit
+        }
+      ' "$(MORPHIX_CONFIG)" | tr -d "\"'[:space:]" || true)"
+      if [[ "$target" == "bucket" ]]; then
+        echo "##vso[task.setvariable variable=MORPHIX_UPLOAD_ARTIFACT]false"
+      else
+        echo "##vso[task.setvariable variable=MORPHIX_UPLOAD_ARTIFACT]true"
       fi
     displayName: Check preview artifact
     condition: always()
 
   - task: PublishPipelineArtifact@1
     displayName: Upload previews (artifact target)
-    condition: and(always(), eq(variables['MORPHIX_HAS_SITE'], 'true'))
+    condition: and(always(), eq(variables['MORPHIX_HAS_SITE'], 'true'), eq(variables['MORPHIX_UPLOAD_ARTIFACT'], 'true'))
     inputs:
       targetPath: $(MORPHIX_ROOT)/.morphix/site
       artifact: morphix-site

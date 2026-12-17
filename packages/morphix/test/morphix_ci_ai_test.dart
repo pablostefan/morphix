@@ -1119,6 +1119,7 @@ void main() {
     });
 
     test('an empty or blank value is absent', () {
+      expect(aiApiKey(config, {'TEAM_AI_KEY': r'$(TEAM_AI_KEY)'}), isNull);
       expect(aiApiKey(config, {'TEAM_AI_KEY': ''}), isNull);
       expect(aiApiKey(config, {'TEAM_AI_KEY': '  \n'}), isNull);
     });

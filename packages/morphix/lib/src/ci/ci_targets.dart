@@ -12,6 +12,21 @@ import 'ci_runtime.dart';
 /// Callback that mutates `_morphix/impact/` on the published site root.
 typedef ImpactStoreUpdate = Future<void> Function(StaticImpactStore store);
 
+/// What a target could measure while removing previews.
+class PreviewRemovalStats {
+  const PreviewRemovalStats({
+    required this.previewCount,
+    this.fileCount = 0,
+    this.bytes = 0,
+    this.bytesKnown = false,
+  });
+
+  final int previewCount;
+  final int fileCount;
+  final int bytes;
+  final bool bytesKnown;
+}
+
 const playgroundSnapshotSlug = 'morphix-playground-static';
 const _playgroundEntry = 'playground.html';
 
@@ -60,7 +75,7 @@ abstract class PreviewTarget {
   Future<List<String>> listSlugs();
 
   /// Removes several previews, ideally in one publish.
-  Future<void> removeAll(
+  Future<PreviewRemovalStats> removeAll(
     Iterable<String> slugs, {
     ImpactStoreUpdate? impactUpdate,
   });
@@ -227,14 +242,19 @@ class GhPagesTarget implements PreviewTarget {
 
   Future<Directory?> _clone(String dest) async {
     deleteIfExists(dest);
-    final exists = runCapture('git', [
+    final probe = Process.runSync('git', [
       'ls-remote',
-      '--exit-code',
       '--heads',
       _remote,
       _branch,
-    ]);
-    if (exists == null) return null;
+    ], environment: childProcessEnvironment(null), runInShell: Platform.isWindows);
+    if (probe.exitCode != 0) {
+      throw MorphixCiError.of(
+        MorphixCiCode.publishFailed,
+        detail: 'Could not query the $_branch preview branch.',
+      );
+    }
+    if ((probe.stdout as String).trim().isEmpty) return null;
     await runStreaming(
       'git',
       ['clone', '--branch', _branch, '--depth', '1', _remote, dest],
@@ -309,25 +329,43 @@ class GhPagesTarget implements PreviewTarget {
   }
 
   @override
-  Future<void> removeAll(
+  Future<PreviewRemovalStats> removeAll(
     Iterable<String> slugs, {
     ImpactStoreUpdate? impactUpdate,
   }) async {
     final list = slugs
         .where((s) => s != playgroundSnapshotSlug && s != _playgroundEntry)
         .toList();
-    if (list.isEmpty && impactUpdate == null) return;
+    if (list.isEmpty && impactUpdate == null) {
+      return const PreviewRemovalStats(previewCount: 0, bytesKnown: true);
+    }
+    var stats = const PreviewRemovalStats(
+      previewCount: 0,
+      bytesKnown: true,
+    );
     final msg = list.isEmpty
         ? 'update impact center'
         : 'remove ${list.length} closed previews';
     await _commitWith(msg, (root) async {
+      var files = 0;
+      var bytes = 0;
       for (final slug in list) {
+        final measured = _measureDirectory(Directory('${root.path}/$slug'));
+        files += measured.files;
+        bytes += measured.bytes;
         deleteIfExists('${root.path}/$slug');
       }
+      stats = PreviewRemovalStats(
+        previewCount: list.length,
+        fileCount: files,
+        bytes: bytes,
+        bytesKnown: true,
+      );
       if (impactUpdate != null) {
         await impactUpdate(StaticImpactStore(root));
       }
     }, createIfMissing: false);
+    return stats;
   }
 
   @override
@@ -664,17 +702,19 @@ class BucketTarget implements PreviewTarget {
   Future<List<String>> listSlugs() => _listSlugs();
 
   @override
-  Future<void> removeAll(
+  Future<PreviewRemovalStats> removeAll(
     Iterable<String> slugs, {
     ImpactStoreUpdate? impactUpdate,
   }) async {
+    final list = slugs.toList();
     var any = false;
-    for (final slug in slugs) {
+    for (final slug in list) {
       await _deletePrefix('$slug/');
       any = true;
     }
     if (impactUpdate != null) await updateImpactCenter(impactUpdate);
     if (any) await _refreshIndex();
+    return PreviewRemovalStats(previewCount: list.length);
   }
 
   @override
@@ -724,46 +764,59 @@ class BucketTarget implements PreviewTarget {
   }
 
   Future<List<String>> _listSlugs() async {
-    String? out;
+    requireCommand(_tool, why: 'lists published previews');
+    String out;
     final List<String> raw;
     switch (_b.provider) {
       case BucketProvider.s3:
       case BucketProvider.r2:
-        out = runCapture('aws', ['s3', 'ls', _uri(''), ..._awsExtra]);
+        out = runCaptureRequired(
+          'aws',
+          ['s3', 'ls', _uri(''), ..._awsExtra],
+          failCode: MorphixCiCode.bucketCredentials,
+        );
         raw = [
-          for (final line in (out ?? '').split('\n'))
+          for (final line in out.split('\n'))
             if (line.trim().startsWith('PRE '))
               line.trim().substring(4).replaceAll('/', ''),
         ];
       case BucketProvider.gcs:
-        out = runCapture('gcloud', ['storage', 'ls', _uri('')]);
+        out = runCaptureRequired(
+          'gcloud',
+          ['storage', 'ls', _uri('')],
+          failCode: MorphixCiCode.bucketCredentials,
+        );
         raw = [
-          for (final line in (out ?? '').split('\n'))
+          for (final line in out.split('\n'))
             if (line.trim().endsWith('/'))
               line.trim().split('/').where((s) => s.isNotEmpty).last,
         ];
       case BucketProvider.azure:
-        out = runCapture('az', [
-          'storage',
-          'blob',
-          'list',
-          '--account-name',
-          _b.account,
-          '--auth-mode',
-          'login',
-          '--container-name',
-          _b.name,
-          '--prefix',
-          _prefix,
-          '--delimiter',
-          '/',
-          '--query',
-          '[].name',
-          '-o',
-          'tsv',
-        ]);
+        out = runCaptureRequired(
+          'az',
+          [
+            'storage',
+            'blob',
+            'list',
+            '--account-name',
+            _b.account,
+            '--auth-mode',
+            'login',
+            '--container-name',
+            _b.name,
+            '--prefix',
+            _prefix,
+            '--delimiter',
+            '/',
+            '--query',
+            '[].name',
+            '-o',
+            'tsv',
+          ],
+          failCode: MorphixCiCode.bucketCredentials,
+        );
         raw = [
-          for (final line in (out ?? '').split('\n'))
+          for (final line in out.split('\n'))
             if (line.trim().endsWith('/'))
               line.trim().substring(_prefix.length).replaceAll('/', ''),
         ];
@@ -824,16 +877,28 @@ class ArtifactTarget implements PreviewTarget {
   }
 
   @override
-  Future<void> removeAll(
+  Future<PreviewRemovalStats> removeAll(
     Iterable<String> slugs, {
     ImpactStoreUpdate? impactUpdate,
   }) async {
-    for (final slug in slugs) {
+    final list = slugs.toList();
+    var files = 0;
+    var bytes = 0;
+    for (final slug in list) {
+      final measured = _measureDirectory(Directory('$siteDir/$slug'));
+      files += measured.files;
+      bytes += measured.bytes;
       deleteIfExists('$siteDir/$slug');
     }
     if (impactUpdate != null) {
       await impactUpdate(StaticImpactStore(Directory(siteDir)));
     }
+    return PreviewRemovalStats(
+      previewCount: list.length,
+      fileCount: files,
+      bytes: bytes,
+      bytesKnown: true,
+    );
   }
 
   @override
@@ -859,6 +924,19 @@ bool _isBranchSlug(String slug) =>
     !slug.startsWith('_') &&
     !slug.startsWith('.') &&
     slug != 'assets';
+
+({int files, int bytes}) _measureDirectory(Directory dir) {
+  var files = 0;
+  var bytes = 0;
+  if (!dir.existsSync()) return (files: files, bytes: bytes);
+  for (final entry in dir.listSync(recursive: true, followLinks: false)) {
+    if (entry is File) {
+      files++;
+      bytes += entry.lengthSync();
+    }
+  }
+  return (files: files, bytes: bytes);
+}
 
 /// Folders of [root] that hold a published branch build.
 List<String> _slugsIn(Directory root) => [
