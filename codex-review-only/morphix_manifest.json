@@ -1018,8 +1018,8 @@
   "build": {
     "branch": "codex/review-only",
     "branchSlug": "codex-review-only",
-    "sha": "7c728f27904e4d7829130239c796ae433d219c27",
-    "shortSha": "7c728f27904e",
-    "builtAt": "2026-12-16T23:58:38Z"
+    "sha": "40f800de26deaef897c7419329d4f9cf9d94f839",
+    "shortSha": "40f800de26de",
+    "builtAt": "2026-12-17T00:41:31Z"
   }
 }
