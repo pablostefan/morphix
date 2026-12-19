@@ -25,6 +25,7 @@ import 'ci_governance_alerts.dart';
 import 'ci_cross.dart';
 import 'ci_impact.dart';
 import 'ci_impact_center.dart';
+import 'ci_operations.dart';
 import 'ci_preview_report.dart';
 import 'ci_process.dart';
 import 'ci_report.dart';
@@ -395,21 +396,28 @@ class CiRunner {
   String get _outDir => '${config.rootDir}/.morphix';
 
   Future<int> run() async {
-    logStep(
-      'Morphix CI · ${ctx.provider.name} · ${ctx.event.name} · '
-      '${ctx.branch}@${ctx.shortSha}',
-    );
-    Directory(workDir).createSync(recursive: true);
-    // The provider key never reaches `flutter build`, git or the runner.
-    if (config.ai.enabled) hideFromChildProcesses(config.ai.apiKeyEnv);
+    final operation = CiOperationTracker(ctx.event.name);
+    String? failure = 'unexpected_error';
+    var result = 1;
+    var workReady = false;
     try {
-      return switch (ctx.event) {
-        CiEvent.push => await _push(),
-        CiEvent.pullRequestClosed => await _closed(),
-        CiEvent.pullRequest => await _review(),
-        CiEvent.label || CiEvent.comment => await _regate(),
+      logStep(
+        'Morphix CI · ${ctx.provider.name} · ${ctx.event.name} · '
+        '${ctx.branch}@${ctx.shortSha}',
+      );
+      Directory(workDir).createSync(recursive: true);
+      workReady = true;
+      // The provider key never reaches `flutter build`, git or the runner.
+      if (config.ai.enabled) hideFromChildProcesses(config.ai.apiKeyEnv);
+      result = await switch (ctx.event) {
+        CiEvent.push => _push(),
+        CiEvent.pullRequestClosed => _closed(),
+        CiEvent.pullRequest => _review(),
+        CiEvent.label || CiEvent.comment => _regate(),
       };
+      failure = result == 0 ? null : 'gate_failed';
     } on MorphixCiError catch (e) {
+      failure = e.code.code;
       stderr.writeln('\n$e');
       writeJobSummary(
         '## Morphix\n\n⛔ **${e.message}**\n\n**Fix:** ${e.code.fix}',
@@ -430,10 +438,19 @@ class CiRunner {
           );
         });
       }
-      return 1;
+    } on Object {
+      stderr.writeln('\nMorphix CI failed with an unexpected error.');
     } finally {
-      deleteIfExists(workDir);
+      try {
+        if (workReady) deleteIfExists(workDir);
+      } on FileSystemException {
+        failure ??= 'cleanup_failed';
+        stderr.writeln('Could not remove the CI work directory.');
+        result = 1;
+      }
+      writeOperationSummary(operation.finish(code: failure));
     }
+    return result;
   }
 
   BuildStamp _stamp(String branch, String sha) =>
@@ -976,6 +993,7 @@ class CiRunner {
         destinations: ic.releaseDestinations,
         studioUrl: url,
         dryRun: ic.notificationsDryRun,
+        retryAttempts: 3,
         log: logInfo,
       );
     } on Object {
@@ -1145,8 +1163,10 @@ class CiRunner {
             config.previews.bucket?.provider == BucketProvider.azure) {
           final runtime = await bucket.azureRuntimeSummary();
           final stats = await bucket.estimateAzureRemoval(stale);
-          final size = stats.bytesKnown ? '${stats.bytes} bytes' : 'size unavailable';
-          final summary = 'Azure dry run: ${stats.previewCount} verified preview(s), '
+          final size =
+              stats.bytesKnown ? '${stats.bytes} bytes' : 'size unavailable';
+          final summary =
+              'Azure dry run: ${stats.previewCount} verified preview(s), '
               '${stats.fileCount} live blob(s), $size. Nothing was removed. $runtime';
           logInfo(summary);
           writeJobSummary('## Morphix\n\n$summary');
@@ -1682,6 +1702,7 @@ class CiRunner {
       dryRun: config.impactCenter.notificationsDryRun ||
           Platform.environment['MORPHIX_SEND_PR_NOTIFICATIONS'] != 'true',
       log: logInfo,
+      retryAttempts: 3,
     );
     final titles = {
       for (final c in headComps) '${c['id']}': '${c['title'] ?? c['id']}',

@@ -149,6 +149,7 @@ class GovernanceAlerts {
         destinations: destinations,
         dryRun:
             Platform.environment['MORPHIX_SEND_GOVERNANCE_ALERTS'] != 'true',
+        retryAttempts: 3,
         log: logInfo,
       );
     }

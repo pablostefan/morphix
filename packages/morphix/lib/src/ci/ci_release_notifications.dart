@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 import 'ci_cuts.dart';
 import 'ci_impact_center.dart';
 
@@ -19,6 +21,7 @@ Future<void> sendGovernanceNotifications({
   String logLabel = 'Governance',
   Map<String, String>? environment,
   Future<void> Function(Uri, Map<String, Object?>) post = _postNotification,
+  int retryAttempts = 1,
 }) async {
   final targets = <({String provider, String environmentName})>[];
   for (final entry in destinations.entries) {
@@ -55,10 +58,12 @@ Future<void> sendGovernanceNotifications({
       continue;
     }
     try {
-      await post(
-          uri,
-          _governancePayload(
-              target.provider, title, summary, studioUri, event));
+      await _postWithRetry(
+        uri,
+        _governancePayload(target.provider, title, summary, studioUri, event),
+        post,
+        retryAttempts,
+      );
       sent++;
     } catch (_) {
       // Exception text may contain a webhook URL or other secret.
@@ -77,7 +82,7 @@ Map<String, Object?> _governancePayload(String provider, String title,
       .trim();
   final safeTitle = safeText(title);
   final safeSummary = safeText(summary);
-  return switch (provider) {
+  final payload = switch (provider) {
     'teams' => {
         'type': 'message',
         'attachments': [
@@ -120,6 +125,31 @@ Map<String, Object?> _governancePayload(String provider, String title,
         if (studioUri != null) 'studioUrl': studioUri.toString(),
       },
   };
+  final key = sha256
+      .convert(utf8.encode('$event\n$safeTitle\n$safeSummary\n$studioUri'))
+      .toString();
+  return {...payload, 'idempotencyKey': key};
+}
+
+Future<void> _postWithRetry(
+  Uri uri,
+  Map<String, Object?> payload,
+  Future<void> Function(Uri, Map<String, Object?>) post,
+  int attempts,
+) async {
+  final count = attempts.clamp(1, 3);
+  for (var attempt = 1; attempt <= count; attempt++) {
+    try {
+      await post(uri, payload);
+      return;
+    } catch (error) {
+      final transient = error is TimeoutException ||
+          (error is SocketException && error is! HandshakeException) ||
+          (error is _NotificationFailure && error.transient);
+      if (!transient || attempt == count) rethrow;
+      await Future<void>.delayed(Duration(milliseconds: 100 * attempt));
+    }
+  }
 }
 
 /// Sends a PR summary after publication. A missing impact report is unknown,
@@ -135,6 +165,7 @@ Future<void> sendPrNotifications({
   required void Function(String) log,
   Map<String, String>? environment,
   Future<void> Function(Uri, Map<String, Object?>) post = _postNotification,
+  int retryAttempts = 1,
 }) async {
   final selected = <String, List<String>>{};
   for (final entry in destinations.entries) {
@@ -158,6 +189,7 @@ Future<void> sendPrNotifications({
     logLabel: 'PR',
     environment: environment,
     post: post,
+    retryAttempts: retryAttempts,
   );
 }
 
@@ -175,6 +207,7 @@ Future<void> sendImpactCutDiffReleaseNotifications({
   Map<String, String>? environment,
   void Function(String message)? log,
   Future<void> Function(Uri, Map<String, Object?>) post = _postNotification,
+  int retryAttempts = 1,
 }) async {
   final safeLog = log ?? _discardLog;
   final targets = <({String provider, String environmentName})>[];
@@ -228,9 +261,11 @@ Future<void> sendImpactCutDiffReleaseNotifications({
     }
 
     try {
-      await post(
+      await _postWithRetry(
         uri,
         _payload(target.provider, diff, studioUri!),
+        post,
+        retryAttempts,
       );
       sent++;
     } on _NotificationFailure catch (failure) {
@@ -309,7 +344,7 @@ Map<String, Object?> _payload(
     'studioUrl': studioUri.toString(),
   };
 
-  return switch (provider) {
+  final payload = switch (provider) {
     'teams' => {
         'type': 'message',
         'attachments': [
@@ -390,6 +425,11 @@ Map<String, Object?> _payload(
         ...summary,
       },
   };
+  final key = sha256
+      .convert(
+          utf8.encode('morphix.release_cut.published\n${jsonEncode(summary)}'))
+      .toString();
+  return {...payload, 'idempotencyKey': key};
 }
 
 String _safeLabel(String value) {
@@ -423,12 +463,17 @@ Future<void> _postNotification(Uri uri, Map<String, Object?> payload) async {
     final response = await request.close().timeout(_requestTimeout);
     await response.drain<void>().timeout(_requestTimeout);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw const _NotificationFailure('non-success response');
+      throw _NotificationFailure('non-success response',
+          transient: response.statusCode == 408 ||
+              response.statusCode == 429 ||
+              response.statusCode >= 500 && response.statusCode <= 599);
     }
   } on TimeoutException {
-    throw const _NotificationFailure('request timed out');
-  } on SocketException {
+    throw const _NotificationFailure('request timed out', transient: true);
+  } on HandshakeException {
     throw const _NotificationFailure('network error');
+  } on SocketException {
+    throw const _NotificationFailure('network error', transient: true);
   } on HttpException {
     throw const _NotificationFailure('network error');
   } finally {
@@ -437,9 +482,10 @@ Future<void> _postNotification(Uri uri, Map<String, Object?> payload) async {
 }
 
 class _NotificationFailure implements Exception {
-  const _NotificationFailure(this.message);
+  const _NotificationFailure(this.message, {this.transient = false});
 
   final String message;
+  final bool transient;
 }
 
 String _comparisonLabel(String comparison) => switch (comparison) {

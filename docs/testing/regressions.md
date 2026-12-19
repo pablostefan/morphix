@@ -1,5 +1,13 @@
 # Registro de regressões
 
+### CI — Resumo de operação e novas tentativas de webhook
+
+- **Estado:** corrigido localmente, aguardando reteste independente.
+- **Causa:** em `bdb3d5bf`, uma exceção inesperada não finalizava o resumo. A criação do diretório de trabalho ficava antes do tratamento de erros. A saída não zero do gate também podia ser marcada como sucesso. O envio de RC não incluía a chave de deduplicação e o reenvio não distinguia falhas permanentes.
+- **Prova antes:** com um arquivo no lugar de `--work-dir`, a CLI saiu com 255 e exibiu o caminho da exceção. O teste de RC encontrou chave nula e o de erro permanente registrou dez chamadas em vez de uma.
+- **Correção:** registrar o resultado no encerramento, limpar somente após criar o diretório e separar o arquivo de operação no Azure. Gerar chave estável também para RC e limitar o envio a três tentativas para falhas transitórias.
+- **Prevenção e prova depois:** em `packages/morphix/test/ci_operations_test.dart`, a CLI sai com 1 e grava `unexpected_error` sem o caminho, preservando o arquivo e o resumo anterior. `ci_release_notifications_test.dart` cobre o limite, a chave e respostas HTTP 400 e 429 por HTTPS local. Os 70 testes focados de CI, governança, operações, notificações e release passaram. Sem envio real.
+
 ### QA — Cabeçalho da prévia do catálogo em telas estreitas
 
 - **Estado:** correção aprovada em reteste independente no Studio local.
