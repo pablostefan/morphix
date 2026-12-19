@@ -14,14 +14,14 @@ class CaptureFactories {
   final List<String> manual;
 }
 
-/// Reads the opt-in factory configuration from the consumer package.
-CaptureFactories? loadCaptureFactories(Directory root) {
+/// Reads the opt-in capture configuration from the consumer package.
+Map<String, Object?> _captureConfig(Directory root) {
   final file = File(p.join(root.path, 'morphix.yaml'));
-  if (!file.existsSync()) return null;
+  if (!file.existsSync()) return {};
   final yaml = file.readAsStringSync();
-  // Existing projects without capture.factories keep their current parser behavior.
+  // Existing projects without capture settings keep their current parser behavior.
   if (!RegExp(r'''^['"]?capture['"]?\s*:''', multiLine: true).hasMatch(yaml)) {
-    return null;
+    return {};
   }
   if (RegExp(r'''^\s*['"]?(capture|factories)['"]?\s*:\s*\{''', multiLine: true)
       .hasMatch(yaml)) {
@@ -34,10 +34,49 @@ CaptureFactories? loadCaptureFactories(Directory root) {
     throw const FormatException('Chave duplicada em morphix.yaml.');
   }
   final capture = config['capture'];
-  if (capture == null) return null;
+  if (capture == null) return {};
   if (capture is! Map<String, Object?>) {
     throw const FormatException('capture deve ser um mapa.');
   }
+  return capture;
+}
+
+Map<String, Map<String, String>> loadCaptureVariants(Directory root) {
+  final config = _captureConfig(root);
+  if (!config.containsKey('variants')) return {};
+  final raw = config['variants'];
+  final result = <String, Map<String, String>>{};
+  const invalid = FormatException('Confira capture.variants em morphix.yaml.');
+  if (raw is! Map<String, Object?> || raw.isEmpty) throw invalid;
+  for (final entry in raw.entries) {
+    final states = entry.value;
+    if (!RegExp(r'^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$')
+            .hasMatch(entry.key) ||
+        states is! Map<String, Object?> ||
+        states.isEmpty) {
+      throw invalid;
+    }
+    final page = entry.key.substring(0, entry.key.lastIndexOf('/'));
+    final labels = result[entry.key] = <String, String>{};
+    for (final state in states.entries) {
+      final label = state.value;
+      final screen = '$page/${state.key}';
+      if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(state.key) ||
+          screen == entry.key ||
+          label is! String ||
+          label.trim().isEmpty ||
+          label.trim() == 'Padrão' ||
+          labels.containsValue(label.trim())) {
+        throw invalid;
+      }
+      labels[screen] = label.trim();
+    }
+  }
+  return result;
+}
+
+CaptureFactories? loadCaptureFactories(Directory root) {
+  final capture = _captureConfig(root);
   if (!capture.containsKey('factories')) return null;
   final factories = capture['factories'];
   if (factories is! Map<String, Object?> ||

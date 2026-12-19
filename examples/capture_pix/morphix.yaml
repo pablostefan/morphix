@@ -7,3 +7,7 @@ capture:
       - packages/receipts/lib/receipts.dart
     provided: [PixRepository]
     manual: [AuthorizationSimulation]
+  variants:
+    payment_ui/review/pix_ready:
+      pix_loading: Carregando
+      pix_error: Erro

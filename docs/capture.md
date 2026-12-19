@@ -14,13 +14,39 @@ dart run morphix capture --flow pay_pix --profile phone_pt
 
 O comando roda `flutter test --no-pub` no teste de captura e grava uma nova execução em `.morphix/captures/`. A saída mostra o caminho do `index.html`; abra esse arquivo localmente para ver o fluxo, os PNGs e os metadados. Cada execução recebe uma pasta própria. As telas são capturadas uma vez, mesmo quando aparecem em mais de uma etapa.
 
-Para capturar somente a tela da etapa `review`:
+Para capturar somente os estados da etapa `review`:
 
 ```sh
 dart run morphix capture --flow pay_pix --profile phone_pt --step review
 ```
 
-`--step` recebe o ID da etapa no YAML, não o ID da tela. A imagem continua identificada pela tela `payment_ui/review/pix_ready`.
+`--step` recebe o ID da etapa no YAML, não o ID da tela. A revisão gera três imagens. O mapa mantém as outras etapas pendentes.
+
+## Estados e movimento
+
+A jornada Pix tem seis etapas e oito imagens. No cartão de revisão, escolha **Padrão**, **Carregando** ou **Erro**. Cada opção tem um link próprio e funciona com o histórico do navegador. As ações do fluxo aparecem na opção padrão. O botão de nova tentativa no PNG ilustra a tela. A recuperação real é exercitada no teste Flutter.
+
+Registre as variantes no `morphix.yaml` do pacote. O mesmo registro vale para qualquer jornada que use a tela base. As chaves internas completam o ID dentro da mesma página. Os arquivos `.flow.yaml` continuam definindo a ordem e as ações.
+
+```yaml
+capture:
+  variants:
+    payment_ui/review/pix_ready:
+      pix_loading: Carregando
+      pix_error: Erro
+```
+
+Inclua os IDs completos em `screens` e implemente a montagem, a condição de negócio em `ready` e os marcadores de cada estado na fixture. Para uma animação contínua, mantenha a resposta pendente e passe o instante a `captureTests`.
+
+```dart
+sampleAfter: const {
+  'payment_ui/review/pix_loading': Duration(milliseconds: 400),
+},
+```
+
+O relógio simulado começa quando o estado e seus marcadores aparecem. O motor avança em passos de até 16 ms e rejeita a captura se o estado desaparecer antes do instante pedido. O intervalo aceito é de 0 a 5000 ms inteiros. O JSON registra `motion: sampled` e `sampleAfterMs`.
+
+Por padrão, o motor aguarda até cinco segundos simulados pela tela pronta, sem frames agendados, e exige quatro PNGs iguais em intervalos diferentes (`motion: settled`). A fixture precisa sinalizar consultas e recursos pendentes em `ready`, pois um timer futuro pode disparar depois da observação. Cada marcador deve conter alguma variação de pixels na área delimitada com margem de um pixel. Isso detecta uma cobertura uniforme sobre a região, mas não garante legibilidade nem detecta toda sobreposição. Use marcadores de conteúdo visível, como texto ou botões.
 
 ## Criar mapas
 

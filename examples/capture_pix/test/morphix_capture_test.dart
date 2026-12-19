@@ -12,6 +12,9 @@ void main() {
     screens: PixFixture.screens,
     create: PixFixture.new,
     scenario: 'pix_demo_01',
+    sampleAfter: const {
+      'payment_ui/review/pix_loading': Duration(milliseconds: 400),
+    },
     profile: const CaptureProfile(
       id: 'phone_pt',
       size: Size(390, 844),

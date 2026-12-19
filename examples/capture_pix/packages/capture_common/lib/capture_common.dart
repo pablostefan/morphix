@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 const recipientScreen = 'pix/recipient/selected';
 const amountScreen = 'pix/amount/filled';
 const reviewScreen = 'payment_ui/review/pix_ready';
+const reviewLoadingScreen = 'payment_ui/review/pix_loading';
+const reviewErrorScreen = 'payment_ui/review/pix_error';
 const authorizeScreen = 'security/authorization/ready';
 const receiptScreen = 'receipts/receipt/pix_success';
 const deniedScreen = 'security/authorization/denied';
@@ -35,18 +37,41 @@ class AmountCubit extends Cubit<int> {
   }
 }
 
-class ReviewCubit extends Cubit<int?> {
-  ReviewCubit(this.repository, this.id) : super(null);
+sealed class ReviewState {
+  const ReviewState();
+}
+
+class ReviewLoading extends ReviewState {
+  const ReviewLoading();
+}
+
+class ReviewError extends ReviewState {
+  const ReviewError();
+}
+
+class ReviewReady extends ReviewState {
+  const ReviewReady(this.cents);
+  final int cents;
+}
+
+class ReviewCubit extends Cubit<ReviewState> {
+  ReviewCubit(this.repository, this.id) : super(const ReviewLoading());
   final PixRepository repository;
   final String id;
   int starts = 0;
-  Object? error;
+  bool _loading = false;
   Future<void> load() async {
+    if (_loading || isClosed) return;
+    _loading = true;
     starts++;
+    emit(const ReviewLoading());
     try {
-      emit(await repository.load(id));
-    } catch (e) {
-      error = e;
+      final cents = await repository.load(id);
+      if (!isClosed) emit(ReviewReady(cents));
+    } catch (_) {
+      if (!isClosed) emit(const ReviewError());
+    } finally {
+      _loading = false;
     }
   }
 }

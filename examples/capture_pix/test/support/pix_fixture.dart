@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -19,6 +21,8 @@ class PixFixture implements CaptureFixture {
     recipientScreen,
     amountScreen,
     reviewScreen,
+    reviewLoadingScreen,
+    reviewErrorScreen,
     authorizeScreen,
     receiptScreen,
     deniedScreen,
@@ -29,7 +33,7 @@ class PixFixture implements CaptureFixture {
   String? _currentScreen;
   ReviewCubit? _review;
   AmountCubit? _amount;
-  PixRepository? _repository;
+  _ScenarioRepository? _repository;
   @override
   String? get currentScreen => _currentScreen;
 
@@ -44,7 +48,7 @@ class PixFixture implements CaptureFixture {
     di.pushNewScope(scopeName: 'capture_pix');
     _inUse = true;
     try {
-      _repository = createRepository();
+      _repository = _ScenarioRepository(createRepository());
       if (!missingRegistration) {
         registerCaptureFactories(
           providedPixRepository: _repository!,
@@ -71,6 +75,7 @@ class PixFixture implements CaptureFixture {
     if (!_prepared) throw StateError('Prepare Pix fixture before building');
     if (!screens.contains(screen))
       throw ArgumentError.value(screen, 'screen', 'Unknown Pix screen');
+    _repository!.scenario = screen;
     Route<dynamic> route(RouteSettings settings) {
       final name = settings.name!;
       late Widget page;
@@ -80,6 +85,8 @@ class PixFixture implements CaptureFixture {
         case amountScreen:
           page = const AmountPage();
         case reviewScreen:
+        case reviewLoadingScreen:
+        case reviewErrorScreen:
           page = buildReviewRoute(settings.arguments as String? ?? 'demo_01');
         case authorizeScreen:
           page = const AuthorizationPage();
@@ -123,12 +130,19 @@ class PixFixture implements CaptureFixture {
       return _amount?.state == _repository!.cents &&
           _amount?.starts == 1 &&
           !(_amount?.isClosed ?? true);
-    if (screen == reviewScreen)
+    if (screen == reviewScreen ||
+        screen == reviewLoadingScreen ||
+        screen == reviewErrorScreen) {
+      final state = _review?.state;
       return _review?.id == 'demo_01' &&
-          _review?.state == _repository!.cents &&
+          (screen == reviewScreen
+              ? state is ReviewReady && state.cents == _repository!.cents
+              : screen == reviewLoadingScreen
+              ? state is ReviewLoading
+              : state is ReviewError) &&
           _review?.starts == 1 &&
-          _review?.error == null &&
           !(_review?.isClosed ?? true);
+    }
     final result = GetIt.I<AuthorizationSimulation>().result;
     if (screen == authorizeScreen) return result == AuthorizationResult.ready;
     if (screen == deniedScreen) return result == AuthorizationResult.denied;
@@ -139,6 +153,9 @@ class PixFixture implements CaptureFixture {
 
   @override
   List<Finder> markers(String screen) {
+    if (screen == reviewLoadingScreen) {
+      return [find.byType(CircularProgressIndicator)];
+    }
     final (title, value, action) = switch (screen) {
       recipientScreen => (
         'Quem vai receber?',
@@ -154,6 +171,11 @@ class PixFixture implements CaptureFixture {
         'Revise seu Pix',
         money(_repository!.cents),
         'Confirmar',
+      ),
+      reviewErrorScreen => (
+        'Não foi possível carregar',
+        'Os dados da transferência não estão disponíveis.',
+        'Tentar novamente',
       ),
       authorizeScreen => (
         'Autorize seu Pix',
@@ -186,12 +208,41 @@ class PixFixture implements CaptureFixture {
   Future<void> dispose() async {
     if (!_prepared) return;
     await GetIt.I.popScope();
+    _repository!.finishPending();
     _prepared = false;
     _inUse = false;
     _currentScreen = null;
     _review = null;
     _amount = null;
     _repository = null;
+  }
+}
+
+class _ScenarioRepository extends PixRepository {
+  _ScenarioRepository(this.delegate);
+  final PixRepository delegate;
+  final _pending = Completer<int>();
+  String? scenario;
+  int _calls = 0;
+
+  @override
+  int get cents => delegate.cents;
+
+  @override
+  set cents(int value) => delegate.cents = value;
+
+  @override
+  Future<int> load(String id) {
+    _calls++;
+    if (scenario == reviewLoadingScreen) return _pending.future;
+    if (scenario == reviewErrorScreen && _calls == 1) {
+      return Future.error(StateError('Synthetic transient failure'));
+    }
+    return delegate.load(id);
+  }
+
+  void finishPending() {
+    if (!_pending.isCompleted) _pending.complete(cents);
   }
 }
 

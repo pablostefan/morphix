@@ -136,7 +136,7 @@ void main() {
     },
   );
 
-  testWidgets('all six states show critical markers', (tester) async {
+  testWidgets('all states show critical markers', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
@@ -147,7 +147,11 @@ void main() {
       final fixture = PixFixture();
       await fixture.prepare();
       await tester.pumpWidget(fixture.build(screen));
-      await tester.pumpAndSettle();
+      if (screen == reviewLoadingScreen) {
+        await tester.pump(const Duration(milliseconds: 400));
+      } else {
+        await tester.pumpAndSettle();
+      }
       expect(fixture.currentScreen, screen);
       expect(fixture.ready(screen), isTrue, reason: screen);
       for (final marker in fixture.markers(screen)) {
@@ -155,6 +159,70 @@ void main() {
         expect(marker.hitTestable(), findsOneWidget, reason: screen);
       }
       expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await fixture.dispose();
+    }
+  });
+
+  testWidgets('review error retries once and recovers', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final fixture = PixFixture();
+    await fixture.prepare();
+    await tester.pumpWidget(fixture.build(reviewErrorScreen));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(reviewErrorScreen), isTrue);
+    final cubit = tester.element(find.byType(ReviewPage)).read<ReviewCubit>();
+    expect(cubit.starts, 1);
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('R\$ 125,00'), findsOneWidget);
+    expect(cubit.starts, 2);
+    expect(cubit.state, isA<ReviewReady>());
+    await tester.pumpWidget(const SizedBox());
+    expect(cubit.isClosed, isTrue);
+    await fixture.dispose();
+  });
+
+  testWidgets('pending review is disposed without emitting after close', (
+    tester,
+  ) async {
+    final fixture = PixFixture();
+    await fixture.prepare();
+    await tester.pumpWidget(fixture.build(reviewLoadingScreen));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(fixture.ready(reviewLoadingScreen), isTrue);
+    final cubit = tester.element(find.byType(ReviewPage)).read<ReviewCubit>();
+    await cubit.load();
+    expect(cubit.starts, 1);
+    await tester.pumpWidget(const SizedBox());
+    expect(cubit.isClosed, isTrue);
+    await fixture.dispose();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('review waits for delayed data', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final delay in [300, 900]) {
+      final fixture = PixFixture(
+        createRepository: () =>
+            _DelayedRepository(Duration(milliseconds: delay)),
+      );
+      await fixture.prepare();
+      await tester.pumpWidget(fixture.build(reviewScreen));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(fixture.ready(reviewScreen), isFalse);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.pump(Duration(milliseconds: delay));
+      await tester.pump();
+      expect(fixture.ready(reviewScreen), isTrue);
+      expect(find.text('R\$ 125,00'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await fixture.dispose();
     }
@@ -218,4 +286,14 @@ void main() {
     await second.prepare();
     await second.dispose();
   });
+}
+
+class _DelayedRepository extends PixRepository {
+  _DelayedRepository(this.delay);
+  final Duration delay;
+  @override
+  Future<int> load(String id) async {
+    await Future<void>.delayed(delay);
+    return super.load(id);
+  }
 }

@@ -1,5 +1,11 @@
 # Registro de regressões
 
+### Capture — Movimento e sobreposições sem bloqueio de toque
+
+- **Antes** — em `76e0131d`, seis casos de `packages/morphix_capture/test/motion_test.dart` falharam. Duas amostras a cada 50 ms aceitavam uma mudança agendada para 250 ms e uma alternância a cada 25 ms. A janela de 500 ms interrompia uma transição de 900 ms. Um botão aos 150 ms falhava na primeira verificação. Duas camadas opacas com `IgnorePointer` preservavam o teste de toque.
+- **Depois** — o motor aguarda marcadores e frames, compara quatro imagens em intervalos distintos e verifica variação de pixels nos marcadores. Os seis casos passaram. O teste também separa animação contínua de uma amostra intencional e rejeita estado encerrado antes do instante pedido.
+- **Limite** — a fixture ainda precisa indicar recursos e consultas pendentes. Uma camada com textura exige verificação específica.
+
 ### Capture — Marcador transparente no piloto Pix
 
 - **Estado** — coberto no desenvolvimento local, aguardando QA independente.

@@ -51,6 +51,12 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
     if (flow == null) {
       throw const FormatException('Fluxo ausente ou desconhecido em flows/.');
     }
+    final variants = loadCaptureVariants(root);
+    final defaults = flow.steps.values.map((s) => s.screen).toSet();
+    variants.removeWhere((screen, _) => !defaults.contains(screen));
+    Iterable<String> expand(String screen) =>
+        [screen, ...?variants[screen]?.keys];
+    final allScreens = defaults.expand(expand).toSet();
     final step = options['--step'];
     if (step != null && !flow.steps.containsKey(step)) {
       throw const FormatException('Etapa desconhecida.');
@@ -64,10 +70,8 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
       final config = loadCaptureFactories(root);
       if (config != null) await setupCaptureFactories(root, config);
     }
-    final screens = (step == null ? flow.order : [step])
-        .map((id) => flow.steps[id]!.screen)
-        .toSet()
-        .toList();
+    final screens =
+        (step == null ? allScreens : expand(flow.steps[step]!.screen)).toList();
     final base = Directory('${root.path}/.morphix/captures')
       ..createSync(recursive: true);
     final out = base.createTempSync('${flow.id}-');
@@ -81,36 +85,39 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
     }
 
     final count = records.values.where((r) => r['status'] == 'captured').length;
-    final complete =
-        count == flow.steps.values.map((s) => s.screen).toSet().length;
+    final complete = count == allScreens.length;
     final index = {
       ...flow.toJson(),
       'mode': command,
       'complete': complete,
       'elapsedMs': timer.elapsedMilliseconds,
       'captures': records,
+      if (variants.isNotEmpty) 'variants': variants,
     };
     File('${out.path}/index.html')
-        .writeAsStringSync(renderFlowHtml(flow, records));
+        .writeAsStringSync(renderFlowHtml(flow, records, variants: variants));
     File('${out.path}/index.json')
         .writeAsStringSync(const JsonEncoder.withIndent('  ').convert(index));
     for (final id in flow.order) {
-      final item = records[flow.steps[id]!.screen];
-      if (item != null && item['status'] != 'captured') {
-        final hint = switch (item['reason']) {
-          'prepare' => 'Confira os registros e o prazo de inicialização.',
-          'state' => 'Confira a rota e o estado de negócio esperado.',
-          'visibility' =>
-            'Confira os marcadores, a área segura e as sobreposições.',
-          'unregistered' => 'Registre o ID da tela na fixture.',
-          'resources' => 'Confira fontes e recursos locais.',
-          'profile' => 'Confira o perfil declarado e o tema renderizado.',
-          'runner' =>
-            'Execute flutter test test/morphix_capture_test.dart no pacote.',
-          _ => 'Revise a fixture e o descarte da sessão.',
-        };
-        stderr.writeln(
-            '${flow.id}/$id · ${flow.steps[id]!.screen} · ${item['status']} · ${item['reason']} · $hint');
+      for (final screen in expand(flow.steps[id]!.screen)) {
+        final item = records[screen];
+        if (item != null && item['status'] != 'captured') {
+          final hint = switch (item['reason']) {
+            'prepare' => 'Confira os registros e o prazo de inicialização.',
+            'state' => 'Confira a rota e o estado de negócio esperado.',
+            'unstable' => 'Confira animações e o instante de captura.',
+            'visibility' =>
+              'Confira os marcadores, a área segura e as sobreposições.',
+            'unregistered' => 'Registre o ID da tela na fixture.',
+            'resources' => 'Confira fontes e recursos locais.',
+            'profile' => 'Confira o perfil declarado e o tema renderizado.',
+            'runner' =>
+              'Execute flutter test test/morphix_capture_test.dart no pacote.',
+            _ => 'Revise a fixture e o descarte da sessão.',
+          };
+          stderr.writeln(
+              '${flow.id}/$id · $screen · ${item['status']} · ${item['reason']} · $hint');
+        }
       }
     }
     stdout.writeln('$count/${screens.length} imagens · ${out.path}/index.html');
@@ -274,6 +281,7 @@ _Record _metadata(_Record data) {
     throw const FormatException('Perfil de captura inválido.');
   }
   return {
+    ...captureMotion(data),
     for (final key in ['scenario', 'profile', 'locale', 'theme', 'font'])
       key: _code(data[key]),
     for (final key in [

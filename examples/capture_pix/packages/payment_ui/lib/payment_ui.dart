@@ -12,10 +12,22 @@ Widget buildReviewRoute(String transactionId) {
 class ReviewPage extends StatelessWidget {
   const ReviewPage({super.key});
   @override
-  Widget build(BuildContext context) => BlocBuilder<ReviewCubit, int?>(
-    builder: (context, cents) {
-      if (cents == null)
+  Widget build(BuildContext context) => BlocBuilder<ReviewCubit, ReviewState>(
+    builder: (context, state) {
+      if (state is ReviewLoading)
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      if (state is ReviewError) {
+        return PixShell(
+          title: 'Não foi possível carregar',
+          subtitle: 'Confira sua conexão e tente novamente.',
+          action: 'Tentar novamente',
+          onAction: () => context.read<ReviewCubit>().load(),
+          body: detailCard([
+            const Text('Os dados da transferência não estão disponíveis.'),
+          ]),
+        );
+      }
+      final cents = (state as ReviewReady).cents;
       return PixShell(
         title: 'Revise seu Pix',
         subtitle: 'Confira os dados da transferência.',

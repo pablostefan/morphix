@@ -12,6 +12,24 @@ void main() {
   void config(String yaml) =>
       File('${root.path}/morphix.yaml').writeAsStringSync(yaml);
 
+  test('expands variants only within the registered page', () {
+    const prefix = 'capture:\n  variants:\n    pkg/page/ready:\n      ';
+    config('${prefix}loading: Carregando');
+    expect(loadCaptureVariants(root), {
+      'pkg/page/ready': {'pkg/page/loading': 'Carregando'}
+    });
+    for (final invalid in [
+      'ready: Outra',
+      '../other: Outra',
+      'empty: []',
+      'empty: Um\n      error: Um',
+      'error: Um\n      error: Dois'
+    ]) {
+      config('$prefix$invalid');
+      expect(() => loadCaptureVariants(root), throwsFormatException);
+    }
+  });
+
   test('loads block maps and scalar lists', () {
     config('''
 title: Test
