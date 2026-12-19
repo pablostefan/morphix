@@ -390,6 +390,10 @@ void captureTests({
         reject('unsupported', 'profile');
       } else if (makeFixture == null) {
         reject('unsupported', 'brand');
+      } else if (brand != null &&
+          request?['resourceId'] is String &&
+          request?['resourceId'] != brand.resourceId) {
+        reject('failed', 'brand');
       } else if (!screens.contains(screen)) {
         reject('blocked', 'unregistered');
       } else if (!resourcesReady) {

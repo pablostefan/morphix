@@ -30,6 +30,22 @@ void main() {
     }
   });
 
+  test('loads configured brand resources', () {
+    config('''capture:
+  brands:
+    indigo: material_icons_default
+    jade: material_icons_eco
+''');
+    expect(loadCaptureBrandConfig(root), {
+      'indigo': 'material_icons_default',
+      'jade': 'material_icons_eco',
+    });
+    for (final value in ['Jade: bad resource!', 'jade: ""', 'jade: [eco]']) {
+      config('capture:\n  brands:\n    $value\n');
+      expect(() => loadCaptureBrandConfig(root), throwsFormatException);
+    }
+  });
+
   test('loads block maps and scalar lists', () {
     config('''
 title: Test

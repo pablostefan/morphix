@@ -41,6 +41,25 @@ Map<String, Object?> _captureConfig(Directory root) {
   return capture;
 }
 
+Map<String, String> loadCaptureBrandConfig(Directory root) {
+  final config = _captureConfig(root);
+  if (!config.containsKey('brands')) return {};
+  final raw = config['brands'];
+  const invalid = FormatException('Confira capture.brands em morphix.yaml.');
+  if (raw is! Map<String, Object?> || raw.isEmpty) throw invalid;
+  final valid = RegExp(r'^[A-Za-z0-9_-]{1,100}$');
+  final result = <String, String>{};
+  for (final entry in raw.entries) {
+    if (!valid.hasMatch(entry.key) ||
+        entry.value is! String ||
+        !valid.hasMatch(entry.value as String)) {
+      throw invalid;
+    }
+    result[entry.key] = entry.value as String;
+  }
+  return result;
+}
+
 Map<String, Map<String, String>> loadCaptureVariants(Directory root) {
   final config = _captureConfig(root);
   if (!config.containsKey('variants')) return {};
