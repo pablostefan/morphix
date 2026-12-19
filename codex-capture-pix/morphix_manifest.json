@@ -1018,8 +1018,8 @@
   "build": {
     "branch": "codex/capture-pix",
     "branchSlug": "codex-capture-pix",
-    "sha": "e844c90d331decadf2f95f223d3216f31155422f",
-    "shortSha": "e844c90d331d",
-    "builtAt": "2026-12-19T02:46:47Z"
+    "sha": "76e0131d9373c8d274fac46c4dd490681e9c06bb",
+    "shortSha": "76e0131d9373",
+    "builtAt": "2026-12-19T03:05:20Z"
   }
 }
