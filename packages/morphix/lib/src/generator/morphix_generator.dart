@@ -1081,11 +1081,10 @@ _BuildOutput _buildComponents({
         addStory(story, 'gerada a partir do construtor');
       }
       if (ann.provides.isNotEmpty && auto.isNotEmpty) {
-        // One story per scenario of the fakes, from the default story.
-        final base = auto.firstWhere(
-          (s) => s.id == 'default',
-          orElse: () => auto.first,
-        );
+        // Scenarios use the configured constructor base, not an enum variant.
+        final base =
+            _autoStories(c, classAlias, qualifiedEnum, enums, baseOnly: true)
+                .single;
         for (final scenario in morphixScenarios) {
           if (skipped.contains(scenario)) continue;
           addStory(
@@ -1508,8 +1507,9 @@ List<GeneratedStory> _autoStories(
   DiscoveredMorphixClass c,
   String classAlias,
   String Function(String) qualifiedEnum,
-  Map<String, _EnumInfo> enums,
-) {
+  Map<String, _EnumInfo> enums, {
+  bool baseOnly = false,
+}) {
   final base = <String, String?>{
     for (final p in c.params)
       if (p.kind != MorphixParamKind.key)
@@ -1549,6 +1549,8 @@ List<GeneratedStory> _autoStories(
       kind: 'variant',
     );
   }
+
+  if (baseOnly) return [story('Default', const <String, String?>{})];
 
   final enumParam = c.params
       .where((p) => p.kind == MorphixParamKind.enumeration && !p.isNullable)
@@ -1734,8 +1736,12 @@ GeneratedStory? _playgroundStory(
       values[p.name] = knob;
       knobCount++;
       editable.add(p.name);
-    } else if (!values.containsKey(p.name) && !p.isNamed) {
-      values[p.name] = p.defaultValue ?? 'null';
+    } else if (!values.containsKey(p.name)) {
+      if (initial?.trim() == 'null') {
+        values[p.name] = 'null';
+      } else if (!p.isNamed) {
+        values[p.name] = p.defaultValue ?? 'null';
+      }
     }
   }
   if (knobCount == 0) {

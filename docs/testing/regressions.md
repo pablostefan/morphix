@@ -250,3 +250,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes e causa** — A captura montava o `MaterialApp` do consumidor em modo debug com o banner padrão dentro da área capturada. O teste encontrou `CheckedModeBanner` enquanto a árvore estava montada.
 - **Depois** — A captura desativa temporariamente `WidgetsApp.debugAllowBannerOverride` e restaura seu valor anterior ao terminar, inclusive quando a captura falha. O modo debug e as demais verificações são preservados.
 - **Prevenção** — `cd packages/morphix_capture && flutter test` verifica a ausência do banner durante a captura e a restauração dos valores anterior verdadeiro e falso, inclusive após falha. O teste falhou antes da correção e passou depois.
+
+### Argumentos base em páginas com propriedades e cenários
+
+- **Estado** — Correção local aguardando reteste independente.
+- **Antes e causa** — Um `null` explícito em `args` era omitido ao gerar o construtor com knobs, fazendo o padrão do construtor reaparecer. Em páginas com enum e `provides`, os cenários copiavam a primeira variante do enum em vez da base configurada. Os dois testes de regressão falharam antes da correção.
+- **Depois** — O gerador passa o `null` explícito e mantém argumentos ausentes com seu padrão. Os cenários usam os argumentos base configurados, preservando as variantes do enum sem acrescentar uma story default.
+- **Prevenção** — `cd packages/morphix && flutter test test/morphix_generator_base_args_test.dart test/morphix_generator_test.dart` verifica as duas regressões e os casos vizinhos. A verificação de widget e a integração real ficam para o reteste independente.
