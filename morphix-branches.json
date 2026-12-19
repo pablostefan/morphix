@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T01:09:49Z",
+  "generatedAt": "2026-12-19T01:17:05Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "9084cc335c0c",
       "builtAt": "2026-12-17T05:53:50Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-ci-observability-teams",
-      "branch": "codex/ci-observability-teams",
-      "shortSha": "0dc8dbaf5ee3",
-      "builtAt": "2026-12-19T01:07:55Z",
       "componentCount": 12
     }
   ]
