@@ -22,6 +22,26 @@ dart run morphix capture --flow pay_pix --profile phone_pt --step review
 
 `--step` recebe o ID da etapa no YAML, não o ID da tela. A revisão gera três imagens. O mapa mantém as outras etapas pendentes.
 
+## Configurar a marca da jornada
+
+O exemplo usa `indigo` por padrão. Para executar a mesma jornada com a marca fictícia `jade`, rode no pacote de testes:
+
+```sh
+dart run morphix capture --flow pay_pix --profile phone_pt --brand jade
+dart run morphix map --flow retry_pix --from .morphix/captures/pay_pix-<execucao> --brand jade
+```
+
+Substitua `<execucao>` pelo sufixo da primeira saída. O segundo comando exige uma origem da marca indicada. Uma captura antiga sem marca continua utilizável quando nenhuma marca é exigida. A marca e o identificador dos recursos aparecem em “Dados da captura”. O índice registra `requestedBrand` quando a opção foi explícita, além de `brand` e `resourceId` para as imagens aprovadas.
+
+O [setup da fixture](../examples/capture_pix/test/support/pix_brands.dart) é compartilhado entre os fluxos. Em `captureTests`, use `create` para um pacote sem marcas ou configure `brands` e `defaultBrand` juntos. Cada entrada de `brands` fornece:
+
+- `create` cria uma sessão nova com a marca escolhida antes de registrar serviços, executar o builder ou chegar ao `initState`.
+- `loadResources` opcional carrega os recursos específicos depois dos comuns. Uma falha bloqueia as imagens da execução.
+- `resourceId` identifica o conjunto de recursos. Use letras ASCII, números, sublinhado ou hífen, até 100 caracteres, tanto para a marca quanto para os recursos. Atualize esse identificador quando mudar o conjunto. Ele é declarado pela equipe.
+- `matches` verifica a configuração aplicada no contexto de cada marcador. O exemplo confere o registro no GetIt e o tema e valida o ícone e o botão nas telas que os exibem. As duas marcas usam o mesmo perfil claro e a mesma fonte de texto.
+
+Cada comando inicia um processo Flutter separado. Para integrar um design system, reuse a fábrica de tema do app e os módulos comuns inspecionados na fixture. Se a marca depender de um flavor nativo, execute e valide o build correspondente no ambiente do consumidor. A opção `--brand` seleciona configurações Dart registradas e não recompila o aplicativo nativo.
+
 ## Estados e movimento
 
 A jornada Pix tem seis etapas e oito imagens. No cartão de revisão, escolha **Padrão**, **Carregando** ou **Erro**. Cada opção tem um link próprio e funciona com o histórico do navegador. As ações do fluxo aparecem na opção padrão. O botão de nova tentativa no PNG ilustra a tela. A recuperação real é exercitada no teste Flutter.

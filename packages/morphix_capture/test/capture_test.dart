@@ -67,6 +67,7 @@ class _Fixture implements CaptureFixture {
     bannerVisible = find.byType(CheckedModeBanner).evaluate().isNotEmpty;
     return fault != 'loading';
   }
+
   @override
   List<Finder> markers(String screen) => [find.byKey(const ValueKey('cta'))];
 
@@ -78,6 +79,46 @@ class _Fixture implements CaptureFixture {
 }
 
 void main() {
+  test('brand configuration needs a single unambiguous factory', () {
+    void register({String? defaultBrand, CaptureFixture Function()? create}) =>
+        captureTests(
+          screens: const ['review'],
+          scenario: 'test',
+          profile: profile,
+          loadResources: () async {},
+          create: create,
+          defaultBrand: defaultBrand,
+          brands: {
+            'jade': CaptureBrand(
+              create: () => _Fixture('none'),
+              resourceId: 'jade_v1',
+              matches: (_) => true,
+            ),
+          },
+        );
+    expect(() => register(), throwsArgumentError);
+    expect(() => register(defaultBrand: 'unknown'), throwsArgumentError);
+    expect(() => register(defaultBrand: 'jade', create: () => _Fixture('none')),
+        throwsArgumentError);
+  });
+
+  testWidgets('a brand mismatch fails before export and releases the session',
+      (tester) async {
+    final fixture = _Fixture('none');
+    await expectLater(
+        captureScreen(tester,
+            fixture: fixture,
+            screen: 'review',
+            profile: profile,
+            brand: CaptureBrand(
+              create: () => fixture,
+              resourceId: 'jade_v1',
+              matches: (_) => false,
+            )),
+        throwsA(isA<CaptureFailure>().having((e) => e.code, 'code', 'brand')));
+    expect(fixture.disposed, isTrue);
+  });
+
   testWidgets('capture hides debug banner and restores the previous setting',
       (tester) async {
     final original = WidgetsApp.debugAllowBannerOverride;

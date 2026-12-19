@@ -14,8 +14,14 @@ import 'package:security/security.dart';
 import '../../.dart_tool/morphix/capture/factories.g.dart';
 
 class PixFixture implements CaptureFixture {
-  PixFixture({this.createRepository = PixRepository.new});
+  PixFixture({
+    this.createRepository = PixRepository.new,
+    this.brand = PixBrand.indigo,
+    this.themeBrand,
+  });
   final PixRepository Function() createRepository;
+  final PixBrand brand;
+  final PixBrand? themeBrand;
 
   static const screens = [
     recipientScreen,
@@ -48,6 +54,10 @@ class PixFixture implements CaptureFixture {
     di.pushNewScope(scopeName: 'capture_pix');
     _inUse = true;
     try {
+      if (di.isRegistered<PixBrand>()) {
+        throw StateError('A brand was already registered');
+      }
+      di.registerSingleton<PixBrand>(brand);
       _repository = _ScenarioRepository(createRepository());
       if (!missingRegistration) {
         registerCaptureFactories(
@@ -109,7 +119,8 @@ class PixFixture implements CaptureFixture {
         useMaterial3: true,
         brightness: Brightness.light,
         fontFamily: 'DemoRoboto',
-        colorSchemeSeed: const Color(0xff4055b5),
+        colorSchemeSeed: (themeBrand ?? brand).buttonColor,
+        extensions: [themeBrand ?? brand],
       ),
       navigatorObservers: [_RouteObserver((name) => _currentScreen = name)],
       onGenerateInitialRoutes: (_) {
@@ -216,6 +227,29 @@ class PixFixture implements CaptureFixture {
     _amount = null;
     _repository = null;
   }
+}
+
+bool matchesPixBrand(BuildContext context, PixBrand expected) {
+  if (!GetIt.I.isRegistered<PixBrand>() ||
+      !identical(GetIt.I<PixBrand>(), expected) ||
+      !identical(Theme.of(context).extension<PixBrand>(), expected) ||
+      Theme.of(context).colorScheme !=
+          ColorScheme.fromSeed(
+            seedColor: expected.buttonColor,
+            brightness: Brightness.light,
+          ))
+    return false;
+  if (find.byType(PixShell).evaluate().isEmpty) return true;
+  final glyph = find.byKey(const ValueKey('brand_glyph')).evaluate();
+  final buttons = find.byKey(const ValueKey('cta')).evaluate();
+  return glyph.length == 1 &&
+      (expected.glyph == null ||
+          (glyph.single.widget as Icon).icon == expected.glyph) &&
+      buttons.length == 1 &&
+      (buttons.single.widget as FilledButton).style?.backgroundColor?.resolve(
+            {},
+          ) ==
+          expected.buttonColor;
 }
 
 class _ScenarioRepository extends PixRepository {

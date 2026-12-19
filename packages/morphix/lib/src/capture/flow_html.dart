@@ -87,6 +87,10 @@ String renderFlowHtml(FlowMap flow, Map<String, Map<String, dynamic>> captures,
             '<dt>Commit</dt><dd>${esc(capture['commit'])}${capture['dirty'] == true ? ' (com alterações locais)' : ''}</dd>'
             '<dt>Perfil</dt><dd>${esc(capture['profile'])}</dd>'
             '<dt>Origem</dt><dd>${esc(capture['origin'])}</dd>');
+        if (capture['brand'] != null) {
+          cards.write('<dt>Marca</dt><dd>${esc(capture['brand'])}</dd>'
+              '<dt>Recursos</dt><dd>${esc(capture['resourceId'])}</dd>');
+        }
         if (capture['sampleAfterMs'] != null) {
           cards.write(
               '<dt>Instante</dt><dd>${esc(capture['sampleAfterMs'])} ms após aparecer</dd>');

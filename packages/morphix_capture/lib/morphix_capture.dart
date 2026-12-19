@@ -19,6 +19,22 @@ abstract interface class CaptureFixture {
   Future<void> dispose();
 }
 
+/// Consumer-owned composition chosen before any session is prepared.
+/// [matches] must verify the applied configuration at each marker.
+class CaptureBrand {
+  const CaptureBrand({
+    required this.create,
+    required this.resourceId,
+    required this.matches,
+    this.loadResources,
+  });
+
+  final CaptureFixture Function() create;
+  final String resourceId;
+  final bool Function(BuildContext context) matches;
+  final Future<void> Function()? loadResources;
+}
+
 /// Widget-test captures use one physical pixel per logical pixel.
 class CaptureProfile {
   const CaptureProfile({
@@ -81,7 +97,7 @@ Future<Uint8List> _pixels(
 }
 
 List<Rect> _checkFrame(WidgetTester tester, CaptureFixture fixture,
-    String screen, CaptureProfile profile, GlobalKey key) {
+    String screen, CaptureProfile profile, GlobalKey key, CaptureBrand? brand) {
   if (tester.takeException() != null) throw const CaptureFailure('flutter');
   if (fixture.currentScreen != screen || !fixture.ready(screen)) {
     throw const CaptureFailure('state');
@@ -99,6 +115,9 @@ List<Rect> _checkFrame(WidgetTester tester, CaptureFixture fixture,
       throw const CaptureFailure('visibility');
     }
     final context = tester.element(marker);
+    if (brand != null && !brand.matches(context)) {
+      throw const CaptureFailure('brand');
+    }
     final rect = tester.getRect(marker);
     regions.add(rect);
     // Transparent widgets can still pass a hit test.
@@ -166,7 +185,8 @@ Future<Uint8List> _observe(
     String screen,
     CaptureProfile profile,
     GlobalKey key,
-    Duration? sampleAfter) async {
+    Duration? sampleAfter,
+    CaptureBrand? brand) async {
   // Unequal intervals avoid repeatedly sampling the same phase of a timer.
   const gaps = [83, 127, 149];
   const frame = Duration(milliseconds: 16);
@@ -179,7 +199,7 @@ Future<Uint8List> _observe(
   while (true) {
     var advance = frame;
     try {
-      final regions = _checkFrame(tester, fixture, screen, profile, key);
+      final regions = _checkFrame(tester, fixture, screen, profile, key, brand);
       if (sampleAfter != null) {
         target ??= elapsed + sampleAfter;
         if (elapsed == target) {
@@ -232,6 +252,7 @@ Future<Uint8List> captureScreen(
   required String screen,
   required CaptureProfile profile,
   Duration? sampleAfter,
+  CaptureBrand? brand,
 }) async {
   if (sampleAfter != null) _validateSample(sampleAfter);
   final key = GlobalKey();
@@ -260,7 +281,7 @@ Future<Uint8List> captureScreen(
         await tester.pumpWidget(
             RepaintBoundary(key: key, child: fixture.build(screen)));
         return await _observe(
-            tester, fixture, screen, profile, key, sampleAfter);
+            tester, fixture, screen, profile, key, sampleAfter, brand);
       } finally {
         try {
           await tester.pumpWidget(const SizedBox.shrink());
@@ -287,7 +308,9 @@ Future<Uint8List> captureScreen(
 /// tests check every declared screen and never write to disk.
 void captureTests({
   required List<String> screens,
-  required CaptureFixture Function() create,
+  CaptureFixture Function()? create,
+  Map<String, CaptureBrand> brands = const {},
+  String? defaultBrand,
   required CaptureProfile profile,
   required Future<void> Function() loadResources,
   required String scenario,
@@ -298,6 +321,20 @@ void captureTests({
   final path = Platform.environment['MORPHIX_CAPTURE_REQUEST'];
   final request =
       path == null ? null : jsonDecode(File(path).readAsStringSync()) as Map;
+  final validId = RegExp(r'^[a-zA-Z0-9_-]{1,100}$');
+  if (brands.isEmpty
+      ? create == null || defaultBrand != null
+      : create != null ||
+          !brands.containsKey(defaultBrand) ||
+          brands.entries.any((e) =>
+              !validId.hasMatch(e.key) ||
+              !validId.hasMatch(e.value.resourceId))) {
+    throw ArgumentError(
+        'Provide create or a brand registry with a valid defaultBrand');
+  }
+  final brandId = request?['brand'] as String? ?? defaultBrand;
+  final brand = brands[brandId];
+  final makeFixture = brandId == null ? create : brand?.create;
   final selected =
       request == null ? screens : (request['screens'] as List).cast<String>();
   if (screens.toSet().length != screens.length || screens.isEmpty) {
@@ -312,10 +349,15 @@ void captureTests({
   final supported = request == null || request['profile'] == profile.id;
   var resourcesReady = false;
   setUpAll(() async {
-    if (!supported || !selected.any(screens.contains)) return;
+    if (!supported || makeFixture == null || !selected.any(screens.contains)) {
+      return;
+    }
     try {
       var network = false;
-      await HttpOverrides.runZoned(loadResources, createHttpClient: (_) {
+      await HttpOverrides.runZoned(() async {
+        await loadResources();
+        await brand?.loadResources?.call();
+      }, createHttpClient: (_) {
         network = true;
         throw const CaptureFailure('network');
       }).timeout(const Duration(seconds: 10));
@@ -346,6 +388,8 @@ void captureTests({
       Uint8List? png;
       if (!supported) {
         reject('unsupported', 'profile');
+      } else if (makeFixture == null) {
+        reject('unsupported', 'brand');
       } else if (!screens.contains(screen)) {
         reject('blocked', 'unregistered');
       } else if (!resourcesReady) {
@@ -353,10 +397,15 @@ void captureTests({
       } else {
         try {
           png = await captureScreen(tester,
-              fixture: create(),
+              fixture: makeFixture(),
+              brand: brand,
               screen: screen,
               profile: profile,
               sampleAfter: sampleAfter[screen]);
+          if (brand != null) {
+            result['brand'] = brandId!;
+            result['resourceId'] = brand.resourceId;
+          }
           result['status'] = 'captured';
         } on CaptureUnsupported {
           reject('unsupported', 'surface');

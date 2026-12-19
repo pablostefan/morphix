@@ -11,6 +11,28 @@ const authorizeScreen = 'security/authorization/ready';
 const receiptScreen = 'receipts/receipt/pix_success';
 const deniedScreen = 'security/authorization/denied';
 
+class PixBrand extends ThemeExtension<PixBrand> {
+  const PixBrand(this.id, this.buttonColor, this.glyph);
+  final String id;
+  final Color buttonColor;
+  final IconData? glyph;
+
+  static const indigo = PixBrand('indigo', Color(0xff4055b5), null);
+  static const jade = PixBrand('jade', Color(0xff087d68), Icons.eco_outlined);
+
+  @override
+  PixBrand copyWith({String? id, Color? buttonColor, IconData? glyph}) =>
+      PixBrand(
+        id ?? this.id,
+        buttonColor ?? this.buttonColor,
+        glyph ?? this.glyph,
+      );
+
+  @override
+  PixBrand lerp(ThemeExtension<PixBrand>? other, double t) =>
+      t < .5 || other is! PixBrand ? this : other;
+}
+
 String money(int cents) =>
     'R\$ ${cents ~/ 100},${(cents % 100).toString().padLeft(2, '0')}';
 
@@ -142,7 +164,12 @@ class PixShell extends StatelessWidget {
                   color: const Color(0xffe7ebfa),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(icon, color: const Color(0xff465bc0), size: 28),
+                child: Icon(
+                  Theme.of(context).extension<PixBrand>()?.glyph ?? icon,
+                  key: const ValueKey('brand_glyph'),
+                  color: const Color(0xff465bc0),
+                  size: 28,
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -176,7 +203,9 @@ class PixShell extends StatelessWidget {
                 key: const ValueKey('cta'),
                 onPressed: onAction,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xff4055b5),
+                  backgroundColor:
+                      Theme.of(context).extension<PixBrand>()?.buttonColor ??
+                      const Color(0xff4055b5),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
