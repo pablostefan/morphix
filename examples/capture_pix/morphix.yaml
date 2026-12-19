@@ -11,3 +11,6 @@ capture:
     payment_ui/review/pix_ready:
       pix_loading: Carregando
       pix_error: Erro
+  brands:
+    indigo: material_icons_default
+    jade: material_icons_eco

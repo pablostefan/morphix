@@ -31,7 +31,7 @@ dart run morphix capture --flow pay_pix --profile phone_pt --brand jade
 dart run morphix map --flow retry_pix --from .morphix/captures/pay_pix-<execucao> --brand jade
 ```
 
-Substitua `<execucao>` pelo sufixo da primeira saída. O segundo comando exige uma origem da marca indicada. Uma captura antiga sem marca continua utilizável quando nenhuma marca é exigida. A marca e o identificador dos recursos aparecem em “Dados da captura”. O índice registra `requestedBrand` quando a opção foi explícita, além de `brand` e `resourceId` para as imagens aprovadas.
+Substitua `<execucao>` pelo sufixo da primeira saída. O registro opcional abaixo também permite conferir o conjunto de recursos antes do Flutter. O segundo comando exige uma origem da marca indicada. Uma captura antiga sem marca continua utilizável quando nenhuma marca é exigida. A marca e o identificador dos recursos aparecem em “Dados da captura”. O índice registra `requestedBrand` quando a opção foi explícita, além de `brand` e `resourceId` para as imagens aprovadas.
 
 O [setup da fixture](../examples/capture_pix/test/support/pix_brands.dart) é compartilhado entre os fluxos. Em `captureTests`, use `create` para um pacote sem marcas ou configure `brands` e `defaultBrand` juntos. Cada entrada de `brands` fornece:
 
@@ -50,6 +50,9 @@ Registre as variantes no `morphix.yaml` do pacote. O mesmo registro vale para qu
 
 ```yaml
 capture:
+  brands:
+    indigo: material_icons_default
+    jade: material_icons_eco
   variants:
     payment_ui/review/pix_ready:
       pix_loading: Carregando

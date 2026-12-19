@@ -59,6 +59,12 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
     if (flow == null) {
       throw const FormatException('Fluxo ausente ou desconhecido em flows/.');
     }
+    final configuredBrands = loadCaptureBrandConfig(root);
+    if (brand != null &&
+        configuredBrands.isNotEmpty &&
+        !configuredBrands.containsKey(brand)) {
+      throw const FormatException('Marca ausente em capture.brands.');
+    }
     final variants = loadCaptureVariants(root);
     final defaults = flow.steps.values.map((s) => s.screen).toSet();
     variants.removeWhere((screen, _) => !defaults.contains(screen));
@@ -87,7 +93,8 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
     final records = <String, _Record>{};
     final from = options['--from'];
     if (capture) {
-      await _capture(root, out, profile!, screens, records, brand);
+      await _capture(
+          root, out, profile!, screens, records, brand, configuredBrands);
     } else if (from != null) {
       _reuse(Directory(from), out, screens, records, brand);
     }
@@ -206,8 +213,14 @@ Future<bool> _flutter(Directory root, File request) async {
   }
 }
 
-Future<void> _capture(Directory root, Directory out, String profile,
-    List<String> screens, Map<String, _Record> records, String? brand) async {
+Future<void> _capture(
+    Directory root,
+    Directory out,
+    String profile,
+    List<String> screens,
+    Map<String, _Record> records,
+    String? brand,
+    Map<String, String> configuredBrands) async {
   final run = out.uri.pathSegments.where((s) => s.isNotEmpty).last;
   final commit =
       runCapture('git', ['rev-parse', 'HEAD'], workingDirectory: root.path);
@@ -225,6 +238,8 @@ Future<void> _capture(Directory root, Directory out, String profile,
         'profile': profile,
         'screens': screens,
         if (brand != null) 'brand': brand,
+        if (brand != null && configuredBrands.containsKey(brand))
+          'resourceId': configuredBrands[brand],
       }));
     final ok = await _flutter(root, request);
     for (final (i, screen) in screens.indexed) {
@@ -262,7 +277,10 @@ Future<void> _capture(Directory root, Directory out, String profile,
         }
         if (!ok) continue;
         if (data['profile'] != profile) throw const FormatException('profile');
-        if (brand != null && data['brand'] != brand) {
+        if (brand != null &&
+            (data['brand'] != brand ||
+                (configuredBrands.containsKey(brand) &&
+                    data['resourceId'] != configuredBrands[brand]))) {
           record['reason'] = 'brand';
           continue;
         }
