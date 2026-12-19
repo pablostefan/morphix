@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T14:46:14Z",
+  "generatedAt": "2026-12-19T14:55:58Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -14,6 +14,13 @@
       "branch": "codex/capture-brands",
       "shortSha": "4330de0cdf9d",
       "builtAt": "2026-12-19T14:44:09Z",
+      "componentCount": 12
+    },
+    {
+      "slug": "codex-capture-setup",
+      "branch": "codex/capture-setup",
+      "shortSha": "943061bd798a",
+      "builtAt": "2026-12-19T14:53:46Z",
       "componentCount": 12
     }
   ]
