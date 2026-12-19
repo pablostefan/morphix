@@ -96,7 +96,7 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
       await _capture(
           root, out, profile!, screens, records, brand, configuredBrands);
     } else if (from != null) {
-      _reuse(Directory(from), out, screens, records, brand);
+      _reuse(Directory(from), out, screens, records, brand, configuredBrands);
     }
 
     final identities = records.values
@@ -378,8 +378,13 @@ void _copyPng(File file, Directory out, _Record record) {
 
 // A map may quote a previous run. Keep its provenance and never label it as a
 // capture from the current checkout.
-void _reuse(Directory source, Directory out, List<String> screens,
-    Map<String, _Record> records, String? brand) {
+void _reuse(
+    Directory source,
+    Directory out,
+    List<String> screens,
+    Map<String, _Record> records,
+    String? brand,
+    Map<String, String> configuredBrands) {
   final index =
       jsonDecode(File('${source.path}/index.json').readAsStringSync());
   if (index is! _Record ||
@@ -391,6 +396,9 @@ void _reuse(Directory source, Directory out, List<String> screens,
   const mismatch =
       FormatException('Marca ou recurso incompatível com a captura de origem.');
   if ((brand != null && index['brand'] != brand) ||
+      (brand != null &&
+          configuredBrands.containsKey(brand) &&
+          index['resourceId'] != configuredBrands[brand]) ||
       (index.containsKey('requestedBrand') &&
           index['requestedBrand'] != index['brand'])) {
     throw mismatch;
