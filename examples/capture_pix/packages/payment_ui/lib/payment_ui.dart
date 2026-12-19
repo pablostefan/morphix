@@ -4,12 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:get_it/get_it.dart';
 import 'package:capture_common/capture_common.dart';
 
-Widget buildReviewRoute(
-  String transactionId, {
-  void Function(ReviewCubit)? onCreate,
-}) {
+Widget buildReviewRoute(String transactionId) {
   final bloc = GetIt.I<ReviewCubit>(param1: transactionId);
-  onCreate?.call(bloc);
   return BlocProvider(create: (_) => bloc..load(), child: const ReviewPage());
 }
 

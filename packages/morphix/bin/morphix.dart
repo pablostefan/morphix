@@ -398,6 +398,8 @@ void _printUsage() {
 Morphix CLI
 
 Uso:
+  dart run morphix capture setup [--dir <pacote>]
+      Gera as fábricas configuradas em capture.factories no morphix.yaml.
   dart run morphix capture --flow <id> --profile <id> [--step <id>] [--dir <pacote>]
       Captura telas via flutter_test e exporta HTML, JSON e PNGs em .morphix/captures/.
   dart run morphix map --flow <id> [--from <pasta-de-captura>] [--dir <pacote>]

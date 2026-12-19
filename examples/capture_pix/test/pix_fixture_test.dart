@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:payment_ui/payment_ui.dart';
 import 'package:pix/pix.dart';
+import '../.dart_tool/morphix/capture/factories.g.dart';
 import 'support/pix_fixture.dart';
 
 void main() {
@@ -59,6 +60,82 @@ void main() {
     await fixture.dispose();
   });
 
+  testWidgets('a repository override stays local to the capture session', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final alternate = PixFixture(
+      createRepository: () => PixRepository()..cents = 8000,
+    );
+    for (final fixture in [alternate, PixFixture()]) {
+      await fixture.prepare();
+      try {
+        await tester.pumpWidget(fixture.build(reviewScreen));
+        await tester.pumpAndSettle();
+        expect(fixture.ready(reviewScreen), isTrue);
+        expect(
+          find.text(identical(fixture, alternate) ? 'R\$ 80,00' : 'R\$ 125,00'),
+          findsOneWidget,
+        );
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await fixture.dispose();
+      }
+      expect(GetIt.I.isRegistered<ReviewCubit>(), isFalse);
+    }
+  });
+
+  test(
+    'inherited registrations are preserved and block setup before registration',
+    () async {
+      final di = GetIt.I;
+      di.pushNewScope();
+      try {
+        di.registerFactory<ReviewCubit>(() => throw StateError('must not run'));
+        await expectLater(PixFixture().prepare(), throwsStateError);
+        expect(di.isRegistered<ReviewCubit>(), isTrue);
+        expect(di.isRegistered<AmountCubit>(), isFalse);
+        expect(di.isRegistered<PixRepository>(), isFalse);
+      } finally {
+        await di.popScope();
+      }
+      final next = PixFixture();
+      await next.prepare();
+      await next.dispose();
+    },
+  );
+
+  test(
+    'a missing manual binding stops setup before Cubits are registered',
+    () async {
+      final di = GetIt.I;
+      di.pushNewScope();
+      try {
+        expect(
+          () => registerCaptureFactories(
+            providedPixRepository: PixRepository(),
+            registerManual: (_) {},
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'missing',
+              contains('AuthorizationSimulation'),
+            ),
+          ),
+        );
+        expect(di.isRegistered<AmountCubit>(), isFalse);
+        expect(di.isRegistered<ReviewCubit>(), isFalse);
+      } finally {
+        await di.popScope();
+      }
+      expect(di.isRegistered<PixRepository>(), isFalse);
+    },
+  );
+
   testWidgets('all six states show critical markers', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -93,7 +170,9 @@ void main() {
       expect(missing.ready(amountScreen), isFalse);
       await tester.pumpWidget(const SizedBox());
       await missing.dispose();
-      final failing = PixFixture()..repositoryFails = true;
+      final failing = PixFixture(
+        createRepository: () => PixRepository(fail: true),
+      );
       await failing.prepare();
       await tester.pumpWidget(failing.build(reviewScreen));
       await tester.pump();

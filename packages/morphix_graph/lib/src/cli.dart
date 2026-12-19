@@ -17,6 +17,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 
+import 'capture_factories.dart';
 import 'extract.dart';
 import 'governance_report.dart';
 import 'impact.dart';
@@ -90,6 +91,13 @@ ArgParser _impactParser() => ArgParser()
   )
   ..addOption('out', help: 'Output file (default: stdout).');
 
+ArgParser _captureParser() => ArgParser()
+  ..addOption('root', mandatory: true)
+  ..addMultiOption('source', splitCommas: false)
+  ..addMultiOption('provided')
+  ..addMultiOption('manual')
+  ..addOption('out');
+
 ArgParser _mocksParser() => ArgParser()
   ..addOption('root', help: 'Package root (with pubspec.yaml).')
   ..addMultiOption('include', defaultsTo: const ['lib'])
@@ -105,6 +113,8 @@ String get _usage =>
     '${_governanceParser().usage}\n\n'
     '  morphix_graph impact --head <graph.json> [options]\n'
     '${_impactParser().usage}\n\n'
+    '  morphix_graph capture-factories --root <pkg> --source <file> [options]\n'
+    '${_captureParser().usage}\n\n'
     '  morphix_graph mocks --root <pkg> --type <Class> [options]\n'
     '${_mocksParser().usage}';
 
@@ -219,6 +229,22 @@ Future<int> runCli(List<String> args, {IOSink? out, IOSink? err}) async {
           globals: a.multiOption('global'),
         );
         _write(result.toJson(), a.option('out'), stdoutSink);
+        return exitOk;
+      case 'capture-factories':
+        final a = _captureParser().parse(rest);
+        final root = a.option('root')!;
+        final source = await generateCaptureFactories(
+          rootDir: root,
+          sources: a.multiOption('source'),
+          provided: a.multiOption('provided'),
+          manual: a.multiOption('manual'),
+        );
+        final output = a.option('out');
+        if (output == null) {
+          stdoutSink.write(source);
+        } else {
+          writeCaptureFactories(root, output, source);
+        }
         return exitOk;
       case 'mocks':
         final a = _mocksParser().parse(rest);

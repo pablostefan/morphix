@@ -1,6 +1,6 @@
 # Captura local e mapas de fluxo
 
-O piloto gera PNGs das telas da fixture Flutter e um mapa HTML navegável a partir dos arquivos `.flow.yaml`. A execução é local e offline: não inicia o app bancário, não acessa serviços reais e não executa operações. Use somente fixtures, contas e conteúdo fictícios.
+O piloto gera PNGs das telas da fixture Flutter e um mapa HTML navegável a partir dos arquivos `.flow.yaml`. A renderização local da fixture funciona offline depois de preparar as ferramentas. Ela usa dados de teste e não executa operações bancárias. Use somente fixtures, contas e conteúdo fictícios.
 
 ## Executar o piloto Pix
 
@@ -59,6 +59,62 @@ Cada arquivo `flows/**/*.flow.yaml` define um fluxo independente. O exemplo prin
 
 Edite o `.flow.yaml` para criar ou reorganizar uma jornada quando as telas já existirem. O mapa é uma representação declarativa: clicar numa action do HTML não prova que o app navega dessa forma.
 
+## Descobrir dependências e gerar fábricas do GetIt
+
+Em um pacote que já usa `get_it`, selecione os arquivos de entrada no `morphix.yaml` da raiz do pacote de testes. Use mapas em bloco e listas de nomes ou caminhos. O [exemplo do Pix](../examples/capture_pix/morphix.yaml) inclui as quatro bibliotecas da jornada.
+
+```yaml
+capture:
+  factories:
+    sources:
+      - packages/pix/lib/pix.dart
+      - packages/payment_ui/lib/payment_ui.dart
+      - packages/security/lib/security.dart
+      - packages/receipts/lib/receipts.dart
+    provided: [PixRepository]
+    manual: [AuthorizationSimulation]
+```
+
+O comando `capture --flow` prepara as fábricas antes de executar o Flutter. Para inspecionar a saída ou usar `flutter test` e `flutter analyze` diretamente, gere o arquivo primeiro. Repita após mudar as entradas, os construtores ou a configuração e após limpar `.dart_tool`.
+
+```sh
+cd examples/capture_pix
+flutter pub get
+dart run morphix capture setup
+flutter analyze
+flutter test --no-pub test/pix_fixture_test.dart
+```
+
+O analisador roda no pacote isolado `morphix_graph`, com Dart 3.11 ou superior. A resolução inicial das ferramentas pode precisar da rede para obter dependências. O comando `map` não dispara essa preparação. Pacotes sem `capture.factories` continuam usando a montagem que já possuíam.
+
+| Configuração | Efeito |
+|---|---|
+| `sources` | Arquivos Dart dentro do pacote consumidor, com tipos resolvidos. O gerador encontra acessos diretos a `GetIt.I<T>()` e `GetIt.I.get<T>()`, inclusive pelo getter `instance`. Chamadas compatíveis repetidas usam uma única fábrica por tipo. |
+| `provided` | A fixture entrega uma instância por tipo. O código gerado a registra como singleton no escopo atual. No piloto, os dois Cubits recebem o mesmo repositório em memória. |
+| `manual` | A fixture registra o tipo no callback síncrono `registerManual`. O código gerado confirma o registro. Use esse caminho para uma fábrica específica ou uma simulação de teste. |
+
+O arquivo `.dart_tool/morphix/capture/factories.g.dart` fica fora do Git. O trecho abaixo mostra a chamada dentro de `prepare()` em um arquivo sob `test/support/`, depois de abrir um escopo exclusivo em `GetIt.I`.
+
+```dart
+import '../../.dart_tool/morphix/capture/factories.g.dart';
+
+// Dentro de prepare(), usando apenas dados de teste.
+registerCaptureFactories(
+  providedPixRepository: PixRepository()..cents = 8000,
+  registerManual: (di) =>
+      di.registerSingleton<AuthorizationSimulation>(AuthorizationSimulation()),
+);
+```
+
+Para variar um único cenário no Pix, use `PixFixture(createRepository: () => PixRepository()..cents = 8000)`. A próxima sessão volta ao padrão de R$ 125,00. O callback opcional `onCreate` permite que a fixture observe as instâncias criadas para verificar o estado. Os providers da árvore continuam com a responsabilidade original. A página de valor fecha seu Cubit e a revisão deixa o `BlocProvider` fechar o dela. A fixture deve encerrar o escopo inclusive em falhas de preparo. Cada dependência criada fora da árvore precisa de um proprietário que a descarte.
+
+### O que fica explícito
+
+- A geração automática cobre BLoCs e Cubits concretos, públicos, sem parâmetros genéricos no tipo solicitado, com construtor generativo sem nome. Ela segue parâmetros obrigatórios posicionais e nomeados. Parâmetros opcionais mantêm o padrão do construtor. Revise os construtores e seus efeitos antes de executar os testes.
+- Um único `param1` pode vir da rota se seu tipo estático corresponder a exatamente um argumento obrigatório. No Pix, a rota fornece o identificador da transação. Configure uma fábrica manual para outras assinaturas síncronas simples.
+- O gerador rejeita dependências sem definição, ciclos, configurações sem uso e nomes ambíguos entre bibliotecas. Em caso de conflito, escolha a implementação adequada no pacote de teste. O preparo verifica registros herdados antes de cadastrar os tipos da sessão. Uma falha de geração encerra o comando antes de capturar.
+- Serviços de produção, módulos Injectable, wrappers de tema, navegação, dados de negócio e seleção de marca continuam com a fixture. Para inicialização assíncrona, prepare o objeto antecipadamente e use `provided`. Para locators personalizados, buscas nomeadas, tipos genéricos ou padrões dinâmicos, prefira uma fixture própria. A descoberta cobre as chamadas reconhecidas nos arquivos indicados. Ela não audita todo o aplicativo nem garante isolamento de código nativo.
+
 ## Fixture, DI e perfil
 
 Adicione `morphix`, `morphix_capture` e `flutter_test` às dependências de desenvolvimento do pacote de testes. Use como referência o [registro do exemplo](../examples/capture_pix/test/morphix_capture_test.dart) e a [montagem das rotas](../examples/capture_pix/test/support/pix_fixture.dart). O piloto usa os caminhos locais do checkout e a fonte existente em `examples/morphix_demo_app/assets/`.
@@ -75,4 +131,4 @@ O runner bloqueia chamadas via `HttpClient` dentro da zona de teste, mas isso n�
 
 ## Limites
 
-A integração com aplicações consumidoras é local e manual. O mapa HTML funciona offline e pode citar resultados anteriores, mas isso não automatiza fluxos, valida o roteador do app consumidor, garante fidelidade em dispositivo físico ou substitui QA. O índice JSON registra perfil, versão do Flutter, revisão e estado local do checkout para ajudar a reproduzir a execução. Compartilhe apenas a pasta completa da execução por canais privados. Os arquivos gerados ficam fora do Git.
+O pacote consumidor continua responsável pelo ambiente e pela validação de cada estado. O mapa HTML funciona offline e pode citar resultados anteriores, mas isso não automatiza fluxos, valida o roteador do app consumidor, garante fidelidade em dispositivo físico ou substitui QA. O índice JSON registra perfil, versão do Flutter, revisão e estado local do checkout para ajudar a reproduzir a execução. Compartilhe apenas a pasta completa da execução por canais privados. Os arquivos gerados ficam fora do Git.

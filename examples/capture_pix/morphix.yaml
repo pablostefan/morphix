@@ -1,0 +1,9 @@
+capture:
+  factories:
+    sources:
+      - packages/pix/lib/pix.dart
+      - packages/payment_ui/lib/payment_ui.dart
+      - packages/security/lib/security.dart
+      - packages/receipts/lib/receipts.dart
+    provided: [PixRepository]
+    manual: [AuthorizationSimulation]

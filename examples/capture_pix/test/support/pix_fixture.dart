@@ -9,7 +9,12 @@ import 'package:pix/pix.dart';
 import 'package:receipts/receipts.dart';
 import 'package:security/security.dart';
 
+import '../../.dart_tool/morphix/capture/factories.g.dart';
+
 class PixFixture implements CaptureFixture {
+  PixFixture({this.createRepository = PixRepository.new});
+  final PixRepository Function() createRepository;
+
   static const screens = [
     recipientScreen,
     amountScreen,
@@ -20,7 +25,6 @@ class PixFixture implements CaptureFixture {
   ];
   static bool _inUse = false;
   bool missingRegistration = false;
-  bool repositoryFails = false;
   bool _prepared = false;
   String? _currentScreen;
   ReviewCubit? _review;
@@ -32,27 +36,26 @@ class PixFixture implements CaptureFixture {
   @override
   Future<void> prepare() async {
     final di = GetIt.I;
-    if (_inUse ||
-        di.isRegistered<PixRepository>() ||
-        di.isRegistered<AmountCubit>() ||
-        di.isRegistered<ReviewCubit>() ||
-        di.isRegistered<AuthorizationSimulation>()) {
+    if (_inUse) {
       throw StateError(
         'Pix fixture requires a clean, exclusive GetIt environment',
       );
     }
-    _inUse = true;
     di.pushNewScope(scopeName: 'capture_pix');
+    _inUse = true;
     try {
-      _repository = PixRepository(fail: repositoryFails);
-      di.registerSingleton<PixRepository>(_repository!);
-      di.registerSingleton<AuthorizationSimulation>(AuthorizationSimulation());
+      _repository = createRepository();
       if (!missingRegistration) {
-        di.registerFactory<AmountCubit>(
-          () => _amount = AmountCubit(di<PixRepository>()),
-        );
-        di.registerFactoryParam<ReviewCubit, String, void>(
-          (id, _) => ReviewCubit(di<PixRepository>(), id),
+        registerCaptureFactories(
+          providedPixRepository: _repository!,
+          registerManual: (scope) =>
+              scope.registerSingleton<AuthorizationSimulation>(
+                AuthorizationSimulation(),
+              ),
+          onCreate: (instance) {
+            if (instance is AmountCubit) _amount = instance;
+            if (instance is ReviewCubit) _review = instance;
+          },
         );
       }
       _prepared = true;
@@ -77,10 +80,7 @@ class PixFixture implements CaptureFixture {
         case amountScreen:
           page = const AmountPage();
         case reviewScreen:
-          page = buildReviewRoute(
-            settings.arguments as String? ?? 'demo_01',
-            onCreate: (bloc) => _review = bloc,
-          );
+          page = buildReviewRoute(settings.arguments as String? ?? 'demo_01');
         case authorizeScreen:
           page = const AuthorizationPage();
         case receiptScreen:

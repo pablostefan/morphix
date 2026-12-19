@@ -4,7 +4,9 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../ci/ci_errors.dart';
 import '../ci/ci_process.dart';
+import 'capture_setup.dart';
 import 'flow_html.dart';
 import 'flow_map.dart';
 
@@ -13,11 +15,14 @@ typedef _Record = Map<String, dynamic>;
 Future<int> runCaptureCommand(String command, List<String> args) async {
   try {
     final capture = command == 'capture';
+    final setup = capture && args.isNotEmpty && args.first == 'setup';
+    if (setup) args = args.sublist(1);
     final options = <String, String>{};
     final allowed = {
       '--dir',
-      '--flow',
-      if (capture) ...['--step', '--profile'] else '--from'
+      if (!setup) '--flow',
+      if (!setup && capture) ...['--step', '--profile'],
+      if (!capture) '--from',
     };
     for (var i = 0; i < args.length; i += 2) {
       if (!allowed.contains(args[i]) ||
@@ -30,6 +35,17 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
       options[args[i]] = args[i + 1];
     }
     final root = Directory(options['--dir'] ?? Directory.current.path).absolute;
+    if (setup) {
+      final config = loadCaptureFactories(root);
+      if (config == null) {
+        throw const FormatException(
+            'Configure capture.factories em morphix.yaml.');
+      }
+      await setupCaptureFactories(root, config);
+      stdout.writeln(
+          'Fábricas geradas em .dart_tool/morphix/capture/factories.g.dart.');
+      return 0;
+    }
     final flows = loadFlowMaps(root);
     final flow = flows[options['--flow']];
     if (flow == null) {
@@ -43,6 +59,10 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
     if (capture &&
         (profile == null || !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(profile))) {
       throw const FormatException('Informe --profile <id>.');
+    }
+    if (capture) {
+      final config = loadCaptureFactories(root);
+      if (config != null) await setupCaptureFactories(root, config);
     }
     final screens = (step == null ? flow.order : [step])
         .map((id) => flow.steps[id]!.screen)
@@ -98,6 +118,10 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
   } on FormatException catch (error) {
     stderr.writeln('Morphix $command · ${error.message}');
     return 64;
+  } on MorphixCiError catch (error) {
+    stderr.writeln(
+        'Morphix $command · falha ao preparar as fábricas. ${error.detail}');
+    return 1;
   } on FileSystemException {
     stderr.writeln(
         'Morphix $command · verifique os arquivos de entrada e saída.');

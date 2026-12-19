@@ -94,6 +94,7 @@ jobs:
         working-directory: examples/capture_pix
         run: |
           flutter pub get --enforce-lockfile
+          dart run morphix capture setup
           flutter analyze
           flutter test test/pix_fixture_test.dart
           dart run morphix capture --flow pay_pix --profile phone_pt
