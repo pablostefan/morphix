@@ -53,6 +53,74 @@ void main() {
 
     tearDown(() => tempDir.deleteSync(recursive: true));
 
+    test('checks supplied args before building stories and controls', () {
+      final file = File('${tempDir.path}/lib/src/widgets/summary.dart');
+      void generate(String annotation, String args) {
+        file.writeAsStringSync('''
+@$annotation(args: {$args})
+class Summary extends StatelessWidget {
+  const Summary({required this.cents, this.label, this.busy = false, super.key});
+  final int cents;
+  final String? label;
+  final bool busy;
+}
+''');
+        runMorphixGenerator(repoRoot: tempDir.path, widgetsDirs: const ['lib']);
+      }
+
+      for (final annotation in ['Morphix', 'MorphixPage']) {
+        for (final (args, field, expected) in [
+          ("'cent': 8000", 'cent', 'cents'),
+          ("'cents': 'private-text'", 'cents', 'int'),
+          ("'cents': 1.5", 'cents', 'int'),
+          ("'cents': null", 'cents', 'int'),
+          ("'label': 0", 'label', 'String'),
+          ("'busy': 1", 'busy', 'bool'),
+        ]) {
+          expect(
+            () => generate(annotation, args),
+            throwsA(isA<MorphixGeneratorException>().having(
+              (e) => e.message,
+              'argument diagnostic',
+              allOf(
+                  contains('Summary'),
+                  contains('summary.dart'),
+                  contains(field),
+                  contains(expected),
+                  isNot(contains('private-text'))),
+            )),
+            reason: '$annotation $args',
+          );
+        }
+        generate(annotation, "'cents': 0, 'label': '', 'busy': false");
+        generate(annotation, "'cents': 8000, 'label': null");
+        generate(annotation, "'cents': defaultCents, 'label': sampleLabel");
+      }
+    });
+
+    test('rejects ignored or duplicate entries in literal args maps', () {
+      for (final entry in [
+        "'label': 'a', 'label': 'b'",
+        '...defaults',
+        "key: 'text'"
+      ]) {
+        File('${tempDir.path}/lib/src/widgets/summary.dart')
+            .writeAsStringSync('''
+@Morphix(args: {$entry})
+class Summary extends StatelessWidget {
+  const Summary({required this.label});
+  final String label;
+}
+''');
+        expect(
+          () => runMorphixGenerator(
+              repoRoot: tempDir.path, widgetsDirs: const ['lib']),
+          throwsA(isA<MorphixGeneratorException>()),
+          reason: entry,
+        );
+      }
+    });
+
     test('required Flutter-typed params no longer need args', () {
       File('${tempDir.path}/lib/src/widgets/banner.dart').writeAsStringSync('''
 @Morphix()
@@ -89,7 +157,8 @@ class InfoBanner extends StatelessWidget {
       expect(banner.stories.map((s) => s.id), contains('playground'));
       expect(
         dart,
-        contains("title: knobs.text('title', initial: 'Title', label: 'Title')"),
+        contains(
+            "title: knobs.text('title', initial: 'Title', label: 'Title')"),
       );
       expect(dart, contains('color: const Color(0xFF6750A4)'));
       expect(dart, contains('icon: Icons.star'));

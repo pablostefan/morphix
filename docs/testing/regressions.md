@@ -256,4 +256,11 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Estado** — Correção local aguardando reteste independente.
 - **Antes e causa** — Um `null` explícito em `args` era omitido ao gerar o construtor com knobs, fazendo o padrão do construtor reaparecer. Em páginas com enum e `provides`, os cenários copiavam a primeira variante do enum em vez da base configurada. Os dois testes de regressão falharam antes da correção.
 - **Depois** — O gerador passa o `null` explícito e mantém argumentos ausentes com seu padrão. Os cenários usam os argumentos base configurados, preservando as variantes do enum sem acrescentar uma story default.
-- **Prevenção** — `cd packages/morphix && flutter test test/morphix_generator_base_args_test.dart test/morphix_generator_test.dart` verifica as duas regressões e os casos vizinhos. A verificação de widget e a integração real ficam para o reteste independente.
+- **Prevenção** — `cd packages/morphix && flutter test test/morphix_generator_base_args_test.dart test/morphix_generator_test.dart` verifica as duas regressões e os casos vizinhos. O teste de integração em `test/morphix_page_test.dart` monta o catálogo gerado e compara os widgets com o manifesto nos quatro cenários, com e sem alteração de valor.
+
+### Argumentos inválidos em `@Morphix` e `@MorphixPage`
+
+- **Estado** — Correção local aguardando reteste independente.
+- **Antes e causa** — Em `8c7fe67e`, o gerador percorria os parâmetros sem conferir as chaves de `args`. O erro de digitação `cent` no lugar de `cents` gerava o inteiro padrão zero. Uma string para o inteiro chegava à expressão numérica do controle. O leitor também aceitava chaves repetidas ou ignorava entradas que não entendia.
+- **Depois** — O gerador valida o mapa, confere as chaves com o construtor e rejeita literais escalares incompatíveis conhecidos antes de criar as stories. Os diagnósticos de tipo identificam a classe, o arquivo e o argumento sem repetir o valor.
+- **Prevenção** — Em `packages/morphix`, `flutter test test/morphix_param_types_test.dart` cobre as duas anotações, entradas inválidas e casos válidos com zero, falso, string vazia, nulo e referências a constantes. Os testes de chave desconhecida e duplicada falharam antes da correção e passaram depois.
