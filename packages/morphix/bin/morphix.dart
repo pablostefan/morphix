@@ -400,9 +400,9 @@ Morphix CLI
 Uso:
   dart run morphix capture setup [--dir <pacote>]
       Gera as fábricas configuradas em capture.factories no morphix.yaml.
-  dart run morphix capture --flow <id> --profile <id> [--step <id>] [--dir <pacote>]
+  dart run morphix capture --flow <id> --profile <id> [--brand <id>] [--step <id>] [--dir <pacote>]
       Captura telas via flutter_test e exporta HTML, JSON e PNGs em .morphix/captures/.
-  dart run morphix map --flow <id> [--from <pasta-de-captura>] [--dir <pacote>]
+  dart run morphix map --flow <id> [--from <pasta-de-captura> [--brand <id>]] [--dir <pacote>]
       Monta o mapa offline com imagens de uma execução anterior ou como rascunho.
 
   dart run morphix generate [--dir <caminho>]

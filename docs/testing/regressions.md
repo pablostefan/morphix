@@ -1,5 +1,10 @@
 # Registro de regressões
 
+### Capture — Falha de fonte no setup de marca
+
+- **Causa e prova antes** — durante a implementação da seleção de marca, passar diretamente ao `FontLoader` a leitura de um recurso ausente deixou escapar uma exceção de `rootBundle.load`. O teste de fonte ausente falhou e apenas 22 dos 23 testes do Pix passaram.
+- **Depois** — a fixture aguarda os bytes, verifica se o recurso está vazio e só então registra a fonte. Os 23 testes passaram. O caso `a missing icon font rejects the resource setup` em `examples/capture_pix/test/pix_brand_test.dart` exige a rejeição da preparação.
+
 ### Capture — Movimento e sobreposições sem bloqueio de toque
 
 - **Antes** — em `76e0131d`, seis casos de `packages/morphix_capture/test/motion_test.dart` falharam. Duas amostras a cada 50 ms aceitavam uma mudança agendada para 250 ms e uma alternância a cada 25 ms. A janela de 500 ms interrompia uma transição de 900 ms. Um botão aos 150 ms falhava na primeira verificação. Duas camadas opacas com `IgnorePointer` preservavam o teste de toque.

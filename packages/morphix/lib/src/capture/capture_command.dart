@@ -20,7 +20,7 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
     final options = <String, String>{};
     final allowed = {
       '--dir',
-      if (!setup) '--flow',
+      if (!setup) ...['--flow', '--brand'],
       if (!setup && capture) ...['--step', '--profile'],
       if (!capture) '--from',
     };
@@ -45,6 +45,14 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
       stdout.writeln(
           'Fábricas geradas em .dart_tool/morphix/capture/factories.g.dart.');
       return 0;
+    }
+    final brand = options['--brand'];
+    if (brand != null) {
+      _code(brand);
+      if (!capture && !options.containsKey('--from')) {
+        throw const FormatException(
+            'Use --brand com --from para conferir a origem.');
+      }
     }
     final flows = loadFlowMaps(root);
     final flow = flows[options['--flow']];
@@ -79,16 +87,29 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
     final records = <String, _Record>{};
     final from = options['--from'];
     if (capture) {
-      await _capture(root, out, profile!, screens, records);
+      await _capture(root, out, profile!, screens, records, brand);
     } else if (from != null) {
-      _reuse(Directory(from), out, screens, records);
+      _reuse(Directory(from), out, screens, records, brand);
     }
 
+    final identities = records.values
+        .where((r) => r['status'] == 'captured')
+        .map((r) => (r['brand'], r['resourceId']))
+        .toSet();
+    if (identities.length > 1) {
+      throw const FormatException(
+          'Marcas ou recursos diferentes na mesma execução.');
+    }
     final count = records.values.where((r) => r['status'] == 'captured').length;
     final complete = count == allScreens.length;
     final index = {
       ...flow.toJson(),
       'mode': command,
+      if (brand != null) 'requestedBrand': brand,
+      if (identities.isNotEmpty && identities.single.$1 != null) ...{
+        'brand': identities.single.$1,
+        'resourceId': identities.single.$2,
+      },
       'complete': complete,
       'elapsedMs': timer.elapsedMilliseconds,
       'captures': records,
@@ -110,6 +131,8 @@ Future<int> runCaptureCommand(String command, List<String> args) async {
               'Confira os marcadores, a área segura e as sobreposições.',
             'unregistered' => 'Registre o ID da tela na fixture.',
             'resources' => 'Confira fontes e recursos locais.',
+            'brand' =>
+              'Confira a marca registrada, os serviços e o tema aplicado.',
             'profile' => 'Confira o perfil declarado e o tema renderizado.',
             'runner' =>
               'Execute flutter test test/morphix_capture_test.dart no pacote.',
@@ -184,7 +207,7 @@ Future<bool> _flutter(Directory root, File request) async {
 }
 
 Future<void> _capture(Directory root, Directory out, String profile,
-    List<String> screens, Map<String, _Record> records) async {
+    List<String> screens, Map<String, _Record> records, String? brand) async {
   final run = out.uri.pathSegments.where((s) => s.isNotEmpty).last;
   final commit =
       runCapture('git', ['rev-parse', 'HEAD'], workingDirectory: root.path);
@@ -201,6 +224,7 @@ Future<void> _capture(Directory root, Directory out, String profile,
         'run': run,
         'profile': profile,
         'screens': screens,
+        if (brand != null) 'brand': brand,
       }));
     final ok = await _flutter(root, request);
     for (final (i, screen) in screens.indexed) {
@@ -238,6 +262,10 @@ Future<void> _capture(Directory root, Directory out, String profile,
         }
         if (!ok) continue;
         if (data['profile'] != profile) throw const FormatException('profile');
+        if (brand != null && data['brand'] != brand) {
+          record['reason'] = 'brand';
+          continue;
+        }
         record.addAll(_metadata(data));
         _copyPng(File('$prefix.png'), out, record);
         record.remove('reason');
@@ -282,6 +310,10 @@ _Record _metadata(_Record data) {
   }
   return {
     ...captureMotion(data),
+    if (data.containsKey('brand') || data.containsKey('resourceId')) ...{
+      'brand': _code(data['brand']),
+      'resourceId': _code(data['resourceId']),
+    },
     for (final key in ['scenario', 'profile', 'locale', 'theme', 'font'])
       key: _code(data[key]),
     for (final key in [
@@ -329,7 +361,7 @@ void _copyPng(File file, Directory out, _Record record) {
 // A map may quote a previous run. Keep its provenance and never label it as a
 // capture from the current checkout.
 void _reuse(Directory source, Directory out, List<String> screens,
-    Map<String, _Record> records) {
+    Map<String, _Record> records, String? brand) {
   final index =
       jsonDecode(File('${source.path}/index.json').readAsStringSync());
   if (index is! _Record ||
@@ -337,6 +369,13 @@ void _reuse(Directory source, Directory out, List<String> screens,
       index['mode'] != 'capture' ||
       index['captures'] is! _Record) {
     throw const FormatException('Informe uma execução de captura válida.');
+  }
+  const mismatch =
+      FormatException('Marca ou recurso incompatível com a captura de origem.');
+  if ((brand != null && index['brand'] != brand) ||
+      (index.containsKey('requestedBrand') &&
+          index['requestedBrand'] != index['brand'])) {
+    throw mismatch;
   }
   for (final screen in screens) {
     final data = index['captures'][screen];
@@ -347,6 +386,10 @@ void _reuse(Directory source, Directory out, List<String> screens,
       throw const FormatException('Referência de captura inválida.');
     }
     if (data['status'] != 'captured') continue;
+    if (data['brand'] != index['brand'] ||
+        data['resourceId'] != index['resourceId']) {
+      throw mismatch;
+    }
     final hash = _code(data['sha256']);
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(hash) ||
         data['file'] != 'images/$hash.png' ||
