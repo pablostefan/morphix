@@ -67,6 +67,8 @@ Imagine que o raio dos cartões mudou. O que precisa ser revisado antes da próx
 
 ### 1. Pixel Diff automático por componente (Light + Dark)
 
+O [Morphix Capture e Flow Maps](docs/capture.md) permite gerar PNGs de uma versão e consultar a jornada offline em HTML, sem abrir uma PR. O piloto usa um app Flutter fictício e o arquivo `pay_pix.flow.yaml`.
+
 O motor de diff captura snapshots headless das branches **Base** e **Head**, detecta a bounding-box exata do componente renderizado e publica um tríptico (`Base` · `Heatmap Diff` · `Head`) para cada tema configurado em `morphix.yaml`.
 
 | Tema Claro (`light` — 77.7% no componente / 1.07% da tela) | Tema Escuro (`dark` — 77.7% no componente / 1.07% da tela) |

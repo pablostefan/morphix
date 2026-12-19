@@ -1,0 +1,26 @@
+schemaVersion: 1
+id: retry_pix
+title: "Rever e tentar de novo"
+order: [denied, review, authorize, receipt]
+steps:
+  denied:
+    title: "Recusa"
+    screen: "security/authorization/denied"
+    actions:
+      edit: {label: "Revisar dados", to: review}
+      retry: {label: "Tentar novamente", to: authorize}
+  review:
+    title: "Revisão"
+    screen: "payment_ui/review/pix_ready"
+    actions:
+      confirm: {label: "Confirmar", to: authorize}
+  authorize:
+    title: "Autorização"
+    screen: "security/authorization/ready"
+    actions:
+      rejected: {label: "Autorização recusada", to: denied}
+      approved: {label: "Autorização aprovada", to: receipt}
+  receipt:
+    title: "Comprovante"
+    screen: "receipts/receipt/pix_success"
+    end: true

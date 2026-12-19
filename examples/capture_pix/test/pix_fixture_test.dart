@@ -1,0 +1,142 @@
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:payment_ui/payment_ui.dart';
+import 'package:pix/pix.dart';
+import 'support/pix_fixture.dart';
+
+void main() {
+  testWidgets('direct review and navigation are isolated and close blocs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var fixture = PixFixture();
+    await fixture.prepare();
+    await tester.pumpWidget(fixture.build(reviewScreen));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(reviewScreen), isTrue);
+    expect(find.text('R\$ 125,00'), findsOneWidget);
+    final firstReview = tester
+        .element(find.byType(ReviewPage))
+        .read<ReviewCubit>();
+    await tester.tap(find.text('Editar valor'));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(amountScreen), isTrue);
+    final amount = tester.element(find.byType(PixShell)).read<AmountCubit>();
+    expect(amount.starts, 1);
+    await tester.enterText(find.byKey(const ValueKey('amount_input')), '80');
+    tester.testTextInput.hide();
+    await tester.tap(find.text('Revisar Pix'));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(reviewScreen), isTrue);
+    expect(find.text('R\$ 80,00'), findsOneWidget);
+    final secondReview = tester
+        .element(find.byType(ReviewPage).last)
+        .read<ReviewCubit>();
+    expect(secondReview, isNot(same(firstReview)));
+    expect(secondReview.starts, 1);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(amount.isClosed, isTrue);
+    expect(firstReview.isClosed, isTrue);
+    expect(secondReview.isClosed, isTrue);
+    await fixture.dispose();
+    expect(GetIt.I.isRegistered<PixRepository>(), isFalse);
+    fixture = PixFixture();
+    await fixture.prepare();
+    await tester.pumpWidget(fixture.build(reviewScreen));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(reviewScreen), isTrue);
+    expect(find.text('R\$ 125,00'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await fixture.dispose();
+  });
+
+  testWidgets('all six states show critical markers', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final screen in PixFixture.screens) {
+      final fixture = PixFixture();
+      await fixture.prepare();
+      await tester.pumpWidget(fixture.build(screen));
+      await tester.pumpAndSettle();
+      expect(fixture.currentScreen, screen);
+      expect(fixture.ready(screen), isTrue, reason: screen);
+      for (final marker in fixture.markers(screen)) {
+        expect(marker, findsOneWidget, reason: screen);
+        expect(marker.hitTestable(), findsOneWidget, reason: screen);
+      }
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await fixture.dispose();
+    }
+  });
+
+  testWidgets(
+    'missing registration and repository failure never become ready',
+    (tester) async {
+      final missing = PixFixture()..missingRegistration = true;
+      await missing.prepare();
+      await tester.pumpWidget(missing.build(amountScreen));
+      expect(tester.takeException(), isA<StateError>());
+      expect(missing.ready(amountScreen), isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await missing.dispose();
+      final failing = PixFixture()..repositoryFails = true;
+      await failing.prepare();
+      await tester.pumpWidget(failing.build(reviewScreen));
+      await tester.pump();
+      expect(failing.ready(reviewScreen), isFalse);
+      expect(find.text('Autorização recusada'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await failing.dispose();
+      expect(GetIt.I.isRegistered<PixRepository>(), isFalse);
+    },
+  );
+  testWidgets('simulated rejection and retry follow business state', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    tester.view.padding = const FakeViewPadding(top: 32, bottom: 24);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetPadding);
+    final fixture = PixFixture();
+    await fixture.prepare();
+    await tester.pumpWidget(fixture.build(authorizeScreen));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(authorizeScreen), isTrue);
+    await tester.tap(find.text('Simular recusa'));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(deniedScreen), isTrue);
+    expect(fixture.ready(authorizeScreen), isFalse);
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(fixture.ready(authorizeScreen), isTrue);
+    await tester.pumpWidget(const SizedBox());
+    await fixture.dispose();
+  });
+
+  test('sessions are exclusive and reject unknown screens', () async {
+    final first = PixFixture();
+    final second = PixFixture();
+    await first.prepare();
+    expect(second.prepare(), throwsStateError);
+    expect(() => first.build('unknown'), throwsArgumentError);
+    await first.dispose();
+    await second.prepare();
+    await second.dispose();
+  });
+}

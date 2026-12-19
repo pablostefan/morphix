@@ -1,0 +1,15 @@
+name: morphix_capture
+description: Flutter widget test adapter for offline Morphix captures.
+publish_to: none
+environment:
+  sdk: ^3.5.0
+  flutter: '>=3.24.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_lints: ^5.0.0

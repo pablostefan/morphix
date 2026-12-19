@@ -1,5 +1,11 @@
 # Registro de regressões
 
+### Capture — Marcador transparente no piloto Pix
+
+- **Estado** — coberto no desenvolvimento local, aguardando QA independente.
+- **Causa e prova antes** — na primeira implementação, um botão sob `Opacity(opacity: 0)` continuava recebendo toques. O teste `rejects invisible and cleans up` recebeu bytes de PNG quando esperava falha de visibilidade.
+- **Correção e prevenção** — verificar também `paintsChild` e os limites de pintura nos ancestrais. Em `packages/morphix_capture/test/capture_test.dart`, o marcador invisível, o botão cortado e a sobreposição agora impedem a captura. As seis telas válidas continuam passando.
+
 ### CI — Resumo de operação e novas tentativas de webhook
 
 - **Estado:** corrigido localmente, aguardando reteste independente.

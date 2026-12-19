@@ -7,6 +7,7 @@ import 'package:morphix/src/agent/agent_install.dart';
 import 'package:morphix/src/agent/agent_report_command.dart';
 import 'package:morphix/src/agent/agent_tokens.dart';
 import 'package:morphix/src/agent/agent_verify.dart';
+import 'package:morphix/src/capture/capture_command.dart';
 import 'package:morphix/src/ci/ci_command.dart';
 import 'package:morphix/src/ci/ci_config.dart';
 import 'package:morphix/src/ci/ci_errors.dart';
@@ -39,6 +40,9 @@ Future<void> main(List<String> args) async {
       _handleServe(rest);
     case 'a11y':
       await _handleA11y(rest);
+    case 'capture':
+    case 'map':
+      exit(await runCaptureCommand(command, rest));
     case 'ci':
       exit(await runCiCommand(rest));
     case 'catalog':
@@ -394,6 +398,11 @@ void _printUsage() {
 Morphix CLI
 
 Uso:
+  dart run morphix capture --flow <id> --profile <id> [--step <id>] [--dir <pacote>]
+      Captura telas via flutter_test e exporta HTML, JSON e PNGs em .morphix/captures/.
+  dart run morphix map --flow <id> [--from <pasta-de-captura>] [--dir <pacote>]
+      Monta o mapa offline com imagens de uma execução anterior ou como rascunho.
+
   dart run morphix generate [--dir <caminho>]
       Le as classes com @Morphix, as funcoes com @Story e @MorphixTheme e os
       @Preview do Flutter nos widgets_dirs do morphix.yaml (padrao: lib/) e

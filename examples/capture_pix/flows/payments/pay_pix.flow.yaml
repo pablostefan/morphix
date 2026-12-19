@@ -1,0 +1,53 @@
+schemaVersion: 1
+id: "pay_pix"
+title: "Pagar Pix"
+order: [recipient, amount, review, authorize, receipt, denied]
+steps:
+  recipient:
+    title: "Destinatário"
+    screen: "pix/recipient/selected"
+    actions:
+      continue:
+        label: "Informar valor"
+        to: "amount"
+  amount:
+    title: "Valor"
+    screen: "pix/amount/filled"
+    actions:
+      continue:
+        label: "Revisar Pix"
+        to: "review"
+  review:
+    title: "Revisão"
+    screen: "payment_ui/review/pix_ready"
+    actions:
+      confirm:
+        label: "Confirmar"
+        to: "authorize"
+      edit:
+        label: "Editar valor"
+        to: "amount"
+  authorize:
+    title: "Autorização"
+    screen: "security/authorization/ready"
+    actions:
+      approved:
+        label: "Autorização aprovada"
+        to: "receipt"
+      rejected:
+        label: "Autorização recusada"
+        to: "denied"
+  receipt:
+    title: "Comprovante"
+    screen: "receipts/receipt/pix_success"
+    end: true
+  denied:
+    title: "Recusa"
+    screen: "security/authorization/denied"
+    actions:
+      retry:
+        label: "Tentar novamente"
+        to: "authorize"
+      edit:
+        label: "Revisar dados"
+        to: "review"

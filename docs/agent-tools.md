@@ -14,7 +14,8 @@ O Morphix fornece contexto determinístico ao agente que trabalha no seu projeto
 | Registrar suporte | Skill `morphix-support` e gerador de rascunho opcional | Busca e criação dependem dos conectores do cliente e de autorização. |
 | Conferir a própria mudança antes da PR | `dart run morphix tokens check` e `dart run morphix verify` (skill `morphix-verify`) | Tokens, acessibilidade nova e layout em texto contra a base, só das stories do catálogo; não substitui o gate da PR nem testa fluxos. |
 | Verificar o código local | `flutter analyze`, `flutter test`, `morphix generate/serve` | Preview manual e testes do projeto; não equivale a um gate visual nem a um fluxo completo. |
-| Capturar/validar telas e executar/checkar fluxos | Experimento local S0 no [app de demonstração](../examples/morphix_demo_app/) | POC específica do demo, não runner genérico. `capture`, `inspect` e `flow run` são propostas AG2/S1/S2. |
+| Capturar telas e montar mapas offline | [Capture e Flow Maps](capture.md) com `flutter_test`, registro Dart e YAML | `capture` exporta PNGs, JSON e HTML. `map` monta a jornada sem executar Flutter. |
+| Verificar transições reais | Experimento local S0 no [app de demonstração](../examples/morphix_demo_app/) | `inspect` e `flow run` continuam como propostas. |
 
 O catálogo local tem [contrato próprio](agent-catalog.md). Veja [MCP](mcp.md) para preparar o servidor local isolado (opcional), configurar um cliente e conhecer as tools efetivamente disponíveis. A revisão remota de PR em M1 não autoriza ferramentas locais de execução e o grafo da branch padrão não representa alterações no worktree.
 
