@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T13:53:36Z",
+  "generatedAt": "2026-12-19T13:59:26Z",
   "defaultBranch": "main",
   "branches": [
     {
@@ -7,13 +7,6 @@
       "branch": "main",
       "shortSha": "76fe8b8139f5",
       "builtAt": "2026-12-19T01:17:22Z",
-      "componentCount": 12
-    },
-    {
-      "slug": "codex-capture-pix",
-      "branch": "codex/capture-pix",
-      "shortSha": "72b52a99990b",
-      "builtAt": "2026-12-19T13:51:04Z",
       "componentCount": 12
     }
   ]
