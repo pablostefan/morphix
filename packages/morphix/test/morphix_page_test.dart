@@ -373,6 +373,7 @@ class PlainPage extends StatelessWidget {
 import 'package:flutter/widgets.dart';
 import 'package:morphix/morphix.dart';
 
+enum CartMode { compact, full }
 abstract class CartApi { Future<int> count(); }
 class CartScope extends InheritedWidget {
   const CartScope({required this.api, required super.child, super.key});
@@ -389,9 +390,16 @@ Widget appHarness(BuildContext context, Widget child) => Column(children: [
       '\${MorphixScenarioScope.maybeOf(context)!.scenario.name}'),
   child,
 ]);
-@MorphixPage(provides: ['CartApi'], inject: {'CartApi': 'provideCart'})
+@MorphixPage(
+  args: {'mode': CartMode.full, 'cents': 12500, 'note': null},
+  provides: ['CartApi'],
+  inject: {'CartApi': 'provideCart'},
+)
 class CartPage extends StatelessWidget {
-  const CartPage({super.key});
+  const CartPage({super.key, required this.cents, this.mode = CartMode.compact, this.note = 'demo'});
+  final int cents;
+  final CartMode mode;
+  final String? note;
   @override
   Widget build(BuildContext context) => Text('page:\${CartScope.of(context).runtimeType}');
 }
@@ -442,19 +450,31 @@ dependencies:
         expect(catalogPub.exitCode, 0,
             reason: '${catalogPub.stdout}\n${catalogPub.stderr}');
         File('$catalog/test/inject_test.dart').writeAsStringSync('''
+import 'dart:convert';
+import 'dart:io';
+import 'package:app/src/cart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:morphix/morphix.dart';
 import 'package:morphix_catalog_app/morphix_catalog.g.dart';
 void main() {
+  final manifest = jsonDecode(File('web/morphix_manifest.json').readAsStringSync());
+  final rows = manifest['components'].single['stories'] as List;
   for (final scenario in ['ok', 'empty', 'error', 'loading']) {
     testWidgets('injection: \$scenario', (tester) async {
       final story = morphixGeneratedComponents.single.stories.singleWhere((s) => s.id == scenario);
-      await tester.pumpWidget(MaterialApp(home: Builder(
-        builder: (context) => story.buildWidget(context, MorphixKnobs()),
-      )));
-      expect(find.text('harness:MorphixFakeCartApi:\$scenario'), findsOneWidget);
-      expect(find.text('page:MorphixFakeCartApi'), findsOneWidget);
+      final args = rows.singleWhere((row) => row['id'] == scenario)['args'] as Map;
+      expect(args, {'mode': 'full', 'cents': 12500, 'note': null});
+      for (final values in <Map<String, dynamic>>[{}, {'cents': 8000}, {}]) {
+        await tester.pumpWidget(MaterialApp(home: Builder(
+          builder: (context) => story.buildWidget(context, MorphixKnobs(values: values)),
+        )));
+        expect(find.text('harness:MorphixFakeCartApi:\$scenario'), findsOneWidget);
+        expect(find.text('page:MorphixFakeCartApi'), findsOneWidget);
+        final page = tester.widget<CartPage>(find.byType(CartPage));
+        expect({'mode': page.mode.name, 'cents': page.cents, 'note': page.note},
+            {...args, ...values});
+      }
     });
   }
 }

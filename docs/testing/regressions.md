@@ -1,5 +1,17 @@
 # Registro de regressões
 
+### Capture — Movimento e sobreposições sem bloqueio de toque
+
+- **Antes** — em `76e0131d`, seis casos de `packages/morphix_capture/test/motion_test.dart` falharam. Duas amostras a cada 50 ms aceitavam uma mudança agendada para 250 ms e uma alternância a cada 25 ms. A janela de 500 ms interrompia uma transição de 900 ms. Um botão aos 150 ms falhava na primeira verificação. Duas camadas opacas com `IgnorePointer` preservavam o teste de toque.
+- **Depois** — o motor aguarda marcadores e frames, compara quatro imagens em intervalos distintos e verifica variação de pixels nos marcadores. Os seis casos passaram. O teste também separa animação contínua de uma amostra intencional e rejeita estado encerrado antes do instante pedido.
+- **Limite** — a fixture ainda precisa indicar recursos e consultas pendentes. Uma camada com textura exige verificação específica.
+
+### Capture — Marcador transparente no piloto Pix
+
+- **Estado** — coberto no desenvolvimento local, aguardando QA independente.
+- **Causa e prova antes** — na primeira implementação, um botão sob `Opacity(opacity: 0)` continuava recebendo toques. O teste `rejects invisible and cleans up` recebeu bytes de PNG quando esperava falha de visibilidade.
+- **Correção e prevenção** — verificar também `paintsChild` e os limites de pintura nos ancestrais. Em `packages/morphix_capture/test/capture_test.dart`, o marcador invisível, o botão cortado e a sobreposição agora impedem a captura. As seis telas válidas continuam passando.
+
 ### CI — Resumo de operação e novas tentativas de webhook
 
 - **Estado:** corrigido localmente, aguardando reteste independente.
@@ -237,3 +249,24 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes** — Na base `d3cce9cd`, os três provedores retornaram conjunto vazio para um objeto de erro. A limpeza de artefatos terminou com código 0 em vez de interromper a execução. Quatro testes novos falharam.
 - **Depois** — Cada página precisa corresponder ao formato de GitHub, Azure Repos ou GitLab. Uma entrada inválida cancela a poda. Listas vazias válidas continuam aceitas. Os 17 testes de poda passaram, incluindo a preservação das três pastas locais.
 - **Prevenção** — Em `packages/morphix`, rode `flutter test test/morphix_prune_test.dart`. Os servidores HTTP locais simulam respostas válidas, páginas incompletas, contagem divergente no Azure e falhas de consulta.
+
+### Faixa DEBUG nas capturas Flutter
+
+- **Estado** — Correção local aguardando reteste independente.
+- **Antes e causa** — A captura montava o `MaterialApp` do consumidor em modo debug com o banner padrão dentro da área capturada. O teste encontrou `CheckedModeBanner` enquanto a árvore estava montada.
+- **Depois** — A captura desativa temporariamente `WidgetsApp.debugAllowBannerOverride` e restaura seu valor anterior ao terminar, inclusive quando a captura falha. O modo debug e as demais verificações são preservados.
+- **Prevenção** — `cd packages/morphix_capture && flutter test` verifica a ausência do banner durante a captura e a restauração dos valores anterior verdadeiro e falso, inclusive após falha. O teste falhou antes da correção e passou depois.
+
+### Argumentos base em páginas com propriedades e cenários
+
+- **Estado** — Correção local aguardando reteste independente.
+- **Antes e causa** — Um `null` explícito em `args` era omitido ao gerar o construtor com knobs, fazendo o padrão do construtor reaparecer. Em páginas com enum e `provides`, os cenários copiavam a primeira variante do enum em vez da base configurada. Os dois testes de regressão falharam antes da correção.
+- **Depois** — O gerador passa o `null` explícito e mantém argumentos ausentes com seu padrão. Os cenários usam os argumentos base configurados, preservando as variantes do enum sem acrescentar uma story default.
+- **Prevenção** — `cd packages/morphix && flutter test test/morphix_generator_base_args_test.dart test/morphix_generator_test.dart` verifica as duas regressões e os casos vizinhos. O teste de integração em `test/morphix_page_test.dart` monta o catálogo gerado e compara os widgets com o manifesto nos quatro cenários, com e sem alteração de valor.
+
+### Argumentos inválidos em `@Morphix` e `@MorphixPage`
+
+- **Estado** — Correção local aguardando reteste independente.
+- **Antes e causa** — Em `8c7fe67e`, o gerador percorria os parâmetros sem conferir as chaves de `args`. O erro de digitação `cent` no lugar de `cents` gerava o inteiro padrão zero. Uma string para o inteiro chegava à expressão numérica do controle. O leitor também aceitava chaves repetidas ou ignorava entradas que não entendia.
+- **Depois** — O gerador valida o mapa, confere as chaves com o construtor e rejeita literais escalares incompatíveis conhecidos antes de criar as stories. Os diagnósticos de tipo identificam a classe, o arquivo e o argumento sem repetir o valor.
+- **Prevenção** — Em `packages/morphix`, `flutter test test/morphix_param_types_test.dart` cobre as duas anotações, entradas inválidas e casos válidos com zero, falso, string vazia, nulo e referências a constantes. Os testes de chave desconhecida e duplicada falharam antes da correção e passaram depois.

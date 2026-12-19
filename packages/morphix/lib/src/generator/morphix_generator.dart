@@ -1046,6 +1046,7 @@ _BuildOutput _buildComponents({
     seenIds[id] = c.className;
 
     final classAlias = aliases[c.file.importUri]!;
+    _validateArgs(c);
     for (final entry in ann.inject.entries) {
       if (!ann.provides.contains(entry.key) ||
           !RegExp(r'^[A-Za-z][A-Za-z0-9_]*$').hasMatch(entry.value)) {
@@ -1074,34 +1075,13 @@ _BuildOutput _buildComponents({
       final skipped = {
         for (final name in ann.skipStories) slugifyIdentifier(name),
       };
-      final auto = _autoStories(c, classAlias, qualifiedEnum, enums);
-      for (final story in auto) {
+      for (final story in _autoStories(c, classAlias, qualifiedEnum, enums)) {
         if (skipped.contains(story.id)) continue;
-        if (ann.provides.isNotEmpty && story.id == 'default') continue;
-        addStory(story, 'gerada a partir do construtor');
-      }
-      if (ann.provides.isNotEmpty && auto.isNotEmpty) {
-        // One story per scenario of the fakes, from the default story.
-        final base = auto.firstWhere(
-          (s) => s.id == 'default',
-          orElse: () => auto.first,
-        );
-        for (final scenario in morphixScenarios) {
-          if (skipped.contains(scenario)) continue;
-          addStory(
-            GeneratedStory(
-              id: scenario,
-              name: _scenarioLabels[scenario]!,
-              defaultDark: base.defaultDark,
-              builderExpression: base.builderExpression,
-              knobsBuilderExpression: base.knobsBuilderExpression,
-              args: base.args,
-              scenario: scenario,
-              kind: 'variant',
-            ),
-            'cenario dos mocks',
-          );
-        }
+        addStory(
+            story,
+            story.scenario == null
+                ? 'gerada a partir do construtor'
+                : 'cenario dos mocks');
       }
     }
 
@@ -1352,6 +1332,43 @@ const Map<String, String> _scenarioLabels = {
   'loading': 'Carregando',
 };
 
+/// Check only values the scanner can identify. Dart resolves other expressions.
+void _validateArgs(DiscoveredMorphixClass c) {
+  if (c.annotation.args.isEmpty) return;
+  final params = {
+    for (final p in c.params)
+      if (p.kind != MorphixParamKind.key) p.name: p,
+  };
+  final location = '${c.className} (${c.file.repoPath})';
+  for (final entry in c.annotation.args.entries) {
+    final p = params[entry.key];
+    if (p == null) {
+      final names = params.isEmpty ? 'nenhum' : params.keys.join(', ');
+      throw MorphixGeneratorException(
+        'args em $location contém "${entry.key}" sem parâmetro correspondente. '
+        'Parâmetros aceitos: $names.',
+      );
+    }
+    final value = _literalArg(entry.value);
+    if (identical(value, _omitArg)) continue;
+    final valid = switch (p.kind) {
+      MorphixParamKind.other => true,
+      _ when value == null => p.isNullable,
+      MorphixParamKind.string => value is String,
+      MorphixParamKind.integer => value is int,
+      MorphixParamKind.decimal => value is num,
+      MorphixParamKind.boolean => value is bool,
+      _ => false,
+    };
+    if (!valid) {
+      throw MorphixGeneratorException(
+        'args em $location exige ${p.type}${p.isNullable ? '?' : ''} '
+        'para "${p.name}".',
+      );
+    }
+  }
+}
+
 /// The value passed for [p] in static stories, or `null` to omit it.
 String? _baseValue(
   MorphixConstructorParam p,
@@ -1560,7 +1577,7 @@ List<GeneratedStory> _autoStories(
         story(humanizeIdentifier(value), {enumParam.name: '$q.$value'}),
       );
     }
-  } else {
+  } else if (c.annotation.provides.isEmpty) {
     stories.add(story('Default', const <String, String?>{}));
   }
 
@@ -1586,6 +1603,22 @@ List<GeneratedStory> _autoStories(
   if (callbacks.isNotEmpty) {
     stories.add(story('Disabled', {for (final p in callbacks) p.name: 'null'}));
   }
+  if (c.annotation.provides.isNotEmpty) {
+    // Mock responses vary independently of the widget's enum and bool variants.
+    final configured = story('Default', const {});
+    for (final scenario in morphixScenarios) {
+      stories.add(GeneratedStory(
+        id: scenario,
+        name: _scenarioLabels[scenario]!,
+        defaultDark: dark,
+        builderExpression: configured.builderExpression,
+        knobsBuilderExpression: configured.knobsBuilderExpression,
+        args: configured.args,
+        scenario: scenario,
+        kind: 'variant',
+      ));
+    }
+  }
   return stories;
 }
 
@@ -1595,6 +1628,14 @@ const Object _omitArg = Object();
 /// The JSON value of the Dart expression [expr] passed for [p], or [_omitArg]
 /// when it is not a literal scalar.
 Object? _scalarArg(MorphixConstructorParam p, String expr) {
+  if (p.kind == MorphixParamKind.enumeration) {
+    final match = RegExp(r'\.([A-Za-z_]\w*)$').firstMatch(expr.trim());
+    if (match != null) return match.group(1);
+  }
+  return _literalArg(expr);
+}
+
+Object? _literalArg(String expr) {
   final text = expr.trim();
   if (text == 'null') return null;
   if (text == 'true') return true;
@@ -1605,10 +1646,6 @@ Object? _scalarArg(MorphixConstructorParam p, String expr) {
   if (doubleValue != null) return doubleValue;
   if (text.length >= 2 && (text[0] == "'" || text[0] == '"')) {
     return _plainStringLiteral(text) ?? _omitArg;
-  }
-  if (p.kind == MorphixParamKind.enumeration) {
-    final match = RegExp(r'\.([A-Za-z_]\w*)$').firstMatch(text);
-    if (match != null) return match.group(1);
   }
   return _omitArg;
 }
@@ -1734,8 +1771,12 @@ GeneratedStory? _playgroundStory(
       values[p.name] = knob;
       knobCount++;
       editable.add(p.name);
-    } else if (!values.containsKey(p.name) && !p.isNamed) {
-      values[p.name] = p.defaultValue ?? 'null';
+    } else if (!values.containsKey(p.name)) {
+      if (initial?.trim() == 'null') {
+        values[p.name] = 'null';
+      } else if (!p.isNamed) {
+        values[p.name] = p.defaultValue ?? 'null';
+      }
     }
   }
   if (knobCount == 0) {
@@ -2577,7 +2618,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
       case 'provides':
         provides = _parseStringListExpression(value);
       case 'inject':
-        final raw = _parseMapExpression(value);
+        final raw = _parseMapExpression(value, key);
         inject = {};
         for (final entry in raw.entries) {
           final function = _parseSingleStringExpression(entry.value);
@@ -2602,7 +2643,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
       case 'figmaName':
         figmaName = _parseSingleStringExpression(value);
       case 'args':
-        args = _parseMapExpression(value);
+        args = _parseMapExpression(value, key);
       case 'auto':
         auto = value != 'false';
       case 'playground':
@@ -2638,7 +2679,7 @@ ParsedMorphixAnnotation _parseMorphixAnnotation(
   );
 }
 
-Map<String, String> _parseMapExpression(String expr) {
+Map<String, String> _parseMapExpression(String expr, String field) {
   var trimmed = expr.trim();
   if (trimmed.startsWith('const')) {
     trimmed = trimmed.substring(5).trim();
@@ -2650,8 +2691,7 @@ Map<String, String> _parseMapExpression(String expr) {
   }
   if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
     throw MorphixGeneratorException(
-      'args em @Morphix precisa ser um mapa literal, por exemplo '
-      "{'label': 'Continuar'}. Recebido: $expr",
+      '$field em @Morphix ou @MorphixPage exige um mapa literal.',
     );
   }
   final result = <String, String>{};
@@ -2659,9 +2699,17 @@ Map<String, String> _parseMapExpression(String expr) {
     trimmed.substring(1, trimmed.length - 1),
   )) {
     final colon = _findTopLevelColon(entry);
-    if (colon <= 0) continue;
-    final key = _parseSingleStringExpression(entry.substring(0, colon));
-    if (key == null || key.isEmpty) continue;
+    final key = colon > 0
+        ? _parseSingleStringExpression(entry.substring(0, colon))
+        : null;
+    if (key == null || key.isEmpty || colon == entry.length - 1) {
+      throw MorphixGeneratorException(
+        '$field exige uma chave de texto literal e um valor por entrada.',
+      );
+    }
+    if (result.containsKey(key)) {
+      throw MorphixGeneratorException('Chave duplicada em $field: "$key".');
+    }
     result[key] = entry.substring(colon + 1).trim();
   }
   return result;

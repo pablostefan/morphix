@@ -81,7 +81,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for dir in packages/morphix_annotations packages/morphix; do
+          for dir in packages/morphix_annotations packages/morphix packages/morphix_capture; do
             echo "::group::$dir"
             (cd "$dir" && flutter pub get && flutter analyze)
             if [[ -d "$dir/test" ]]; then (cd "$dir" && flutter test); fi
@@ -90,6 +90,14 @@ jobs:
           echo "::group::external playground"
           (cd playground && flutter pub get && flutter analyze --no-fatal-infos && flutter test && dart run morphix generate)
           echo "::endgroup::"
+      - name: Capture the offline Pix fixture
+        working-directory: examples/capture_pix
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run morphix capture setup
+          flutter analyze
+          flutter test test/pix_fixture_test.dart
+          dart run morphix capture --flow pay_pix --profile phone_pt
       - name: VoiceOver reading (morphix a11y)
         shell: bash
         working-directory: playground

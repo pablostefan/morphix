@@ -37,6 +37,22 @@ O que muda para uma página:
 
 Limite desta fatia: a captura continua com DPR 1 (a de página em DPR 2 vem depois).
 
+## Valores do construtor com `args`
+
+Em `@Morphix` e `@MorphixPage`, informe apenas os argumentos que deseja definir. Para uma página com os parâmetros `int cents`, `String? note` e `CartMode mode`, por exemplo, use dados fictícios como estes.
+
+```dart
+@MorphixPage(
+  args: {'cents': 12500, 'note': null, 'mode': CartMode.full},
+  provides: ['CartApi'],
+)
+```
+
+- Omitir `note` preserva o padrão do construtor. Informar `null` explicitamente passa o valor nulo, inclusive nas stories com controles.
+- As respostas de `CartApi` variam entre `ok`, `empty`, `error` e `loading` com a mesma base de argumentos. As variantes automáticas de enum continuam disponíveis separadamente. Alterar um controle durante a exploração só muda aquela prévia.
+- Use um mapa literal com chaves de texto únicas. A geração rejeita entradas que não consegue ler, parâmetros desconhecidos e tipos incompatíveis para literais escalares simples reconhecidos. O compilador Dart verifica expressões como referências a constantes. Evite dados privados nos exemplos, pois valores podem aparecer no manifesto e no código gerado.
+- Se o valor vier de um Cubit ou repositório, configure a resposta na [montagem de teste](capture.md). `args` configura o construtor do widget. Uma função `@Story` manual controla os valores que passa ao seu próprio widget.
+
 ## Comparar telas de um fluxo
 
 Marque a página com `morphix:flow` e desative a story automática. A primeira
