@@ -397,25 +397,27 @@ class CiRunner {
 
   Future<int> run() async {
     final operation = CiOperationTracker(ctx.event.name);
-    Map<String, Object?>? summary;
-    logStep(
-      'Morphix CI · ${ctx.provider.name} · ${ctx.event.name} · '
-      '${ctx.branch}@${ctx.shortSha}',
-    );
-    Directory(workDir).createSync(recursive: true);
-    // The provider key never reaches `flutter build`, git or the runner.
-    if (config.ai.enabled) hideFromChildProcesses(config.ai.apiKeyEnv);
+    String? failure = 'unexpected_error';
+    var result = 1;
+    var workReady = false;
     try {
-      final result = await switch (ctx.event) {
+      logStep(
+        'Morphix CI · ${ctx.provider.name} · ${ctx.event.name} · '
+        '${ctx.branch}@${ctx.shortSha}',
+      );
+      Directory(workDir).createSync(recursive: true);
+      workReady = true;
+      // The provider key never reaches `flutter build`, git or the runner.
+      if (config.ai.enabled) hideFromChildProcesses(config.ai.apiKeyEnv);
+      result = await switch (ctx.event) {
         CiEvent.push => _push(),
         CiEvent.pullRequestClosed => _closed(),
         CiEvent.pullRequest => _review(),
         CiEvent.label || CiEvent.comment => _regate(),
       };
-      summary = operation.finish();
-      return result;
+      failure = result == 0 ? null : 'gate_failed';
     } on MorphixCiError catch (e) {
-      summary = operation.finish(code: operationErrorCode(e));
+      failure = e.code.code;
       stderr.writeln('\n$e');
       writeJobSummary(
         '## Morphix\n\n⛔ **${e.message}**\n\n**Fix:** ${e.code.fix}',
@@ -436,11 +438,19 @@ class CiRunner {
           );
         });
       }
-      return 1;
+    } on Object {
+      stderr.writeln('\nMorphix CI failed with an unexpected error.');
     } finally {
-      if (summary != null) writeOperationSummary(summary);
-      deleteIfExists(workDir);
+      try {
+        if (workReady) deleteIfExists(workDir);
+      } on FileSystemException {
+        failure ??= 'cleanup_failed';
+        stderr.writeln('Could not remove the CI work directory.');
+        result = 1;
+      }
+      writeOperationSummary(operation.finish(code: failure));
     }
+    return result;
   }
 
   BuildStamp _stamp(String branch, String sha) =>

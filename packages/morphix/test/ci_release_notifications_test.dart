@@ -67,7 +67,12 @@ void main() {
     server.listen((request) async {
       bodies.add(jsonDecode(await utf8.decoder.bind(request).join())
           as Map<String, dynamic>);
-      request.response.statusCode = request.uri.path == '/fail' ? 500 : 200;
+      request.response.statusCode = switch (request.uri.path) {
+        '/fail' => 500,
+        '/permanent' => 400,
+        '/transient' => 429,
+        _ => 200,
+      };
       await request.response.close();
     });
     addTearDown(() async {
@@ -108,9 +113,35 @@ void main() {
     expect(bodies[1]['text'], contains('PR #42'));
     expect(bodies[2]['attachments'], isNotNull);
     expect(bodies[3]['text'], contains('RC 0 → RC 1'));
+    expect(bodies[2]['idempotencyKey'], hasLength(64));
+    expect(bodies[2]['idempotencyKey'], bodies[3]['idempotencyKey']);
     expect(logs.join(), isNot(contains(base)));
     expect(logs, contains(contains('1/2')));
     expect(logs, contains(contains('2/2')));
+    bodies.clear();
+    await HttpOverrides.runZoned(() async {
+      await sendPrNotifications(
+        number: '42',
+        changedComponents: 1,
+        risk: 'high',
+        studioUrl: null,
+        destinations: const {
+          'webhook': ['PERMANENT', 'TRANSIENT']
+        },
+        modes: const {'webhook': 'always'},
+        dryRun: false,
+        retryAttempts: 10,
+        log: logs.add,
+        environment: {
+          'PERMANENT': '$base/permanent',
+          'TRANSIENT': '$base/transient'
+        },
+      );
+    },
+        createHttpClient: (context) =>
+            _TestHttpOverrides().createHttpClient(context));
+    expect(bodies, hasLength(4));
+    expect(bodies.map((body) => body['idempotencyKey']).toSet(), hasLength(1));
   });
   group('sendImpactCutDiffReleaseNotifications', () {
     test('posts provider payloads and isolates failures without logging URLs',
@@ -257,6 +288,64 @@ void main() {
     });
   });
 
+  test('governance keys are stable across providers and vary with the event',
+      () async {
+    final keys = <Object?>[];
+    Future<void> send(String event) => sendGovernanceNotifications(
+          title: 'Alert',
+          summary: 'Summary',
+          studioUrl: 'https://studio.example/',
+          destinations: const {
+            'teams': ['TEAM'],
+            'webhook': ['HOOK']
+          },
+          dryRun: false,
+          log: (_) {},
+          event: event,
+          environment: const {
+            'TEAM': 'https://example.test/team',
+            'HOOK': 'https://example.test/hook'
+          },
+          post: (_, body) async => keys.add(body['idempotencyKey']),
+        );
+    await send('first');
+    await send('first');
+    await send('second');
+    expect(keys.first, hasLength(64));
+    expect(keys.take(4).toSet(), hasLength(1));
+    expect(keys[4], keys[5]);
+    expect(keys[4], isNot(keys.first));
+  });
+
+  test('permanent failures are not retried and transient retries are capped',
+      () async {
+    Future<int> attemptsFor(Object error) async {
+      var attempts = 0;
+      await sendPrNotifications(
+        number: '42',
+        changedComponents: 1,
+        risk: 'high',
+        studioUrl: null,
+        destinations: const {
+          'webhook': ['HOOK']
+        },
+        modes: const {'webhook': 'always'},
+        dryRun: false,
+        retryAttempts: 10,
+        environment: const {'HOOK': 'https://example.test/hook'},
+        log: (_) {},
+        post: (_, __) async {
+          attempts++;
+          throw error;
+        },
+      );
+      return attempts;
+    }
+
+    expect(await attemptsFor(StateError('permanent')), 1);
+    expect(await attemptsFor(const SocketException('temporary')), 3);
+  });
+
   test('retries transient notification failures and emits a stable key',
       () async {
     var attempts = 0;
@@ -277,7 +366,7 @@ void main() {
       post: (_, body) async {
         attempts++;
         sent = body;
-        if (attempts < 3) throw StateError('temporary');
+        if (attempts < 3) throw const SocketException('temporary');
       },
     );
     expect(attempts, 3);

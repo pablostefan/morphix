@@ -978,7 +978,11 @@ String buildErrorComment(CiContext ctx, MorphixCiError error) {
 }
 
 /// Appends [markdown] to the CI's job summary when the CI has one.
-void writeJobSummary(String markdown, {Map<String, String>? env}) {
+void writeJobSummary(
+  String markdown, {
+  Map<String, String>? env,
+  String azureFileName = 'morphix-summary.md',
+}) {
   final e = env ?? Platform.environment;
   final gh = e['GITHUB_STEP_SUMMARY'];
   if (gh != null && gh.isNotEmpty) {
@@ -987,7 +991,7 @@ void writeJobSummary(String markdown, {Map<String, String>? env}) {
   }
   if (e['TF_BUILD'] != null) {
     final dir = e['AGENT_TEMPDIRECTORY'] ?? Directory.systemTemp.path;
-    final file = File('$dir/morphix-summary.md')..writeAsStringSync(markdown);
+    final file = File('$dir/$azureFileName')..writeAsStringSync(markdown);
     stdout.writeln('##vso[task.uploadsummary]${file.path}');
   }
 }

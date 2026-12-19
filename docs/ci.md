@@ -1166,6 +1166,10 @@ Os códigos `MX-25x` (fuzz de knobs), `MX-6xx`, `MX-7xx`, `MX-8xx` e `MX-9xx` s�
 
 ## Saídas do job
 
+Ao executar `ci run` para push, PR, fechamento, rótulo ou comentário, o Morphix inclui no resumo do job do GitHub Actions ou do Azure Pipelines um bloco JSON de operação. No Azure ele usa `morphix-operation.md` para preservar o relatório da revisão. A versão 1 contém `schemaVersion`, `event`, `startedAt` e `finishedAt` em UTC, `durationMs` e `status` (`success` ou `failed`). Em caso de falha, `errorCode` identifica o código MX, a reprovação da revisão (`gate_failed`), um erro inesperado (`unexpected_error`) ou falha de limpeza (`cleanup_failed`). O bloco não inclui mensagens de exceção, URLs nem credenciais.
+
+O registro começa em `CiRunner.run()`, após a leitura da configuração e do contexto. Não cobre falhas anteriores a essa etapa, execuções agendadas de limpeza ou comandos avulsos como `ci cut`. Uma falha de escrita do bloco gera aviso e preserva o resultado da operação.
+
 Além do comentário, o `morphix ci` grava em `.morphix/`:
 
 - `.morphix/comment.md`: o comentário publicado na PR.

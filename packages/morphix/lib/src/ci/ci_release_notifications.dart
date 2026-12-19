@@ -137,20 +137,19 @@ Future<void> _postWithRetry(
   Future<void> Function(Uri, Map<String, Object?>) post,
   int attempts,
 ) async {
-  final count = attempts < 1 ? 1 : attempts;
-  Object? last;
+  final count = attempts.clamp(1, 3);
   for (var attempt = 1; attempt <= count; attempt++) {
     try {
       await post(uri, payload);
       return;
     } catch (error) {
-      last = error;
-      if (attempt < count) {
-        await Future<void>.delayed(Duration(milliseconds: 100 * attempt));
-      }
+      final transient = error is TimeoutException ||
+          (error is SocketException && error is! HandshakeException) ||
+          (error is _NotificationFailure && error.transient);
+      if (!transient || attempt == count) rethrow;
+      await Future<void>.delayed(Duration(milliseconds: 100 * attempt));
     }
   }
-  Error.throwWithStackTrace(last!, StackTrace.current);
 }
 
 /// Sends a PR summary after publication. A missing impact report is unknown,
@@ -345,7 +344,7 @@ Map<String, Object?> _payload(
     'studioUrl': studioUri.toString(),
   };
 
-  return switch (provider) {
+  final payload = switch (provider) {
     'teams' => {
         'type': 'message',
         'attachments': [
@@ -426,6 +425,11 @@ Map<String, Object?> _payload(
         ...summary,
       },
   };
+  final key = sha256
+      .convert(
+          utf8.encode('morphix.release_cut.published\n${jsonEncode(summary)}'))
+      .toString();
+  return {...payload, 'idempotencyKey': key};
 }
 
 String _safeLabel(String value) {
@@ -459,12 +463,17 @@ Future<void> _postNotification(Uri uri, Map<String, Object?> payload) async {
     final response = await request.close().timeout(_requestTimeout);
     await response.drain<void>().timeout(_requestTimeout);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw const _NotificationFailure('non-success response');
+      throw _NotificationFailure('non-success response',
+          transient: response.statusCode == 408 ||
+              response.statusCode == 429 ||
+              response.statusCode >= 500 && response.statusCode <= 599);
     }
   } on TimeoutException {
-    throw const _NotificationFailure('request timed out');
-  } on SocketException {
+    throw const _NotificationFailure('request timed out', transient: true);
+  } on HandshakeException {
     throw const _NotificationFailure('network error');
+  } on SocketException {
+    throw const _NotificationFailure('network error', transient: true);
   } on HttpException {
     throw const _NotificationFailure('network error');
   } finally {
@@ -473,9 +482,10 @@ Future<void> _postNotification(Uri uri, Map<String, Object?> payload) async {
 }
 
 class _NotificationFailure implements Exception {
-  const _NotificationFailure(this.message);
+  const _NotificationFailure(this.message, {this.transient = false});
 
   final String message;
+  final bool transient;
 }
 
 String _comparisonLabel(String comparison) => switch (comparison) {

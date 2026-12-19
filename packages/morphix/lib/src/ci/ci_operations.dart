@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'ci_errors.dart';
+import 'dart:io';
+
 import 'ci_report.dart';
 
 /// Small, secret-free execution summary for CI logs and job summaries.
@@ -8,18 +9,15 @@ class CiOperationTracker {
 
   final String event;
   final DateTime _started;
-  DateTime? _finished;
-  String? failureCode;
 
   Map<String, Object?> finish({String? code}) {
-    _finished = DateTime.now().toUtc();
-    failureCode = code;
-    final elapsed = _finished!.difference(_started).inMilliseconds;
+    final finished = DateTime.now().toUtc();
+    final elapsed = finished.difference(_started).inMilliseconds;
     return <String, Object?>{
       'schemaVersion': 1,
       'event': event,
       'startedAt': _started.toIso8601String(),
-      'finishedAt': _finished!.toIso8601String(),
+      'finishedAt': finished.toIso8601String(),
       'durationMs': elapsed < 0 ? 0 : elapsed,
       'status': code == null ? 'success' : 'failed',
       if (code != null) 'errorCode': code,
@@ -29,7 +27,10 @@ class CiOperationTracker {
 
 void writeOperationSummary(Map<String, Object?> summary) {
   final json = const JsonEncoder.withIndent('  ').convert(summary);
-  writeJobSummary('## Morphix\n\n### Operação\n\n```json\n$json\n```');
+  try {
+    writeJobSummary('## Morphix\n\n### Operação\n\n```json\n$json\n```',
+        azureFileName: 'morphix-operation.md');
+  } on FileSystemException {
+    stderr.writeln('Could not write the Morphix operation summary.');
+  }
 }
-
-String operationErrorCode(MorphixCiError error) => error.code.code;
