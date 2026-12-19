@@ -19,6 +19,7 @@ class _Fixture implements CaptureFixture {
   final String fault;
   bool disposed = false;
   bool prepared = false;
+  bool? bannerVisible;
 
   @override
   Future<void> prepare() async {
@@ -62,7 +63,10 @@ class _Fixture implements CaptureFixture {
   @override
   String get currentScreen => fault == 'route' ? 'login' : 'review';
   @override
-  bool ready(String screen) => fault != 'loading';
+  bool ready(String screen) {
+    bannerVisible = find.byType(CheckedModeBanner).evaluate().isNotEmpty;
+    return fault != 'loading';
+  }
   @override
   List<Finder> markers(String screen) => [find.byKey(const ValueKey('cta'))];
 
@@ -74,6 +78,34 @@ class _Fixture implements CaptureFixture {
 }
 
 void main() {
+  testWidgets('capture hides debug banner and restores the previous setting',
+      (tester) async {
+    final original = WidgetsApp.debugAllowBannerOverride;
+    addTearDown(() => WidgetsApp.debugAllowBannerOverride = original);
+    WidgetsApp.debugAllowBannerOverride = true;
+    final fixture = _Fixture('none');
+    await captureScreen(tester,
+        fixture: fixture, screen: 'review', profile: profile);
+    expect(fixture.bannerVisible, isFalse);
+    expect(WidgetsApp.debugAllowBannerOverride, isTrue);
+
+    WidgetsApp.debugAllowBannerOverride = false;
+    await expectLater(
+      captureScreen(tester,
+          fixture: _Fixture('route'), screen: 'review', profile: profile),
+      throwsA(isA<CaptureFailure>()),
+    );
+    expect(WidgetsApp.debugAllowBannerOverride, isFalse);
+
+    WidgetsApp.debugAllowBannerOverride = true;
+    await expectLater(
+      captureScreen(tester,
+          fixture: _Fixture('route'), screen: 'review', profile: profile),
+      throwsA(isA<CaptureFailure>()),
+    );
+    expect(WidgetsApp.debugAllowBannerOverride, isTrue);
+  });
+
   for (final entry in {
     'route': 'state',
     'loading': 'state',

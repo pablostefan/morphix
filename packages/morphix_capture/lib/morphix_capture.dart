@@ -148,6 +148,8 @@ Future<Uint8List> captureScreen(
     ..viewPadding = padding;
 
   var network = false;
+  final previousBannerOverride = WidgetsApp.debugAllowBannerOverride;
+  WidgetsApp.debugAllowBannerOverride = false;
   try {
     final result = await HttpOverrides.runZoned(() async {
       try {
@@ -191,6 +193,7 @@ Future<Uint8List> captureScreen(
     if (tester.takeException() != null) throw const CaptureFailure('dispose');
     return result;
   } finally {
+    WidgetsApp.debugAllowBannerOverride = previousBannerOverride;
     tester.view.reset();
   }
 }

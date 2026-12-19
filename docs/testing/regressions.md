@@ -243,3 +243,10 @@ Regressões corrigidas localmente em 15/12/2026. Reteste independente pendente p
 - **Antes** — Na base `d3cce9cd`, os três provedores retornaram conjunto vazio para um objeto de erro. A limpeza de artefatos terminou com código 0 em vez de interromper a execução. Quatro testes novos falharam.
 - **Depois** — Cada página precisa corresponder ao formato de GitHub, Azure Repos ou GitLab. Uma entrada inválida cancela a poda. Listas vazias válidas continuam aceitas. Os 17 testes de poda passaram, incluindo a preservação das três pastas locais.
 - **Prevenção** — Em `packages/morphix`, rode `flutter test test/morphix_prune_test.dart`. Os servidores HTTP locais simulam respostas válidas, páginas incompletas, contagem divergente no Azure e falhas de consulta.
+
+### Faixa DEBUG nas capturas Flutter
+
+- **Estado** — Correção local aguardando reteste independente.
+- **Antes e causa** — A captura montava o `MaterialApp` do consumidor em modo debug com o banner padrão dentro da área capturada. O teste encontrou `CheckedModeBanner` enquanto a árvore estava montada.
+- **Depois** — A captura desativa temporariamente `WidgetsApp.debugAllowBannerOverride` e restaura seu valor anterior ao terminar, inclusive quando a captura falha. O modo debug e as demais verificações são preservados.
+- **Prevenção** — `cd packages/morphix_capture && flutter test` verifica a ausência do banner durante a captura e a restauração dos valores anterior verdadeiro e falso, inclusive após falha. O teste falhou antes da correção e passou depois.
